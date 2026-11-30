@@ -1217,9 +1217,11 @@ var com;
                         }
                         ;
                     }
+                    var label = null;
                     if (subLabel) {
-                        shape.createLabelSubShape(graph, group);
+                        label = shape.createLabelSubShape(graph, group);
                     }
+                    this.setMembersNotConnectable(group, label);
                     // Propagate connectable=0 to all children of non-connectable
                     // container groups (vertices, sublabels) so they cannot be
                     // targeted by connectors either
@@ -1293,6 +1295,57 @@ var com;
                     style = mxUtils.setStyle(style, mxConstants.STYLE_STROKECOLOR, 'none');
                     style = mxUtils.setStyle(style, mxConstants.STYLE_SHADOW, null);
                     group.setStyle(style);
+                };
+                /**
+                 * Visio glues connectors to the connection points of a group, also where
+                 * a member without connection points of its own covers the group, as the
+                 * picture of most device stencils does. In draw.io the cell under the
+                 * mouse takes the focus for new connections, so such a member (written
+                 * with points=[]) would hide the points of the group and take the
+                 * connector without a fixed point (jgraph/drawio#5634). Members of a
+                 * group with connection points that have none of their own are therefore
+                 * not connectable: the constraint handler and the hover icons then use
+                 * the group below them. The same holds for the label cell of the group
+                 * (createLabelSubShape), which has no points key and covers its text
+                 * block. Members with their own connection points stay connectable, and
+                 * so does a member that a connector of the page is glued to
+                 * (keepConnectable). Only direct members are changed, as the fallback to
+                 * the parent is one level (mxConstraintHandler.getCellForEvent).
+                 * @param {mxCell} group the group cell with its members
+                 * @param {mxCell} label the label cell of the group or null
+                 */
+                mxVsdxCodec.prototype.setMembersNotConnectable = function (group, label) {
+                    if (group.style == null || !/(^|;)points=\[\s*\[/.test(group.style)) {
+                        return;
+                    }
+
+                    for (var i = 0; i < group.getChildCount(); i++) {
+                        var child = group.getChildAt(i);
+
+                        if (child.isVertex() && child.style != null && child.style.indexOf('connectable=') < 0 &&
+                            (child == label || /(^|;)points=\[\s*\](;|$)/.test(child.style))) {
+                            child.style += ((child.style.charAt(child.style.length - 1) == ';') ? '' : ';') + 'connectable=0;';
+
+                            if (this.notConnectableMembers == null) {
+                                this.notConnectableMembers = new mxDictionary();
+                            }
+
+                            this.notConnectableMembers.put(child, true);
+                        }
+                    }
+                };
+                /**
+                 * A member that a connector of the page is glued to in Visio (a dynamic
+                 * glue to a subselected member) stays connectable: the editor refuses to
+                 * move an end of a connector whose terminal is not connectable
+                 * (mxGraph.isValidSource), and Visio connects to that member.
+                 * @param {mxCell} cell the source or target of an imported connector
+                 */
+                mxVsdxCodec.prototype.keepConnectable = function (cell) {
+                    if (cell != null && this.notConnectableMembers != null && this.notConnectableMembers.get(cell)) {
+                        this.notConnectableMembers.remove(cell);
+                        cell.style = mxUtils.setStyle(cell.style, 'connectable', null);
+                    }
                 };
                 mxVsdxCodec.rotatedEdgePoint = function (pt, rotation, cx, cy) {
                     rotation = (function (x) { return x * Math.PI / 180; })(rotation);
@@ -1871,13 +1924,15 @@ var com;
                             return;
                         }
 
-                        // A label with overflow width or fill ignores spacing (mxCellRenderer.legacySpacing):
-                        // it only stays in place if the box keeps its width and grows evenly around
-                        // a vertically centered label (1D arrows grow like that, their placeholder
-                        // box of 1px makes it at most 1px uneven). Markup without text is no label.
+                        // A label with overflow width, fill or block (without blockSpacing) ignores spacing
+                        // (mxCellRenderer.legacySpacing): it only stays in place if the box keeps its width
+                        // and grows evenly around a vertically centered label (1D arrows grow like that,
+                        // their placeholder box of 1px makes it at most 1px uneven). Markup without text
+                        // is no label.
                         var text = (value != null) ? String(value).replace(/<[^>]*>/g, '').replace(/\s+/g, '') : '';
 
-                        if (text.length > 0 && /(^|;)overflow=(width|fill)/.test(style) &&
+                        if (text.length > 0 && /(^|;)overflow=(width|fill|block)(;|$)/.test(style) &&
+                            !/(^|;)blockSpacing=1(;|$)/.test(style) &&
                             (exp.l > 0.5 || exp.r > 0.5 || Math.abs(exp.t - exp.b) > 2 ||
                             /(^|;)verticalAlign=(top|bottom)/.test(style)))
                         {
@@ -2264,6 +2319,7 @@ var com;
                         if (m.entries[i].key.equals != null && m.entries[i].key.equals(k) || m.entries[i].key === k) {
                             return m.entries[i].value;
                         } return null; })(this.vertexMap, new com.mxgraph.io.vsdx.ShapePageId(pageId, sourceSheet)) : null;
+                    this.keepConnectable(source);
                     
                     var removeFirstPt = true;
 					//Treat source with zero height/width as null since constraint calc will be invalid
@@ -2295,6 +2351,7 @@ var com;
                         if (m.entries[i].key.equals != null && m.entries[i].key.equals(k) || m.entries[i].key === k) {
                             return m.entries[i].value;
                         } return null; })(this.vertexMap, new com.mxgraph.io.vsdx.ShapePageId(pageId, toSheet)) : null;
+                    this.keepConnectable(target);
                     
                     var removeLastPt = true;
 					//Treat target with zero height/width as null since constraint calc will be invalid
@@ -12129,7 +12186,14 @@ var com;
                                 /* put */ (this.styleMap[mxConstants.STYLE_ALIGN] = this.getHorizontalAlign("0", false));
                                 if (!noOverflow)
                                 {
-                                    this.styleMap['overflow'] = 'width';
+                                    // Keeps the width of the text block, so paragraphs align in it as
+                                    // in Visio, which never clips text: it overflows below top aligned,
+                                    // above bottom aligned and evenly around middle aligned text
+                                    // (jgraph/drawio#5813). The key is a literal, as an older core
+                                    // has no constant for it: it ignores the key and shows taller middle
+                                    // aligned text top aligned, unclipped (see mxConstants.STYLE_BLOCK_OVERFLOW)
+                                    this.styleMap['overflow'] = 'block';
+                                    this.styleMap['blockOverflow'] = 'both';
                                 }
                                 return this.getHtmlTextContent(txtChildren);
                             }
@@ -14666,7 +14730,10 @@ var com;
                             txtAngleV = 0;
                         }
                         var pinAngle = txtAngleV;
-                        var textLabel = this.getTextLabel(txtWV < 1 || txtHV < 1);
+                        // A text block of zero width or height (getWidth and getHeight return 1 for
+                        // 0, as for the Height of 1D shapes) gets no overflow: its label fits the text
+                        // like an edge label, so a text background only covers the text, as in Visio
+                        var textLabel = this.getTextLabel(txtWV <= 1 || txtHV <= 1);
                         if (textLabel != null && !(textLabel.length === 0)) {
                         	var styleMap = mxUtils.clone(this.getStyleMap()) || {};
                             /* put */ (styleMap[mxConstants.STYLE_FILLCOLOR] = mxConstants.NONE);

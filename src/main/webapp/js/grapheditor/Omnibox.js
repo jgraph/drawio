@@ -145,6 +145,48 @@ Omnibox.prototype.hiddenActions = ['deleteAll', 'searchActions', 'keyPressEnter'
 	'selectConnections'];
 
 /**
+ * Contexts of the actions that no menu of the theme shows: each is the path
+ * of resource keys of the place where the action lives, in the words of the
+ * menus of Classic and of the tabs of the format panel (Arrange › Align for
+ * Align Left, Format › Text for Bold), and the names of its actions. An
+ * option shows the path of its menu or else its context, which is matched
+ * like the path (getActionContext, getFields). draw.io adds the contexts of
+ * its own actions (diagramly/Omnibox.js); test/omnibox checks that every
+ * action that the omnibox offers has a path or a context.
+ */
+Omnibox.actionContexts = [
+	{path: ['edit'], actions: ['undo', 'redo', 'cut', 'copy', 'paste', 'delete', 'duplicate',
+		'copySize', 'pasteSize', 'copyData', 'pasteData', 'copyAsText', 'lockUnlock', 'edit',
+		'editData', 'editTooltip', 'editNote', 'editLink', 'openLink', 'editStyle', 'editImage',
+		'link', 'image', 'crop', 'setAsDefaultStyle', 'clearDefaultStyle', 'deleteLabels']},
+	{path: ['edit', 'select'], actions: ['selectVertices', 'selectEdges', 'selectAll',
+		'selectNone', 'selectTiedEdges', 'describeSelection']},
+	{path: ['arrange'], actions: ['toFront', 'toBack', 'bringForward', 'sendBackward', 'group',
+		'ungroup', 'removeFromGroup', 'turn', 'rotateEdge', 'rotation', 'swap', 'autosize',
+		'clearWaypoints', 'clearAnchors', 'bundle', 'unbundle', 'resetLabelPositions']},
+	{path: ['arrange', 'align'], actions: ['alignCellsLeft', 'alignCellsCenter', 'alignCellsRight',
+		'alignCellsTop', 'alignCellsMiddle', 'alignCellsBottom', 'snapToGrid']},
+	{path: ['arrange', 'distribute'], actions: ['distributeHorizontal', 'distributeVertical']},
+	{path: ['arrange', 'navigation'], actions: ['home', 'exitGroup', 'enterGroup', 'collapse',
+		'expand', 'collapsible', 'explore']},
+	{path: ['arrange', 'table'], actions: ['mergeCells', 'unmergeCells']},
+	{path: ['format', 'text'], actions: ['bold', 'italic', 'underline', 'subscript', 'superscript',
+		'fontColor', 'borderColor', 'backgroundColor', 'formattedText', 'wordWrap', 'removeFormat',
+		'vertical', 'increaseFontSize', 'decreaseFontSize']},
+	{path: ['format', 'style'], actions: ['strokeColor', 'fillColor', 'gradientColor', 'shadow',
+		'solid', 'dashed', 'dotted', 'sharp', 'rounded', 'toggleRounded', 'curved', 'matchConnector',
+		'setAsDefaultForNewConnections', 'clearDefaultForNewConnections']},
+	{path: ['view'], actions: ['grid', 'guides', 'pageView', 'connectionArrows', 'connectionPoints',
+		'handTool', 'selectTool', 'format', 'outline', 'layers', 'tooltips', 'textOutline']},
+	{path: ['view', 'zoom'], actions: ['smartFit', 'zoomIn', 'zoomOut', 'resetView', 'fitWindow',
+		'fitPage', 'fitTwoPages', 'fitPageWidth', 'customZoom', 'zoomWheel']},
+	{path: ['file'], actions: ['new', 'open', 'save', 'saveAs', 'import', 'export', 'print',
+		'preview', 'pageSetup', 'pageScale', 'editDiagram', 'autosave']},
+	{path: ['insert'], actions: ['insertImage', 'insertLink']},
+	{path: ['help'], actions: ['help']}
+];
+
+/**
  * Elements of the format panel that are indexed (see getFormatControl).
  */
 Omnibox.prototype.formatControlSelector = '.geCollapsibleTitle, .geFormatSectionTitle, ' +
@@ -961,8 +1003,11 @@ Omnibox.prototype.createEntries = function()
 		}
 	}
 
-	// The reasons of greyed-out items for their actions (see createActionEntry)
+	// The reasons of greyed-out items for their actions and the labels of the
+	// items that run them under other words (see createActionEntry)
 	this.menuReasons = menus.reasons;
+	this.menuAliases = menus.aliases;
+	this.menuAliasKeys = menus.aliasKeys;
 	this.addActionEntries(entries, menus.paths, hidden, menus.enabled);
 	this.addMenuEntries(entries, menus.items);
 	this.addFormatEntries(entries);
@@ -1035,7 +1080,8 @@ Omnibox.prototype.isHiddenMenuItem = function(name)
  * the first greyed-out item of each action, which items have too (the
  * description of the item or of its submenu, see
  * EditorUi.updateDisabledReason; only where the helper disabledReasons is
- * on).
+ * on). aliases has the labels of the items that run an action under other
+ * words (Menus.setItemAction), which are no entries of their own.
  */
 Omnibox.prototype.recordMenus = function(ignoreHidden, menuNames)
 {
@@ -1045,6 +1091,8 @@ Omnibox.prototype.recordMenus = function(ignoreHidden, menuNames)
 	var paths = Object.create(null);
 	var actionEnabled = Object.create(null);
 	var actionReasons = Object.create(null);
+	var aliases = Object.create(null);
+	var aliasKeys = Object.create(null);
 	var reasons = ui.isHelperEnabled('disabledReasons');
 	var items = [];
 	var ownHidden = Object.prototype.hasOwnProperty.call(menus, 'hiddenMenuItems');
@@ -1183,21 +1231,51 @@ Omnibox.prototype.recordMenus = function(ignoreHidden, menuNames)
 						item.tr.omniboxReason = reason;
 					}
 
+					// An item that runs an action under other words (Left Align for
+					// Align Left, see Menus.setItemAction) is an item of the action,
+					// whose entry has its label as a keyword
+					var action = (item.action != null) ? item.action :
+						((item.tr != null) ? item.tr.omniboxAction : null);
+
 					if (item.funct != null && item.title != null && item.title.length > 0)
 					{
-						if (item.action != null)
+						if (action != null)
 						{
-							if (paths[item.action] == null)
+							if (paths[action] == null)
 							{
-								paths[item.action] = path;
+								paths[action] = path;
 							}
 
 							// An action is enabled if one of its items is
-							actionEnabled[item.action] = actionEnabled[item.action] === true || item.enabled;
+							actionEnabled[action] = actionEnabled[action] === true || item.enabled;
 
-							if (reason != null && actionReasons[item.action] == null)
+							if (reason != null && actionReasons[action] == null)
 							{
-								actionReasons[item.action] = reason;
+								actionReasons[action] = reason;
+							}
+
+							if (item.action == null)
+							{
+								if (aliases[action] == null)
+								{
+									aliases[action] = [];
+								}
+
+								if (mxUtils.indexOf(aliases[action], item.title) < 0)
+								{
+									aliases[action].push(item.title);
+								}
+
+								// The resource key of the label (Menus.setItemAction)
+								if (item.tr != null && item.tr.omniboxLabelKey != null)
+								{
+									if (aliasKeys[action] == null)
+									{
+										aliasKeys[action] = Object.create(null);
+									}
+
+									aliasKeys[action][item.title] = item.tr.omniboxLabelKey;
+								}
 							}
 						}
 						else
@@ -1239,7 +1317,8 @@ Omnibox.prototype.recordMenus = function(ignoreHidden, menuNames)
 		}
 	}
 
-	return {paths: paths, items: items, enabled: actionEnabled, reasons: actionReasons};
+	return {paths: paths, items: items, enabled: actionEnabled, reasons: actionReasons,
+		aliases: aliases, aliasKeys: aliasKeys};
 };
 
 /**
@@ -1312,12 +1391,104 @@ Omnibox.prototype.createActionEntry = function(key, action, title, labelKey, pat
 			this.menuReasons[key] != null) ? this.menuReasons[key] : null);
 	}
 
-	return {id: 'action:' + key, action: key, group: 'actions', label: title, path: path,
-		shortcut: action.shortcut, checked: checked, enabled: action.isEnabled() && menuEnabled !== false,
+	var entry = {id: 'action:' + key, action: key, group: 'actions', label: title, path: path,
+		context: (path == null) ? this.getActionContext(key) : null, shortcut: action.shortcut,
+		checked: checked, enabled: action.isEnabled() && menuEnabled !== false,
 		reason: reason, keys: (labelKey != null) ? [labelKey] : null, run: function()
 		{
 			action.funct();
 		}};
+
+	// The labels of the items that run the action under other words (Left
+	// Align of Arrange › Align for Align Left, see recordMenus) find it, in
+	// the language and in English, as keywords of the entry
+	var labels = (this.menuAliases != null) ? this.menuAliases[key] : null;
+	var labelKeys = (this.menuAliasKeys != null) ? this.menuAliasKeys[key] : null;
+
+	if (labels != null)
+	{
+		var aliases = (entry.aliases != null) ? entry.aliases.slice() : [];
+
+		for (var i = 0; i < labels.length; i++)
+		{
+			var texts = [labels[i]];
+
+			// The English words of the key of the label that its item names
+			// (Menus.setItemAction), else of the keys with its text if they
+			// have the same: Center and Middle of Arrange › Align are both Orta
+			// in Turkish, whose English words would find the other axis (Codex
+			// on #1697)
+			var itemKey = (labelKeys != null) ? labelKeys[labels[i]] : null;
+			var keys = (itemKey != null) ? [itemKey] : this.getResourceKeys(labels[i]);
+			var english = [];
+
+			for (var j = 0; j < keys.length; j++)
+			{
+				var text = this.getEnglish(keys[j]);
+
+				if (text != null && mxUtils.indexOf(english, text) < 0)
+				{
+					english.push(text);
+				}
+			}
+
+			if (english.length == 1)
+			{
+				texts.push(english[0]);
+			}
+
+			for (var j = 0; j < texts.length; j++)
+			{
+				if (texts[j] != null && texts[j] != title && mxUtils.indexOf(aliases, texts[j]) < 0)
+				{
+					aliases.push(texts[j]);
+				}
+			}
+		}
+
+		if (aliases.length > 0)
+		{
+			entry.aliases = aliases;
+		}
+	}
+
+	return entry;
+};
+
+/**
+ * Returns the path of the menu of the given entry or else its context (see
+ * getActionContext), or null.
+ */
+Omnibox.prototype.getContextPath = function(entry)
+{
+	return (entry.path != null && entry.path.length > 0) ? entry.path :
+		((entry.context != null && entry.context.length > 0) ? entry.context : null);
+};
+
+/**
+ * Returns the context of the action with the given name (see
+ * Omnibox.actionContexts) in the language of the user interface, or null.
+ */
+Omnibox.prototype.getActionContext = function(key)
+{
+	var contexts = Omnibox.actionContexts;
+
+	for (var i = 0; i < contexts.length; i++)
+	{
+		if (mxUtils.indexOf(contexts[i].actions, key) >= 0)
+		{
+			var path = [];
+
+			for (var j = 0; j < contexts[i].path.length; j++)
+			{
+				path.push(mxResources.get(contexts[i].path[j], null, contexts[i].path[j]));
+			}
+
+			return path;
+		}
+	}
+
+	return null;
 };
 
 /**
@@ -1487,7 +1658,9 @@ Omnibox.prototype.addFormatEntries = function(entries)
 };
 
 /**
- * Creates the entry for the given control of the format panel.
+ * Creates the entry for the given control of the format panel. The entry of
+ * a control that runs an action has its name in formatAction (the property
+ * omniboxAction of the control, eg. the buttons of Align, see getResults).
  */
 Omnibox.prototype.createFormatEntry = function(tabName, tab, index, control)
 {
@@ -1496,7 +1669,9 @@ Omnibox.prototype.createFormatEntry = function(tabName, tab, index, control)
 
 	return {id: 'format:' + path.join('\n') + '\n' + control.label, group: 'format',
 		label: control.label, path: path, shortcut: control.value, checked: control.checked,
-		enabled: control.enabled, names: control.names, locator: locator, run: mxUtils.bind(this, function()
+		enabled: control.enabled, names: control.names, locator: locator,
+		formatAction: (control.elt != null && typeof control.elt.omniboxAction === 'string') ?
+			control.elt.omniboxAction : null, run: mxUtils.bind(this, function()
 		{
 			this.revealFormatControl(locator);
 		})};
@@ -1611,7 +1786,21 @@ Omnibox.prototype.getFormatControl = function(elt, panel)
 	}
 	else
 	{
-		label = Omnibox.getTooltip(elt);
+		// A control whose tooltip is its value has its name in
+		// data-control-name, eg. the menus Connection and Waypoints of the
+		// format panel (see StyleFormatPanel.isEdgeMenuValueTitle), and the
+		// tooltip as its value
+		var controlName = elt.getAttribute('data-control-name');
+
+		if (controlName != null && controlName.length > 0)
+		{
+			label = controlName;
+			value = Omnibox.getTooltip(elt);
+		}
+		else
+		{
+			label = Omnibox.getTooltip(elt);
+		}
 
 		if (label == null || label.length == 0)
 		{
@@ -2006,7 +2195,8 @@ Omnibox.prototype.getEnglish = function(key)
 
 /**
  * Returns the fields of the given entry for matching. Each field has the
- * phrases and the words of a text and a weight.
+ * phrases and the words of a text and a weight. The optional aliases of the
+ * entry are keywords of its own.
  */
 Omnibox.prototype.getFields = function(entry)
 {
@@ -2078,6 +2268,13 @@ Omnibox.prototype.getFields = function(entry)
 		add(keywords, 0.8, true);
 		add(englishKeywords, 0.75, true);
 
+		// Keywords of the entry itself, eg. a name that applies only in
+		// some themes, matched and shown as the keywords of its keys
+		if (entry.aliases != null)
+		{
+			add(entry.aliases, 0.8, true);
+		}
+
 		if (entry.names != null)
 		{
 			var names = [];
@@ -2090,19 +2287,22 @@ Omnibox.prototype.getFields = function(entry)
 			add(names, 0.6);
 		}
 
-		if (entry.path != null)
+		// The path of the menu or else the context of an action
+		var path = this.getContextPath(entry);
+
+		if (path != null)
 		{
 			var pathEnglish = [];
 			var pathKeywords = [];
 			var pathEnglishKeywords = [];
 
-			for (var i = 0; i < entry.path.length; i++)
+			for (var i = 0; i < path.length; i++)
 			{
-				addKeys(this.getResourceKeys(entry.path[i]), pathEnglish,
+				addKeys(this.getResourceKeys(path[i]), pathEnglish,
 					pathKeywords, pathEnglishKeywords);
 			}
 
-			add(entry.path, 0.5);
+			add(path, 0.5);
 			add(pathEnglish, 0.45);
 			add(pathKeywords.concat(pathEnglishKeywords), 0.4);
 		}
@@ -2459,9 +2659,19 @@ Omnibox.prototype.getResults = function(text)
 			}
 		});
 
+		// A control of the format panel that runs an action is shown once,
+		// as the action, if the action is an option that is shown (formatAction,
+		// see Menus.setItemAction), eg. Left of Arrange › Align for Align Left
+		var offered = this.getShownActions(results);
+
 		for (var i = 0; i < results.length; i++)
 		{
-			this.addResult(groups, totals, results[i].entry.group, results[i].entry);
+			var formatAction = results[i].entry.formatAction;
+
+			if (formatAction == null || !offered[formatAction])
+			{
+				this.addResult(groups, totals, results[i].entry.group, results[i].entry);
+			}
 		}
 
 		if (scope == null)
@@ -2476,6 +2686,37 @@ Omnibox.prototype.getResults = function(text)
 	}
 
 	return {groups: groups, totals: totals, query: query, scope: scope};
+};
+
+/**
+ * Returns the names of the enabled actions of the given sorted results
+ * ({entry, score}) that are shown within the limits of their groups (see
+ * getResults): an action that the limit cuts keeps the control of the format
+ * panel that runs it. The controls are in the group format and the actions
+ * in others, so the actions that are shown do not depend on the controls.
+ */
+Omnibox.prototype.getShownActions = function(results)
+{
+	var shown = Object.create(null);
+	var counts = Object.create(null);
+
+	for (var i = 0; i < results.length; i++)
+	{
+		var entry = results[i].entry;
+
+		if (entry.formatAction == null)
+		{
+			counts[entry.group] = (counts[entry.group] || 0) + 1;
+
+			if (entry.action != null && entry.enabled !== false &&
+				counts[entry.group] <= this.getGroupLimit(entry.group))
+			{
+				shown[entry.action] = true;
+			}
+		}
+	}
+
+	return shown;
 };
 
 /**
@@ -2689,9 +2930,12 @@ Omnibox.prototype.createItem = function(entry, index)
 		details.push('“' + entry.keyword + '”');
 	}
 
-	if (entry.path != null && entry.path.length > 0)
+	// Where the entry lives: the path of its menu or its context
+	var path = this.getContextPath(entry);
+
+	if (path != null)
 	{
-		details.push(entry.path.join(' › '));
+		details.push(path.join(' › '));
 	}
 
 	if (entry.detail != null)

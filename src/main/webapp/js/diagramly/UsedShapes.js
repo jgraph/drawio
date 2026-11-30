@@ -123,11 +123,12 @@
 
 	/**
 	 * Keys of the styles of shapes that make no kind (getUsedShapeKind): the
-	 * text and its place, sizes, the orientation and the behaviour, with the
-	 * keys that usedShapesLookPattern matches. All other keys make the kind, so
-	 * shapes that differ in a key that is not known here stay apart (the icons
-	 * of the cloud libraries in resIcon or prIcon, the events of BPMN in
-	 * outline and symbol, images in image).
+	 * text and its place, sizes, the orientation, the behaviour and the parts
+	 * and corners of swimlanes (new swimlanes have swimlaneCorners, swimlanes
+	 * saved before do not), with the keys that usedShapesLookPattern matches.
+	 * All other keys make the kind, so shapes that differ in a key that is not
+	 * known here stay apart (the icons of the cloud libraries in resIcon or
+	 * prIcon, the events of BPMN in outline and symbol, images in image).
 	 */
 	EditorUi.usedShapesLookKeys = ['html', 'whiteSpace', 'overflow', 'align', 'verticalAlign',
 		'verticalLabelPosition', 'horizontal', 'rotation', 'direction', 'flipH', 'flipV', 'size',
@@ -137,7 +138,8 @@
 		'treeMoving', 'recursiveResize', 'expand', 'collapsible', 'dropTarget', 'noLabel',
 		'allowArrows', 'outlineConnect', 'snapToPoint', 'dashPattern', 'fixDash', 'enumerate',
 		'enumerateValue', 'tooltip', 'placeholders', 'editableCssRules', 'portConstraint',
-		'portConstraintRotation', 'margin', 'swimlaneLine', 'swimlaneHead', 'swimlaneBody'];
+		'portConstraintRotation', 'margin', 'swimlaneLine', 'swimlaneHead', 'swimlaneBody',
+		'swimlaneCorners'];
 
 	/**
 	 * Keys of the styles of shapes that match this make no kind either: colors,

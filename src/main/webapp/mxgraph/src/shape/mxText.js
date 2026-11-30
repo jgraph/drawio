@@ -457,6 +457,7 @@ mxText.prototype.resetStyles = function()
 	delete this.border;
 	this.borderWidth = 1;
 	this.labelPadding = 0;
+	this.blockOverflow = null;
 	this.textDirection = mxConstants.DEFAULT_TEXT_DIRECTION;
 	delete this.margin;
 };
@@ -493,6 +494,7 @@ mxText.prototype.apply = function(state)
 		this.border = mxUtils.getValue(this.style, mxConstants.STYLE_LABEL_BORDERCOLOR, this.border);
 		this.borderWidth = mxUtils.getValue(this.style, mxConstants.STYLE_LABEL_BORDER_WIDTH, this.borderWidth);
 		this.labelPadding = mxUtils.getValue(this.style, mxConstants.STYLE_LABEL_PADDING, this.labelPadding);
+		this.blockOverflow = mxUtils.getValue(this.style, mxConstants.STYLE_BLOCK_OVERFLOW, this.blockOverflow);
 		this.textDirection = mxUtils.getValue(this.style, mxConstants.STYLE_TEXT_DIRECTION, mxConstants.DEFAULT_TEXT_DIRECTION);
 		this.opacity = mxUtils.getValue(this.style, mxConstants.STYLE_TEXT_OPACITY, 100);
 		this.updateMargin();
@@ -762,6 +764,7 @@ mxText.prototype.configureCanvas = function(c, x, y, w, h)
 	c.setFontBorderColor((this.getBorderWidth() > 0) ? this.border : null);
 	c.setFontBorderWidth(this.getBorderWidth());
 	c.setLabelPadding(this.labelPadding);
+	c.setBlockOverflow(this.blockOverflow);
 	c.setFontFamily(this.family);
 	c.setFontSize(this.size);
 	c.setFontStyle(this.fontStyle);
@@ -912,7 +915,8 @@ mxText.prototype.redrawHtmlShapeWithCss3 = function()
 			tr = 'transform-origin: 0 0; transform: ' + tr + '; ';
 		}
 		
-		if (this.overflow == 'block' && this.valign == mxConstants.ALIGN_MIDDLE)
+		if (this.overflow == 'block' && this.valign == mxConstants.ALIGN_MIDDLE &&
+			this.blockOverflow != 'both')
 		{
 			tr += 'max-height: ' + (h + 1) + 'px;';
 		}
@@ -953,7 +957,7 @@ mxText.prototype.redrawHtmlShapeWithCss3 = function()
 
 		this.node.firstChild.firstChild.setAttribute('style', block);
 		this.node.firstChild.setAttribute('style', item);
-	}), this.getBorderWidth());
+	}), this.getBorderWidth(), this.blockOverflow);
 };
 
 /**

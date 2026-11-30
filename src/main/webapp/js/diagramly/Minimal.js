@@ -650,6 +650,17 @@ EditorUi.initMinimalTheme = function()
 		{
 			updateTabContainer.apply(this, arguments);
 			ui.tabContainer.appendChild(zoomElt);
+
+			// The zoom takes room from the tabs: the arrows and the tab of
+			// the current page entirely in view follow it (see Pages.js),
+			// and the tab that the focus went back to stays in view
+			ui.checkTabScrollerOverflow();
+
+			if (ui.currentPage != null)
+			{
+				ui.scrollToPage(ui.currentPage, true);
+				ui.scrollFocusedTabIntoView();
+			}
 		};
 
 		var insertImage = Editor.addBoxImage;

@@ -413,6 +413,15 @@
 	};
 
 	/**
+	 * Tables ignore swimlaneCorners and keep the corners within the title, as
+	 * the stripes and the collapsed render do (see getCollapsedArcSize).
+	 */
+	TableShape.prototype.isSwimlaneCorners = function()
+	{
+		return false;
+	};
+
+	/**
 	 * Returns the arc size for the outline of a collapsed table.
 	 */
 	TableShape.prototype.getCollapsedArcSize = function(w, h, start)
@@ -1231,6 +1240,13 @@
 	};
 
 	mxUtils.extend(WireShape, mxConnector);
+
+	/**
+	 * The wire draws a line along its path, as wide as its stroke, so the
+	 * rubberband of Fusion selects it where it crosses that line
+	 * (Graph.getRegionIntersectionPath).
+	 */
+	WireShape.prototype.pathIsLine = true;
 
 	WireShape.prototype.paintEdgeShape = function(c, pts)
 	{
@@ -7502,6 +7518,13 @@
 		mxConnector.call(this);
 	};
 	mxUtils.extend(FilledEdge, mxConnector);
+
+	/**
+	 * The filled edge draws a line along its path, as wide as its stroke, so
+	 * the rubberband of Fusion selects it where it crosses that line
+	 * (Graph.getRegionIntersectionPath).
+	 */
+	FilledEdge.prototype.pathIsLine = true;
 	
 	FilledEdge.prototype.origPaintEdgeShape = FilledEdge.prototype.paintEdgeShape;
 	FilledEdge.prototype.paintEdgeShape = function(c, pts)

@@ -1918,7 +1918,7 @@
 			// groupPadding plus the title bar), with the stored geometry pinned
 			// at (0,0,0,0) per the transparentBounds convention.
 			var treeContainerStyle = 'swimlane;startSize=20;horizontal=1;' +
-				'containerType=tree;transparentBounds=1;groupPadding=20;';
+				'containerType=tree;transparentBounds=1;groupPadding=20;swimlaneCorners=1;';
 
 			// The mindmap is a live layout container (see MindmapLayout), its
 			// cells are authored at the positions of the layout so that a drop

@@ -12,6 +12,11 @@ insets, headline, footer, phone sheets, templates) follows
 Build a dialog to this guide; check how it looks in Fusion against that
 one.
 
+**Dialogs in Classic.** The improved dialogs of Fusion are the example of
+what Classic takes from Fusion: features that are clearly better and do not
+intrude on its UI (the driver, 25 November 2026; the rule for the three themes
+is in the root `CLAUDE.md`, *Which theme gets a feature*).
+
 ## Auto-Height
 
 Pass `null` for the height parameter in `showDialog()`. The `Dialog` constructor
@@ -27,13 +32,18 @@ this.showDialog(dlg.container, 360, null, true, true);
 
 A control the user clicks stays where it is (the driver, 19 November 2026,
 like Export in Apple's Pages): a dialog never re-centers after it is shown.
-The one exception is Advanced of Print (the driver, 22 November 2026): its
-height changes visibly, so the dialog is centered again when Advanced opens
-or closes. `createPrintLayout` marks the content of Print with
+The exceptions are Advanced of Print (the driver, 22 November 2026) and
+Advanced / More options of Page Setup (the driver, 25 November 2026: "page
+setup bei advanced aufklappen vertikal zentriert halten"): their height
+changes visibly, so the dialog is centered again when the section opens or
+closes. `createPrintLayout` and `PageSetupDialog` mark their content with
 `geDialogCenterAdvanced`, and `addAdvancedSection` then passes `center` to
-`Dialog.setFrameHeight(div, height, top, center)`. The segments of Print
-still switch in place, and every other dialog keeps its top, the Export
-dialog included. Tests: `print-advanced-centers` and
+`Dialog.setFrameHeight(div, height, top, center)`; the More options of the
+forms of Fusion pass it through `dlg.simpleFit(true, center)`. Where the
+window is too low, the frame stays in it (`max-height`) and its content
+scrolls with the buttons in view. The segments of Print still switch in
+place, and every other dialog keeps its top, the Export dialog included.
+Tests: `print-advanced-centers`, `page-setup-more-centers` and
 `dialog-switches-in-place` in test/classic-simple.
 
 - **Content that grows or shrinks** (a section that opens, rows that a
@@ -79,9 +89,141 @@ through all formats of Export.
 
 ## Viewport Overflow
 
-`.geDialog` is capped at viewport height by `max-height: 100%`. When the natural
-dialog height exceeds the viewport (small screens, expanded sections), the
-content area becomes scrollable so the footer stays reachable:
+No dialog is ever cut by the visible area (the driver, 25 November 2026:
+"abgeschnittene dialoge: sollen verkleinert angezeigt werden so dass sie
+nicht abgeschnitten sind, ggf scrollbar anzeigen"), in every theme and in
+inline embeds. The `Dialog` framework (grapheditor `Editor.js`) does it for
+every dialog, never a dialog by itself:
+
+- **The visible area** (`Dialog.getViewport(ui)`) is the window less what
+  an on-screen keyboard covers (`window.visualViewport` at a scale of 1:
+  Chrome on Android from 108 and Safari on iOS make only the visual
+  viewport smaller and leave the window as it is; a zoom with two fingers
+  leaves the dialog as it is laid out), and in an inline embed that is not
+  fullscreen (`embedInline=1`) the part of the frame of the editor that its
+  host shows (`EditorUi.embedViewport`, the messages `load` and `viewport`,
+  see `etc/notionExtension`). The frame of an inline embed can be much
+  higher than that part, so `100%` of the window is not the room of a
+  dialog there.
+- **Size**: `Dialog.fitFrame(div)` sets the size of the area on the frame
+  (`--dialog-room-width`, `--dialog-room-height`) and its place in the
+  page, where the frames are placed (`--dialog-room-top`, the space above
+  it, and `--dialog-room-bottom`, the space below it, eg. an on-screen
+  keyboard; 0 without one, and larger and smaller by a scroll of the page,
+  `Dialog.getPageScroll`, the scroll of the layout also where
+  `window.pageYOffset` has the pan of the visual viewport as in WebKit:
+  Claude's reviews of #1634 and #1681; a scroll that the frame did not see
+  in its last fit, `div.frameScroll`, fits it again, also when a zoom
+  ends), and `.geDialog` caps the
+  frame at the room less its margin on every side
+  (`max-height: calc(var(--dialog-room-height, 100%) - 2 * var(--dialog-margin))`,
+  the same for the width). The margin is a token of the theme:
+  `--dialog-margin` is 8px in `grapheditor.css`, 32px for the frames of
+  Fusion (`fusion.css`) and 0 for frames that are not centered (the user
+  panel `.geInlineDialog`, the bottom sheets of phones). The room is at
+  least `Dialog.minFrameRoom` (200): in a smaller area (eg. where the host
+  of an inline embed shows only 50 of its frame, less than the padding of
+  the frame) the frame is laid out for that room and shown smaller by the
+  CSS `scale` property, so that it is never cut and its content keeps room.
+  Frames without a transform (the sheets of phones), which are never shown
+  smaller, have the area itself as their room (Codex on #1631: a bottom
+  sheet 170 high in the 100 above a keyboard had its buttons under it).
+- **Place**: the frame is in the middle of the area (CSS `50%` and the
+  transform, in inline embeds the middle of the part the host shows,
+  `Dialog.placeFrame`). A frame that is elsewhere (a top that stayed in place,
+  see `Dialog.setFrameHeight`, an older part of an inline embed) is moved
+  inside the area with its margin by the CSS `translate` property, which
+  adds to the centering transform; frames without a transform (the sheets
+  of phones) keep their own places, which their CSS keeps in the area with
+  `--dialog-room-top` and `--dialog-room-bottom` (Fusion's bottom sheets sit
+  above an on-screen keyboard at 85 % of the room at most, `fusion.css`, its
+  full-screen sheets cover the area), and one that still reaches below the
+  area (eg. a bottom sheet of Fusion's phones under an on-screen keyboard,
+  Claude's review of #1621) is moved up by `translate` to end at its bottom,
+  as far as its top stays in the area. A frame that is shown smaller and
+  keeps its top (`Dialog.setFrameHeight` after a click) keeps its scale: it
+  gets as much height as fits below its top at that scale, and its content
+  scrolls; its top stays where it was seen at that scale, and until it is
+  centered again it is shown at no larger scale (`div.frameScale`), also
+  where it gets lower and would fit without one, so its controls stay under
+  the pointer (Codex on #1634). A zoom with two fingers leaves that scale;
+  a window that turns or is resized during the zoom centers the frame
+  again at the scale that fits it (Codex on #1683).
+- **When**: when the dialog opens, when its size changes (a
+  `ResizeObserver`, whoever changes it), in `Dialog.setFrameHeight`, when
+  the window is resized and when an on-screen keyboard opens, closes or
+  moves (`resize` of the window, `resize` and `scroll` of
+  `window.visualViewport`, only where the area changed and no zoom made
+  that change: a zoom with two fingers fires them too, also with a keyboard
+  open, and leaves a frame that kept its top under the pointer and a sheet
+  above the keyboard; during the zoom (`Dialog.isZoomed`, a scale more than
+  1 % away from 1) the area is the window at the size of the layout,
+  `document.documentElement.clientWidth` and `clientHeight`, as Safari on
+  iOS has the size of the zoomed part in `window.innerWidth` and
+  `innerHeight`, Claude's review of #1631, and fires `resize` on the window
+  as they change, Claude's review of #1635; near the scale 1, eg. a zoom
+  that ends at 1.005, a change counts where it is larger than twice the
+  size times `1 - 1 / scale`, for the scale now and the one the area was
+  taken at, so a keyboard that opens there is fit, Codex on #1635, and a
+  dialog opened at 1.005 keeps its place as the zoom goes back to 1, where
+  it is only fit in the area of the scale 1, Codex and Claude's review of
+  #1643; a frame whose size changes during a zoom keeps the area that it
+  had before it, `div.frameArea` in `Dialog.setFrameRoom`, so it stays above
+  a keyboard, Codex on #1635, as long as the layout keeps its size,
+  `div.frameLayout`: a window that turns during the zoom has a new area,
+  Codex and Claude's review of #1643, which the frame takes as the layout
+  changes, also where its size stays, and goes to its middle, Claude's
+  review of #1650, with the distance to each edge of the layout that the
+  area had before, so the cut of a keyboard stays, as far as it leaves
+  `Dialog.minFrameRoom`, `Dialog.getMovedFrameArea`, Codex on #1650, always
+  moved from the area of before the first change of the zoom,
+  `div.frameStartArea`, so a turn and a turn back keep the whole cut,
+  Claude's review of #1670, that area as it was along each side of the
+  layout that has its size again, also with less than `Dialog.minFrameRoom`
+  above a keyboard, Codex on #1700, and where only the width changes (a turn
+  back to 843 by 390, a window that gets narrower), Codex on #1721; a
+  keyboard that opens during a zoom leaves a
+  sheet where it is laid out, as the browser pans the zoomed part to its
+  field and that part reaches the bottom of the window above the keyboard,
+  and the sheet goes above the keyboard as the zoom ends, Codex on #1631 and
+  on #1634) and when the host of an inline embed
+  shows another part (`embedViewportChanged`) or the whole window
+  (`inlineFullscreenChanged`): then the frame goes to the middle of the
+  area again. `Dialog.close` removes the listeners.
+
+Tests: `dialog-viewport-low-window` (every theme, a window of 1280 by 420),
+`dialog-viewport-keyboard` (a phone with an on-screen keyboard, Classic and
+Sketch), `dialog-viewport-zoom` (a zoom with two fingers, Classic, in
+Chrome and in Safari on iOS), `dialog-viewport-zoom-keyboard` (the same
+with an on-screen keyboard open, Classic and Fusion),
+`dialog-viewport-zoom-keyboard-resize` (a dialog that gets higher during
+that zoom), `dialog-viewport-zoom-near-one-keyboard` (a keyboard that
+opens after a zoom that ended at 1.005), `dialog-viewport-zoom-near-one-return`
+(a dialog opened at 1.005, then the scale 1), `dialog-viewport-zoom-rotate`
+(a window that turns during a zoom), `dialog-viewport-zoom-rotate-still`
+(the same with a dialog that keeps its size), `dialog-viewport-zoom-rotate-back`
+(a window that turns and turns back during a zoom),
+`dialog-viewport-zoom-keyboard-layout` (a window that gets wider during a
+zoom with a keyboard open), `dialog-viewport-zoom-keyboard-rotate-back` (a
+window that turns and turns back during a zoom with a keyboard open),
+`dialog-viewport-zoom-rotate-scale` (a frame shown smaller above a keyboard
+that kept its scale after a click, and a window that turns during a zoom),
+`dialog-viewport-keyboard-sheet` (the bottom sheets of Fusion's phones with
+an on-screen keyboard, also one that leaves only 100 of the window),
+`dialog-viewport-keyboard-sheets` (the bottom sheet of Rename and the
+full-screen sheet of Edit Data on Fusion's phones, also with the visual
+viewport panned to the bottom), `dialog-viewport-zoom-sheet` (a zoom with
+two fingers while such a sheet is above a keyboard, which opens and closes
+during the zoom, and a sheet that gets higher during it) and
+`dialog-viewport-inline-embed` (a host page with a scroller, as Notion has
+it, also showing only 50 of the frame, 120 where a click asks for a
+higher and a lower frame that is shown smaller, and a narrow part where a
+click makes such a frame higher) in
+`test/classic-simple/tests/19-dialog-viewport.js`.
+
+When the natural dialog height exceeds its room (small screens, expanded
+sections, inline embeds), the content area becomes scrollable so the footer
+stays reachable:
 
 - **CustomDialog**: the wrapper is a flex column. Content sits in a scrollable
   middle region (`flex: 1 1 auto; min-height: 0; overflow-y: auto`). The button
@@ -91,6 +233,17 @@ content area becomes scrollable so the footer stays reachable:
   — buttons inside scroll with the content but remain reachable.
 - **Close button (`.geButton`)**: positioned-absolute sibling of the content,
   so it stays at the top-right regardless of scroll.
+- **No sideways scrolling**: `overflow-y: auto` makes `overflow-x` auto too,
+  so a part that sticks out of the side of a scroller, even by 4 px, makes it
+  scroll sideways, with a scrollbar below the buttons (More Shapes in Simple,
+  the driver, 25 November 2026). A scroller whose parts bleed past its sides
+  for the focus rings (margin −4, padding 4: the tiles of the Browser
+  template, the rules, the choices of Drafts) needs the same room in its
+  scrolling parent: the templates of the Classic skin take it from the padding
+  of the frame (`.geDialog > :is(.geBrowser, .geRules, .geDraftLayout)`:
+  margin −4, padding 4 at the sides, the same content box), as the content of
+  Fusion's dialogs does. Only rows of chips or tabs scroll sideways on
+  purpose. Test `dialog-sideways` of `test/classic-simple`.
 
 ## Spacing (handled by CustomDialog and Dialog)
 
@@ -196,11 +349,31 @@ var cb = this.addCheckbox(section, mxResources.get('shadow'),
     false, null, null, null, null, null, true);
 ```
 
+A control that is grayed out shows why (the driver, 27 November 2026):
+`EditorUi.setOptionDisabledReason(control, reason)` grays it out and adds the
+reason as a line of hint text at the end of its row (`.geDialogDisabledReason`,
+under the field of a form row and under the label of a check row, as
+generated content so that the text of the row stays its label) and a hidden
+copy after the row that describes the control; `null` lets it apply again
+and hides both. See
+"The reason of an option that is grayed out" in
+`docs/claude/export-dialogs.md`.
+
 For indented sub-options (e.g., "Layers" under "Lightbox"):
 
 ```javascript
 cb.checkRow.style.paddingLeft = '24px';
 ```
+
+An option whose label does not tell what it does gets one sentence as an
+info button after its label, not as permanent text: mark the input with
+`cb.setAttribute('data-info', '<resource key>')` and call
+`ui.addOptionInfos(container, args, classes)` once the rows are built (the
+Export dialog does it, `PreviewDialog.js`). The button (`.geOptionInfo`, a
+glyph of 16 in the gray of the hints, named Details) shows its tooltip
+(`.geOptionInfoTip`, a child of the frame) on hover, focus and a tap; see
+"Info icons of the options that need explaining" in
+`docs/claude/export-dialogs.md`.
 
 ## Inline Fields (`geDialogInlineFields` / `geDialogInlineField`)
 
@@ -224,8 +397,11 @@ Dialogs that show a picture of their result (Export, Print, and later the
 dialogs of Classic and Simple that use it) use the Preview template of
 `js/diagramly/PreviewDialog.js` (in app.min.js): the head with the title
 and an optional subtitle, the preview on the left, the fields on the right
-and the footer of `CustomDialog` below. Below 700 px the preview is above
-the fields (`@media (max-width: 699px)`). The CSS is in `grapheditor.css`
+and the footer of `CustomDialog` below. The subtitle (the names of the file
+and the page) wraps a name without a break and takes at most three lines
+with an ellipsis, so a long name never takes the height of the preview and
+the fields (test `preview-dialog-long-name` of test/classic-simple). Below
+700 px the preview is above the fields (`@media (max-width: 699px)`). The CSS is in `grapheditor.css`
 under `.gePreviewTemplate`; Fusion uses the same functions in its own skin
 (`PreviewDialog.skins.fusion` in `SimpleDialogs.js`, `fusion.css`).
 
@@ -640,6 +816,14 @@ so it creates and inserts as before. `installTemplateBrowser` at the end of
 the `NewDialog` constructor installs the Classic skin
 (`TemplateBrowser.skins.classic`) where the switch is on; the callers size
 the dialog with `getNewDialogSize` (1132 × 692, limited to the window).
+Desktops and tablets can resize it (the driver, 25 November 2026: "den new
+dialog resizable machen"; `addNewDialogResize`, which the callers run
+before `dlg.init()`, also Fusion): the handle in the corner and the edges
+of `Dialog.addResizeHandler`, at least 860 × 600
+(`TemplateBrowser.minFrameSize`, never larger than the frame as it opens),
+at most the window (`Dialog.fitFrame`, #1611); the size is kept in memory
+for the session (`getNewDialogFrameSize`), so New and Insert › Template
+open with it; below 640 px the handles are hidden (`.geBrowserFrame`).
 Fusion calls the same function with `TemplateBrowser.skins.fusion` in
 `SimpleBrowser.js`. The compact dialog (offline, stealth and lockdown) is
 not changed, and `newDialog: false` or `newDialog=0` (also in the configure
@@ -658,7 +842,38 @@ the categories on the left (200 wide, rows of 30, the glyph
 number 12 secondary; the chosen one tinted with the accent text color, 600),
 the search (a field of 32 with the glyph and the clear button), Start from
 (a row of chips of 30, card and border; Generate shows its form and
-result below the row; From a template, the last chip with a chevron,
+result below the row; the three entries of From Text show their own
+category each, with no row of sources below the chips (the driver, 25
+November 2026, "alles wie empfohlen"): From Text the category From Text
+with the examples of its entries (SQL, the types of From Text, PlantUML
+last; Mermaid and CSV are no tiles of it), From a sheet its own category
+From a sheet (`getNewDialogSheetEntries`) with CSV, which opens the CSV
+dialog as before, and Google Sheets where a Google Sheet can be the source
+(`isGoogleSheetSourceEnabled`), else CSV alone: a click only chooses
+Google Sheets, Create, a double click or Enter open the Google Picker, load
+the first tab of the sheet with the spinner and Create disabled
+(`pickNewDialogSheet`) and open the CSV dialog with its rows, each Create
+picks again, closing the dialog or choosing another tile drops the load;
+the picture of Google Sheets is the example of CSV as a small sheet
+`.geBrowserExampleSheet` on the left (`TemplateBrowser.createSheetExample`:
+three lines and two columns at the inset 10, 12/20 secondary text on the
+card, lines in the color of the borders, the header row 600 in the strong
+text color on a soft tint) and what it makes on the right, its description
+the rows as text; From Mermaid its own category From
+Mermaid with the 12 examples of the dialog of Mermaid as tiles
+(`TemplateBrowser.mermaidTiles`; a tile opens Mermaid with its example
+loaded, Mermaid is then no tile of From Text; the driver, 25 November
+2026: "bei aus text können wir mermaid weglassen und dafür bei aus mermaid
+eine gute auswahl an beispielen für kacheln"), below the row, with a
+click, Space or Enter, ending a search (chosen
+before the index of the templates loads: once it is there), and stay the
+chosen template, so Create opens their dialog (the driver, 25 November
+2026: Aus Text was chosen, but Basic was below it); From Text has no row on
+the left while Start from has these chips (the driver, the same day:
+"sollte whs keine eigene kategorie sein links wenns oben als chip angeboten
+wird"), and what is chosen and what is shown always agree: Blank Diagram,
+Generate and a chosen file show the category of before again, a row on the
+left chooses Blank Diagram where a tile of From Text or From Mermaid was chosen; From a template, the last chip with a chevron,
 `.geBrowserStartMenu`, accent border while its menu of the places of File ›
 Open from and URL is open, menus without icons; the chosen file at the right
 end of the row, `.geBrowserStartFile`, up to 220 wide with an ellipsis and
@@ -671,7 +886,40 @@ with it as the dialog of before (`.geDarkMode .geAdaptiveAsset` on the
 large preview (the magnifier) on a picture with it; the images of hosts,
 their magnifier and the glyphs are not inverted), the name 600
 with an ellipsis; chosen: the accent border and a tint; the focus ring an
-outline inside, so dark mode keeps it) and the footer (the name, the format,
+outline inside, so dark mode keeps it; the entries of From Text show their
+example instead of a glyph (Kym's F7, the driver, 25 November 2026, in every
+theme that has the browser, as an improved dialog by the theme rule, no row
+of its own; only where the row of the dialog of the tile is on, as only
+those dialogs offer the examples, `TemplateBrowser.textExampleFeatures`, so
+the desktop app and the embed mode keep the glyphs by default):
+`.geBrowserExample` 110 high (90 below 640), two columns of
+the same width, the first three lines of the first example of the dialog
+(`CodeExamples.sets`, comments and empty lines skipped,
+`TemplateBrowser.getTextExampleLines`; instead of Text a tile for each type
+of From Text, `TemplateBrowser.textTypes`, with the example of its type and
+`text-<type>.svg`, which opens From Text with the type and the example,
+`fromTextInput`) as
+code `.geBrowserExampleCode` (12/16 monospace, the secondary text color, at
+the inset 10, each line with an ellipsis) on the soft color of the glyphs on
+the left and the picture of what it makes `.geBrowserExampleImage`
+(`images/text-examples/*.svg`, the live preview of the dialog, made by
+`test/classic-simple/make-text-examples.js`) on white paper with the inset
+8 on the right, which dark mode inverts with its paper as the pictures of the
+templates (`geAdaptiveAsset`), never the code; the tile
+`.geBrowserExampleTile` spans two columns where the grid has two (a
+container query of 332, below 640 always) among other tiles (a search); a
+grid of these tiles alone (From Text, From Mermaid, From a sheet,
+`.geBrowserExampleGrid`, set by `decorateTiles`) has columns of its own of
+at least 260 (`repeat(auto-fill, minmax(min(260px, 100%), 1fr))`: a grid
+narrower than 260, a phone of 280, has one column as wide as it; Claude's
+and Codex's review of #1682), each tile one
+column: three per row at the default size, two in the smallest frame, four
+or more in a larger one, one on phones, no empty column on the right (the
+driver, 25 November 2026: "für die default dialoggrösse ist die grösse der
+kacheln suboptimal, entweder grösser oder 3 pro zeile"); the picture is hidden from
+screen readers (`aria-hidden`): the tile has its name as its label
+(`aria-label`) and the lines of the example as its description
+(`aria-describedby`, the code), Codex's review of #1602) and the footer (the name, the format,
 the place and Import on the left (From Template URL is From a template in
 Start from since 20 November 2026), Cancel and the
 primary button on the right; the place `.geBrowserPlace` is 30 high with
@@ -854,7 +1102,13 @@ cover the end of the swatch before it: `data-after-swatch`); the line of
 lines above and below (WCAG 2.5.8, a target constrained by the line
 height of text). No
 swatch for none, default, inherit, transparent and values that are no
-color; one line has no swatches. Tests: `edit-style-swatch-*`
+color; one line has no swatches. Code with more than `EditStyle.partMax`
+(1,000) parts, 500 properties on lines of their own, is plain text without
+swatches after them. The places of all swatches are read before the first
+button is changed, and the styles and the size of the text area before the
+layer of the colours is changed (a read after a change lays out the page
+again: 4,000 colors, a style of 40 KB, blocked it for 6 s in 32.7.6).
+Tests: `edit-style-swatch-*` and `edit-style-layer-place`
 (`tests/34-edit-style-swatches.js`).
 
 ## Code Dialogs (`CodeDialogs.js`, `CodeField.js`)
@@ -968,7 +1222,7 @@ code:
   (as Fusion: an error says Invalid input).
 - **Examples** (`CodeDialogs.addExamples`, `addCodeExamples` of
   `CodeExamples.js` with `CodeDialogs.examplesSkin`) of From Text (11),
-  Mermaid (8), PlantUML (8), SQL (3) and CSV (2) above the preview: the
+  Mermaid (12), PlantUML (8), SQL (3) and CSV (2) above the preview: the
   head Examples (12, 600, hint gray, as the section heads of Edit Outline),
   chips `.geCodeChip` (24 high, padding 0 8, radius 12, border of the
   field, 12/16, the hover tint; the loaded example `geCodeOn` with the
@@ -1030,7 +1284,14 @@ the code), the file or the name and the size as the hint, the text in
 `.geEmbedField` (the colours and the ring of the code field, monospace),
 Preview, Export and Email on the left (`.geEmbedTertiary`), Close and Copy
 on the right; Copy says what it did in the field (`.geEmbedStatus`,
-`role=status`) instead of an alert. Fusion keeps its skin (switches,
+`role=status`) instead of an alert. A link of more than 32,768 characters
+(`EmbedDialog.maxLinkLength`, what the address bar of Chrome keeps) has a
+warning under the field in every theme (`.geEmbedWarning`: the text
+`linkTooLong`, or `linkTooLongToOpen` above 2 MiB, as `.geDialogFieldError`,
+then Publish... for a file in a storage and Export as HTML... in
+`.geEmbedWarningActions`; in the dialog of before the same under the text
+area). The dialog grows by the warning and the field keeps three lines
+(78 px) at least. Fusion keeps its skin (switches,
 toggle groups, glyphs). Tests: `simple-dialogs-1-*`,
 `code-dialogs-more-layout`, `embed-dialogs-layout` and
 `embed-result-layout` in `test/classic-simple`
@@ -1378,8 +1639,8 @@ out), groups in the order of the menus and rows by name, with a search of
 the names and the keys (Escape clears it before it closes the dialog). The
 skin adds the keys that are not in the menus: the Classic skin
 (`ShortcutsSheet.skins.classic`) the keys of the in-place editor of labels
-(Apply label Ctrl+Enter, Shift+Enter in Safari, New line in label Enter; the
-Hand tool is in the View menu), Fusion its own (`SimpleHelp.js`,
+(Apply label Ctrl+Enter, Shift+Enter in Safari, New line in label Enter),
+Fusion its own (`SimpleHelp.js`,
 `ShortcutsSheet.skins.fusion`, called by `getSimpleShortcutGroups` and
 `showSimpleShortcutsDialog`). The action `keyboardShortcuts` of `Menus.js`
 shows the Classic skin where `isShortcutsSheetEnabled` (the row on, not
@@ -1942,8 +2203,17 @@ where `updatePropsSection` of `EditDataDialog` would hide it); the tags of the p
 are toggle buttons on a card (`geFormPageDataChip`, radius 15, a tag that
 is on has the background of the selection, an inset border of the focus
 color and ✓) with Add tag, which turns into a field of 160 (Enter adds,
-the field stays for the next tag); the footer has Export and Color by
-Data... (Style Rules, which applies the page data first if it changed) on
+the field stays for the next tag). The last 100 tags of the page are
+buttons (`FormTemplate.maxTagChips`; Add tag adds at the end, so a new tag
+keeps its button when the form is built again); the number of the others
+stands after them as a hint (`andNMore`), they are kept, and one whose name
+is typed into Add tag gets its button. A file can have tens of thousands of
+tags, so the code walks them once and searches each among the few tags with
+a button, never among all, and no tag is looked up in a `Set` or an object
+(names can be made to share one hash, which takes quadratic time there, in
+Chrome even in a small set). Opening stays linear, a click and Add tag sort
+(`FormTemplate.getUniqueTags`). The footer
+has Export and Color by Data... (Style Rules, which applies the page data first if it changed) on
 the left and Cancel and Apply on the right. Whole diagram shows the data of
 the file (the dialog of File › Properties › Edit Data in the same form,
 its Export only); Enter in the list of the scope does not apply. Apply
@@ -1983,6 +2253,11 @@ Use `addEditButton` which creates a `geDialogCheckRow` with an indented select:
 var editSection = this.addEditButton(optSection, lightbox);
 var edit = editSection.getEditInput();
 ```
+
+`lightbox` is a checkbox or, in Export as › URL and Publish › Link, the
+select Open of `addLightboxSelect` (Editor, Lightbox, Lightbox Classic; a
+`geDialogFormRow` right under Links, 160 wide, as wide as Links in Fusion
+and in the Form template); `EditorUi.isLightboxSelected` reads both.
 
 ## Alignment of Dialog Items
 

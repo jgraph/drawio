@@ -1953,6 +1953,385 @@
 	};
 
 	/**
+	 * The tool panel of Classic and Simple: the frame of Arrange my diagram
+	 * (LayoutPanel below) and, in Simple, also of Style my diagram and Tidy
+	 * up (TidyWindow.js, see isToolPanelDocked) and of Generate (the chat in
+	 * PanelHost.js), so the three tools of the sparkle of the top bar of
+	 * Simple open the same kind of panel (the driver, 25 November 2026: "die
+	 * drei optionen oben 'erzeugen', 'anordnen' und 'gestalten' öffnen
+	 * jeweils eine andere art von panel. ich finde das von Anordnen am
+	 * besten, bitte überall verwenden"): a card in the place of the Format
+	 * panel (.geToolPanel in grapheditor.css: min(500px, 50vw) wide, 12px
+	 * around the card) with the head of Arrange my diagram (Back before the
+	 * title where the tool has a way back, the title, the count or Help where
+	 * the tool has them, and Close) as a region named by its title. Close and
+	 * Escape close the tool (Escape goes back where it has a way back), the
+	 * Format panel shows again as it was (detach) and the focus goes to the
+	 * diagram if it was in the panel. On phones Simple shows the panel as the
+	 * sheet at the bottom that Generate has there (updateSheet), so the three
+	 * tools also open the same way on phones (the driver, 25 November 2026).
+	 * Fusion hosts the tools in its own panel and hides the head
+	 * (fusion.css). The options are:
+	 * - title: the text of the title
+	 * - className: the classes of the container after geToolPanel
+	 * - prefix: the classes of the parts that the tool had before its frame
+	 *   (eg. geLayoutPanel for geLayoutPanelCard, geLayoutPanelHeader,
+	 *   geLayoutPanelTitle, geLayoutPanelCount and geLayoutPanelClose), which
+	 *   the parts keep for the styles and scripts of the tool
+	 * - card: the element of the card (eg. the panel of TidyWindow), else a
+	 *   new one; the head is its first child
+	 * - back: {label, fn} for Back before the title
+	 * - count: true for the count after the title (this.count)
+	 * - help: the function of Help in the head
+	 * - close: the function of Close and of Escape
+	 * - escape: the function of Escape, if it differs from close, or false
+	 *   for none (the tool handles it)
+	 * - focus: the function that focuses the panel (see focus)
+	 */
+	var ToolPanel = function(editorUi, options)
+	{
+		this.editorUi = editorUi;
+		this.options = (options != null) ? options : {};
+		this.init();
+	};
+
+	/**
+	 * Counter for the IDs of the titles.
+	 */
+	ToolPanel.count = 0;
+
+	/**
+	 * Returns the classes of the given part: geToolPanel with the name and the
+	 * class with the given prefix, if any.
+	 */
+	ToolPanel.getClassName = function(name, prefix)
+	{
+		return 'geToolPanel' + name + ((prefix != null) ? ' ' + prefix + name : '');
+	};
+
+	/**
+	 * Returns the arrow of Back (an SVG that follows the color of the text).
+	 */
+	ToolPanel.createBackIcon = function()
+	{
+		var ns = 'http://www.w3.org/2000/svg';
+		var svg = document.createElementNS(ns, 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('width', '16');
+		svg.setAttribute('height', '16');
+		svg.setAttribute('aria-hidden', 'true');
+		svg.setAttribute('focusable', 'false');
+
+		var path = document.createElementNS(ns, 'path');
+		path.setAttribute('d', 'M19 12H5M11 6l-6 6 6 6');
+		path.setAttribute('fill', 'none');
+		path.setAttribute('stroke', 'currentColor');
+		path.setAttribute('stroke-width', '1.8');
+		path.setAttribute('stroke-linecap', 'round');
+		path.setAttribute('stroke-linejoin', 'round');
+		svg.appendChild(path);
+
+		return svg;
+	};
+
+	/**
+	 * Creates the container, the card and the head.
+	 */
+	ToolPanel.prototype.init = function()
+	{
+		var options = this.options;
+		var prefix = options.prefix;
+		var div = document.createElement('div');
+		div.className = 'geToolPanel' + ((options.className != null) ? ' ' + options.className : '');
+		div.setAttribute('role', 'region');
+		this.container = div;
+
+		var card = (options.card != null) ? options.card : document.createElement('div');
+		card.className = ToolPanel.getClassName('Card', prefix) +
+			((card.className != '') ? ' ' + card.className : '');
+		div.appendChild(card);
+		this.card = card;
+
+		var header = document.createElement('div');
+		header.className = ToolPanel.getClassName('Header', prefix);
+		card.insertBefore(header, card.firstChild);
+		this.header = header;
+
+		if (options.back != null)
+		{
+			var label = options.back.label || mxResources.get('back');
+			this.backButton = this.createButton('Back', null, label, options.back.fn);
+			this.backButton.appendChild(ToolPanel.createBackIcon());
+		}
+
+		var title = document.createElement('div');
+		title.className = ToolPanel.getClassName('Title', prefix);
+		title.setAttribute('role', 'heading');
+		title.setAttribute('aria-level', '2');
+		title.id = 'geToolPanelTitle' + ToolPanel.count++;
+		mxUtils.write(title, options.title || '');
+		header.appendChild(title);
+		div.setAttribute('aria-labelledby', title.id);
+		this.title = title;
+
+		if (options.count)
+		{
+			this.count = document.createElement('span');
+			this.count.className = ToolPanel.getClassName('Count', prefix);
+			header.appendChild(this.count);
+		}
+
+		if (options.help != null)
+		{
+			this.helpButton = this.createButton('Help', '?', mxResources.get('help'), options.help);
+		}
+
+		if (options.close != null)
+		{
+			this.closeButton = this.createButton('Close', '×', mxResources.get('close'), options.close);
+		}
+
+		var escape = (options.escape != null) ? options.escape : options.close;
+
+		if (typeof escape === 'function')
+		{
+			mxEvent.addListener(div, 'keydown', function(evt)
+			{
+				if (evt.keyCode == 27 /* Escape */ && !evt.defaultPrevented)
+				{
+					escape();
+					mxEvent.consume(evt);
+				}
+			});
+		}
+	};
+
+	/**
+	 * Adds a button with the given name (the class), text, label (the tooltip
+	 * and the name for screen readers) and function to the head.
+	 */
+	ToolPanel.prototype.createButton = function(name, text, label, fn)
+	{
+		var btn = document.createElement('button');
+		btn.setAttribute('type', 'button');
+		btn.className = ToolPanel.getClassName(name, this.options.prefix);
+		btn.setAttribute('title', label);
+		btn.setAttribute('aria-label', label);
+
+		if (text != null)
+		{
+			mxUtils.write(btn, text);
+		}
+
+		this.header.appendChild(btn);
+
+		mxEvent.addListener(btn, 'click', function(evt)
+		{
+			fn(evt);
+		});
+
+		return btn;
+	};
+
+	/**
+	 * Closes the tool (Close).
+	 */
+	ToolPanel.prototype.close = function()
+	{
+		if (typeof this.options.close === 'function')
+		{
+			this.options.close();
+		}
+	};
+
+	/**
+	 * Focuses the panel (Shift+Enter of the Format panel, see
+	 * focusFormatPanel): the function of the tool or its first control.
+	 */
+	ToolPanel.prototype.focus = function()
+	{
+		if (typeof this.options.focus === 'function')
+		{
+			this.options.focus();
+		}
+		else
+		{
+			var elt = this.card.querySelector('button:not(:disabled), input, select, textarea, ' +
+				'a[href], [tabindex]:not([tabindex="-1"])');
+
+			if (elt != null)
+			{
+				elt.focus();
+			}
+		}
+	};
+
+	/**
+	 * Shows the panel in the place of the Format panel, which is hidden until
+	 * detach, and makes it the tool panel of the editor (toolPanel).
+	 */
+	ToolPanel.prototype.attach = function()
+	{
+		var ui = this.editorUi;
+
+		if (ui.toolPanel != null && ui.toolPanel != this)
+		{
+			ui.toolPanel.close();
+		}
+
+		if (this.container.parentNode == null)
+		{
+			this.formatDisplay = ui.formatContainer.style.display;
+			ui.formatContainer.style.display = 'none';
+			ui.container.insertBefore(this.container, ui.formatContainer.nextSibling);
+			ui.toolPanel = this;
+			this.updateSheet();
+			ui.editor.graph.sizeDidChange();
+
+			if (typeof ui.updatePanelResizer === 'function')
+			{
+				ui.updatePanelResizer();
+			}
+		}
+	};
+
+	/**
+	 * Makes the attached panel a sheet at the bottom where the editor shows
+	 * the tool panels so (isToolPanelSheet), with the classes of the sheet of
+	 * Generate on phones (geSidePanelSheet, see updateSidePanelSheet in
+	 * PanelHost.js, which also calls this when the editor changes its size),
+	 * and the card in the place of the Format panel otherwise. TouchSupport.js
+	 * adds the grabber and the drag of the sheet. Returns true if the panel
+	 * is a sheet.
+	 */
+	ToolPanel.prototype.updateSheet = function()
+	{
+		var ui = this.editorUi;
+		var sheet = ui.toolPanel == this && ui.isToolPanelSheet();
+
+		if (sheet != this.container.classList.contains('geSidePanelSheet'))
+		{
+			this.container.classList.toggle('geSidePanelSheet', sheet);
+			ui.editor.graph.sizeDidChange();
+
+			if (typeof ui.placeUndoToast === 'function')
+			{
+				ui.placeUndoToast();
+			}
+		}
+
+		return sheet;
+	};
+
+	/**
+	 * Returns the sheet from its full height to half height (setSidePanelFull
+	 * in TouchSupport.js), so that the diagram above it is in view, eg. for
+	 * the picture of a tile on the canvas or a layout that is applied
+	 * (Codex's review of #1690: the full sheet hid both). A drag of the
+	 * sheet keeps its height.
+	 */
+	ToolPanel.prototype.showDiagram = function()
+	{
+		var ui = this.editorUi;
+
+		if (this.full && ui.toolPanel == this && this.snap == null &&
+			!this.container.classList.contains('geSidePanelDragging') &&
+			this.container.classList.contains('geSidePanelSheet') &&
+			typeof ui.setSidePanelFull === 'function')
+		{
+			ui.setSidePanelFull(this, false);
+		}
+	};
+
+	/**
+	 * Removes the panel and shows the Format panel as it was. The diagram
+	 * gets the focus if it was in the panel and focus is not false. Returns
+	 * true if the focus was in the panel.
+	 */
+	ToolPanel.prototype.detach = function(focus)
+	{
+		var ui = this.editorUi;
+		var focused = this.container.contains(document.activeElement);
+
+		if (this.container.parentNode != null)
+		{
+			this.container.parentNode.removeChild(this.container);
+		}
+
+		if (ui.toolPanel == this)
+		{
+			ui.toolPanel = null;
+			ui.formatContainer.style.display = this.formatDisplay || '';
+			ui.editor.graph.sizeDidChange();
+
+			if (typeof ui.updatePanelResizer === 'function')
+			{
+				ui.updatePanelResizer();
+			}
+
+			// The hidden Format panel skipped the changes of the selection (see
+			// Format.immediateRefresh), so its controls would change the cells
+			// that were selected before the tool opened (as removeSidePanel in
+			// PanelHost.js)
+			if (ui.format != null)
+			{
+				ui.format.refresh();
+			}
+
+			// The toast was above the sheet (UndoToast.place)
+			if (typeof ui.placeUndoToast === 'function')
+			{
+				ui.placeUndoToast();
+			}
+		}
+
+		if (focused && focus !== false)
+		{
+			ui.editor.graph.container.focus();
+		}
+
+		return focused;
+	};
+
+	EditorUi.ToolPanel = ToolPanel;
+
+	/**
+	 * The tool panel in the place of the Format panel (see ToolPanel.attach).
+	 */
+	EditorUi.prototype.toolPanel = null;
+
+	/**
+	 * Returns true if Style my diagram and Tidy up open as a tool panel in
+	 * the place of the Format panel (TidyWindow.js), as Arrange my diagram:
+	 * in Simple (not Fusion, which hosts them, nor Classic, which keeps the
+	 * floating card) in editors with the Format panel as their last column,
+	 * on phones as the sheet at the bottom (isToolPanelSheet).
+	 */
+	EditorUi.prototype.isToolPanelDocked = function()
+	{
+		return typeof Editor.isSimpleClassic === 'function' && Editor.isSimpleClassic() && // SIMPLE-CLASSIC
+			this.editor != null && !this.editor.isChromelessView() &&
+			this.formatContainer != null && this.container != null &&
+			this.formatContainer.parentNode == this.container;
+	};
+
+	/**
+	 * Returns true if the tool panels are a sheet at the bottom (see
+	 * ToolPanel.updateSheet): in Simple in the editors where the panels of
+	 * PanelHost.js are one (isSidePanelSheet, phones), so Generate, Arrange
+	 * my diagram and Style my diagram open the same way there (the driver,
+	 * 25 November 2026, on the question if all three should be the sheet of
+	 * Generate on phones: "as recommended"). Classic keeps the card (a
+	 * narrower Classic opens the dialog of Arrange my diagram), and Fusion
+	 * hosts the tools in its own panel.
+	 */
+	EditorUi.prototype.isToolPanelSheet = function()
+	{
+		return typeof Editor.isSimpleClassic === 'function' && Editor.isSimpleClassic() && // SIMPLE-CLASSIC
+			typeof this.isSidePanelSheet === 'function' && this.isSidePanelSheet();
+	};
+
+	/**
 	 * Arrange my diagram, the layout picker of the Simple UI and of Classic: a
 	 * panel in the place of the Format panel with a tile per layout of the
 	 * selection or the page. Resting on a tile (or focusing it with the
@@ -2154,11 +2533,6 @@
 	LayoutPanel.morphDelay = 20;
 
 	/**
-	 * Counter for the IDs of the titles.
-	 */
-	LayoutPanel.count = 0;
-
-	/**
 	 * The last layout that the panel applied: {tile, preset, scope, edits,
 	 * selection, open, depth, cancelled, failed}, where edits are the
 	 * undoable edits of the layout, selection the selection before it and
@@ -2212,50 +2586,35 @@
 	LayoutPanel.prototype.init = function()
 	{
 		var editorUi = this.editorUi;
-		var div = document.createElement('div');
-		div.className = 'geLayoutPanel';
-		div.setAttribute('role', 'region');
+
+		// The frame of the tool panels (Close and Escape close the panel), its
+		// parts with the classes of the panel of before
+		this.frame = new ToolPanel(editorUi, {title: mxResources.get('arrangeMyDiagram'),
+			className: 'geLayoutPanel', prefix: 'geLayoutPanel', count: true,
+			close: function()
+			{
+				editorUi.hideLayoutPanel();
+			},
+			focus: mxUtils.bind(this, function()
+			{
+				var tile = this.getSuggestedTile() || this.tiles[0];
+
+				if (tile != null)
+				{
+					tile.button.focus();
+				}
+			})});
+
+		var div = this.frame.container;
+		var card = this.frame.card;
 		this.container = div;
+		this.counter = this.frame.count;
 		this.touch = typeof editorUi.isCoarsePointer === 'function' && editorUi.isCoarsePointer();
 
 		if (this.touch)
 		{
 			div.classList.add('geLayoutPanelTouch');
 		}
-
-		var card = document.createElement('div');
-		card.className = 'geLayoutPanelCard';
-		div.appendChild(card);
-
-		var header = document.createElement('div');
-		header.className = 'geLayoutPanelHeader';
-		card.appendChild(header);
-
-		var title = document.createElement('div');
-		title.className = 'geLayoutPanelTitle';
-		title.setAttribute('role', 'heading');
-		title.setAttribute('aria-level', '2');
-		title.id = 'geLayoutPanelTitle' + LayoutPanel.count++;
-		mxUtils.write(title, mxResources.get('arrangeMyDiagram'));
-		header.appendChild(title);
-		div.setAttribute('aria-labelledby', title.id);
-
-		this.counter = document.createElement('span');
-		this.counter.className = 'geLayoutPanelCount';
-		header.appendChild(this.counter);
-
-		var close = document.createElement('button');
-		close.setAttribute('type', 'button');
-		close.className = 'geLayoutPanelClose';
-		close.setAttribute('title', mxResources.get('close'));
-		close.setAttribute('aria-label', mxResources.get('close'));
-		mxUtils.write(close, '×');
-		header.appendChild(close);
-
-		mxEvent.addListener(close, 'click', function()
-		{
-			editorUi.hideLayoutPanel();
-		});
 
 		this.hint = document.createElement('div');
 		this.hint.className = 'geLayoutPanelHint';
@@ -2367,15 +2726,6 @@
 					this.getEntryList(tile.entry) : null, this.scope);
 			}
 		}));
-
-		mxEvent.addListener(div, 'keydown', function(evt)
-		{
-			if (evt.keyCode == 27 /* Escape */)
-			{
-				editorUi.hideLayoutPanel();
-				mxEvent.consume(evt);
-			}
-		});
 
 		// Changes of the diagram and of the selection update the pictures and
 		// end the preview, which shows the cells as they were. In Fusion only
@@ -2647,6 +2997,9 @@
 			{
 				this.eyeTile = tile;
 				this.updateEyes();
+
+				// The picture is on the canvas above the sheet
+				this.frame.showDiagram();
 			}
 		}
 	};
@@ -3698,6 +4051,9 @@
 		{
 			this.endPreview();
 
+			// The result and the undo toast are above the sheet
+			this.frame.showDiagram();
+
 			// A refresh that waits for its delay runs first, so the layout gets
 			// the scope of the diagram as it is (eg. after a new page)
 			if (this.refreshThread != null || !this.graph.model.contains(this.scope.parent))
@@ -3886,10 +4242,7 @@
 
 			var panel = new LayoutPanel(this);
 			this.layoutPanel = panel;
-			this.layoutPanelFormatDisplay = this.formatContainer.style.display;
-			this.formatContainer.style.display = 'none';
-			this.container.insertBefore(panel.container, this.formatContainer.nextSibling);
-			this.editor.graph.sizeDidChange();
+			panel.frame.attach();
 			panel.refresh();
 		}
 
@@ -3913,11 +4266,14 @@
 	{
 		if (this.layoutPanel != null)
 		{
-			var focused = this.layoutPanel.container.contains(document.activeElement);
-			this.layoutPanel.destroy();
+			var panel = this.layoutPanel;
+			var focused = panel.container.contains(document.activeElement);
+			panel.destroy();
 			this.layoutPanel = null;
-			this.formatContainer.style.display = this.layoutPanelFormatDisplay || '';
-			this.editor.graph.sizeDidChange();
+
+			// The Format panel shows again as it was (not under a host of
+			// Fusion, where the frame was never attached)
+			panel.frame.detach(false);
 
 			if (focused)
 			{
@@ -4031,13 +4387,15 @@
 
 	EditorUi.prototype.getFormatRegion = function()
 	{
-		return (this.layoutPanel != null && !this.layoutPanel.hosted) ? this.layoutPanel.container :
-			editorUiGetFormatRegion.apply(this, arguments);
+		return (this.toolPanel != null) ? this.toolPanel.container :
+			((this.layoutPanel != null && !this.layoutPanel.hosted) ? this.layoutPanel.container :
+			editorUiGetFormatRegion.apply(this, arguments));
 	};
 
 	/**
 	 * Focusing the Format panel (Shift+Enter) focuses the suggested tile (or
-	 * the first) of Arrange my diagram while it is open.
+	 * the first) of Arrange my diagram while it is open, and the other tool
+	 * panels (see ToolPanel.focus).
 	 */
 	var editorUiFocusFormatPanel = EditorUi.prototype.focusFormatPanel;
 
@@ -4052,6 +4410,10 @@
 				tile.button.focus();
 			}
 		}
+		else if (this.toolPanel != null)
+		{
+			this.toolPanel.focus();
+		}
 		else
 		{
 			editorUiFocusFormatPanel.apply(this, arguments);
@@ -4059,16 +4421,25 @@
 	};
 
 	/**
-	 * Showing or hiding the Format panel closes Arrange my diagram in its
-	 * place (a host is hidden with the panel).
+	 * Showing or hiding the Format panel closes Arrange my diagram and the
+	 * other tool panels in its place (a host is hidden with the panel).
 	 */
 	var editorUiToggleFormatPanel = EditorUi.prototype.toggleFormatPanel;
 
 	EditorUi.prototype.toggleFormatPanel = function(visible)
 	{
-		if (this.layoutPanel != null && !this.layoutPanel.hosted)
+		var tool = this.toolPanel;
+
+		if ((this.layoutPanel != null && !this.layoutPanel.hosted) || tool != null)
 		{
-			this.hideLayoutPanel();
+			if (this.layoutPanel != null && !this.layoutPanel.hosted)
+			{
+				this.hideLayoutPanel();
+			}
+			else
+			{
+				tool.close();
+			}
 
 			// The Format panel shows again
 			if (visible == null && this.formatWidth > 0)
@@ -4094,6 +4465,12 @@
 		if (this.layoutPanel != null && !this.layoutPanel.hosted)
 		{
 			this.hideLayoutPanel();
+		}
+
+		// The other tool panels (Style my diagram of Simple)
+		if (this.toolPanel != null)
+		{
+			this.toolPanel.close();
 		}
 
 		editorUiSwitchTheme.apply(this, arguments);

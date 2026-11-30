@@ -3471,16 +3471,50 @@ mxGraph.prototype.getCellStyle = function(cell, resolve)
 };
 
 /**
+ * Variable: maxColorDepth
+ *
+ * Maximum depth of the functions and blocks in the colors of cell styles.
+ * Browsers stop responding when they compute deeply nested CSS values (Chrome
+ * at about 20,000 levels), so deeper colors are removed from the style (see
+ * <postProcessCellStyle>). Default is 100.
+ */
+mxGraph.prototype.maxColorDepth = 100;
+
+/**
+ * Variable: colorStyleKeyRegex
+ *
+ * Matches the keys of cell styles whose values are colors, which end in color,
+ * background, border, fill, stroke or gradient, also with a number, eg.
+ * fillColor, fillColor2, imageBackground, imageBorder, checkedFill,
+ * fieldStroke or barGradient.
+ */
+mxGraph.prototype.colorStyleKeyRegex = /(color|background|border|fill|stroke|gradient)\d*$/i;
+
+/**
  * Function: postProcessCellStyle
  * 
  * Tries to resolve the value for the image style in the image bundles and
  * turns short data URIs as defined in mxImageBundle to data URIs as
- * defined in RFC 2397 of the IETF.
+ * defined in RFC 2397 of the IETF. Removes colors that are nested deeper
+ * than <maxColorDepth>.
  */
 mxGraph.prototype.postProcessCellStyle = function(cell, style)
 {
 	if (style != null)
 	{
+		for (var name in style)
+		{
+			var value = style[name];
+
+			// Values up to the maximum length cannot be nested deeper
+			if (typeof value === 'string' && value.length > this.maxColorDepth &&
+				this.colorStyleKeyRegex.test(name) &&
+				mxUtils.isNestedDeeper(value, this.maxColorDepth))
+			{
+				delete style[name];
+			}
+		}
+
 		var key = style[mxConstants.STYLE_IMAGE];
 		var image = this.getImageFromBundles(key);
 

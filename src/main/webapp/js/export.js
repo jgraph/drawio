@@ -25,6 +25,14 @@ var IMAGE_TIMEOUT = 15000;
 var MAX_IMAGE_TIMEOUT = 300000;
 var shadowBlocker = null;
 
+// This page loads no resources, so the XML and JSON exports named the page
+// that a file without pages gets (a bare mxGraphModel, CSV or Mermaid input)
+// pageWithNumber [jgraph/drawio-desktop#2591]
+if (mxResources.resources['pageWithNumber'] == null)
+{
+	mxResources.parse('pageWithNumber=Page-{1}');
+}
+
 /**
  * Adds shadow blocker style.
  */
@@ -230,6 +238,17 @@ function getMermaidPageXml(editorUi, xml)
 	return (typeof editorUi.createMermaidPageXml === 'function') ?
 		editorUi.createMermaidPageXml(xml) : xml;
 };
+
+/**
+ * Returns the page background of the given value (see Graph.parseBackground,
+ * which removes values that are nested too deeply to show), or the value if
+ * the app has no such function.
+ */
+function parseBackground(value)
+{
+	return (typeof Graph.parseBackground === 'function') ?
+		Graph.parseBackground(value) : value;
+}
 
 /**
  * Shows, hides and styles the cells of the page with the given ID in the given
@@ -1099,11 +1118,51 @@ function render(data)
 		return editorUi.createFileData(editorUi.getXmlFileData(null, null, uncompressed));
 	};
 
-	if (mxIsElectron && data.format == 'xml')
+	// Returns the output of File > Export as > JSON for all pages or for the
+	// pages from data.from to data.to (the first page by default). Runs before
+	// the page selection below, so it selects the pages itself, with the same
+	// rules [jgraph/drawio-desktop#2591]
+	function getFileJson()
+	{
+		var fileNode = origXmlDoc.documentElement;
+
+		if (data.allPages != '1' && fileNode.nodeName == 'mxfile')
+		{
+			var pages = fileNode.getElementsByTagName('diagram');
+
+			if (pages.length > 1)
+			{
+				var first = Math.max(0, Math.min(parseInt(data.from) || 0, pages.length - 1));
+				var last = parseInt(data.to);
+				last = isNaN(last) ? first : Math.max(first, Math.min(last, pages.length - 1));
+				var pagesNode = fileNode.cloneNode(false);
+				pagesNode.removeAttribute('pages');
+
+				for (var i = first; i <= last; i++)
+				{
+					pagesNode.appendChild(pages[i].cloneNode(true));
+				}
+
+				fileNode = pagesNode;
+			}
+		}
+
+		var xml = mxUtils.getXml(fileNode);
+		var editorUi = new HeadlessEditorUi();
+		editorUi.setCurrentFile(new LocalFile(editorUi, xml));
+		editorUi.setFileData(xml);
+
+		return JSON.stringify(editorUi.createJsonForExport(true,
+			data.embedXml == '1', false, false), null, 2);
+	};
+
+	// JSON goes on the xml-data message as well, as both are file text
+	if (mxIsElectron && (data.format == 'xml' || data.format == 'json'))
 	{
 		try
 		{
-			electron.sendMessage('xml-data', getFileXml(data.uncompressed));
+			electron.sendMessage('xml-data', (data.format == 'json') ?
+				getFileJson() : getFileXml(data.uncompressed));
 		}
 		catch(e)
 		{
@@ -1252,7 +1311,7 @@ function render(data)
 		// (graph.background is not populated in this headless renderer, as the
 		// model is decoded directly without setGraphXml) [jgraph/drawio-desktop#2469]
 		var bg = (data.bg == mxConstants.NONE) ? null :
-			xmlDoc.documentElement.getAttribute('background');
+			parseBackground(xmlDoc.documentElement.getAttribute('background'));
 
 		if (bg == mxConstants.NONE || bg == '')
 		{
@@ -1294,9 +1353,11 @@ function render(data)
 
 		try
 		{
+			// optimizeSvg: no fallback text of the labels (see doSend)
 			svgRoot = graph.getSvg(bg, expScale, data.border, false, null,
 				true, null, imgExport, linkTarget, null, null, theme,
-				(data.exportType == 'page') ? 'page' : null);
+				(data.exportType == 'page') ? 'page' : null, null, null,
+				null, null, data.optimizeSvg == '1');
 		}
 		finally
 		{
@@ -1376,9 +1437,62 @@ function render(data)
 								Editor.prototype.addMathCss(svgRoot);
 							}
 						
-							function doSend() 
+							// svgImageSize (original, actual or small): the size of the
+							// embedded bitmaps (see EditorUi.resampleSvgImages). The copy
+							// of the diagram (embedXml) is separate from the picture and
+							// keeps them as they are. A value that is not an image size,
+							// or an SVG without embedded bitmaps, is ignored with a warning
+							// (fixed texts, without the value). Checks the function as this
+							// file can be newer than app.min.js after a release.
+							function resampleImages(done)
+							{
+								var imageSize = data.svgImageSize;
+
+								if (imageSize == null || imageSize === '' || imageSize == 'original')
+								{
+									done();
+								}
+								else if (typeof EditorUi.resampleSvgImages !== 'function')
+								{
+									console.warn('svgImageSize ignored: not supported by this version');
+									done();
+								}
+								else if (!EditorUi.isSvgImageSize(imageSize))
+								{
+									console.warn('svgImageSize ignored: use original, actual or small');
+									done();
+								}
+								else
+								{
+									EditorUi.resampleSvgImages(svgRoot, imageSize, function(root, count)
+									{
+										if (count == 0)
+										{
+											console.warn('svgImageSize ignored: the SVG has no embedded bitmaps');
+										}
+
+										done();
+									});
+								}
+							};
+
+							function doSend()
+							{
+								resampleImages(send);
+							};
+
+							function send()
 							{
 								var editable = data.embedXml == '1';
+
+								// optimizeSvg '1': smaller without a visible change in
+								// browsers, with the diagram (see EditorUi.exportSvg).
+								// Checks the function as this file can be newer than
+								// app.min.js after a release.
+								if (data.optimizeSvg == '1' && typeof Graph.optimizeSvg === 'function')
+								{
+									Graph.optimizeSvg(svgRoot, data.embedCellMetadata == '1');
+								}
 
 								if (editable)
 								{
@@ -1874,7 +1988,7 @@ function render(data)
 			}
 			else
 			{
-				bg = xmlDoc.documentElement.getAttribute('background');
+				bg = parseBackground(xmlDoc.documentElement.getAttribute('background'));
 
 				if (bg == 'none' || !bg)
 				{
@@ -1895,7 +2009,7 @@ function render(data)
 			// (data.bg == 'none') overrides the diagram background as in
 			// the SVG and PDF paths [jgraph/drawio-desktop#1905]
 			bg = (data.bg == mxConstants.NONE) ? null :
-				xmlDoc.documentElement.getAttribute('background');
+				parseBackground(xmlDoc.documentElement.getAttribute('background'));
 
 			// Normalizes values for transparent backgrounds
 			if (bg == 'none' || bg == '')
@@ -2564,8 +2678,13 @@ function render(data)
 						waitCounter++;
 					}
 
-					svgPages.push({svg: getSvg(), id: diagrams[i].getAttribute('id'),
-						name: diagrams[i].getAttribute('name')});
+					// The groups of the layers for their views (checks the
+					// function as this file can be newer than app.min.js)
+					var svg = getSvg();
+					svgPages.push({svg: svg, id: diagrams[i].getAttribute('id'),
+						name: diagrams[i].getAttribute('name'), layers:
+						(typeof Graph.getSvgLayers === 'function') ?
+						Graph.getSvgLayers(graph, svg) : null});
 				}
 
 				decrementWaitCounter();

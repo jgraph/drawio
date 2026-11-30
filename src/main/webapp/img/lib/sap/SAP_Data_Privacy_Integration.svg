@@ -1,31 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 7.91 10">
-  <!-- Generator: Adobe Illustrator 29.5.1, SVG Export Plug-In . SVG Version: 2.1.0 Build 141)  -->
-  <defs>
-    <linearGradient id="linear-gradient" x1=".54" y1="9.29" x2="7.35" y2="3.9" gradientTransform="translate(0 11.6) scale(1 -1)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0195ff"/>
-      <stop offset=".99" stop-color="#1147e9"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient1" x1="1.01" y1="9.89" x2="7.83" y2="4.5" gradientTransform="translate(0 11.6) scale(1 -1)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0195ff"/>
-      <stop offset=".99" stop-color="#1147e9"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient2" x1="1.53" y1="10.54" x2="8.34" y2="5.15" gradientTransform="translate(0 11.6) scale(1 -1)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0195ff"/>
-      <stop offset=".99" stop-color="#1147e9"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient3" x1=".07" y1="8.69" x2="6.88" y2="3.3" gradientTransform="translate(0 11.6) scale(1 -1)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0195ff"/>
-      <stop offset=".99" stop-color="#1147e9"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient4" x1=".91" y1="9.76" x2="7.72" y2="4.36" gradientTransform="translate(0 11.6) scale(1 -1)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0195ff"/>
-      <stop offset=".99" stop-color="#1147e9"/>
-    </linearGradient>
-  </defs>
-  <path d="M5.47,4.77c-.12.04-.24.07-.37.09-.35.07-.75.1-1.14.1-.39,0-.79-.03-1.14-.1-.13-.02-.26-.06-.38-.09v.51c.13.05.29.11.51.15.3.06.66.09,1.01.09.36,0,.71-.03,1.01-.09.21-.04.37-.09.49-.14v-.5Z" fill="url(#linear-gradient)"/>
-  <path d="M2.44,3.78v.53c.13.05.3.11.51.15.3.06.66.09,1.01.09.36,0,.71-.03,1.01-.09.21-.04.38-.09.5-.15v-.54s-.07.03-.1.04c-.38.13-.89.2-1.42.2s-1.03-.06-1.41-.2c-.03-.01-.07-.02-.1-.04Z" fill="url(#linear-gradient1)"/>
-  <path d="M3.95,3.33c.49,0,.91-.06,1.2-.16.37-.13.36-.25,0-.38-.29-.1-.71-.16-1.2-.16s-.91.06-1.19.16c-.35.12-.37.25,0,.38.29.1.71.16,1.19.16Z" fill="url(#linear-gradient2)"/>
-  <path d="M2.45,6.15v-.41c.12.04.25.07.38.09.35.07.75.1,1.14.1.39,0,.79-.03,1.14-.1.12-.02.25-.05.37-.09,0,.02,0,.09,0,.17,0,.1,0,.21,0,.24,0,.05-.04.17-.36.28-.3.11-.72.16-1.16.16-.44,0-.86-.05-1.15-.16-.31-.11-.35-.23-.35-.29Z" fill="url(#linear-gradient3)"/>
-  <path d="M4.09.02l3.45,1h0c.24.07.37.23.37.49v3.5c0,.55-.09,1.05-.27,1.5-.18.46-.41.87-.68,1.23-.27.36-.56.68-.88.96-.32.27-.61.5-.9.68-.28.18-.52.32-.71.42-.19.1-.3.15-.33.17-.08.03-.14.04-.19.04s-.12-.01-.19-.04c-.03-.01-.13-.07-.33-.16-.19-.09-.43-.23-.71-.42-.28-.19-.58-.42-.9-.69-.32-.27-.61-.59-.88-.96-.27-.36-.5-.77-.68-1.23-.18-.46-.27-.96-.27-1.5V1.5c0-.26.12-.42.37-.49L3.82.02c.08-.03.17-.03.27,0ZM2.03,2.44c-.14.13-.26.31-.26.54v3.17c0,.51.43.78.8.92.4.14.9.2,1.38.2.48,0,.99-.06,1.39-.2.38-.14.8-.41.8-.92v-3.17c0-.23-.11-.41-.26-.54-.14-.13-.32-.22-.51-.28-.38-.13-.89-.2-1.42-.2s-1.03.07-1.41.2c-.19.07-.37.16-.51.28Z" fill="url(#linear-gradient4)" fill-rule="evenodd"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 7.91 10">
+	<defs>
+		<linearGradient id="nxtig1">
+			<stop offset="0" stop-color="#0195ff"/>
+			<stop offset=".99" stop-color="#1147e9"/>
+		</linearGradient>
+		<linearGradient id="nxtig2" x1=".54" y1="2.31" x2="7.35" y2="7.7" gradientUnits="userSpaceOnUse" xlink:href="#nxtig1"/>
+		<linearGradient id="nxtig3" x1="1.01" y1="1.71" x2="7.83" y2="7.1" gradientUnits="userSpaceOnUse" xlink:href="#nxtig1"/>
+		<linearGradient id="nxtig4" x1="1.53" y1="1.06" x2="8.34" y2="6.45" gradientUnits="userSpaceOnUse" xlink:href="#nxtig1"/>
+		<linearGradient id="nxtig5" x1=".07" y1="2.91" x2="6.88" y2="8.3" gradientUnits="userSpaceOnUse" xlink:href="#nxtig1"/>
+		<linearGradient id="nxtig6" x1=".91" y1="1.84" x2="7.72" y2="7.24" gradientUnits="userSpaceOnUse" xlink:href="#nxtig1"/>
+	</defs>
+	<path d="M5.47,4.77c-.12.04-.24.07-.37.09-.35.07-.75.1-1.14.1-.39,0-.79-.03-1.14-.1-.13-.02-.26-.06-.38-.09v.51c.13.05.29.11.51.15.3.06.66.09,1.01.09.36,0,.71-.03,1.01-.09.21-.04.37-.09.49-.14v-.5Z" fill="url(#nxtig2)"/>
+	<path d="M2.44,3.78v.53c.13.05.3.11.51.15.3.06.66.09,1.01.09.36,0,.71-.03,1.01-.09.21-.04.38-.09.5-.15v-.54s-.07.03-.1.04c-.38.13-.89.2-1.42.2s-1.03-.06-1.41-.2c-.03-.01-.07-.02-.1-.04Z" fill="url(#nxtig3)"/>
+	<path d="M3.95,3.33c.49,0,.91-.06,1.2-.16.37-.13.36-.25,0-.38-.29-.1-.71-.16-1.2-.16s-.91.06-1.19.16c-.35.12-.37.25,0,.38.29.1.71.16,1.19.16Z" fill="url(#nxtig4)"/>
+	<path d="M2.45,6.15v-.41c.12.04.25.07.38.09.35.07.75.1,1.14.1.39,0,.79-.03,1.14-.1.12-.02.25-.05.37-.09,0,.02,0,.09,0,.17,0,.1,0,.21,0,.24,0,.05-.04.17-.36.28-.3.11-.72.16-1.16.16-.44,0-.86-.05-1.15-.16-.31-.11-.35-.23-.35-.29Z" fill="url(#nxtig5)"/>
+	<path d="M4.09.02l3.45,1c.24.07.37.23.37.49v3.5c0,.55-.09,1.05-.27,1.5-.18.46-.41.87-.68,1.23-.27.36-.56.68-.88.96-.32.27-.61.5-.9.68-.28.18-.52.32-.71.42-.19.1-.3.15-.33.17-.08.03-.14.04-.19.04s-.12-.01-.19-.04c-.03-.01-.13-.07-.33-.16-.19-.09-.43-.23-.71-.42-.28-.19-.58-.42-.9-.69-.32-.27-.61-.59-.88-.96-.27-.36-.5-.77-.68-1.23-.18-.46-.27-.96-.27-1.5V1.5c0-.26.12-.42.37-.49L3.82.02c.08-.03.17-.03.27,0ZM2.03,2.44c-.14.13-.26.31-.26.54v3.17c0,.51.43.78.8.92.4.14.9.2,1.38.2.48,0,.99-.06,1.39-.2.38-.14.8-.41.8-.92v-3.17c0-.23-.11-.41-.26-.54-.14-.13-.32-.22-.51-.28-.38-.13-.89-.2-1.42-.2s-1.03.07-1.41.2c-.19.07-.37.16-.51.28Z" fill="url(#nxtig6)" fill-rule="evenodd"/>
 </svg>

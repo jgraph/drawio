@@ -704,6 +704,17 @@ var EmbedDialog = function(editorUi, result, timeout, ignoreSize, previewFn, tit
 	text.value = mxResources.get('updatingDocument');
 	div.appendChild(text);
 
+	// A link that the address bar can cut says so under the text and offers
+	// the ways that keep the diagram (EmbedDialog.maxLinkLength)
+	var warning = (validUrl && result.length > EmbedDialog.maxLinkLength) ?
+		EmbedDialog.createLongLinkWarning(editorUi, result.length) : null;
+
+	if (warning != null)
+	{
+		text.setAttribute('aria-describedby', warning.text.getAttribute('id'));
+		div.appendChild(warning.container);
+	}
+
 	this.init = function()
 	{
 		window.setTimeout(function()
@@ -737,9 +748,13 @@ var EmbedDialog = function(editorUi, result, timeout, ignoreSize, previewFn, tit
 	buttons.style.whiteSpace = 'nowrap';
 	
 	var previewBtn = null;
-	
+
+	// A link that is longer than Chrome opens has no button that opens it,
+	// which was the primary button of a link of this length, as the warning
+	// says that it does not open (Codex's review of #1686)
 	if (EmbedDialog.showPreviewOption && !mxIsElectron &&
-		!navigator.standalone && validUrl)
+		!navigator.standalone && validUrl && (previewFn != null ||
+		result.length <= EmbedDialog.maxOpenLength))
 	{
 		previewBtn = mxUtils.button((previewTitle != null) ? previewTitle :
 			mxResources.get((result.length < maxSize) ? 'preview' : 'openInNewWindow'), function()
@@ -917,7 +932,7 @@ var EmbedDialog = function(editorUi, result, timeout, ignoreSize, previewFn, tit
 	this.controls = {header: header, size: size, text: text, buttons: buttons,
 		preview: previewBtn, download: downloadBtn, email: emailBtn, close: closeBtn,
 		copy: (copyBtn.parentNode == buttons) ? copyBtn : null, validUrl: validUrl,
-		title: title, tooLarge: result.length >= maxSize};
+		title: title, tooLarge: result.length >= maxSize, warning: warning};
 	this.container = div;
 
 	// The layout of the templates (EmbedLayout.js)
@@ -936,6 +951,111 @@ EmbedDialog.showPreviewOption = true;
  * Maximum size for contents to be displayed in the dialog.
  */
 EmbedDialog.maxSize = 500000;
+
+/**
+ * Number of characters of a link above which the dialog warns that it can be
+ * cut: the address bar of Chrome keeps 32 KiB of a URL (kMaxURLDisplayChars
+ * of Chromium), so a longer link that is pasted or edited there opens only
+ * its start (for a copy of the diagram an error "Premature end of data" on
+ * line 1), while a click opens all of it (Chrome takes 2 MB). Many mail and
+ * chat apps cut long links too.
+ */
+EmbedDialog.maxLinkLength = 32768;
+
+/**
+ * Number of characters of a link above which Chrome does not open it at all,
+ * also with a click (2 MiB, kMaxURLChars of Chromium): the warning says so
+ * instead of that a click opens it (linkTooLongToOpen, Codex 3 of #1660).
+ */
+EmbedDialog.maxOpenLength = 2097152;
+
+/**
+ * Returns the warning of the dialog for a link of the given length
+ * ({container, text, row, buttons}): the text (linkTooLong, linkTooLongToOpen
+ * above maxOpenLength) and the ways that keep the diagram as buttons that
+ * close the dialog: Publish... for a file in a storage, which has a link of
+ * its own (Publish › Link links to it), and
+ * Export as HTML.... The layouts of the result (createEmbedResultLayout)
+ * move it with its skin.
+ */
+EmbedDialog.createLongLinkWarning = function(editorUi, length)
+{
+	var container = document.createElement('div');
+	container.className = 'geEmbedLongLink';
+	container.style.flexShrink = '0';
+	container.style.marginTop = '8px';
+	container.style.whiteSpace = 'normal';
+
+	var text = document.createElement('div');
+	text.className = 'geDialogFieldError';
+	text.setAttribute('id', 'geEmbedLongLink-' + Editor.guid(8));
+	text.style.marginTop = '0px';
+
+	// The numbers with the separators of the language of the resources
+	var format = function(value)
+	{
+		return (typeof PreviewDialog !== 'undefined') ?
+			PreviewDialog.formatNumber(value) : String(value);
+	};
+
+	// A link that is longer than Chrome opens does not open with a click either
+	var unopened = length > EmbedDialog.maxOpenLength;
+	mxUtils.write(text, mxResources.get((unopened) ? 'linkTooLongToOpen' : 'linkTooLong',
+		[format(length), format((unopened) ? EmbedDialog.maxOpenLength : EmbedDialog.maxLinkLength)]));
+	container.appendChild(text);
+
+	var row = document.createElement('div');
+	row.style.marginTop = '4px';
+	var buttons = [];
+
+	function addAction(name, label)
+	{
+		var action = editorUi.actions.get(name);
+
+		// Not where the app hides the action (Publish offline)
+		if (action != null && action.isEnabled() && action.visible)
+		{
+			var btn = mxUtils.button(label, function()
+			{
+				editorUi.hideDialog();
+				action.funct();
+			});
+
+			btn.className = 'geBtn';
+			btn.style.marginLeft = '0px';
+			btn.style.marginRight = '8px';
+			row.appendChild(btn);
+			buttons.push(btn);
+		}
+	};
+
+	// Publish › Link links to a file with a link of its own in a storage (it
+	// chooses Authorization required for it, see showPublishLinkDialog). Not
+	// for a temporary file, which has no mode: the hash of a file of a #R link
+	// is the data of that link, which the edits do not change (App.loadFile),
+	// so Publish would share the diagram of before (Claude's review of #1660),
+	// and the hash of a file of a #U link opens the original. Not for a file
+	// on the device or in the browser either, where Publish › Link makes a
+	// copy, which is just as long.
+	var file = editorUi.getCurrentFile();
+	var mode = (file != null) ? file.getMode() : null;
+	var hash = (file != null) ? file.getHash() : null;
+
+	if (mode != null && mode != App.MODE_DEVICE && mode != App.MODE_BROWSER &&
+		hash != null && hash != '' && hash.charAt(0) != 'R')
+	{
+		addAction('publishLink', mxResources.get('publish') + '...');
+	}
+
+	addAction('exportHtml', mxResources.get('exportAsHtml') + '...');
+
+	if (buttons.length > 0)
+	{
+		container.appendChild(row);
+	}
+
+	return {container: container, text: text, row: row, buttons: buttons};
+};
 
 /**
  * Constructs a new background dialog. The optional gradient of the fill color
@@ -2795,7 +2915,11 @@ var ParseDialog = function(editorUi, title, defaultType)
 
 	var cancelBtn = mxUtils.button(mxResources.get('close'), function()
 	{
-		if (textarea.value == defaultValue)
+		// The text that a tile of New put in is unchanged too (the types of
+		// From Text and the examples of From Mermaid, see
+		// EditorUi.setFromTextDialogInput)
+		if (textarea.value == defaultValue || (textarea.exampleText != null &&
+			textarea.value == textarea.exampleText))
 		{
 			editorUi.hideDialog();
 		}
@@ -2984,6 +3108,19 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 	var hasTabs = false;
 	var i0 = 0;
+
+	// While Recent or a search of the host shows (getExtTemplates) a search
+	// of the templates waits for the Templates tab: a search typed just
+	// before the tab (TemplateBrowser.js searches 250 ms after the typing)
+	// would show its result under the spinner and drop the list of before
+	// (Codex's review of #1677)
+	var extTabShown = false;
+	var extSearchSkipped = false;
+
+	// The index of the templates that arrives while Recent or a search of the
+	// host shows waits for the Templates tab, which builds the list with it
+	// (see loadDrawioTemplates)
+	var extIndexSkipped = false;
 	
 	// Dynamic loading
 	function addTemplates(smallSize)
@@ -3004,7 +3141,7 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 				var tmp = templates[i0++];
 				var btn = addButton(tmp.url, tmp.libs, tmp.title, tmp.tooltip? tmp.tooltip : tmp.title,
 					tmp.select, tmp.imgUrl, tmp.info, tmp.onClick, tmp.preview, tmp.noImg, tmp.clibs,
-					tmp.type, tmp.action);
+					tmp.type, tmp.action, tmp.fromTextInput, tmp.svgPreview);
 				
 				if (first)
 				{
@@ -3035,7 +3172,17 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	{
 		createButton.setAttribute('disabled', 'disabled');
 		create();
-		createButton.removeAttribute('disabled');
+
+		// A load that Create started (Google Sheets of From a sheet) enables
+		// Create again once it has ended (setLoading)
+		if (templateFileLoading)
+		{
+			enableAfterLoad = true;
+		}
+		else
+		{
+			createButton.removeAttribute('disabled');
+		}
 	});
 	
 	createButton.className = 'geBtn gePrimaryBtn';
@@ -3084,7 +3231,40 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	{
 		var tabsEl = [];
 		var oldTemplates = null, origCategories = null, origCustomCatCount = null;
-		
+
+		// The number of the last call of the host (Recent or Search): Templates
+		// and every newer call make an answer that is still pending stale, so
+		// that it shows nothing (Claude's review of #1677)
+		var extRequest = 0;
+
+		// The row of the list with the category of the given row of before
+		// (the same list of templates, so never a row of the host in the
+		// place of a category of the templates with its name), or with first
+		// the row of the first category (as initUi chooses it)
+		var findListRow = function(entry, first)
+		{
+			var info = (entry != null) ? entry.templateEntry : null;
+
+			if (info != null || first)
+			{
+				var nodes = list.querySelectorAll('*');
+
+				for (var i = 0; i < nodes.length; i++)
+				{
+					var e = nodes[i].templateEntry;
+
+					if (e != null && ((first) ? !e.custom && !e.subCategory :
+						e.category == info.category && e.subCategory == info.subCategory &&
+						e.custom == info.custom && e.templates == info.templates))
+					{
+						return nodes[i];
+					}
+				}
+			}
+
+			return null;
+		};
+
 		var setActiveTab = function(index)
 		{
 			createButton.setAttribute('disabled', 'disabled');
@@ -3107,6 +3287,16 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		
 		var templatesTab = mxUtils.button(mxResources.get('templates'), function()
 		{
+			// Templates while it shows keeps the grid as it is (it emptied
+			// the grid and disabled Create)
+			if (!extTabShown)
+			{
+				return;
+			}
+
+			extRequest++;
+			extTabShown = false;
+			spinner.stop();
 			list.style.display = '';
 			searchBox.style.display = '';
 			div.style.left = '160px';
@@ -3116,17 +3306,79 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 			div.innerText = '';
 			i0 = 0;
 			
-			if (oldTemplates != templates)
+			if (oldTemplates != templates || extIndexSkipped)
 			{
 				templates = oldTemplates;
-				categories = origCategories;
-				customCatCount = origCustomCatCount;
-				list.innerText = '';
-				initUi();	
 				oldTemplates = null;
+
+				// The list is built again only where a search of the host
+				// replaced its categories, so that the chosen row stays in the
+				// list with its highlight (Claude's review of #1677), or where
+				// the index of the templates arrived while the host's tab
+				// showed (Claude's review of #1751)
+				if (categories != origCategories || extIndexSkipped)
+				{
+					extIndexSkipped = false;
+					categories = origCategories;
+					customCatCount = origCustomCatCount;
+
+					// The rows of before are gone with the list: the chosen row
+					// and the row that clearing a search of the templates goes
+					// back to (resetTemplates) are the new rows of their
+					// category. A row of the host, also one with the name of a
+					// category of the templates (its own list of the host), has
+					// none: the first category is chosen in its place. Else a
+					// detached row stayed chosen (no row chosen in the list, an
+					// empty grid for a row of the host), or clearing the search
+					// chose it, or threw where its category is not in the list
+					// (Codex's reviews of #1729 and #1737)
+					var chosen = currentEntry, last = lastEntry;
+
+					// The message of a search of the templates stays chosen
+					// (filterTemplates), with the results that it shows
+					var chooseRow = chosen != null && chosen.templateEntry != null;
+					list.innerText = '';
+
+					// The click on the new row shows its templates (initUi
+					// clicks no row while one is chosen)
+					if (chooseRow)
+					{
+						templates = null;
+					}
+
+					initUi();
+
+					if (chooseRow)
+					{
+						var row = findListRow(chosen);
+
+						if (row == null)
+						{
+							row = findListRow(null, true);
+						}
+
+						if (row != null)
+						{
+							row.click();
+						}
+					}
+
+					lastEntry = findListRow(last);
+				}
+				else
+				{
+					addTemplates(false);
+				}
+			}
+
+			// The search that was typed while the host answered
+			if (extSearchSkipped)
+			{
+				extSearchSkipped = false;
+				filterTemplates();
 			}
 		});
-		
+
 		tabsEl.push(templatesTab);
 		tabs.appendChild(templatesTab);
 		
@@ -3136,19 +3388,32 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 			searchBox.style.display = 'none';
 			div.style.left = '30px';				
 			
-			setActiveTab(isSearch? -1 : 1); //deselect all of them if isSearch 
-			
-			if (oldTemplates == null) 
+			setActiveTab(isSearch? -1 : 1); //deselect all of them if isSearch
+			extTabShown = true;
+
+			if (oldTemplates == null)
 			{
 				oldTemplates = templates;
 			}
 			
+			// No list while the host answers: a scroll of the empty grid adds
+			// nothing of the list of before under the spinner (the browser
+			// fills a grid that fits, TemplateBrowser.js; the review of #1664)
+			templates = null;
+			i0 = 0;
 			div.scrollTop = 0;
 			div.innerText = '';
 			spinner.spin(div);
+			var request = ++extRequest;
 
 			var callback2 = function(docList, errorMsg, searchImportCats) 
 			{
+				// An answer after Templates or after a newer call
+				if (request != extRequest)
+				{
+					return;
+				}
+
 				i0 = 0;
 				spinner.stop();
 				templates = docList;
@@ -3258,22 +3523,40 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	var templateExtUrl = null;
 	var templateRealUrl = null;
 	var templateInfoObj = null;
-	// While a file of From a template loads (templateFile, setLoading):
-	// nothing creates, and Create is enabled again after the load if it was
-	// enabled before or an entry was chosen meanwhile
+	// While a file of From a template or a Google Sheet of From a sheet
+	// loads (templateFile, setLoading): nothing creates, and Create is
+	// enabled again after the last load if it was enabled before or an entry
+	// was chosen meanwhile. The loads can overlap, so each has its name in
+	// pendingLoads and templateFileLoading is true while any is pending
 	var templateFileLoading = false;
+	var pendingLoads = [];
 	var enableAfterLoad = false;
+	// Drop the pending loads of the input of the chosen entry (the functions
+	// that its loads returned, see create): another entry chosen meanwhile
+	// ends them, so they open nothing and show no error (selectElement). All
+	// of them, as Create can start another one before the first has begun to
+	// load (the Picker of Google Sheets still opens; Codex's review of #1722)
+	var entryLoadDrops = [];
 	var lastAiXml = editorUi.lastGenerateXml;
 	var lastAiTitle = editorUi.lastGenerateTitle;
 
 	// Runs the action of a From Text entry for the new or current diagram
-	function runFromTextAction(name)
+	// with the given text and choices for its dialog (the rows of a Google
+	// Sheet of From a sheet, see setFromTextDialogInput), if any
+	function runFromTextAction(name, input)
 	{
 		var action = (name != null) ? editorUi.actions.get(name) : null;
 
 		if (action != null && action.isEnabled())
 		{
+			var prev = editorUi.dialog;
 			action.funct();
+
+			if (input != null && editorUi.dialog != null && editorUi.dialog != prev &&
+				typeof editorUi.setFromTextDialogInput === 'function')
+			{
+				editorUi.setFromTextDialogInput(editorUi.dialog.container, input);
+			}
 		}
 	};
 
@@ -3282,8 +3565,9 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	// created as it is, whatever entry is selected (without the From Text
 	// action, the libraries and the external document of that entry), and it
 	// is not kept in the dialog, which still creates the selected entry after
-	// it (eg. if the file of the URL is not created)
-	function create(cancel, template)
+	// it (eg. if the file of the URL is not created). loadedInput is the
+	// input of the selected entry once it has loaded (see below)
+	function create(cancel, template, loadedInput)
 	{
 		if (templateFileLoading)
 		{
@@ -3297,20 +3581,96 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		var clibs = (fromUrl) ? null : templateClibs;
 		var extUrl = (fromUrl) ? null : templateExtUrl;
 		var fromTextAction = (!fromUrl && selectedElt != null) ? selectedElt.fromTextAction : null;
+		// The text and choices of its dialog (eg. the example of a tile of
+		// From Text), else the dialog as before
+		var fromTextInput = (fromTextAction != null) ? ((loadedInput != null) ?
+			loadedInput : selectedElt.fromTextInput) : null;
+
+		// An input that loads first (Google Sheets of From a sheet picks a
+		// sheet and loads its rows, getNewDialogSheetEntries in
+		// TemplateBrowser.js): Create loads it, and creates with it once it
+		// has loaded if the entry is still chosen and the dialog still open
+		// and on top (not below a dialog of From a template › URL..., which
+		// creating would close; Codex's review of #1692). Choosing another
+		// entry meanwhile drops the load (entryLoadDrops)
+		if (fromTextInput != null && typeof fromTextInput.load === 'function')
+		{
+			var loadingElt = selectedElt;
+			var loaded = false;
+
+			var drop = fromTextInput.load(function(input)
+			{
+				loaded = true;
+				var index = mxUtils.indexOf(entryLoadDrops, drop);
+
+				if (index >= 0)
+				{
+					entryLoadDrops.splice(index, 1);
+				}
+
+				if (input != null && selectedElt == loadingElt &&
+					mxUtils.isAncestorNode(document.body, outer) &&
+					editorUi.dialog != null && editorUi.dialog.container != null &&
+					mxUtils.isAncestorNode(editorUi.dialog.container, outer))
+				{
+					create(cancel, null, input);
+				}
+			});
+
+			if (!loaded && typeof drop === 'function')
+			{
+				entryLoadDrops.push(drop);
+			}
+
+			return;
+		}
 
 		if (selectedElt == generateElt && xml == null &&
 			generateButton != null && generateInput != null &&
 			mxUtils.trim(generateInput.value) != '')
 		{
-			if (callback && editorUi.spinner.spin(document.body,
-				mxResources.get('generate') + ' \''+
-					generateInput.value + '\''))
+			var insertGenerated = function()
 			{
-				insertWasPressed = true;
-				editorUi.hideDialog();
-			}
+				if (callback && editorUi.spinner.spin(document.body,
+					mxResources.get('generate') + ' \''+
+						generateInput.value + '\''))
+				{
+					insertWasPressed = true;
+					editorUi.hideDialog();
+				}
+			};
 
-			generateButton.click();
+			// On the previews of drawio-dev (isGeneratePreviewOnly) the
+			// message of Generate shows first, over the dialog, and only
+			// then the spinner and the sample as the answer, which inserts
+			if (callback && editorUi.isGeneratePreviewOnly())
+			{
+				editorUi.showGeneratePreviewOnly(function()
+				{
+					// Another entry can be selected while the message shows (eg.
+					// a template whose file loaded meanwhile), whose result would
+					// be discarded and leave the spinner: the dialog stays open
+					if (selectedElt == generateElt && mxUtils.trim(generateInput.value) != '')
+					{
+						// The result of a run that was in flight when Insert was
+						// clicked arrived while the message showed: inserts it
+						if (templateXml != null)
+						{
+							create();
+						}
+						else
+						{
+							insertGenerated();
+							generateDiagram(false, true);
+						}
+					}
+				});
+			}
+			else
+			{
+				insertGenerated();
+				generateButton.click();
+			}
 		}
 		else
 		{
@@ -3336,7 +3696,7 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 				}
 
 				callback(xml, nameInput.value, realUrl, libs);
-				runFromTextAction(fromTextAction);
+				runFromTextAction(fromTextAction, fromTextInput);
 			}
 			else
 			{
@@ -3377,8 +3737,9 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 					// action of a From Text entry for it. cancel is called if
 					// the file is not created (see App.createFile), overwrite
 					// is the version of a file that the user has confirmed to
-					// replace (see App.checkNewFile).
-					var save = function(mode, folderId, filename, data, action, cancel, overwrite)
+					// replace (see App.checkNewFile), input the text and the
+					// choices of the dialog of the action (see runFromTextAction).
+					var save = function(mode, folderId, filename, data, action, cancel, overwrite, input)
 					{
 						editorUi.createFile(filename, data, (libs != null &&
 							libs.length > 0) ? libs : null, mode, function()
@@ -3389,7 +3750,7 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 							}
 
 							// Opens the dialog of a From Text entry for the new file
-							runFromTextAction(action);
+							runFromTextAction(action, input);
 						}, null, folderId, null, (clibs != null &&
 							clibs.length > 0) ? clibs : null,
 							null, cancel, overwrite);
@@ -3445,9 +3806,9 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 							}, filename, input);
 						};
 
-						if (!show(null))
+						if (!show(fromTextInput))
 						{
-							save(mode, folderId, filename, xml, fromTextAction, null, overwrite);
+							save(mode, folderId, filename, xml, fromTextAction, null, overwrite, fromTextInput);
 						}
 					};
 
@@ -3497,9 +3858,22 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 								}
 							}, active);
 						}
+						// The file picker of the device needs a click, and the
+						// click on Create has expired while the input of the
+						// entry loaded (a Google Sheet, see above), so Create
+						// asks for one again (Claude's review of #1692)
+						else if (loadedInput != null && mode == App.MODE_DEVICE &&
+							EditorUi.nativeFileSupport && (navigator.userActivation == null ||
+							!navigator.userActivation.isActive))
+						{
+							editorUi.confirmOrCancel(mxResources.get('createNewDiagram') + ': ' + filename, function()
+							{
+								save(mode, folderId, filename, xml, fromTextAction, cancel, null, fromTextInput);
+							}, cancel, mxResources.get('create'), mxResources.get('cancel'));
+						}
 						else
 						{
-							save(mode, folderId, filename, xml, fromTextAction, cancel);
+							save(mode, folderId, filename, xml, fromTextAction, cancel, null, fromTextInput);
 						}
 					});
 				}
@@ -3645,10 +4019,31 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	generatePreview.className = 'geTemplatePreview geAdaptiveAsset';
 	generatePreview.style.backgroundImage = generateBackground
 
+	// Ends the pending loads of the input of the chosen entry: their results
+	// or errors are dropped, also if that entry is chosen again before they
+	// answer (Codex's review of #1692 and #1722). Used where another entry is
+	// chosen (selectElement) and where the chosen tile is gone (deselectAction)
+	function dropEntryLoads()
+	{
+		if (entryLoadDrops.length > 0)
+		{
+			var drops = entryLoadDrops;
+			entryLoadDrops = [];
+
+			for (var i = 0; i < drops.length; i++)
+			{
+				drops[i]();
+			}
+		}
+	};
+
 	function selectElement(elt, xml, libs, extUrl, infoObj, clibs, realUrl)
 	{
 		if (selectedElt != elt)
 		{
+			// The loads of the input of the entry of before end
+			dropEntryLoads();
+
 			if (selectedElt != null)
 			{
 				selectedElt.classList.remove('geTemplateSelected');
@@ -3670,9 +4065,18 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 			if (elt == generateElt)
 			{
-				xml = lastAiXml;
+				// While a run is in flight the tile is that run, not the result
+				// of earlier in the session: Insert inserts its result (create)
+				xml = (generatingDiagram) ? null : lastAiXml;
 				
-				if (xml != null)
+				if (generatingDiagram)
+				{
+					generateForm.style.display = 'none';
+					generatePreview.style.display = '';
+					editGenerate.style.visibility = 'hidden';
+					magnifyGenerate.style.visibility = 'hidden';
+				}
+				else if (xml != null)
 				{
 					magnifyGenerate.style.visibility = 'visible';
 					magnifyGenerate.style.visibility = (lastAiXml != null) ? 'visible' : 'hidden';
@@ -3722,6 +4126,40 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		else
 		{
 			return false;
+		}
+	};
+
+	// Chooses nothing and disables Create where the chosen tile is gone with
+	// its action, eg. an example of From Mermaid that a search removed from
+	// the grid: Create would open the dialog of that example, which the grid
+	// no longer shows (Codex's review of #1675). Tiles of a template keep
+	// their choice, as before. The loads of the input of the tile end as
+	// where another entry is chosen (dropEntryLoads): the spinner of a Google
+	// Sheet stopped only once its export answered (Codex's review of #1729)
+	function deselectAction()
+	{
+		if (selectedElt != null && selectedElt.fromTextAction != null &&
+			!mxUtils.isAncestorNode(document.body, selectedElt))
+		{
+			dropEntryLoads();
+
+			selectedElt.classList.remove('geTemplateSelected');
+			selectedElt.classList.remove('geTemplateHasPreview');
+
+			if (selectedElt.templateControl != null)
+			{
+				selectedElt.templateControl.setAttribute('aria-pressed', 'false');
+			}
+
+			selectedElt = null;
+			templateXml = null;
+			templateLibs = null;
+			templateClibs = null;
+			templateExtUrl = null;
+			templateRealUrl = null;
+			templateInfoObj = null;
+			enableAfterLoad = false;
+			createButton.setAttribute('disabled', 'disabled');
 		}
 	};
 
@@ -3781,6 +4219,13 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 	function createGenerate()
 	{
+		// Keeps the state of a run in flight (also for a double click on the
+		// tile and Enter on its name), whose result is otherwise discarded
+		if (generatingDiagram)
+		{
+			return;
+		}
+
 		generateForm.style.display = '';
 		generatePreview.style.display = 'none';
 		editGenerate.style.visibility = 'hidden';
@@ -3830,6 +4275,9 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 	var generatingDiagram = false;
 	var generateRequest = null;
+	// True once the dialog is hidden (a file of a template that arrives
+	// after that changes nothing, see activate)
+	var dialogHidden = false;
 
 	// Cancels the pending request when the dialog is closed unless the
 	// dialog was hidden to insert the result after it was generated
@@ -3840,7 +4288,18 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		if (dlg != null && dlg.container != null &&
 			mxUtils.isAncestorNode(dlg.container, outer))
 		{
-			editorUi.editor.removeListener(hideDialogListener);
+			// Removed after the event: a listener removed while the event is
+			// fired makes mxEventSource.fireEvent skip the next one, such as
+			// the end of the load of a sheet (pickNewDialogSheet), whose
+			// spinner kept turning after Insert › Template was closed
+			// (Claude's and Codex's review of #1692,
+			// TemplateBrowser.removeHideDialogListener)
+			window.setTimeout(function()
+			{
+				editorUi.editor.removeListener(hideDialogListener);
+			}, 0);
+
+			dialogHidden = true;
 
 			if (generateRequest != null && !insertWasPressed)
 			{
@@ -3856,13 +4315,24 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	function startGenerating()
 	{
 		generatingDiagram = true;
+
+		// The result of earlier in the session is no longer the selection of
+		// the tile, so that Insert while the run is in flight inserts the
+		// result of this run (create)
+		if (selectedElt == generateElt)
+		{
+			templateXml = null;
+		}
+
 		generatePreview.style.backgroundImage = 'url(' + Editor.spinImage + ')';
 		generatePreview.style.backgroundSize = '12px 12px';
 		generatePreview.style.display = '';
 		generateForm.style.display = 'none';
 	};
 
-	function generateDiagram(cancel)
+	// noticeShown is true if the message of the previews was shown already
+	// (Insert with a prompt, see create)
+	function generateDiagram(cancel, noticeShown)
 	{
 		if (generatingDiagram)
 		{
@@ -3871,7 +4341,17 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 		var desc = mxUtils.trim(generateInput.value);
 
-		if (!cancel && desc != '')
+		// The previews of drawio-dev show Generate for testing only
+		// (isGeneratePreviewOnly): the message first, then the sample as
+		// the answer of the hosted service
+		if (!cancel && desc != '' && !noticeShown && editorUi.isGeneratePreviewOnly())
+		{
+			editorUi.showGeneratePreviewOnly(function()
+			{
+				generateDiagram(false, true);
+			});
+		}
+		else if (!cancel && desc != '')
 		{
 			startGenerating();
 
@@ -3944,6 +4424,14 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		else if (lastAiTitle != null)
 		{
 			generateInput.value = lastAiTitle;
+
+			// The tile shows the result of earlier in the session again, which
+			// Insert inserts, also after a run that failed (startGenerating)
+			if (selectedElt == generateElt)
+			{
+				templateXml = lastAiXml;
+			}
+
 			stopInput();
 		}
 	};
@@ -3967,7 +4455,11 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		}
 	});
 
-	function addButton(url, libs, title, tooltip, select, imgUrl, infoObj, onClick, preview, noImg, clibs, templateType, action)
+	// fromTextInput is the text and the choices of the dialog of the action
+	// (see runFromTextAction; the types of From Text in the browser of
+	// TemplateBrowser.js)
+	function addButton(url, libs, title, tooltip, select, imgUrl, infoObj, onClick, preview, noImg, clibs, templateType, action,
+		fromTextInput, svgPreview)
 	{
 		var elt = null;
 
@@ -3985,6 +4477,12 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 			// Action to run after creating a blank diagram (see create)
 			elt.fromTextAction = action;
+
+			if (action != null && fromTextInput != null)
+			{
+				elt.fromTextInput = fromTextInput;
+			}
+
 			var xmlData = null, realUrl = url;
 			
 			if (title != null)
@@ -4141,10 +4639,12 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		else if (!noImg && url != null && url.length > 0)
 		{
 			var png = preview || (TEMPLATE_PATH + '/' + url.substring(0, url.length - 4) + '.png');
+			var svg = (preview == null && svgPreview) ? TEMPLATE_PATH + '/' +
+				url.substring(0, url.length - 4) + '.svg' : null;
 			var preview = generatePreview.cloneNode(false);
-			preview.style.backgroundImage = 'url(' + png + ')';
 			preview.style.display = '';
 			elt.appendChild(preview);
+			NewDialog.setTemplatePreview(preview, png, svg);
 			
 			if (title != null)
 			{
@@ -4158,8 +4658,15 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 					loadXmlData(url, function(xml, realUrl)
 					{
 						spinner.stop();
-						
-						if (xml != null)
+
+						// A file that arrives after Insert of Generate hid the dialog
+						// (insertWasPressed) changes nothing: selecting it would
+						// discard the result of Generate and leave its spinner.
+						// Nor does one that arrives after the dialog was hidden
+						// otherwise, eg. by Insert of a result of Generate that
+						// arrived while the file loaded: Enter or a double click
+						// would insert it as a second diagram (dialogHidden)
+						if (xml != null && !insertWasPressed && !dialogHidden)
 						{
 							selectElement(elt, xml, libs, null, null, clibs, realUrl);
 							
@@ -4227,7 +4734,8 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 				{
 					if (selectElement(elt, null, null, url, infoObj) && templateType == 'generative')
 					{
-						if (lastAiXml == null)
+						// Keeps the state of a run in flight (selectElement)
+						if (lastAiXml == null && !generatingDiagram)
 						{
 							createGenerate();
 						}
@@ -4367,8 +4875,16 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	
 	function filterTemplates()
 	{
+		// Waits for the Templates tab (see extTabShown)
+		if (extTabShown)
+		{
+			extSearchSkipped = true;
+
+			return;
+		}
+
 		var searchTerms = tmplSearchInput.value;
-		
+
 		if (searchTerms == '')
 		{
 			resetTemplates();
@@ -4500,6 +5016,11 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		templates = results;
 		oldTemplates = null;
 		addTemplates(false);
+
+		// The results are templates, which the user chooses (a click does not
+		// choose them, see addButton), so a chosen tile of the grid with an
+		// action that the search removed is chosen no longer
+		deselectAction();
 	};
 	
 	function initUi()
@@ -4559,7 +5080,10 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 							currentEntry.style.backgroundColor = '';
 							currentEntry = entry2;
 							currentEntry.style.backgroundColor = leftHighlight;
-							
+
+							// Ends the way back of a search (see addEntryHandler)
+							lastEntry = null;
+
 							div.scrollTop = 0;
 							div.innerText = '';
 							i0 = 0;
@@ -4616,9 +5140,31 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 					currentEntry = entry;
 					currentEntry.style.backgroundColor = leftHighlight;
 
+					// The category chosen during a search of the templates (the
+					// dialog of before keeps its terms in the input) ends the way
+					// back of that search: else the next search kept this row
+					// chosen, Templates after a Search of the host showed its
+					// templates in the place of the results, and clearing the
+					// search went back to the row of before it (Codex's review
+					// of #1751). Only a row of the templates' own list: a
+					// category of the host's Search or Recent keeps it, so that
+					// clearing the search after Templates (its terms stay in the
+					// input) goes back to the row of before it (Codex's review
+					// of #1763)
+					if (!extTabShown)
+					{
+						lastEntry = null;
+					}
+
 					div.scrollTop = 0;
 					div.innerText = '';
 					i0 = 0;
+
+					// The grid no longer shows a chosen tile with an action, eg.
+					// Mermaid of From Text in the dialog of before, as after a
+					// search: Create opened its dialog (Claude's review of #1729).
+					// Before the category sets its own choice
+					deselectAction();
 
 					if (categories[cat].content != null)
 					{
@@ -4753,7 +5299,10 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 			realUrl = PROXY_URL + '?url=' + encodeURIComponent(realUrl);
 		}
 
-		function addTemplateEntry(entry, clibs)
+		// The SVG pictures of svg="1" only for the bundled index: a custom
+		// templateFile (eg. a copy of the index whose PNG files were changed)
+		// and customTemplates keep their PNG (Codex on #1703)
+		function addTemplateEntry(entry, clibs, svgAllowed)
 		{
 			var url = entry.url;
 
@@ -4781,12 +5330,17 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 				if (EditorUi.enabledTemplateSections == null ||
 					mxUtils.indexOf(EditorUi.enabledTemplateSections, category) >= 0)
 				{
-					var list = categories[category];
+					// The categories of the templates, also while a search of
+					// the host replaced them with its own (callback2): else the
+					// index went into those of the host, and Templates restored
+					// the list without it (Claude's review of #1751)
+					var cats = (origCategories != null) ? origCategories : categories;
+					var list = cats[category];
 
 					if (list == null)
 					{
 						list = [];
-						categories[category] = list;
+						cats[category] = list;
 					}
 
 					var tempLibs = entry.clibs;
@@ -4798,7 +5352,8 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 					var tempObj = {url: entry.url, libs: entry.libs,
 						title: entry.title, tooltip: entry.name || entry.url,
-						preview: entry.preview, clibs: tempLibs, tags: entry.tags};
+						preview: entry.preview, clibs: tempLibs, tags: entry.tags,
+						svgPreview: svgAllowed === true && entry.svg == '1'};
 					list.push(tempObj);
 
 					if (subCategory != null)
@@ -4836,6 +5391,7 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 					var tmpDoc = req.getXml();
 					var node = tmpDoc.documentElement.firstChild;
 					var clibs = {};
+					var bundled = templateFile == TEMPLATE_PATH + '/index.xml';
 		
 					while (node != null)
 					{
@@ -4876,7 +5432,8 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 									title: node.getAttribute('title'),
 									name: node.getAttribute('name'),
 									preview: node.getAttribute('preview'),
-									tags: node.getAttribute('tags')}, clibs);
+									tags: node.getAttribute('tags'),
+									svg: node.getAttribute('svg')}, clibs, bundled);
 							}
 						}
 
@@ -4894,8 +5451,21 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 						}
 					}
 
-				spinner.stop();
-					initUi();
+					// While Recent or a search of the host shows, the list waits
+					// for Templates (extIndexSkipped): else the rows of the index
+					// were added to the list of the host, its first category
+					// filled the grid of the host (also under its spinner), and
+					// Templates showed an empty grid (Claude's review of #1751)
+					if (extTabShown)
+					{
+						extIndexSkipped = true;
+					}
+					else
+					{
+						spinner.stop();
+						initUi();
+					}
+
 					templatesReady = true;
 
 					if (pendingSearch != null)
@@ -4932,10 +5502,13 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		origCategories = categories;
 	}
 	
+	// Enter creates as Create does, so nothing while Create is disabled (eg.
+	// after a search removed the chosen example of From Mermaid, see
+	// deselectAction, which made a blank diagram; Codex's review of #1729)
 	mxEvent.addListener(nameInput, 'keypress', function(e)
 	{
 		if (editorUi.dialog.container.firstChild == outer &&
-			e.keyCode == 13)
+			e.keyCode == 13 && !createButton.hasAttribute('disabled'))
 		{
 			create();
 		}
@@ -5054,6 +5627,45 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	
 	this.container = outer;
 
+	// Disables Create (and creating) while the load with the given name (a
+	// file of From a template or a Google Sheet of From a sheet) or another
+	// one is pending; Create is enabled again after the last load if it was
+	// enabled before or an entry was chosen meanwhile. Returns true while
+	// another load is still pending (it keeps the spinner).
+	var setLoading = function(loading, name)
+	{
+		var index = mxUtils.indexOf(pendingLoads, name);
+
+		if (loading && index < 0)
+		{
+			pendingLoads.push(name);
+		}
+		else if (!loading && index >= 0)
+		{
+			pendingLoads.splice(index, 1);
+		}
+
+		var pending = pendingLoads.length > 0;
+
+		if (pending != templateFileLoading)
+		{
+			if (pending)
+			{
+				enableAfterLoad = !createButton.hasAttribute('disabled');
+				createButton.setAttribute('disabled', 'disabled');
+			}
+
+			templateFileLoading = pending;
+
+			if (!pending && enableAfterLoad)
+			{
+				createButton.removeAttribute('disabled');
+			}
+		}
+
+		return pending;
+	};
+
 	// The parts of the dialog for other looks (see SimpleBrowser.js)
 	this.controls = {header: header, name: (showName) ? nameInput : null, type: typeSelect,
 		storage: storage, tabs: tabs, searchBox: searchBox, search: tmplSearchInput,
@@ -5073,25 +5685,19 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 			{
 				create();
 			},
-			// Disables Create (and creating) while a file loads
+			// Disables Create (and creating) while a file loads; returns
+			// true while another load is still pending
 			setLoading: function(loading)
 			{
-				if (loading != templateFileLoading)
-				{
-					if (loading)
-					{
-						enableAfterLoad = !createButton.hasAttribute('disabled');
-						createButton.setAttribute('disabled', 'disabled');
-					}
-
-					templateFileLoading = loading;
-
-					if (!loading && enableAfterLoad)
-					{
-						createButton.removeAttribute('disabled');
-					}
-				}
+				return setLoading(loading, 'templateFile');
 			}} : null,
+		// Disables Create (and creating) while the content of an entry loads
+		// (a Google Sheet of From a sheet, pickNewDialogSheet); returns true
+		// while another load is still pending
+		setLoading: function(loading)
+		{
+			return setLoading(loading, 'entry');
+		},
 		getCategories: function()
 		{
 			return categories;
@@ -5114,7 +5720,7 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 		{
 			return addButton(tmp.url, tmp.libs, tmp.title, (tmp.tooltip) ? tmp.tooltip : tmp.title,
 				tmp.select, tmp.imgUrl, tmp.info, tmp.onClick, tmp.preview, tmp.noImg, tmp.clibs,
-				tmp.type, tmp.action);
+				tmp.type, tmp.action, tmp.fromTextInput, tmp.svgPreview);
 		}};
 
 	// The Browser template in Classic, Simple, Sketch, Minimal and Atlas
@@ -5127,6 +5733,70 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 
 // Null prototype: keyed by the configured templateFile URL
 NewDialog.tagsList = Object.create(null);
+
+/**
+ * Returns true if this browser draws the SVG pictures of templates in the
+ * color scheme of the page. Their light-dark() colors (the theme auto of the
+ * export, see etc/xmltosvg) need light-dark(), and Safari (WebKit, also
+ * every browser on iOS) draws SVG images in their light colors only
+ * (web-platform-tests/interop#1058), so it inverts them as the PNG pictures
+ * (Chrome and Firefox follow the color scheme of the element, as does the
+ * WebKit 27.2 of Playwright of November 2026, so this can follow the
+ * version of Safari that ships it).
+ */
+NewDialog.isAdaptivePreviewSupported = function()
+{
+	return mxUtils.lightDarkColorSupported && !mxClient.IS_SF && !mxClient.IS_IOS;
+};
+
+/**
+ * Shows the picture of a template on the given element: the given SVG (a
+ * bundled template with svg="1" in templates/index.xml) or the PNG, also
+ * where the SVG cannot be loaded (eg. a copy of the templates with the PNG
+ * files only) and in browsers without light-dark(), which the SVG needs for
+ * colors that have no fallback (eg. the fills of HTML tables, Codex on
+ * #1703). The SVG has the colors of light and dark mode on a
+ * transparent background, so where this browser draws it in the color
+ * scheme of the page it is never inverted (no geAdaptiveAsset, which would
+ * invert it twice, but geAdaptivePreview); else it is inverted in dark mode
+ * as the PNG. It has no paper (geSvgPreview, the tile shows through), the
+ * PNG keeps its white paper, which dark mode inverts with it. The fragment
+ * #ge-svg-template of the SVG for screens of scale 2 (image-set) halves the
+ * minimum width of its strokes, so that they are 1 device pixel wide on
+ * every screen (see addMinStroke in etc/xmltosvg/export.js); a browser
+ * without image-set keeps the url of the SVG with strokes of at least 1px.
+ */
+NewDialog.setTemplatePreview = function(elt, png, svg)
+{
+	if (svg != null && mxUtils.lightDarkColorSupported)
+	{
+		elt.classList.add('geSvgPreview');
+
+		if (NewDialog.isAdaptivePreviewSupported())
+		{
+			elt.classList.remove('geAdaptiveAsset');
+			elt.classList.add('geAdaptivePreview');
+		}
+
+		var img = new Image();
+
+		img.onerror = function()
+		{
+			elt.classList.remove('geAdaptivePreview', 'geSvgPreview');
+			elt.classList.add('geAdaptiveAsset');
+			elt.style.backgroundImage = 'url(' + png + ')';
+		};
+
+		img.src = svg;
+		elt.style.backgroundImage = 'url(' + svg + ')';
+		elt.style.backgroundImage = 'image-set(url(' + svg + ') 1x, url(' +
+			svg + '#ge-svg-template) 2x)';
+	}
+	else
+	{
+		elt.style.backgroundImage = 'url(' + png + ')';
+	}
+};
 
 /**
  * 
@@ -10132,7 +10802,7 @@ var RevisionDialog = function(editorUi, revs, restoreFn)
 				}
 
 				// The background of its own page (as the preview)
-				var bg = tempNode.getAttribute('background');
+				var bg = Graph.parseBackground(tempNode.getAttribute('background'));
 
 				if (bg == null || bg == '' || bg == mxConstants.NONE)
 				{
@@ -10348,7 +11018,7 @@ var RevisionDialog = function(editorUi, revs, restoreFn)
 							
 							function parseGraphModel(dataNode)
 							{
-								var bg = dataNode.getAttribute('background');
+								var bg = Graph.parseBackground(dataNode.getAttribute('background'));
 								
 								if (bg == null || bg == '' || bg == mxConstants.NONE)
 								{
@@ -12262,7 +12932,7 @@ var DraftDialog = function(editorUi, title, xml, editFn, discardFn, editLabel, d
 		{
 			if (dataNode != null)
 			{
-				var bg = dataNode.getAttribute('background');
+				var bg = Graph.parseBackground(dataNode.getAttribute('background'));
 				
 				if (bg == null || bg == '' || bg == mxConstants.NONE)
 				{
@@ -15187,6 +15857,9 @@ var ChatWindow = function(editorUi, x, y, w, h)
 		var wrapper = document.createElement('div');
 		wrapper.className = 'geChatText';
 		wrapper.style.whiteSpace = 'pre-wrap';
+		// Text without a break (an address, a token) wraps in the width of
+		// the conversation instead of scrolling it sideways
+		wrapper.style.overflowWrap = 'anywhere';
 		wrapper.style.overflow = 'auto';
 		wrapper.innerHTML = Graph.sanitizeHtml(parseAIMarkup(text));
 
@@ -15216,6 +15889,7 @@ var ChatWindow = function(editorUi, x, y, w, h)
 		var wrapper = document.createElement('div');
 		wrapper.className = 'geChatError';
 		wrapper.style.whiteSpace = 'pre-wrap';
+		wrapper.style.overflowWrap = 'anywhere';
 
 		// Error can be an Error/object with a message, a plain string
 		// (e.g. mxscript's "Failed to load ..." on script load failure)
@@ -15476,11 +16150,16 @@ var ChatWindow = function(editorUi, x, y, w, h)
 			svg.style.width = '160px';
 			svg.style.height = 'auto';
 			svg.style.maxHeight = '460px';
+			// The picture shrinks to the width of a narrow conversation
+			svg.style.maxWidth = '100%';
+			svg.style.boxSizing = 'border-box';
 
 			var item = document.createElement('a');
 			item.className = 'geItem geChatPicture';
 			item.style.padding = '4px';
 			item.style.borderRadius = '10px';
+			item.style.maxWidth = '100%';
+			item.style.boxSizing = 'border-box';
 			item.appendChild(svg);
 			target.appendChild(item);
 			editorUi.sidebar.createItem(cells, opts.prompt, true, true,
@@ -15507,6 +16186,9 @@ var ChatWindow = function(editorUi, x, y, w, h)
 			var buttons = document.createElement('div');
 			buttons.className = 'geChatActions';
 			buttons.style.display = 'flex';
+			// Up to five actions wrap in a narrow conversation (the window at
+			// its minimum width) instead of being cut by the answer
+			buttons.style.flexWrap = 'wrap';
 
 			// No retry button on a successful response - retry is only
 			// offered when the request failed (see the error branch below)
@@ -15855,6 +16537,7 @@ var ChatWindow = function(editorUi, x, y, w, h)
 		var bubble = createBubble();
 		bubble.className = 'geChatPrompt';
 		bubble.style.whiteSpace = 'pre-wrap';
+		bubble.style.overflowWrap = 'anywhere';
 		bubble.style.marginBottom = '2px';
 		bubble.style.marginLeft = '40%';
 		bubble.style.borderRadius = '10px';
@@ -16215,36 +16898,55 @@ var ChatWindow = function(editorUi, x, y, w, h)
 
 				if (maxLen > 0 && full.length > maxLen)
 				{
+					// Names what is counted, its length and how much is
+					// too much, then what to do about it
 					waiting.innerHTML = '';
 					waiting.appendChild(createError({message:
-						mxResources.get('promptTooLarge', [maxLen])}, null));
+						mxResources.get('chatTooLong', [full.length.toLocaleString(),
+							(full.length - maxLen).toLocaleString(), maxLen.toLocaleString()]) +
+						' ' + mxResources.get('aiFreeModelHint')}, null));
 					waiting.scrollIntoView({behavior: 'smooth',
 						block: 'end', inline: 'nearest'});
 
 					return;
 				}
 
-				showWaiting();
+				var generate = function()
+				{
+					showWaiting();
 
-				editorUi.generateOpenAiMermaidDiagram(full,
-					function(xml, partial)
-					{
-						try
+					editorUi.generateOpenAiMermaidDiagram(full,
+						function(xml, partial)
 						{
-							var dt = Date.now() - t0;
-							renderResponseData(waiting, ['', xml, ''],
-								{prompt: prompt, applyCtx: applyCtx,
-								retryFn: processMessage, partial: partial,
-								onInsert: onInsert, onApplied: onApplied,
-								infoLabel: (urlParams['test'] == 1) ?
-									backend.label + ' (' + dt + ' ms)' : null});
-							recorder.record(xml);
-						}
-						catch (e)
-						{
-							handleError(e);
-						}
-					}, handleError);
+							try
+							{
+								var dt = Date.now() - t0;
+								renderResponseData(waiting, ['', xml, ''],
+									{prompt: prompt, applyCtx: applyCtx,
+									retryFn: processMessage, partial: partial,
+									onInsert: onInsert, onApplied: onApplied,
+									infoLabel: (urlParams['test'] == 1) ?
+										backend.label + ' (' + dt + ' ms)' : null});
+								recorder.record(xml);
+							}
+							catch (e)
+							{
+								handleError(e);
+							}
+						}, handleError);
+				};
+
+				// The previews of drawio-dev show Generate for testing only
+				// (isGeneratePreviewOnly): the message first, then the sample
+				// as the answer of the hosted service
+				if (editorUi.isGeneratePreviewOnly())
+				{
+					editorUi.showGeneratePreviewOnly(generate);
+				}
+				else
+				{
+					generate();
+				}
 			};
 
 			processMessage();
@@ -20675,9 +21377,10 @@ var CustomGitLabUrlWarningDialog = function(editorUi, requestedUrl)
 };
 
 /**
- * Constructs a new auth dialog.
+ * Constructs a new auth dialog. The optional serviceName replaces the name of
+ * the given storage client.
  */
-var AuthDialog = function(editorUi, peer, showRememberOption, fn)
+var AuthDialog = function(editorUi, peer, showRememberOption, fn, serviceName)
 {
 	var div = document.createElement('div');
 	div.style.textAlign = 'center';
@@ -20693,7 +21396,8 @@ var AuthDialog = function(editorUi, peer, showRememberOption, fn)
 	var service = AuthDialog.getServiceInfo(editorUi, peer);
 
 	var p = document.createElement('p');
-	mxUtils.write(p, mxResources.get('authorizeThisAppIn', [service.name]));
+	mxUtils.write(p, mxResources.get('authorizeThisAppIn',
+		[(serviceName != null) ? serviceName : service.name]));
 
 	var cb = document.createElement('input');
 	cb.setAttribute('type', 'checkbox');
@@ -27053,7 +27757,7 @@ StyleRulesDialog.createLegend = function(graph, rules)
 		legend = new mxCell(mxUtils.htmlEntities(title), new mxGeometry(0, 0, width,
 			titleHeight + rules.length * (rowHeight + spacing) + spacing),
 			'swimlane;startSize=' + titleHeight + ';html=1;whiteSpace=wrap;' +
-			'collapsible=0;styleRules=0;');
+			'collapsible=0;styleRules=0;swimlaneCorners=1;');
 		legend.vertex = true;
 
 		for (var i = 0; i < rules.length; i++)
@@ -28770,7 +29474,7 @@ AspectDialog.prototype.createViewer = function(container, pageNode, layerId, def
 	
 	if (node != null)
 	{
-		var bg = node.getAttribute('background');
+		var bg = Graph.parseBackground(node.getAttribute('background'));
 		
 		if (bg == null || bg == '' || bg == mxConstants.NONE)
 		{

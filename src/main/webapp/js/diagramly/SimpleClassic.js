@@ -101,6 +101,35 @@ Editor.themes.push('atlas');
 	EditorUi.prototype.simpleHandToolMinWidth = 700;
 
 	/**
+	 * Window width (plus the width of the buttons of embeds and of the bell)
+	 * from which the top bar of the simple theme has the Layout menu with
+	 * the sparkle after Insert (simpleLayoutElt; the driver, 24 November 2026:
+	 * "wenn es Platz gibt"). The status in the middle has more room there
+	 * than the widest label of File needs (120 px, 92 more than the icon), so
+	 * the label of File does not shift it (getSimpleFileShift), and after the
+	 * label of Share (simpleShareLabelMinWidth), so the labels of File and
+	 * Share of every language fit next to it. Narrower windows have Insert >
+	 * Layout. The test simple-layout-menu-widths measures it.
+	 */
+	EditorUi.prototype.simpleLayoutMenuMinWidth = 960;
+
+	/**
+	 * Returns true if the top bar of the simple theme shows the Layout menu
+	 * (simpleLayoutElt) at the given window width with the given offset
+	 * (getSimpleToolbarOffset without File): in Simple, where the
+	 * configuration does not hide the menu (hiddenMenuItems, as Insert >
+	 * Layout) and from simpleLayoutMenuMinWidth. Fusion has no such menu in
+	 * its top bar: SimpleModern.js returns false there (this file has no code
+	 * of the new look, test simple-classic-seam).
+	 */
+	EditorUi.prototype.isSimpleLayoutMenuShown = function(iw, eo)
+	{
+		return Editor.currentTheme == 'simple' && this.menus.get('layout') != null &&
+			(this.menus.hiddenMenuItems == null || !this.menus.hiddenMenuItems['layout']) &&
+			iw >= this.simpleLayoutMenuMinWidth + eo;
+	};
+
+	/**
 	 * Returns true if the toolbar of the simple theme starts with File, the
 	 * button of the File menu: where the … menu has File (see the menu diagram:
 	 * not in the desktop app, Confluence and Jira or with noFileMenu=1) and the
@@ -205,6 +234,40 @@ Editor.themes.push('atlas');
 	};
 
 	/**
+	 * Returns the buttons of the host that the top bar of the simple theme
+	 * shows unfolded (getSimpleEmbedButtons), without those that the
+	 * configured CSS hides (eg. display: none for Exit in customCss of
+	 * Editor.configure): only these are in the folded menu and its tooltip,
+	 * so it sends no message that the host took away, and the buttons fold
+	 * only while one of them is shown (as getSimpleShownHostButtons of
+	 * Fusion). A folded bar is measured unfolded at once, without a paint, so
+	 * the focus stays.
+	 */
+	EditorUi.prototype.getSimpleShownEmbedButtons = function()
+	{
+		var container = this.buttonContainer;
+		var folded = container != null && container.classList.contains('geSimpleEmbedFolded');
+
+		if (folded)
+		{
+			container.classList.remove('geSimpleEmbedFolded');
+		}
+
+		var result = this.getSimpleEmbedButtons().filter(function(btn)
+		{
+			return btn.getClientRects().length > 0 &&
+				window.getComputedStyle(btn).visibility != 'hidden';
+		});
+
+		if (folded)
+		{
+			container.classList.add('geSimpleEmbedFolded');
+		}
+
+		return result;
+	};
+
+	/**
 	 * Returns the width of the button container of embeds in the top bar of
 	 * the simple theme with the buttons of the host and without the title of
 	 * the host (which shrinks) and the menu of the folded buttons, or 0 while
@@ -258,6 +321,7 @@ Editor.themes.push('atlas');
 		if (container != null)
 		{
 			var folded = container.classList.contains('geSimpleEmbedFolded');
+			var shown = [];
 			var fold = false;
 
 			if (urlParams['embed'] == '1' && urlParams['embedInline'] != '1' &&
@@ -278,8 +342,10 @@ Editor.themes.push('atlas');
 
 				var iw = window.innerWidth || document.documentElement.clientWidth ||
 					document.body.clientWidth;
+				shown = this.getSimpleShownEmbedButtons();
 				fold = this.simpleEmbedUnfoldedWidth > 0 && iw <
-					this.simpleEmbedMenuMinWidth + this.simpleEmbedUnfoldedWidth;
+					this.simpleEmbedMenuMinWidth + this.simpleEmbedUnfoldedWidth &&
+					shown.length > 0;
 			}
 
 			if (fold)
@@ -295,12 +361,21 @@ Editor.themes.push('atlas');
 				}
 
 				// The tooltip names the actions in the menu
-				var labels = this.getSimpleEmbedButtons().map(function(btn)
+				var labels = shown.map(function(btn)
 				{
 					return btn.textContent;
 				});
 
 				this.simpleEmbedMenuElt.setAttribute('title', labels.join(', '));
+
+				// An open menu with other buttons than the bar shows now closes,
+				// eg. after a media query of the configured CSS hid Exit while
+				// the bar stays folded (Codex's review of #1667)
+				if (this.currentMenuElt == this.simpleEmbedMenuElt &&
+					!this.isSimpleEmbedMenuCurrent(shown))
+				{
+					this.hideCurrentMenu();
+				}
 			}
 			else if (this.simpleEmbedMenuElt != null &&
 				this.currentMenuElt == this.simpleEmbedMenuElt)
@@ -336,23 +411,50 @@ Editor.themes.push('atlas');
 	};
 
 	/**
-	 * Adds the buttons of the host to the given menu with their labels and
+	 * Returns true if the menu of the folded buttons of the host has the given
+	 * buttons (getSimpleShownEmbedButtons) in their order, the ones that the
+	 * bar shows unfolded now (see addSimpleEmbedMenuItems).
+	 */
+	EditorUi.prototype.isSimpleEmbedMenuCurrent = function(shown)
+	{
+		var buttons = this.simpleEmbedMenuButtons;
+		var result = buttons != null && buttons.length == shown.length;
+
+		for (var i = 0; result && i < shown.length; i++)
+		{
+			result = buttons[i] == shown[i];
+		}
+
+		return result;
+	};
+
+	/**
+	 * Adds the buttons of the host that the bar shows unfolded
+	 * (getSimpleShownEmbedButtons) to the given menu with their labels and
 	 * shortcuts: an item clicks its button, so it runs the same action and
 	 * sends the same messages to the host, and is disabled while its button is.
+	 * An item clicks its button only while the bar still shows it unfolded, so
+	 * a menu that stayed open while the configured CSS hid the button (eg. a
+	 * media query for Exit) sends no message that the host took away (Codex's
+	 * review of #1667, see updateSimpleEmbedMenu).
 	 */
 	EditorUi.prototype.addSimpleEmbedMenuItems = function(menu, parent)
 	{
-		var buttons = this.getSimpleEmbedButtons();
+		var buttons = this.getSimpleShownEmbedButtons();
+		this.simpleEmbedMenuButtons = buttons;
 
 		for (var i = 0; i < buttons.length; i++)
 		{
 			(mxUtils.bind(this, function(btn)
 			{
 				var label = btn.textContent;
-				var item = menu.addItem(label, null, function()
+				var item = menu.addItem(label, null, mxUtils.bind(this, function()
 				{
-					btn.click();
-				}, parent, null, !btn.disabled);
+					if (mxUtils.indexOf(this.getSimpleShownEmbedButtons(), btn) >= 0)
+					{
+						btn.click();
+					}
+				}), parent, null, !btn.disabled);
 
 				// The shortcut from the tooltip of the button, label (shortcut)
 				// (see createEmbedButton)
@@ -852,9 +954,11 @@ Editor.themes.push('atlas');
 	 * (simpleSelectElt, simpleHandElt) for the tools of the given picker, which
 	 * start with them from simpleHandToolMinWidth, like the pair of the tool
 	 * pill of Fusion (the driver, 17 November 2026): a click on the Hand tool
-	 * turns it on (EditorUi.setPanMode, which replaces Read-only in Simple;
-	 * Classic, Sketch and Minimal keep View > Read-only), a click on Select
-	 * turns it off and ends drawing, and H turns it on and off. Select is
+	 * turns it on (EditorUi.setPanMode, next to View > Read-only, which pans
+	 * too and stays a state of its own; the driver, 25 November 2026: back as
+	 * in production; Classic, Sketch and Minimal have Read-only only), a
+	 * click on Select turns it off and ends drawing, and H turns it on and
+	 * off. Select is
 	 * pressed while neither the Hand tool nor a tool of Draw is on, the Hand
 	 * tool while it is on and the given Freehand of the picker while Draw
 	 * draws (geActiveItem like Format, aria-pressed). The other tools of the
@@ -1004,6 +1108,16 @@ Editor.themes.push('atlas');
 				shapesElt.setAttribute('title', mxResources.get('shapes'));
 				this.addShapePicker(shapesElt, value == 'simple');
 				var handElt = (value == 'simple') ? this.createSimpleHandButton(picker, freehandElt) : null;
+
+				// The Layout menu with the sparkle in the weight of the thin icons
+				// (the driver, 25 November 2026): Generate where the editor has
+				// it, Arrange my diagram... and Style my diagram... first, then
+				// Layout ▸ (the menu simpleLayout of Menus.js); the bar has no
+				// button Generate, as Classic has before its Layout menu
+				// (isSimpleLayoutMenuShown)
+				var layoutElt = (value == 'simple') ? this.createMenu('simpleLayout',
+					Editor.thinSparklesToolbarImage) : null;
+				this.simpleLayoutElt = layoutElt;
 				var collapsed = false;
 				var tw = 28;
 				var th = 28;
@@ -1018,17 +1132,33 @@ Editor.themes.push('atlas');
 						shapesElt.setAttribute('title', mxResources.get('shapes'));
 						foldImg.setAttribute('title', mxResources.get('collapseExpand'));
 
+						if (layoutElt != null)
+						{
+							layoutElt.setAttribute('title', mxResources.get('layout'));
+						}
+
 						if (!graph.isEnabled() && urlParams['embedInline'] != '1')
 						{
 							freehandElt.classList.add('mxDisabled');
 							insertElt.classList.add('mxDisabled');
 							shapesElt.classList.add('mxDisabled');
+
+							if (layoutElt != null)
+							{
+								layoutElt.classList.add('mxDisabled');
+							}
 						}
 						else
 						{
 							freehandElt.classList.remove('mxDisabled');
 							insertElt.classList.remove('mxDisabled');
 							shapesElt.classList.remove('mxDisabled');
+
+							// Unless the menu is disabled (a locked layer, menuCreated)
+							if (layoutElt != null && this.menus.get('layout').isEnabled())
+							{
+								layoutElt.classList.remove('mxDisabled');
+							}
 						}
 
 						function addKey(elt, key, kx, ky)
@@ -1093,7 +1223,10 @@ Editor.themes.push('atlas');
 									iw >= this.simpleHandToolMinWidth + eo + ts)
 								{
 									var handAction = this.actions.get('handTool');
-									this.simpleSelectElt.setAttribute('title', mxResources.get('select'));
+									var selectAction = this.actions.get('selectTool');
+									this.simpleSelectElt.setAttribute('title', mxResources.get('select') +
+										((selectAction != null && selectAction.shortcut != null) ?
+										' (' + selectAction.shortcut + ')' : ''));
 									handElt.setAttribute('title', mxResources.get('handTool') +
 										((handAction.shortcut != null) ? ' (' + handAction.shortcut + ')' : ''));
 									picker.appendChild(this.simpleSelectElt);
@@ -1167,6 +1300,12 @@ Editor.themes.push('atlas');
 							if (value != 'simple' || iw > 320 + this.getSimpleFileShift('insert', fo))
 							{
 								this.sketchPickerMenuElt.appendChild(insertElt);
+							}
+
+							// The Layout menu after Insert where the bar has room for it
+							if (layoutElt != null && this.isSimpleLayoutMenuShown(iw, eo))
+							{
+								this.sketchPickerMenuElt.appendChild(layoutElt);
 							}
 						}
 

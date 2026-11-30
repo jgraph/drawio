@@ -61,6 +61,14 @@ EditStyle.previewDelay = 200;
 EditStyle.colorMax = 100000;
 
 /**
+ * Most parts of the code that are coloured (the text before each separator,
+ * see EditStyle.nextSeparator: a property on a line of its own has two, as it
+ * ends with a semicolon and a line break), the rest of longer code is plain
+ * text without swatches. Styles have far fewer.
+ */
+EditStyle.partMax = 1000;
+
+/**
  * Keys of styles whose values are colors besides the keys that end with
  * Color (see EditStyle.isColor).
  */
@@ -146,7 +154,8 @@ EditStyle.isColor = function(key, value)
  * line, lines is true) or underlined in their color. The text is written as
  * text. Each swatch has the color it shows as codeColor: its key, its value
  * and where the value is in the given style ({key, value, start, end}), so
- * a click can replace it (see EditStyle.addCodeColors).
+ * a click can replace it (see EditStyle.addCodeColors). Code with more than
+ * EditStyle.partMax parts is plain text after them.
  */
 EditStyle.fillCode = function(layer, style, lines, skin)
 {
@@ -198,9 +207,21 @@ EditStyle.fillCode = function(layer, style, lines, skin)
 	// The properties as formatStyle separates them (a value on several lines
 	// is one property)
 	var start = 0;
+	var count = 0;
 
 	while (true)
 	{
+		// The rest of long code, the swatches after the text of their line
+		if (count++ == EditStyle.partMax)
+		{
+			var eol = style.indexOf('\n', start);
+			eol = (eol >= 0) ? eol : style.length;
+			write(style.substring(start, eol));
+			swatches();
+			write(style.substring(eol));
+			break;
+		}
+
 		var end = EditStyle.nextSeparator(style, start);
 		var match = (end >= 0) ? style.charAt(end) : null;
 		end = (end >= 0) ? end : style.length;
@@ -305,19 +326,28 @@ EditStyle.addCodeColors = function(text, fill, skin, pick)
 	{
 		if (parent.classList.contains(classes.colored))
 		{
+			// All values are read before the layer is changed: one that is
+			// read after it computes the styles of all of the code again
 			var css = window.getComputedStyle(text);
+			var values = {};
 
 			for (var i = 0; i < props.length; i++)
 			{
-				layer.style[props[i]] = css[props[i]];
+				values[props[i]] = css[props[i]];
 			}
 
 			// Without the scroll bars of the text area, which take the width
 			// that the text wraps in
-			layer.style.left = text.offsetLeft + 'px';
-			layer.style.top = text.offsetTop + 'px';
-			layer.style.width = text.clientWidth + 'px';
-			layer.style.height = text.clientHeight + 'px';
+			values.left = text.offsetLeft + 'px';
+			values.top = text.offsetTop + 'px';
+			values.width = text.clientWidth + 'px';
+			values.height = text.clientHeight + 'px';
+
+			for (var name in values)
+			{
+				layer.style[name] = values[name];
+			}
+
 			scroll();
 
 			if (buttons != null)
@@ -512,7 +542,7 @@ EditStyle.addSwatchButtons = function(text, layer, skin, pick)
 		var spans = (parent.classList.contains(skin.classes.colored) && layer.offsetParent != null) ?
 			layer.querySelectorAll('.' + skin.classes.swatch + '>span') : [];
 		var lr = layer.getBoundingClientRect();
-		var count = 0;
+		var swatches = [];
 
 		// The rectangles are in the window, so a transform of the dialog
 		// scales them (the pop-in of Fusion, which does not resize the text
@@ -520,25 +550,12 @@ EditStyle.addSwatchButtons = function(text, layer, skin, pick)
 		var sx = (layer.offsetWidth > 0 && lr.width > 0) ? lr.width / layer.offsetWidth : 1;
 		var sy = (layer.offsetHeight > 0 && lr.height > 0) ? lr.height / layer.offsetHeight : 1;
 
+		// All places are read before a button is changed: one that is read
+		// after it lays out the page again, once for each swatch
 		for (var i = 0; i < spans.length; i++)
 		{
-			var color = spans[i].codeColor;
-
-			if (color != null)
+			if (spans[i].codeColor != null)
 			{
-				var btn = buttons[count];
-
-				if (btn == null)
-				{
-					btn = document.createElement('button');
-					btn.setAttribute('type', 'button');
-					btn.setAttribute('title', mxResources.get('colorPicker'));
-					btn.setAttribute('aria-haspopup', 'dialog');
-					mxEvent.addListener(btn, 'pointerdown', pointer);
-					mxEvent.addListener(btn, 'click', click);
-					inner.appendChild(btn);
-				}
-
 				// The place of the swatch in the content of the layer (its
 				// padding is the one of the text area): the button is the
 				// height of the line (the anchor of the swatch) and 4 more
@@ -546,39 +563,64 @@ EditStyle.addSwatchButtons = function(text, layer, skin, pick)
 				var anchor = spans[i].parentNode;
 				var sr = spans[i].getBoundingClientRect();
 				var ar = anchor.getBoundingClientRect();
-				var box = {x: (sr.left - lr.left) / sx + layer.scrollLeft - 4,
+
+				swatches.push({anchor: anchor, color: spans[i].codeColor, box: {
+					x: (sr.left - lr.left) / sx + layer.scrollLeft - 4,
 					y: (ar.top - lr.top) / sy + layer.scrollTop,
-					w: sr.width / sx + 8, h: ar.height / sy};
-				btn.codeColor = color;
-				btn.codeBox = box;
-
-				// A swatch after another one on its line (code with several
-				// colors on a line): its wider target of a coarse pointer
-				// starts at the button, not over the end of the swatch before
-				var prev = anchor.previousSibling;
-
-				if (prev != null && prev.nodeType == mxConstants.NODETYPE_ELEMENT &&
-					prev.classList.contains(skin.classes.swatch))
-				{
-					btn.setAttribute('data-after-swatch', '1');
-				}
-				else
-				{
-					btn.removeAttribute('data-after-swatch');
-				}
-
-				btn.style.left = box.x + 'px';
-				btn.style.top = box.y + 'px';
-				btn.style.width = box.w + 'px';
-				btn.style.height = box.h + 'px';
-
-				// The key and the value as the code has them
-				btn.setAttribute('aria-label', color.key + '=' + color.value);
-				count++;
+					w: sr.width / sx + 8, h: ar.height / sy}});
 			}
 		}
 
-		while (buttons.length > count)
+		// New buttons are added at once
+		var added = document.createDocumentFragment();
+
+		for (var i = 0; i < swatches.length; i++)
+		{
+			var btn = buttons[i];
+
+			if (btn == null)
+			{
+				btn = document.createElement('button');
+				btn.setAttribute('type', 'button');
+				btn.setAttribute('title', mxResources.get('colorPicker'));
+				btn.setAttribute('aria-haspopup', 'dialog');
+				mxEvent.addListener(btn, 'pointerdown', pointer);
+				mxEvent.addListener(btn, 'click', click);
+				added.appendChild(btn);
+			}
+
+			var color = swatches[i].color;
+			var box = swatches[i].box;
+			btn.codeColor = color;
+			btn.codeBox = box;
+
+			// A swatch after another one on its line (code with several
+			// colors on a line): its wider target of a coarse pointer
+			// starts at the button, not over the end of the swatch before
+			var prev = swatches[i].anchor.previousSibling;
+
+			if (prev != null && prev.nodeType == mxConstants.NODETYPE_ELEMENT &&
+				prev.classList.contains(skin.classes.swatch))
+			{
+				btn.setAttribute('data-after-swatch', '1');
+			}
+			else
+			{
+				btn.removeAttribute('data-after-swatch');
+			}
+
+			btn.style.left = box.x + 'px';
+			btn.style.top = box.y + 'px';
+			btn.style.width = box.w + 'px';
+			btn.style.height = box.h + 'px';
+
+			// The key and the value as the code has them
+			btn.setAttribute('aria-label', color.key + '=' + color.value);
+		}
+
+		inner.appendChild(added);
+
+		while (buttons.length > swatches.length)
 		{
 			inner.removeChild(buttons[buttons.length - 1]);
 		}

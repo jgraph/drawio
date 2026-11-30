@@ -604,13 +604,16 @@ DriveFile.prototype.isRevisionHistorySupported = function()
 };
 
 /**
- * Hook for subclassers.
+ * Hook for subclassers. The list and the downloads of the revisions are no
+ * load of a file, so their sign-in ends no load (see
+ * DriveClient.executeRequest and getXmlFile).
  */
 DriveFile.prototype.getRevisions = function(success, error)
 {
 	this.ui.drive.executeRequest(
 	{
-		url: '/files/' + this.getId() + '/revisions'
+		url: '/files/' + this.getId() + '/revisions',
+		fileLoad: null
 	},
 	mxUtils.bind(this, function(resp)
 	{
@@ -644,7 +647,8 @@ DriveFile.prototype.getRevisions = function(success, error)
 };
 
 /**
- * Adds the listener for automatically saving the diagram for local changes.
+ * Loads the latest version of this file (eg. for a sync or a merge). This is
+ * no load of a file, so its sign-in ends no load (see DriveClient.getFile).
  */
 DriveFile.prototype.getLatestVersion = function(success, error)
 {
@@ -662,7 +666,7 @@ DriveFile.prototype.getLatestVersion = function(success, error)
 		{
 			error({message: mxResources.get('notADiagramFile')});
 		}
-	}), error, true);
+	}), error, true, null, null);
 };
 
 /**
@@ -802,11 +806,12 @@ DriveFile.prototype.patchDescriptor = function(desc, patch)
 };
 
 /**
- * Adds the listener for automatically saving the diagram for local changes.
+ * Loads the descriptor of this file (eg. for a sync). This is no load of a
+ * file, so its sign-in ends no load (see DriveClient.executeRequest).
  */
 DriveFile.prototype.loadDescriptor = function(success, error)
 {
-	this.ui.drive.loadDescriptor(this.getId(), success, error);
+	this.ui.drive.loadDescriptor(this.getId(), success, error, null, null);
 };
 
 /**

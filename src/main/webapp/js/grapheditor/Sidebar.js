@@ -31,9 +31,10 @@ function Sidebar(editorUi, container)
 	this.initialDefaultVertexStyle = mxUtils.clone(editorUi.editor.graph.defaultVertexStyle);
 	this.initialDefaultEdgeStyle = mxUtils.clone(editorUi.editor.graph.defaultEdgeStyle);
 	// Keys that do not identify a shape in the style to libraries map, eg. the
-	// label perimeter that is added to shapes with labels outside on insert
+	// label perimeter that is added to shapes with labels outside on insert and
+	// the corners of new swimlanes, which swimlanes saved before do not have
 	this.ignoredStyles = ['html', 'whiteSpace', 'aspect', 'points', 'verticalLabelPosition',
-		'labelPosition', 'outlineConnect', 'labelPerimeter'].concat(Graph.cellStyles);
+		'labelPosition', 'outlineConnect', 'labelPerimeter', 'swimlaneCorners'].concat(Graph.cellStyles);
 	
 	// Wrapper for entries and footer
 	this.wrapper = document.createElement('div');
@@ -199,6 +200,35 @@ Sidebar.prototype.tooltipDelay = 300;
  * Specifies the delay for the drop target icons. Default is 200 ms.
  */
 Sidebar.prototype.dropTargetDelay = 200;
+
+/**
+ * Returns the image of the given name (triangleUp, triangleRight,
+ * triangleDown, triangleLeft, roundDrop or refreshTarget) of the targets of
+ * shapes dragged over the diagram, the one under the pointer for active: in
+ * the colors of the canvas (Graph.getCanvasPalette), else the image of the
+ * sidebar.
+ */
+Sidebar.prototype.getDropTargetImage = function(name, active)
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? Graph.getCanvasImages(palette,
+		Graph.isCanvasDark(this.editorUi.editor.graph), active)[name] : this[name];
+};
+
+/**
+ * Returns the opacity of the target of the given name while the pointer is
+ * not on it: Replace (refreshTarget) whole in the colors of the canvas and at
+ * 30 % before, the arrows at the opacity of the palette (dropOpacity) or at
+ * 20 %.
+ */
+Sidebar.prototype.getDropTargetOpacity = function(name)
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? ((name == 'refreshTarget') ? 100 : palette.dropOpacity) :
+		((name == 'refreshTarget') ? 30 : 20);
+};
 
 /**
  * Specifies the URL of the gear image.
@@ -3892,13 +3922,13 @@ Sidebar.prototype.addGeneralPalette = function(expand)
 	 	this.createVertexTemplateEntry('shape=xor;whiteSpace=wrap;html=1;shapeInside=1;', 60, 80, '', 'Or', null, null, 'logic or'),
 	 	this.createVertexTemplateEntry('shape=or;whiteSpace=wrap;html=1;shapeInside=1;', 60, 80, '', 'And', null, null, 'logic and'),
 	 	this.createVertexTemplateEntry('shape=dataStorage;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 100, 80, '', 'Data Storage'),
-		this.createVertexTemplateEntry('swimlane;startSize=0;', 200, 200, '', 'Container', null, null, 'container swimlane lane pool group'),
-		this.createVertexTemplateEntry('swimlane;whiteSpace=wrap;html=1;', 200, 200, 'Vertical Container', 'Container', null, null, 'container swimlane lane pool group'),
-		this.createVertexTemplateEntry('swimlane;horizontal=0;whiteSpace=wrap;html=1;', 200, 200, 'Horizontal Container', 'Horizontal Container', null, null, 'container swimlane lane pool group'),
+		this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;startSize=0;', 200, 200, '', 'Container', null, null, 'container swimlane lane pool group'),
+		this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;whiteSpace=wrap;html=1;', 200, 200, 'Vertical Container', 'Container', null, null, 'container swimlane lane pool group'),
+		this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;horizontal=0;whiteSpace=wrap;html=1;', 200, 200, 'Horizontal Container', 'Horizontal Container', null, null, 'container swimlane lane pool group'),
 		this.addEntry('list group erd table', function()
 		{
 			var cell = new mxCell('List', new mxGeometry(0, 0, 140, 120),
-		    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;' +
+		    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;' +
 		    	'resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
 			cell.vertex = true;
 			cell.insert(sb.cloneCell(field, 'Item 1'));
@@ -4197,13 +4227,13 @@ Sidebar.prototype.createAdvancedShapes = function()
 
 		this.addEntry('process bar', function()
 		{
-			return sb.createVertexTemplateFromData('1ZVNboMwEIVP42UlfkqabCFtNokUiRO4MAWrBiPbKZDTd2xMSJMgVaraKgskzxs/e+YbS5AwqbqNpE25EzlwEj6TMJFC6GFVdQlwTgKP5SRckyDw8CPBy0zWt1mvoRJq/R1DMBg+KD/AoOylyEApFGMqh6zSPXdZ1bKK0xqjOCsZz7e0Fwdzk9I0ex+juBSSHUWtKTa09lF4Y5wngguJcS2sf9qTGq/bKEGxI+zHBi6lHe1Q9U7qlirthExwThvFXm2tRlFaine4uNYWGguZgxF9b5TShmasLlB78IPxfDocZqqgnBU1rjOswljjRrBaK4Mlikm0RqUtmQZzjvG0OFPTpa5GBg41SA3d7Lis5Ga1AVGBlj1uaVmuSzey1WKwlcCKcrR5w5w9qgahOHmn6ePCPYDbjyG8egyphgYV//odlLQBO3YwXTYgGV5nkRppP8U4+g7yFGflMPwOt+A2t9Hg6PSuUdfpGdUTwHOq0dPPoT7OQQ3uHepq+W9Qozmo4b1D9ZeLv6KK4fSjsbkv/6FP', 296, 100, 'Process Bar');
+			return sb.createVertexTemplateFromData('1VXLboMwEPwaHyvxKGlyhbS5JFIkvsCFLVg1GNlOgXx918aENAlSpaqtckDanfWsvTMrQcKk6jaSNuVO5MBJ+EzCRAqhh6jqEuCcBB7LSbgmQeDhR4KXmapvq15DJdT6O4RgIHxQfoAB2UuRgVIIxlQOVaV77qqqZRWnNWbxGCZC1iAV1n1Es5LxfEt7cTD3K02z9zGLSyHZUdSacnf4jXGeCC4k5rWwXaczqeG6gxIUO8J+HOsS2tEOUe+EbqnSDsgE57RR7NVOYBClpXiHi2vtQ2MhczCg741Q2tCM1QViD34w9qdDM/MKyllRY5zhKww1bgSrtRGDRDGJ1oi0JdNg+hhOi06bKXU1auAMAKmhmzXRQs7BDYgKtOzxSMtyXTojV4uBVgIrypHmDe57VA1AceJOO4GBW4vbKxJerUiqoUHEv96OkjZgbQczZQOS4XVWUgPtpxyt7yBP0Ssnw+/oFtzWbSQ4dXo3qJv0TNWTgOeqRk8/F/VxTtTg3kVdLf9N1GhO1PDuN3W5+CtVMZ1+P7b25e/0CQ==', 296, 100, 'Process Bar');
 		}),
-	 	this.createVertexTemplateEntry('swimlane;', 200, 200, 'Container', 'Container', null, null, 'container swimlane lane pool group'),
+	 	this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;', 200, 200, 'Container', 'Container', null, null, 'container swimlane lane pool group'),
 		this.addEntry('list group erd table', function()
 		{
 			var cell = new mxCell('List', new mxGeometry(0, 0, 140, 110),
-		    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;' +
+		    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;' +
 		    	'resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;');
 			cell.vertex = true;
 			cell.insert(sb.cloneCell(field, 'Item 1'));
@@ -4276,7 +4306,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 	 	this.addEntry(dt + 'object instance', function()
 		{
 			var cell = new mxCell('Classname', new mxGeometry(0, 0, 160, 90),
-		    	'swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
+		    	'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
 			cell.vertex = true;
 			cell.insert(field.clone());
 			cell.insert(divider.clone());
@@ -4287,7 +4317,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 		this.addEntry(dt + 'section subsection', function()
 		{
 			var cell = new mxCell('Classname', new mxGeometry(0, 0, 140, 110),
-		    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
+		    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
 			cell.vertex = true;
 			cell.insert(field.clone());
 			cell.insert(field.clone());
@@ -4452,7 +4482,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 		this.addEntry('uml activity composite state', function()
 		{
 			var cell = new mxCell('Composite State', new mxGeometry(0, 0, 160, 60),
-					'swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=0;resizeLast=1;container=0;fontColor=#000000;collapsible=0;rounded=1;arcSize=30;strokeColor=#ff0000;fillColor=#ffffc0;swimlaneFillColor=#ffffc0;dropTarget=0;');
+					'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=0;resizeLast=1;container=0;fontColor=#000000;collapsible=0;rounded=1;arcSize=30;strokeColor=#ff0000;fillColor=#ffffc0;swimlaneFillColor=#ffffc0;dropTarget=0;');
 			cell.vertex = true;
 			
 			var cell1 = new mxCell('Subtitle', new mxGeometry(0, 0, 200, 26), 'text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;whiteSpace=wrap;overflow=hidden;rotatable=0;fontColor=#000000;');
@@ -6766,11 +6796,38 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		}
 	};
 
-	// Workaround for event redirection via image tag in quirks and IE8
-	function createArrow(img, tooltip)
+	// Returns the image of the given name (triangleUp, roundDrop, refreshTarget,
+	// ...) of the drop targets, in the colors of the canvas (see
+	// getDropTargetImage), with the one under the pointer for active
+	function getDropImage(name, active)
 	{
+		return sidebar.getDropTargetImage(name, active);
+	};
+
+	// Gives the given drop target the image and the opacity of its state, the
+	// one under the pointer (active) or not
+	function updateArrow(arrow, active)
+	{
+		var img = getDropImage(arrow.dropTargetName, active);
+
+		if (arrow.getAttribute('src') != img.src)
+		{
+			arrow.setAttribute('src', img.src);
+			arrow.style.width = img.width + 'px';
+			arrow.style.height = img.height + 'px';
+		}
+
+		mxUtils.setOpacity(arrow, (active) ? 100 :
+			sidebar.getDropTargetOpacity(arrow.dropTargetName));
+	};
+
+	// Workaround for event redirection via image tag in quirks and IE8
+	function createArrow(name, tooltip)
+	{
+		var img = getDropImage(name);
 		var arrow = null;
 		arrow = mxUtils.createImage(img.src);
+		arrow.dropTargetName = name;
 		arrow.style.width = img.width + 'px';
 		arrow.style.height = img.height + 'px';
 		
@@ -6779,7 +6836,7 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			arrow.setAttribute('title', tooltip);
 		}
 		
-		mxUtils.setOpacity(arrow, (img == this.refreshTarget) ? 30 : 20);
+		updateArrow(arrow, false);
 		arrow.style.position = 'absolute';
 		arrow.style.cursor = 'crosshair';
 		
@@ -6793,16 +6850,16 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 	var styleTargetLabel = false;
 	var activeTarget = false;
 	
-	var arrowUp = createArrow(this.triangleUp, mxResources.get('connect'));
-	var arrowRight = createArrow(this.triangleRight, mxResources.get('connect'));
-	var arrowDown = createArrow(this.triangleDown, mxResources.get('connect'));
-	var arrowLeft = createArrow(this.triangleLeft, mxResources.get('connect'));
-	var styleTarget = createArrow(this.refreshTarget, mxResources.get('replace'));
+	var arrowUp = createArrow('triangleUp', mxResources.get('connect'));
+	var arrowRight = createArrow('triangleRight', mxResources.get('connect'));
+	var arrowDown = createArrow('triangleDown', mxResources.get('connect'));
+	var arrowLeft = createArrow('triangleLeft', mxResources.get('connect'));
+	var styleTarget = createArrow('refreshTarget', mxResources.get('replace'));
 
 	// Workaround for actual parentNode not being updated in old IE
 	var styleTargetParent = null;
-	var roundSource = createArrow(this.roundDrop);
-	var roundTarget = createArrow(this.roundDrop);
+	var roundSource = createArrow('roundDrop');
+	var roundTarget = createArrow('roundDrop');
 	var direction = mxConstants.DIRECTION_NORTH;
 	var activeArrow = null;
 	
@@ -6812,12 +6869,12 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		{
 			if (mxUtils.contains(bounds, x, y))
 			{
-				mxUtils.setOpacity(arrow, 100);
+				updateArrow(arrow, true);
 				activeArrow = arrow;
 			}
 			else
 			{
-				mxUtils.setOpacity(arrow, (arrow == styleTarget) ? 30 : 20);
+				updateArrow(arrow, false);
 			}
 		}
 		
@@ -6827,9 +6884,10 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 	// Returns the bounds of the round drop target at the given end of an edge
 	function getRoundDropBounds(pt)
 	{
-		return new mxRectangle(pt.x - sidebar.roundDrop.width / 2,
-			pt.y - sidebar.roundDrop.height / 2,
-			sidebar.roundDrop.width, sidebar.roundDrop.height);
+		var img = getDropImage('roundDrop');
+
+		return new mxRectangle(pt.x - img.width / 2, pt.y - img.height / 2,
+			img.width, img.height);
 	};
 
 	// Hides guides and preview if target is active
@@ -7141,8 +7199,9 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 							currentStyleTarget.getCenterY());
 				}
 
-				tmp = new mxRectangle(tmp.x - this.refreshTarget.width / 2, tmp.y - this.refreshTarget.height / 2,
-					this.refreshTarget.width, this.refreshTarget.height);
+				var refreshImg = getDropImage('refreshTarget');
+				tmp = new mxRectangle(tmp.x - refreshImg.width / 2, tmp.y - refreshImg.height / 2,
+					refreshImg.width, refreshImg.height);
 
 				styleTarget.style.left = Math.floor(tmp.x) + 'px';
 				styleTarget.style.top = Math.floor(tmp.y) + 'px';
@@ -7231,16 +7290,21 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 					}
 				}
 				
-				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - this.triangleUp.width / 2,
-					bds.y - this.triangleUp.height, this.triangleUp.width, this.triangleUp.height), arrowUp));
+				var up = getDropImage('triangleUp');
+				var right = getDropImage('triangleRight');
+				var down = getDropImage('triangleDown');
+				var left = getDropImage('triangleLeft');
+
+				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - up.width / 2,
+					bds.y - up.height, up.width, up.height), arrowUp));
 				bbox.add(checkArrow(x, y, new mxRectangle(bds.x + bds.width,
-					currentTargetState.getCenterY() - this.triangleRight.height / 2,
-					this.triangleRight.width, this.triangleRight.height), arrowRight));
-				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - this.triangleDown.width / 2,
-						bds.y + bds.height, this.triangleDown.width, this.triangleDown.height), arrowDown));
-				bbox.add(checkArrow(x, y, new mxRectangle(bds.x - this.triangleLeft.width,
-						currentTargetState.getCenterY() - this.triangleLeft.height / 2,
-						this.triangleLeft.width, this.triangleLeft.height), arrowLeft));
+					currentTargetState.getCenterY() - right.height / 2,
+					right.width, right.height), arrowRight));
+				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - down.width / 2,
+						bds.y + bds.height, down.width, down.height), arrowDown));
+				bbox.add(checkArrow(x, y, new mxRectangle(bds.x - left.width,
+						currentTargetState.getCenterY() - left.height / 2,
+						left.width, left.height), arrowLeft));
 			}
 			
 			// Adds tolerance
@@ -7279,6 +7343,9 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 					{
 						elts[i].parentNode.removeChild(elts[i]);
 					}
+
+					// In the colors of the canvas of now (a switch of dark mode)
+					updateArrow(elts[i], false);
 				}
 				
 				if (graph.model.isEdge(cell))
@@ -7290,11 +7357,12 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 						var p0 = pts[0];
 						var pe = pts[pts.length - 1];
 						
-						roundSource.style.left = Math.floor(p0.x - this.roundDrop.width / 2) + 'px';
-						roundSource.style.top = Math.floor(p0.y - this.roundDrop.height / 2) + 'px';
+						var round = getDropImage('roundDrop');
+						roundSource.style.left = Math.floor(p0.x - round.width / 2) + 'px';
+						roundSource.style.top = Math.floor(p0.y - round.height / 2) + 'px';
 						
-						roundTarget.style.left = Math.floor(pe.x - this.roundDrop.width / 2) + 'px';
-						roundTarget.style.top = Math.floor(pe.y - this.roundDrop.height / 2) + 'px';
+						roundTarget.style.left = Math.floor(pe.x - round.width / 2) + 'px';
+						roundTarget.style.top = Math.floor(pe.y - round.height / 2) + 'px';
 						
 						if (graph.model.getTerminal(cell, true) == null)
 						{
@@ -7347,16 +7415,20 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 						}
 					}
 					
-					arrowUp.style.left = Math.floor(state.getCenterX() - this.triangleUp.width / 2) + 'px';
-					arrowUp.style.top = Math.floor(bds.y - this.triangleUp.height) + 'px';
+					var up = getDropImage('triangleUp');
+					var right = getDropImage('triangleRight');
+					var left = getDropImage('triangleLeft');
+
+					arrowUp.style.left = Math.floor(state.getCenterX() - up.width / 2) + 'px';
+					arrowUp.style.top = Math.floor(bds.y - up.height) + 'px';
 					
 					arrowRight.style.left = Math.floor(bds.x + bds.width) + 'px';
-					arrowRight.style.top = Math.floor(state.getCenterY() - this.triangleRight.height / 2) + 'px';
+					arrowRight.style.top = Math.floor(state.getCenterY() - right.height / 2) + 'px';
 					
 					arrowDown.style.left = arrowUp.style.left
 					arrowDown.style.top = Math.floor(bds.y + bds.height) + 'px';
 					
-					arrowLeft.style.left = Math.floor(bds.x - this.triangleLeft.width) + 'px';
+					arrowLeft.style.left = Math.floor(bds.x - left.width) + 'px';
 					arrowLeft.style.top = arrowRight.style.top;
 					
 					if (state.style['portConstraint'] != 'eastwest')

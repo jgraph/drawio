@@ -3855,22 +3855,56 @@ EditorUi.prototype.createEditDataLayout = function(dlg, skin)
  */
 
 /**
- * Returns the tags in the given string (separated by spaces).
+ * The number of tags of the page that get a chip when the page data opens.
+ * A page with more tags shows the last ones and the number of the others,
+ * which stay in the row of the tags. Add tag shows one of them if its name
+ * is typed.
+ */
+FormTemplate.maxTagChips = 100;
+
+/**
+ * Returns the tags in the given string (separated by spaces), also one that
+ * is in it more than once (see getUniqueTags). A file can have tens of
+ * thousands of them: do not search all of them for each tag, and do not look
+ * them up in a set or an object, as names can be made to share one hash, which
+ * takes quadratic time there (in Chrome even if the set is small).
  */
 FormTemplate.parseTags = function(value)
 {
-	var tokens = (value != null) ? mxUtils.trim(value).split(/\s+/) : [];
-	var result = [];
+	var text = (value != null) ? mxUtils.trim(value) : '';
 
-	for (var i = 0; i < tokens.length; i++)
+	return (text.length > 0) ? text.split(/\s+/) : [];
+};
+
+/**
+ * Returns the given tags in their order, each once (the first of the same
+ * name). They are sorted for this (see parseTags).
+ */
+FormTemplate.getUniqueTags = function(tags)
+{
+	var order = [];
+	var keep = [];
+
+	for (var i = 0; i < tags.length; i++)
 	{
-		if (tokens[i].length > 0 && mxUtils.indexOf(result, tokens[i]) < 0)
-		{
-			result.push(tokens[i]);
-		}
+		order.push(i);
+		keep.push(true);
 	}
 
-	return result;
+	order.sort(function(a, b)
+	{
+		return (tags[a] < tags[b]) ? -1 : ((tags[a] > tags[b]) ? 1 : a - b);
+	});
+
+	for (var i = 1; i < order.length; i++)
+	{
+		keep[order[i]] = tags[order[i]] != tags[order[i - 1]];
+	}
+
+	return tags.filter(function(tag, index)
+	{
+		return keep[index];
+	});
 };
 
 /**
@@ -4246,7 +4280,7 @@ FormTemplate.skins.classic.pageData = {
 		scopeRow: 'geDialogFormRow geFormPageDataScopeRow', off: 'geFormPageDataOff',
 		id: 'geFormPageDataId', idValue: 'geFormPageDataIdValue', propsHead: 'geFormPageDataPropsHead',
 		hint: 'geDialogHint geFormPageDataHint', hidden: 'geFormPageDataHidden', empty: 'geFormPageDataEmpty',
-		tagInput: 'geFormPageDataTagInput', moreOpen: 'geExpanded'},
+		tagInput: 'geFormPageDataTagInput', tagsNote: 'geDialogHint', moreOpen: 'geExpanded'},
 	/**
 	 * The name of the page is a row of the card of the choice.
 	 */
@@ -4902,16 +4936,29 @@ EditorUi.prototype.createPageDataLayout = function(dlg, skin)
 		}
 	};
 
-	// The tags of the page first, then those of the shapes of the page
-	var offered = getTags();
-	var others = graph.getAllTags();
+	// The tags with a chip: the last tags of the page (Add tag adds at the
+	// end, so that a new tag keeps its chip in the next form, which the panel
+	// Data of Fusion builds after each change), then those of the shapes of
+	// the page. Only the chips are limited, the row of the tags keeps all tags
+	// (see getTags and setTags).
+	var offered = [];
 
-	for (var i = 0; i < others.length && offered.length < 12; i++)
+	var offerTags = function(tags, limit)
 	{
-		if (mxUtils.indexOf(offered, others[i]) < 0)
+		for (var i = 0; i < tags.length && (limit == null || offered.length < limit); i++)
 		{
-			offered.push(others[i]);
+			if (mxUtils.indexOf(offered, tags[i]) < 0)
+			{
+				offered.push(tags[i]);
+			}
 		}
+	};
+
+	offerTags(getTags().slice(-FormTemplate.maxTagChips));
+
+	if (offered.length < 12)
+	{
+		offerTags(graph.getAllTags(), 12);
 	}
 
 	var tagInput = null;
@@ -4934,22 +4981,8 @@ EditorUi.prototype.createPageDataLayout = function(dlg, skin)
 
 		if (added.length > 0)
 		{
-			var current = getTags();
-
-			for (var i = 0; i < added.length; i++)
-			{
-				if (mxUtils.indexOf(offered, added[i]) < 0)
-				{
-					offered.push(added[i]);
-				}
-
-				if (mxUtils.indexOf(current, added[i]) < 0)
-				{
-					current.push(added[i]);
-				}
-			}
-
-			setTags(current);
+			offerTags(added.slice(-FormTemplate.maxTagChips));
+			setTags(FormTemplate.getUniqueTags(getTags().concat(added)));
 		}
 
 		return added.length > 0;
@@ -4958,16 +4991,34 @@ EditorUi.prototype.createPageDataLayout = function(dlg, skin)
 	var updateTags = function(focus)
 	{
 		var tags = getTags();
+		var on = [];
+		var others = 0;
 		tagChips.textContent = '';
 		addChip = null;
 
+		// The chips that are on and the number of the tags of the page without
+		// a chip: each tag is searched among the (few) chips (see parseTags)
+		for (var i = 0; i < tags.length; i++)
+		{
+			var index = mxUtils.indexOf(offered, tags[i]);
+
+			if (index >= 0)
+			{
+				on[index] = true;
+			}
+			else
+			{
+				others++;
+			}
+		}
+
 		for (var i = 0; i < offered.length; i++)
 		{
-			(function(tag)
+			(function(tag, isOn)
 			{
-				var chip = pd.createTagChip(tag, mxUtils.indexOf(tags, tag) >= 0, function()
+				var chip = pd.createTagChip(tag, isOn, function()
 				{
-					var current = getTags();
+					var current = FormTemplate.getUniqueTags(getTags());
 					var index = mxUtils.indexOf(current, tag);
 
 					if (index >= 0)
@@ -4990,7 +5041,15 @@ EditorUi.prototype.createPageDataLayout = function(dlg, skin)
 				{
 					chip.focus();
 				}
-			})(offered[i]);
+			})(offered[i], on[i] == true);
+		}
+
+		if (others > 0)
+		{
+			var note = document.createElement('span');
+			note.className = pc.tagsNote;
+			mxUtils.write(note, mxResources.get('andNMore', [others]));
+			tagChips.appendChild(note);
 		}
 
 		// Add tag: a field in place of the chip, Enter adds the tags (separated

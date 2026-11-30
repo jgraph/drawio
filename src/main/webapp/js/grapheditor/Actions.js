@@ -1361,14 +1361,31 @@ Actions.prototype.init = function()
 	action.setToggleAction(true);
 	action.setSelectedCallback(function() { return Graph.zoomWheel; });
 
-	// The Hand tool where it is offered (EditorUi.isHandToolEnabled): a drag
-	// pans and the mouse changes nothing (see EditorUi.setPanMode)
+	// The Hand tool where it is offered (EditorUi.isHandToolEnabled, Simple
+	// and Fusion): a drag pans and the mouse changes nothing (see
+	// EditorUi.setPanMode; the app makes Fusion's Read-only of the window,
+	// diagramly/EditorUi.js)
 	action = this.addAction('handTool', function()
 	{
 		ui.setPanMode(!ui.isPanMode());
 	}, null, null, 'H');
 	action.setToggleAction(true);
 	action.setSelectedCallback(function() { return ui.isPanMode(); });
+	action.isEnabled = function() { return ui.isHandToolEnabled(); };
+
+	// Select next to the Hand tool where it is offered: it leaves the Hand
+	// tool and ends drawing, as Select of the tool pill of Fusion and of the
+	// top bar of Simple do, with the key V of other editors (the driver, 25
+	// November 2026: Interact showed H and Select no key; see
+	// EditorUi.createKeyHandler). On while neither the Hand tool nor a tool
+	// of Draw is on.
+	action = this.put('selectTool', new Action('select', function()
+	{
+		ui.setPanMode(false);
+		ui.stopDrawing();
+	}, null, null, 'V'));
+	action.setToggleAction(true);
+	action.setSelectedCallback(function() { return !ui.isPanMode() && !ui.isDrawing(); });
 	action.isEnabled = function() { return ui.isHandToolEnabled(); };
 
 	action = this.addAction('collapseExpand', function()

@@ -2268,6 +2268,255 @@ EditorUi.prototype.updateSelectionStateForCell = function(result, cell, cells, i
 };
 
 /**
+ * Returns true if the given cells can show the fine-tuning of their flow
+ * animation (the flow rows of the Format panel and of More in every theme):
+ * one or more connectors that are not locked and that all have the
+ * animation on.
+ */
+EditorUi.prototype.isFlowAnimationCells = function(cells)
+{
+	var graph = this.editor.graph;
+	var result = cells != null && cells.length > 0;
+
+	for (var i = 0; result && i < cells.length; i++)
+	{
+		result = graph.model.isEdge(cells[i]) && !graph.isCellLocked(cells[i]) &&
+			mxUtils.getValue(graph.getCurrentCellStyle(cells[i]), 'flowAnimation', '0') == '1';
+	}
+
+	return result;
+};
+
+/**
+ * Returns the values and the changes of the flow animation of the given
+ * connectors, which the flow rows of the Format panel and of More show in
+ * every theme with the rules of the flow rows of Fusion: the type (off,
+ * dash, dot or ring), the speed as a step from -2 (four times slower) to 2
+ * (four times faster than the default duration of the type), the direction
+ * (normal, reverse or alternate), the repeat of dots and rings ('1' for
+ * loop, '0' for once), their count and their size. A value that differs
+ * between the connectors is null, but the speed and the size, which are
+ * those of the first connector (hasSize checks the size of each). Each set
+ * function changes the keys of the flow animation (flowAnimation,
+ * flowAnimationType, flowAnimationDuration, flowAnimationDirection,
+ * flowAnimationLoop, flowAnimationCount and flowAnimationSize) of each
+ * connector that can be changed in one edit, defaults left out, and fires
+ * styleChanged.
+ */
+EditorUi.prototype.createFlowAnimationModel = function(cells)
+{
+	var ui = this;
+	var graph = this.editor.graph;
+
+	var getTypeKey = function(style)
+	{
+		var type = mxUtils.getValue(style, 'flowAnimationType', 'dash');
+
+		return (type == 'dot' || type == 'ring') ? type : 'dash';
+	};
+
+	var getType = function(style)
+	{
+		return (mxUtils.getValue(style, 'flowAnimation', '0') != '1') ? 'off' : getTypeKey(style);
+	};
+
+	// Default duration of a type (see Editor.commonEdgeProperties)
+	var getDefaultDuration = function(type)
+	{
+		return (type == 'dot' || type == 'ring') ? Graph.defaultFlowRingDuration : 500;
+	};
+
+	// The speed as a step: the duration is the default of the type times 2^-step
+	var getStep = function(style)
+	{
+		var duration = parseFloat(mxUtils.getValue(style, 'flowAnimationDuration', NaN));
+
+		return (isFinite(duration) && duration > 0) ? -Math.log(duration /
+			getDefaultDuration(getTypeKey(style))) / Math.LN2 : 0;
+	};
+
+	var getSize = function(style)
+	{
+		var size = parseFloat(mxUtils.getValue(style, 'flowAnimationSize', NaN));
+		var sw = mxUtils.getNumber(style, mxConstants.STYLE_STROKEWIDTH, 1);
+		sw = (isFinite(sw)) ? sw : 1;
+
+		return (isFinite(size) && size >= 0) ? size : ((getTypeKey(style) == 'dot') ?
+			Math.max(Graph.defaultFlowDotSize, 3 * sw) :
+			Math.max(Graph.defaultFlowRingSize, 4 * sw));
+	};
+
+	// The value of all connectors or null if they differ
+	var common = function(fn)
+	{
+		var result = null;
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			var value = fn(graph.getCurrentCellStyle(cells[i]));
+
+			if (i > 0 && value !== result)
+			{
+				return null;
+			}
+
+			result = value;
+		}
+
+		return result;
+	};
+
+	var first = function(fn)
+	{
+		return (cells.length > 0) ? fn(graph.getCurrentCellStyle(cells[0])) : null;
+	};
+
+	// One edit with the keys that fn returns for each connector
+	var edit = function(fn)
+	{
+		graph.stopEditing(false);
+		graph.getModel().beginUpdate();
+
+		try
+		{
+			var edges = graph.getEditableCells(cells);
+			var keys = [];
+			var values = [];
+
+			for (var i = 0; i < edges.length; i++)
+			{
+				var change = fn(graph.getCurrentCellStyle(edges[i]));
+
+				for (var key in change)
+				{
+					graph.setCellStyles(key, change[key], [edges[i]]);
+
+					if (i == 0)
+					{
+						keys.push(key);
+						values.push(change[key]);
+					}
+				}
+			}
+
+			ui.fireEvent(new mxEventObject('styleChanged', 'keys', keys,
+				'values', values, 'cells', edges));
+		}
+		finally
+		{
+			graph.getModel().endUpdate();
+		}
+	};
+
+	return {
+		getType: function()
+		{
+			return common(getType);
+		},
+		getSpeed: function()
+		{
+			return first(getStep);
+		},
+		getDirection: function()
+		{
+			return common(function(style)
+			{
+				return mxUtils.getValue(style, 'flowAnimationDirection', 'normal');
+			});
+		},
+		getLoop: function()
+		{
+			return common(function(style)
+			{
+				return (mxUtils.getValue(style, 'flowAnimationLoop', '1') == '0') ? '0' : '1';
+			});
+		},
+		getCount: function()
+		{
+			return common(function(style)
+			{
+				return String(parseInt(mxUtils.getValue(style, 'flowAnimationCount', 1)));
+			});
+		},
+		getSize: function()
+		{
+			return first(getSize);
+		},
+		// True if each connector has the given size, so a size that only the
+		// first one has applies to the others (Codex's review of #1679)
+		hasSize: function(value)
+		{
+			return common(getSize) === value;
+		},
+		// Off ends the animation; a type keeps the speed of each connector
+		setType: function(type)
+		{
+			edit(function(style)
+			{
+				if (type == 'off')
+				{
+					return {flowAnimation: '0'};
+				}
+				else
+				{
+					var step = getStep(style);
+					var change = {flowAnimation: '1', flowAnimationType: (type == 'dash') ? null : type};
+
+					if (mxUtils.getValue(style, 'flowAnimationDuration', null) != null)
+					{
+						change.flowAnimationDuration = (step == 0) ? null :
+							Math.round(getDefaultDuration(type) * Math.pow(2, -step));
+					}
+
+					return change;
+				}
+			});
+		},
+		// The duration of each connector from the default of its own type
+		setSpeed: function(step)
+		{
+			edit(function(style)
+			{
+				return {flowAnimationDuration: (step == 0) ? null :
+					Math.round(getDefaultDuration(getTypeKey(style)) * Math.pow(2, -step))};
+			});
+		},
+		setDirection: function(value)
+		{
+			edit(function()
+			{
+				return {flowAnimationDirection: (value == 'normal') ? null : value};
+			});
+		},
+		setLoop: function(value)
+		{
+			edit(function()
+			{
+				return {flowAnimationLoop: (value == '1') ? null : '0'};
+			});
+		},
+		setCount: function(value)
+		{
+			value = Math.max(1, Math.min(Graph.maxFlowRingCount, Math.round(value)));
+
+			edit(function()
+			{
+				return {flowAnimationCount: (value == 1) ? null : String(value)};
+			});
+		},
+		setSize: function(value)
+		{
+			value = Math.max(0, Math.min(Graph.maxFlowRingSize, value));
+
+			edit(function()
+			{
+				return {flowAnimationSize: value};
+			});
+		}
+	};
+};
+
+/**
  * Returns true if the given event should start editing. This implementation returns true.
  */
 EditorUi.prototype.installShapePicker = function()
@@ -3732,10 +3981,11 @@ EditorUi.prototype.handToolActions = false;
 
 /**
  * Returns true if the Hand tool is offered: in the Simple theme (the button
- * of the top bar, else View › Hand Tool, which replaces Read-only there, and
- * the key H) and in Fusion
- * (its tool pill and H). Classic, Sketch and Minimal keep Read-only in the
- * View menu. Not in chromeless views and inline embedding.
+ * of the top bar, else View › Hand, and the key H, next to View › Read-only)
+ * and in Fusion (its tool pill and H, where the app makes it Read-only of the
+ * window, see updateHandReadOnly in diagramly/EditorUi.js). Classic, Sketch
+ * and Minimal keep Read-only in the View menu only. Not in chromeless views
+ * and inline embedding.
  */
 EditorUi.prototype.isHandToolEnabled = function()
 {
@@ -3801,7 +4051,8 @@ EditorUi.prototype.isHandTool = function()
  * implementation returns false: the Hand tool of Simple selects nothing, it
  * is for panning and zooming, eg. to present a diagram (concept S8, the
  * driver, 14 November 2026), so a click is that of a read-only diagram
- * (isHandToolViewOnly). Fusion's selects (diagramly/EditorUi.js).
+ * (isHandToolViewOnly). Fusion's is Read-only of the window, which selects
+ * nothing itself (diagramly/EditorUi.js).
  */
 EditorUi.prototype.isHandToolSelectEnabled = function()
 {
@@ -3829,10 +4080,13 @@ EditorUi.prototype.isHandToolViewOnly = function()
  * icons, the move handles of tables, the hover arrows and the highlights of
  * connections are off, the tooltip icon shows the tooltip and shapes and
  * files are not dropped on the canvas (installHandTool). Where the tool
- * selects (isHandToolSelectEnabled, Fusion) a click selects as with the
- * mouse (graph.click), so the menus, the Format panel, the inline toolbar,
- * the keys and the omnibox work on the selection as without the tool, and
- * the selection stays when the tool is turned on. Elsewhere (Simple) the
+ * selects (isHandToolSelectEnabled) a click selects as with the mouse
+ * (graph.click), so the menus, the Format panel, the inline toolbar, the
+ * keys and the omnibox work on the selection as without the tool, and the
+ * selection stays when the tool is turned on; the app makes Fusion's Hand
+ * Read-only of the window instead (Kym and the driver, 25 November 2026:
+ * it clears the selection and disables the graph, so a click opens links
+ * only, updateHandReadOnly in diagramly/EditorUi.js). Elsewhere (Simple) the
  * tool selects nothing (isHandToolViewOnly): turning it on clears the
  * selection, a click opens links as in a read-only diagram (the show, hide,
  * toggle and style steps of custom links change only the view until the
@@ -3840,8 +4094,9 @@ EditorUi.prototype.isHandToolViewOnly = function()
  * and the keys work as without a selection.
  * The wheel and pinch zoom as usual. The canvas shows the grab cursor
  * (grabbing while pressed, gePanMode). Escape, the letter of a tool and
- * drawing leave it. A read-only diagram stays read-only. Fires
- * panModeChanged if the state changes.
+ * drawing leave it. A read-only diagram stays read-only in Simple, where
+ * Read-only is a state of its own next to the tool. Fires panModeChanged if
+ * the state changes.
  */
 EditorUi.prototype.setPanMode = function(value)
 {
@@ -6384,6 +6639,23 @@ EditorUi.prototype.getImageForEdgeShape = function(style)
 };
 
 /**
+ * Returns the name of the shape of connectors in the given style, the title
+ * of its item in the menu Connection of the Format panel (Line, Link,
+ * Arrow, ...), for the image of getImageForEdgeShape.
+ */
+EditorUi.prototype.getNameForEdgeShape = function(style)
+{
+	var names = {'link': 'link', 'flexArrow': 'arrow', 'arrow': 'simpleArrow',
+		'taperedArrow': 'taperedArrow', 'filledEdge': 'filledEdge',
+		'pipe': 'pipe', 'wire': 'wire'};
+	var shape = (style != null) ? style.shape : null;
+
+	return mxResources.get((typeof shape === 'string' &&
+		Object.prototype.hasOwnProperty.call(names, shape)) ?
+		names[shape] : 'line');
+};
+
+/**
  * Returns the image for the edge style in the given style.
  */
 EditorUi.prototype.getImageForEdgeStyle = function(style)
@@ -6432,6 +6704,34 @@ EditorUi.prototype.getImageForEdgeStyle = function(style)
 	}
 
 	return result;
+};
+
+/**
+ * Returns the name of the waypoints of connectors in the given style, the
+ * title of the item of its image of getImageForEdgeStyle in the menu Waypoints
+ * of the Format panel (Straight, Orthogonal, ...; the image of a vertical
+ * elbow is the item Horizontal there).
+ */
+EditorUi.prototype.getNameForEdgeStyle = function(style)
+{
+	var names = [['straightImage', 'straight'], ['orthogonalImage', 'orthogonal'],
+		['libavoidImage', 'libavoidAutoRoute'], ['verticalElbowImage', 'horizontal'],
+		['horizontalElbowImage', 'vertical'], ['horizontalIsometricImage', 'isometric'],
+		['verticalIsometricImage', 'isometric'], ['curvedImage', 'curved'],
+		['entityImage', 'entityRelation'], ['sequenceImage', 'sequenceDiagram']];
+	var src = this.getImageForEdgeStyle(style);
+
+	for (var i = 0; i < names.length; i++)
+	{
+		var img = Format[names[i][0]];
+
+		if (img != null && img.src == src)
+		{
+			return mxResources.get(names[i][1]);
+		}
+	}
+
+	return mxResources.get('orthogonal');
 };
 
 /**
@@ -13363,9 +13663,15 @@ EditorUi.prototype.createKeyHandler = function(editor)
 	};
 
 	// The keys of the Hand tool (setPanMode) where it is offered: H turns it
-	// on where the letters of the tools work (nothing selected, no shape
-	// picker, and nothing else bound to H, eg. by keyboardShortcuts), the
-	// letter of another tool (eg. A, D or X) leaves it and picks that tool
+	// on and V (the action selectTool, Select as in other editors) leaves it
+	// and ends drawing where the letters of the tools work (nothing selected,
+	// so that both type into a selected label, no shape picker, and nothing
+	// else bound to the key, eg. by keyboardShortcuts) and no gesture runs (a
+	// connection dragged from a hover arrow would end in the Hand tool, which
+	// masks only a new mouse down), the letter of another tool (eg. A, D or
+	// X) leaves it and picks that tool where the graph is enabled (the app
+	// makes the Hand read-only, where the tools are disabled and their
+	// letters do nothing, as in Read-only, but V leaves it as Select does)
 	var keyHandlerGetHandFunction = keyHandler.getFunction;
 
 	keyHandler.getFunction = function(evt)
@@ -13377,15 +13683,25 @@ EditorUi.prototype.createKeyHandler = function(editor)
 
 		if (letter && !graph.isEditing() && editorUi.isHandToolEnabled())
 		{
-			if (fn == null && evt.keyCode == 72 /* H */ && graph.isSelectionEmpty() &&
-				!editorUi.isShapePickerVisible())
+			var select = (evt.keyCode == 86 /* V */) ? editorUi.actions.get('selectTool') : null;
+
+			if (fn == null && (evt.keyCode == 72 /* H */ || select != null) &&
+				graph.isSelectionEmpty() && !editorUi.isShapePickerVisible() &&
+				!graph.isMouseDown)
 			{
 				return function()
 				{
-					editorUi.setPanMode(true);
+					if (select != null)
+					{
+						select.funct();
+					}
+					else
+					{
+						editorUi.setPanMode(true);
+					}
 				};
 			}
-			else if (fn != null && editorUi.isPanMode())
+			else if (fn != null && editorUi.isPanMode() && graph.isEnabled())
 			{
 				return function()
 				{

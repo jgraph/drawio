@@ -605,8 +605,10 @@ Editor.featureDefaults = {
 Editor.featureConfig = {};
 
 /**
- * Returns true in the public build (jgraph/drawio and what is built from it:
- * the desktop app, the Docker image), which ships neither the theme Fusion
+ * Returns true in the public build (jgraph/drawio and what is built from it,
+ * such as the Docker image; not the desktop app, whose release ships the
+ * *.min.js of the release branch of drawio-dev with fusion.min.js and
+ * fusion.min.css), which ships neither the theme Fusion
  * nor the new dialogs and menus of its work in the other themes (the driver,
  * 22 November 2026: "auf die bisherigen. fusion theme mit dialogen bleibt in
  * den internen builds"): the rows of Editor.featureDefaults without
@@ -2178,16 +2180,7 @@ Editor.prototype.readGraphState = function(node)
 	this.graph.setMeasureScale(node.getAttribute('measureScale'));
 
 	// Loads the persistent state settings
-	var bg = node.getAttribute('background');
-	
-	if (bg != null && bg.length > 0)
-	{
-		this.graph.background = bg;
-	}
-	else
-	{
-		this.graph.background = null;
-	}
+	this.graph.background = Graph.parseBackground(node.getAttribute('background'));
 
 	// Validated gradient of the page background
 	this.graph.setBackgroundGradient(node.getAttribute('backgroundGradient'),
@@ -2530,12 +2523,10 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 		div.style.height = (h + 48) + 'px';
 	}
 
-	if (urlParams['embedInline'] == '1' && !Editor.inlineFullscreen &&
-		editorUi.embedViewport != null)
-	{
-		div.style.left = (editorUi.embedViewport.x + editorUi.embedViewport.width / 2) + 'px';
-		div.style.top = (editorUi.embedViewport.y + editorUi.embedViewport.height / 2) + 'px';
-	}
+	// The UI whose visible area holds the frame (Dialog.fitFrame), in the
+	// middle of the part of an inline embed that its host shows
+	div.frameUi = editorUi;
+	Dialog.placeFrame(div);
 
 	div.appendChild(elt);
 	div.setAttribute('role', 'dialog');
@@ -2622,14 +2613,595 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 	{
 		this.addResizeHandler(minSize);
 	}
-	
+
+	this.installFrameFit();
 	editorUi.editor.fireEvent(new mxEventObject('showDialog'));
+};
+
+/**
+ * Keeps the frame of the dialog in the visible area (Dialog.fitFrame) while
+ * it is shown: now, when its size changes (whoever changes it, eg. a
+ * section that opens or a theme that measures its content), when the window
+ * is resized, when an on-screen keyboard opens, closes or moves (the events
+ * resize and scroll of the visual viewport), when the page scrolls (in its
+ * place: frames are placed from the top of the document, see
+ * Dialog.setFrameRoom) and when the host of an inline embed shows another
+ * part of the editor (embedViewportChanged) or the whole window
+ * (inlineFullscreenChanged), where the frame goes to the middle of that part
+ * again. Dialog.close removes the listeners.
+ */
+Dialog.prototype.installFrameFit = function()
+{
+	var div = this.container;
+	var doc = document.documentElement;
+	var area = null;
+	var areaScale = 1;
+
+	// The scale of the page (window.visualViewport, 1 without it)
+	var getScale = function()
+	{
+		var vv = window.visualViewport;
+
+		return (vv != null && isFinite(vv.scale) && vv.scale > 0) ? vv.scale : 1;
+	};
+
+	// Takes the area of the frame, the scale whose visual viewport it is (1
+	// where it is the window of a zoom, Dialog.getViewport) and the size of
+	// the layout, which the frame keeps during a zoom with two fingers while
+	// that size stays (Dialog.setFrameRoom). Where the size of the layout
+	// changed during the zoom, the frame takes the area that it had, moved
+	// into the new layout (Dialog.getMovedFrameArea: the cut of a keyboard
+	// stays). That is always the area that it took before the first change
+	// of the size (div.frameStartArea in a layout of the size
+	// div.frameStartLayout), not the area of the last change, whose cut is
+	// smaller where it left only the least room of a frame (Claude's review
+	// of #1670: a turn to 844 by 390 and back with a keyboard of 330 left a
+	// cut of 190 in the window of 844, so the frame went under the keyboard)
+	var takeArea = function()
+	{
+		var moved = Dialog.getMovedFrameArea(div);
+
+		if (moved == null)
+		{
+			div.frameStartArea = null;
+			div.frameStartLayout = null;
+		}
+		else if (div.frameStartArea == null)
+		{
+			div.frameStartArea = div.frameArea;
+			div.frameStartLayout = div.frameLayout;
+		}
+
+		area = moved || Dialog.getViewport(div.frameUi);
+		areaScale = (Dialog.isZoomed()) ? 1 : getScale();
+		div.frameArea = area;
+		div.frameLayout = new mxRectangle(0, 0, doc.clientWidth, doc.clientHeight);
+	};
+
+	takeArea();
+
+	// A change of the window or of the part of an inline embed centers the
+	// frame again: a frame that kept its top (Dialog.setFrameHeight) goes back
+	var fit = function()
+	{
+		takeArea();
+
+		if (div.frameResizeListener != null)
+		{
+			div.frameResizeListener();
+		}
+
+		Dialog.placeFrame(div);
+		Dialog.fitFrame(div);
+	};
+
+	this.frameFitListener = fit;
+
+	// An on-screen keyboard makes only the visual viewport smaller on phones
+	// (Dialog.getViewport), and on iOS it also moves it. A zoom with two
+	// fingers fires the same events but leaves the visible area of the frame
+	// as it is, so the frame stays where it is (Claude's review of #1621: a
+	// frame that kept its top went back to the middle, away from the pointer)
+	var vv = (window.visualViewport != null &&
+		typeof window.visualViewport.addEventListener === 'function') ?
+		window.visualViewport : null;
+	this.frameViewport = vv;
+
+	// Only a change of the area that no zoom makes is a change of the window
+	// or a keyboard that opens, closes or moves. A zoom changes the area too
+	// as it begins (a scale just past 1, where the area is still the visual
+	// viewport) and while a keyboard is open (the zoom leaves out its cut),
+	// so the frame went back to the middle and the sheets of Fusion's phones
+	// under the keyboard (Claude's review of #1631). Safari on iOS also fires
+	// resize on the window during the zoom and as it ends, as
+	// window.innerWidth and innerHeight are the size of the part that the
+	// zoom shows (Claude's review of #1635). So the area is compared only
+	// where it is not that of a zoom (Dialog.isZoomed), and near the scale 1
+	// (eg. a zoom that ends at 1.005) a change counts only where it is larger
+	// than the zoom makes it: the visual viewport is smaller by its size
+	// times 1 - 1 / scale and moves by up to as much, and in Safari on iOS
+	// the window is smaller too, so twice that and the rounding of pixels
+	// (Codex on #1635: a keyboard that opened there was left out), for the
+	// scale now and the one that the area was taken at (Codex and Claude's
+	// review of #1643: an area of 1.005 differed by 2 to 4 at the scale 1, so
+	// a frame that kept its top went back to the middle). Where a zoom ends
+	// at 1 with no other change, the frame takes the area of the scale 1 and
+	// is fit in it in its place. During a zoom, a layout whose size changed
+	// (a window that is resized or turns) is a change of the window: the
+	// frame takes its area in the new layout and goes back to the middle
+	// (Claude's review of #1650: only a change of the size of the frame fit
+	// it during the zoom, so a frame that kept its size stayed laid out for
+	// the window before the turn and was cut until the zoom ended, and Codex
+	// on #1650: a frame that grew after the turn kept the room of that window
+	// as it turned back, as its area and layout were still those of before).
+	// What else changed during the zoom is fit at the scale 1 again.
+	this.frameViewportListener = function()
+	{
+		if (!Dialog.isZoomed())
+		{
+			// The area that a change of the size of the layout during a zoom
+			// moves (takeArea) is that of before the zoom that ended
+			div.frameStartArea = null;
+			div.frameStartLayout = null;
+			var vp = Dialog.getViewport(div.frameUi);
+			var s = getScale();
+			var f = 2 * (Math.abs(1 - 1 / s) + Math.abs(1 - 1 / areaScale));
+			var dw = 0.5 + f * area.width;
+			var dh = 0.5 + f * area.height;
+
+			if (Math.abs(vp.x - area.x) >= dw || Math.abs(vp.y - area.y) >= dh ||
+				Math.abs(vp.width - area.width) >= dw || Math.abs(vp.height - area.height) >= dh)
+			{
+				fit();
+			}
+			else if (Math.abs(s - 1) < 1e-4 && Math.abs(areaScale - 1) >= 1e-4)
+			{
+				takeArea();
+				Dialog.fitFrame(div);
+			}
+			else if (Dialog.getPageScroll() != div.frameScroll)
+			{
+				// The page scrolled since the last fit, eg. during a zoom that
+				// ended in the area of before (WebKit on iOS moves the layout as
+				// the zoom pans, Claude's review of #1681: the sheet stayed off
+				// by the scroll until the page scrolled again)
+				Dialog.fitFrame(div);
+			}
+		}
+		else if (!Dialog.isFrameLayout(div))
+		{
+			fit();
+		}
+	};
+
+	mxEvent.addListener(window, 'resize', this.frameViewportListener);
+
+	if (vv != null)
+	{
+		vv.addEventListener('resize', this.frameViewportListener);
+		vv.addEventListener('scroll', this.frameViewportListener);
+	}
+
+	// A scroll of the page moves the frames, which are placed from the top of
+	// the document, but not the visible area in the window, and fires no event
+	// of the visual viewport where its place in the window stays (eg. Safari on
+	// iOS that scrolls the page to show a field after an on-screen keyboard
+	// opened), so the frame is fit in the area again in its place (Claude's
+	// review of #1634: a sheet of Fusion's phones went up by the scroll),
+	// except during a zoom with two fingers, where the frame stays as it is.
+	// The scroll is compared with the one of the last fit (div.frameScroll,
+	// see Dialog.setFrameRoom), whatever fit it (Claude's review of #1681:
+	// compared with the last scroll that this listener saw, a fit of a
+	// keyboard in a page that Safari on iOS had scrolled by 300 stayed where
+	// EditorUi scrolled the page back to its top before this listener)
+	this.frameScrollListener = function()
+	{
+		if (!Dialog.isZoomed() && Dialog.getPageScroll() != div.frameScroll)
+		{
+			Dialog.fitFrame(div);
+		}
+	};
+
+	mxEvent.addListener(window, 'scroll', this.frameScrollListener);
+
+	if (typeof this.editorUi.addListener === 'function')
+	{
+		this.editorUi.addListener('embedViewportChanged', this.frameFitListener);
+		this.editorUi.addListener('inlineFullscreenChanged', this.frameFitListener);
+	}
+
+	if (typeof window.ResizeObserver === 'function')
+	{
+		this.frameObserver = new ResizeObserver(function()
+		{
+			Dialog.fitFrame(div);
+		});
+
+		this.frameObserver.observe(div);
+	}
+
+	Dialog.fitFrame(div);
 };
 
 /**
  * Counter for the IDs of dialog titles without an ID.
  */
 Dialog.titleCount = 0;
+
+/**
+ * Returns whether a zoom with two fingers shows a part of the page
+ * (window.visualViewport at a scale that is more than 1 % away from 1). The
+ * visible area of the dialogs is then the window at the size of the layout
+ * (Dialog.getViewport), and a frame keeps the area that it had before the
+ * zoom (Dialog.setFrameRoom).
+ */
+Dialog.isZoomed = function()
+{
+	var vv = window.visualViewport;
+
+	return vv != null && Math.abs(vv.scale - 1) >= 0.01;
+};
+
+/**
+ * Returns the scroll of the page: the top of the layout in the document, in
+ * which the frames of the dialogs are placed (.geDialog is absolute in the
+ * body), from the visual viewport where it has one (its place in the page
+ * less its place in the window, visualViewport.pageTop - offsetTop), as
+ * window.pageYOffset is the place of the visual viewport in the page in
+ * WebKit, with the pan of an on-screen keyboard (Claude's review of #1681:
+ * the pan counted twice, and a sheet of Fusion's phones went down by it),
+ * else window.pageYOffset.
+ */
+Dialog.getPageScroll = function()
+{
+	var vv = window.visualViewport;
+	var y = (vv != null) ? vv.pageTop - vv.offsetTop : NaN;
+
+	return (typeof y === 'number' && isFinite(y)) ? y : (window.pageYOffset || 0);
+};
+
+/**
+ * Returns the visible area for the dialogs of the given UI in the
+ * coordinates of the window: the window, less what an on-screen keyboard
+ * covers (the visual viewport: Chrome on Android from 108 and Safari on iOS
+ * make only that smaller and leave the window as it is; not the part that a
+ * zoom with two fingers shows, where the dialog stays as it is laid out:
+ * the window is the size of the layout then, as Safari on iOS has the size
+ * of that part in window.innerWidth and innerHeight, Claude's review of
+ * #1631), and in an inline embed that is not fullscreen (embedInline=1) the
+ * part of the frame of the editor that its host shows
+ * (EditorUi.embedViewport, the message viewport, see etc/notionExtension),
+ * as far as it is in that area.
+ */
+Dialog.getViewport = function(editorUi)
+{
+	var vv = window.visualViewport;
+	var zoom = Dialog.isZoomed();
+	var doc = document.documentElement;
+	var w = (zoom && doc.clientWidth > 0) ? doc.clientWidth : window.innerWidth || doc.clientWidth;
+	var h = (zoom && doc.clientHeight > 0) ? doc.clientHeight : window.innerHeight || doc.clientHeight;
+	var result = new mxRectangle(0, 0, w, h);
+
+	// Keeps the part of the area in the given bounds, unless nothing is left
+	var cut = function(x, y, width, height)
+	{
+		var x0 = Math.max(result.x, x);
+		var y0 = Math.max(result.y, y);
+		var x1 = Math.min(result.x + result.width, x + width);
+		var y1 = Math.min(result.y + result.height, y + height);
+
+		if (x1 - x0 >= 1 && y1 - y0 >= 1)
+		{
+			result = new mxRectangle(x0, y0, x1 - x0, y1 - y0);
+		}
+	};
+
+	if (vv != null && !zoom)
+	{
+		cut(vv.offsetLeft, vv.offsetTop, vv.width, vv.height);
+	}
+
+	var vp = (editorUi != null) ? editorUi.embedViewport : null;
+
+	if (vp != null && urlParams['embedInline'] == '1' && !Editor.inlineFullscreen)
+	{
+		// The viewport is in the coordinates of the document of the frame
+		cut(parseFloat(vp.x) - (window.pageXOffset || 0),
+			parseFloat(vp.y) - (window.pageYOffset || 0),
+			parseFloat(vp.width), parseFloat(vp.height));
+	}
+
+	return result;
+};
+
+/**
+ * Puts the given frame of a dialog (.geDialog) in the middle of the part of
+ * an inline embed that its host shows (EditorUi.embedViewport of the UI of
+ * the frame, div.frameUi). Other frames are in the middle of the window
+ * (CSS), also a frame of an inline embed that went fullscreen.
+ */
+Dialog.placeFrame = function(div)
+{
+	var ui = div.frameUi;
+	var x = null;
+	var y = null;
+
+	if (ui != null && ui.embedViewport != null && urlParams['embedInline'] == '1' &&
+		!Editor.inlineFullscreen)
+	{
+		x = parseFloat(ui.embedViewport.x) + parseFloat(ui.embedViewport.width) / 2;
+		y = parseFloat(ui.embedViewport.y) + parseFloat(ui.embedViewport.height) / 2;
+	}
+
+	if (x != null && y != null && isFinite(x) && isFinite(y))
+	{
+		div.style.left = x + 'px';
+		div.style.top = y + 'px';
+		div.framePlaced = true;
+	}
+	else if (div.framePlaced)
+	{
+		div.style.left = '';
+		div.style.top = '';
+		div.framePlaced = false;
+	}
+};
+
+/**
+ * The least room of the frame of a dialog (Dialog.setFrameRoom). In a
+ * smaller visible area (eg. where the host of an inline embed shows only a
+ * little of its frame, Codex on #1611: there the padding of the frame alone
+ * was higher than its room) the frame is as large as in an area of this
+ * size, so that its content has room, and it is shown smaller
+ * (Dialog.fitFrame). Frames without a transform (eg. the sheets of phones),
+ * which are never shown smaller, have the area as their room.
+ */
+Dialog.minFrameRoom = 200;
+
+/**
+ * Returns whether the layout (document.documentElement.clientWidth and
+ * clientHeight) has the size that it had where the given frame of a dialog
+ * (.geDialog) took its area (div.frameLayout, see
+ * Dialog.prototype.installFrameFit), or the frame has no such size.
+ */
+Dialog.isFrameLayout = function(div)
+{
+	var doc = document.documentElement;
+	var layout = div.frameLayout;
+
+	return layout == null || (layout.width == doc.clientWidth && layout.height == doc.clientHeight);
+};
+
+/**
+ * Returns the area of the given frame of a dialog (.geDialog) during a zoom
+ * with two fingers (Dialog.isZoomed) in a layout whose size changed since
+ * the frame took its area (div.frameArea in a layout of the size
+ * div.frameLayout, see Dialog.prototype.installFrameFit), eg. a window that
+ * is resized or turns, or null where the page is not zoomed, the layout
+ * has that size or the frame has no area. The area is moved from the one
+ * that the frame took before the first such change during the zoom
+ * (div.frameStartArea in a layout of the size div.frameStartLayout, where
+ * the frame has it), so a turn and a turn back give the area of before
+ * (Claude's review of #1670), as it was along each side of the layout that
+ * has its size of then again (Codex on #1700 and on #1721). The area of
+ * the zoom is the whole layout (Dialog.getViewport), so the area keeps the
+ * distance to each edge of the layout that it had (eg. the cut of an
+ * on-screen keyboard at the bottom, Codex on #1650: the area of the zoom
+ * put the sheets of Fusion's phones under the keyboard), as far as it
+ * leaves the least room of a frame (Dialog.minFrameRoom, or the whole
+ * layout where that is smaller).
+ */
+Dialog.getMovedFrameArea = function(div)
+{
+	var doc = document.documentElement;
+	var start = div.frameStartArea != null && div.frameStartLayout != null;
+	var area = (start) ? div.frameStartArea : div.frameArea;
+	var layout = (start) ? div.frameStartLayout : div.frameLayout;
+
+	if (area == null || layout == null || !Dialog.isZoomed() || Dialog.isFrameLayout(div) ||
+		!(doc.clientWidth > 0) || !(doc.clientHeight > 0))
+	{
+		return null;
+	}
+
+	// The start and the size of the area in the given size of the layout, with
+	// its distance to the start and to the end of the size before (smaller in
+	// the same ratio where they leave less than the least room). Where the
+	// layout has the size along it that the area was taken in (eg. a turn and
+	// a turn back, or the height of a window that only gets narrower), the
+	// area is as it was along it, also where it is lower than the least room
+	// of a frame (Codex on #1700: the 100 above a keyboard in a window of 844
+	// by 390 became 200, so the frame went under the keyboard; Codex on #1721:
+	// the same for the height of a turn back to 843 by 390, as only a layout
+	// of the same width and height kept the area)
+	var move = function(start, size, before, now)
+	{
+		if (before == now)
+		{
+			return {start: start, size: size};
+		}
+
+		var a = Math.max(0, start);
+		var b = Math.max(0, before - start - size);
+		var room = Math.min(now, Math.max(now - a - b, Dialog.minFrameRoom));
+		var f = (a + b > 0) ? (now - room) / (a + b) : 0;
+
+		return {start: a * f, size: room};
+	};
+
+	var x = move(area.x, area.width, layout.width, doc.clientWidth);
+	var y = move(area.y, area.height, layout.height, doc.clientHeight);
+
+	return new mxRectangle(x.start, y.start, x.size, y.size);
+};
+
+/**
+ * Gives the given frame of a dialog (.geDialog) the size of the visible area
+ * of its UI as its room (--dialog-room-width and --dialog-room-height, at
+ * least Dialog.minFrameRoom where it has a transform, see Dialog.fitFrame)
+ * and the place of the area in the page (--dialog-room-top, the space
+ * above it, and --dialog-room-bottom, the space below it, eg. an on-screen
+ * keyboard: frames without a transform that keep their own places, such as
+ * the sheets of phones, stay in the area with them), and takes back its
+ * move into the area and its scale. Returns the area. Where the scale of
+ * the page is not 1 (a zoom with two fingers, also one near 1) the area is
+ * the one that the frame had before (div.frameArea, the area of its dialog
+ * at its last fit, see Dialog.prototype.installFrameFit): the area of the
+ * zoom leaves out the cut of an on-screen keyboard (Dialog.getViewport), so
+ * the fit of a frame that changed its size during the zoom put it under the
+ * keyboard, also after the zoom (Codex on #1635). That is only while the
+ * layout has the size that it had then (div.frameLayout): a window that is
+ * resized or turns during the zoom has a new area (Codex and Claude's
+ * review of #1643: the frame was laid out for the window before and cut),
+ * which keeps the cut of a keyboard (Dialog.getMovedFrameArea, Codex on
+ * #1650). The space below the area is taken from the height of the layout
+ * (document.documentElement.clientHeight), in which the frames are placed,
+ * as Safari on iOS has the size of the part that a zoom shows in
+ * window.innerHeight (Claude's review of #1631). The frames are placed from
+ * the top of the document (.geDialog is absolute in the body), so both
+ * spaces are in its coordinates: with a scroll of the page
+ * (Dialog.getPageScroll; Safari on iOS scrolls the page to show a field, and
+ * a web app on the home screen keeps that scroll, see EditorUi) the space
+ * above is larger and the one below smaller by it, also less than 0, as the
+ * frames went up by the scroll (Claude's review of #1634: a bottom sheet with
+ * its title above the window, a full-screen sheet with its bar cut). The
+ * frame keeps the scroll of its last fit (div.frameScroll), so a scroll of
+ * the page that it did not see is fit again (Dialog.prototype.installFrameFit).
+ */
+Dialog.setFrameRoom = function(div)
+{
+	var vv = window.visualViewport;
+	var doc = document.documentElement;
+	var vp = (div.frameArea != null && vv != null && isFinite(vv.scale) &&
+		Math.abs(vv.scale - 1) >= 1e-4) ? ((Dialog.isFrameLayout(div)) ?
+		div.frameArea.clone() : Dialog.getMovedFrameArea(div)) : null;
+	vp = (vp != null) ? vp : Dialog.getViewport(div.frameUi);
+	var h = (doc.clientHeight > 0) ? doc.clientHeight : window.innerHeight;
+
+	// Frames without a transform (eg. the sheets of phones) are never shown
+	// smaller, so their room is the area as it is (Codex on #1631: a sheet
+	// had the room of 200 in the 100 above a keyboard and its buttons under it)
+	var style = mxUtils.getCurrentStyle(div);
+	var min = (style != null && style.transform == 'none') ? 0 : Dialog.minFrameRoom;
+	var sy = Dialog.getPageScroll();
+	div.frameScroll = sy;
+	div.style.setProperty('--dialog-room-width', Math.max(vp.width, min) + 'px');
+	div.style.setProperty('--dialog-room-height', Math.max(vp.height, min) + 'px');
+	div.style.setProperty('--dialog-room-top', (Math.max(0, vp.y) + sy) + 'px');
+	div.style.setProperty('--dialog-room-bottom', (Math.max(0, h - vp.y - vp.height) - sy) + 'px');
+
+	if (div.style.translate)
+	{
+		div.style.translate = '';
+	}
+
+	if (div.style.scale)
+	{
+		div.style.scale = '';
+	}
+
+	return vp;
+};
+
+/**
+ * Keeps the given frame of a dialog (.geDialog) in the visible area of its
+ * UI (Dialog.getViewport of div.frameUi), so no dialog is ever cut (the
+ * driver, 25 November 2026: "abgeschnittene dialoge: sollen verkleinert
+ * angezeigt werden so dass sie nicht abgeschnitten sind, ggf scrollbar
+ * anzeigen"). The frame is at most as large as the area less its margin on
+ * every side: the area is its room (--dialog-room-width and
+ * --dialog-room-height), the theme gives the margin (--dialog-margin, see
+ * .geDialog in grapheditor.css), and its content scrolls where the frame is
+ * cut, with the footer of CustomDialog and of the templates in view. A frame
+ * that is elsewhere (an anchor in the middle of an older part of an inline
+ * embed, a top that stayed in place, see Dialog.setFrameHeight) is moved
+ * inside the area with the margin (CSS translate, which adds to the
+ * centering transform, so the place of the frame and its centering stay as
+ * they are). A frame that is larger than the area less its margin even at
+ * its smallest (its padding, or the least room of Dialog.minFrameRoom in a
+ * smaller area) is shown smaller (CSS scale). Frames without a transform
+ * (eg. the sheets of phones) keep their own places and sizes, which their
+ * CSS can keep in the area (--dialog-room-top and --dialog-room-bottom, see
+ * Dialog.setFrameRoom), but a frame that reaches below the area (eg. a
+ * sheet at the bottom of the window where an on-screen keyboard covers it,
+ * Claude's review of #1621) is moved up to end at its bottom, as far as its
+ * top stays in the area (CSS translate).
+ */
+Dialog.fitFrame = function(div)
+{
+	if (div == null || div.parentNode == null)
+	{
+		return;
+	}
+
+	var vp = Dialog.setFrameRoom(div);
+	var style = mxUtils.getCurrentStyle(div);
+
+	if (style != null && style.transform != null && style.transform != 'none')
+	{
+		var margin = Math.max(0, parseFloat(style.getPropertyValue('--dialog-margin')) || 0);
+		var rect = div.getBoundingClientRect();
+
+		// The size without the scale of an animation that runs (around the middle)
+		var w = div.offsetWidth;
+		var h = div.offsetHeight;
+		var left = rect.left + (rect.width - w) / 2;
+		var top = rect.top + (rect.height - h) / 2;
+
+		// The scale that makes the frame as large as the area less its margin,
+		// at most the one that a frame that kept its top is shown at
+		// (Dialog.setFrameHeight) until it is centered again
+		var s = (typeof div.style.scale === 'string') ? Math.floor(1000 * Math.min(1,
+			Math.max(1, vp.width - 2 * margin) / Math.max(1, w),
+			Math.max(1, vp.height - 2 * margin) / Math.max(1, h))) / 1000 : 1;
+		s = (div.frameScale > 0 && div.frameScale < s) ? div.frameScale : s;
+
+		if (s < 1)
+		{
+			// The scale is around the middle of the frame without its transform,
+			// so the frame moves by the offset of the transform (translate(-50%,
+			// -50%), the default) times the change of the scale
+			var m = /^matrix(3d)?\(([^)]*)\)$/.exec(style.transform);
+			var v = (m != null) ? m[2].split(',') : [];
+			var i = (v.length == 16) ? 12 : 4;
+			var ox = (v.length > i + 1) ? parseFloat(v[i]) : -w / 2;
+			var oy = (v.length > i + 1) ? parseFloat(v[i + 1]) : -h / 2;
+			left += (1 - s) * (w / 2 - ((isFinite(ox)) ? ox : -w / 2));
+			top += (1 - s) * (h / 2 - ((isFinite(oy)) ? oy : -h / 2));
+			div.style.scale = String(s);
+		}
+
+		// Moves the start and the end of the given range inside the given one
+		var shift = function(start, size, min, max)
+		{
+			return (start < min || size > max - min) ? min - start :
+				((start + size > max) ? max - start - size : 0);
+		};
+
+		var dx = Math.round(shift(left, s * w, vp.x + margin, vp.x + vp.width - margin));
+		var dy = Math.round(shift(top, s * h, vp.y + margin, vp.y + vp.height - margin));
+
+		if (dx != 0 || dy != 0)
+		{
+			div.style.translate = dx + 'px ' + dy + 'px';
+		}
+	}
+	else if (style != null)
+	{
+		// The top of the frame in the window without its animation (eg. a
+		// sheet that slides in with translate) and without a scroll of the page
+		var parent = div.offsetParent;
+		var origin = (parent != null && parent != document.body) ? parent.getBoundingClientRect() : null;
+		var y = (origin != null) ? origin.top + parent.clientTop + div.offsetTop :
+			div.offsetTop - Dialog.getPageScroll();
+		var lift = Math.min(0, Math.max(vp.y - y, vp.y + vp.height - y - div.offsetHeight));
+
+		if (lift != 0)
+		{
+			div.style.translate = '0px ' + lift + 'px';
+		}
+	}
+};
 
 /**
  * Returns the height of the given frame of a dialog (.geDialog) for the
@@ -2656,57 +3228,105 @@ Dialog.frameInputDelay = 1000;
  * the control that changed the content (eg. a section that opens) stays
  * under the pointer instead of moving with the center of the frame (the
  * driver, 19 November 2026: no button may move away under the pointer).
- * Where the window has no room below the top for the given height, the
- * frame ends at the bottom of the room that max-height leaves it and its
- * content scrolls, as it does where max-height cuts a frame. Other changes
+ * Where the visible area (Dialog.getViewport: the window, or the part of an
+ * inline embed that its host shows) has no room below the top for the given
+ * height, the frame ends at the bottom of the room that max-height leaves
+ * it, its margin above the bottom of the area, and its content scrolls, as
+ * it does where max-height cuts a frame; the frame stays in the area in any
+ * case (Dialog.fitFrame). A frame that is shown smaller (an area below
+ * Dialog.minFrameRoom) keeps its scale: it gets as much height as fits
+ * below its top at that scale (Codex on #1621: cut to the visible height
+ * without the scale, a frame of 184 in an area of 120 went from 0.56 to
+ * 0.93 of its size, wider, and its controls away from the pointer), its top
+ * stays where it was seen at that scale, and it is shown at no larger scale
+ * until it is centered again (div.frameScale, see Dialog.fitFrame), also
+ * where it gets lower and would fit without it (Codex on #1634: a frame of
+ * 184 at 0.565 in an area of 120 was shown at 1 when it got 100 high, 264 to
+ * 468 wide, and a frame at 0.728 that got higher went down by 49, its top
+ * set for the frame without its scale). Other changes
  * (eg. content that loads while the dialog opens) center the frame as
  * before. Frames without a transform (eg. sheets of phones) only get the
- * height, and a change of the size of the window centers the frame again
+ * height, and a change of the size of the window or of the part of an
+ * inline embed centers the frame again
  * with the given height. With center the frame is centered again also after
- * a click or key: the exception of the driver, 22 November 2026, for the
- * Print dialog, which centers again when its Advanced section opens or
- * closes (see addAdvancedSection); every other dialog keeps its top, the
- * Export dialog included.
+ * a click or key: the exceptions of the driver for the Print dialog (22
+ * November 2026) and the Page Setup dialog (25 November 2026), which center
+ * again when their section of more options opens or closes (their content
+ * has the class geDialogCenterAdvanced, see addAdvancedSection and the
+ * More options of the forms of Fusion); every other dialog keeps its top,
+ * the Export dialog included.
  */
 Dialog.setFrameHeight = function(div, height, top, center)
 {
 	top = (top != null) ? top : div.getBoundingClientRect().top;
+
+	// The scale of a frame that is shown smaller (Dialog.fitFrame), which
+	// Dialog.setFrameRoom takes back: the frame keeps it below its top
+	var scale = parseFloat(div.style.scale);
+	scale = (scale > 0 && scale < 1) ? scale : 1;
+
+	// The visible area of the frame (Dialog.fitFrame), without its move into
+	// it: the top that stays is where the frame was seen
+	var vp = Dialog.setFrameRoom(div);
 	var style = mxUtils.getCurrentStyle(div);
 	var keepTop = !center && div.frameInputTime != null &&
 		Date.now() - div.frameInputTime < Dialog.frameInputDelay;
 
-	// The frame is centered again
-	if (!keepTop && div.frameResizeListener != null)
+	// The frame is centered again, at the scale that fits it
+	if (!keepTop)
 	{
-		div.frameResizeListener();
+		if (div.frameResizeListener != null)
+		{
+			div.frameResizeListener();
+		}
+
+		div.frameScale = null;
 	}
 
 	div.style.height = height + 'px';
 
 	if (keepTop && div.parentNode != null && style != null && style.transform != null && style.transform != 'none')
 	{
-		// The room of the frame in the window (max-height) and its margin
+		// The room of the frame in the visible area (max-height) and its margin
+		// (also in an area below the least room, Dialog.setFrameRoom)
 		div.style.height = '100000px';
 		var room = div.getBoundingClientRect().height;
-		var bottom = window.innerHeight - Math.max(0, (window.innerHeight - room) / 2);
+		var margin = Math.max(0, (Math.max(vp.height, Dialog.minFrameRoom) - room) / 2);
+		var bottom = vp.y + vp.height - margin;
 
-		// Centered frames always have at least half of the room below their top
-		var h = Math.max(Math.min(height, bottom - top), Math.min(height, room / 2));
-		top = Math.max(0, Math.min(top, bottom - h));
+		// Centered frames always have at least half of the room below their
+		// top, at the scale that the frame is shown at
+		var h = Math.max(Math.min(height, (bottom - top) / scale), Math.min(height, room / 2));
+		top = Math.max(vp.y + margin, Math.min(top, bottom - scale * h));
 		div.style.height = h + 'px';
+
+		// The top is that of the frame at its scale, which it keeps until it
+		// is centered again (Dialog.fitFrame, also a frame that gets lower and
+		// would fit without it, Codex on #1634: it was shown larger and wider)
+		// and which moves its top around its middle (Codex on #1634: the top
+		// was set for the frame without its scale, so the frame went down)
+		if (scale < 1)
+		{
+			div.frameScale = scale;
+			div.style.scale = String(scale);
+		}
 
 		var rect = div.getBoundingClientRect();
 		var current = parseFloat(style.top);
 		var moved = !isNaN(current) && Math.abs(top - rect.top) >= 0.5;
 
-		if ((moved || h < height) && div.frameResizeListener == null)
+		// A change of the window or of the visible area centers the frame
+		// again (Dialog.prototype.installFrameFit, which leaves out the resize
+		// of the window that Safari on iOS fires for a zoom with two fingers,
+		// Claude's review of #1635)
+		if ((moved || h < height || div.frameScale != null) && div.frameResizeListener == null)
 		{
 			var value = div.style.top;
 
 			div.frameResizeListener = function()
 			{
-				mxEvent.removeListener(window, 'resize', div.frameResizeListener);
 				div.frameResizeListener = null;
+				div.frameScale = null;
 				div.style.top = value;
 
 				// The frame gets the height of its content back unless it was
@@ -2716,8 +3336,6 @@ Dialog.setFrameHeight = function(div, height, top, center)
 					div.style.height = div.frameHeight;
 				}
 			};
-
-			mxEvent.addListener(window, 'resize', div.frameResizeListener);
 		}
 
 		div.frameHeight = height + 'px';
@@ -2728,6 +3346,8 @@ Dialog.setFrameHeight = function(div, height, top, center)
 			div.style.top = (current + top - rect.top) + 'px';
 		}
 	}
+
+	Dialog.fitFrame(div);
 };
 
 /**
@@ -3296,12 +3916,44 @@ Dialog.prototype.close = function(cancel, isEsc)
 		mxEvent.removeListener(window, 'resize', this.resizeListener);
 	}
 
-	// A frame that kept its top listens to the window until it is resized
-	// (Dialog.setFrameHeight), which a closed dialog no longer needs
-	if (this.container.frameResizeListener != null)
+	// A frame that kept its top is centered again at the next change of the
+	// window (Dialog.setFrameHeight), which a closed dialog no longer needs,
+	// nor the area that it keeps during a zoom (installFrameFit)
+	this.container.frameResizeListener = null;
+	this.container.frameScale = null;
+	this.container.frameArea = null;
+	this.container.frameLayout = null;
+	this.container.frameStartArea = null;
+	this.container.frameStartLayout = null;
+
+	// The frame no longer stays in the visible area (installFrameFit)
+	if (this.frameFitListener != null)
 	{
-		mxEvent.removeListener(window, 'resize', this.container.frameResizeListener);
-		this.container.frameResizeListener = null;
+		mxEvent.removeListener(window, 'resize', this.frameViewportListener);
+		mxEvent.removeListener(window, 'scroll', this.frameScrollListener);
+
+		if (this.frameViewport != null)
+		{
+			this.frameViewport.removeEventListener('resize', this.frameViewportListener);
+			this.frameViewport.removeEventListener('scroll', this.frameViewportListener);
+			this.frameViewport = null;
+		}
+
+		this.frameViewportListener = null;
+		this.frameScrollListener = null;
+
+		if (typeof this.editorUi.removeListener === 'function')
+		{
+			this.editorUi.removeListener(this.frameFitListener);
+		}
+
+		this.frameFitListener = null;
+	}
+
+	if (this.frameObserver != null)
+	{
+		this.frameObserver.disconnect();
+		this.frameObserver = null;
 	}
 
 	if (this.container.parentNode != null)
@@ -4464,6 +5116,11 @@ var PageSetupDialog = function(editorUi)
 		mxResources.get('apply'), 'https://www.drawio.com/docs/manual/pages/page-setup/');
 	this.container = dlg.container;
 
+	// The dialog is centered again when its Advanced section opens or closes
+	// (the driver, 25 November 2026, as for Print: see Dialog.setFrameHeight);
+	// the forms of Page Setup keep this content and its class
+	this.container.classList.add('geDialogCenterAdvanced');
+
 	/**
 	 * Removes the listeners of the dialog when it is closed. A listener that
 	 * removes itself while the model fires a change makes the model skip the
@@ -5326,7 +5983,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 				image = unescape(encodeURIComponent(this.createSvgGrid(gridColor, factor)));
 				image = (window.btoa) ? btoa(image) : Base64.encode(image, true);
 				image = 'url(' + 'data:image/svg+xml;base64,' + image + ')'
-				phase = graph.gridSize * this.scale * this.gridSteps * factor;
+				phase = this.getGridPhase(factor);
 
 				// Uses the exact size of the tile as Firefox rounds the
 				// size of SVG images and the error adds up with each tile
@@ -5345,9 +6002,12 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			var dx = (cx != null) ? cx - this.translate.x * this.scale : 0;
 			var dy = (cy != null) ? cy - this.translate.y * this.scale : 0;
 
-			var p = graph.gridSize * this.scale * this.gridSteps;
-			var ddx = dx % p;
-			var ddy = dy % p;
+			// The offset of the point of the zoom from the origin, zoomed, in the
+			// tile of the preview (getGridPhase of the factor: the tile of the
+			// adaptive grid is doubled when zoomed out, it is not the tile times
+			// factor)
+			var ddx = (dx * factor) % phase;
+			var ddy = (dy * factor) % phase;
 			
 			if (graph.view.backgroundPageShape != null)
 			{
@@ -5358,8 +6018,8 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			}
 			
 			// Computes the offset to maintain origin for grid
-			position = -Math.round(phase - mxUtils.mod(this.translate.x * this.scale - x0 + dx, phase) + ddx * factor) + 'px ' +
-				-Math.round(phase - mxUtils.mod(this.translate.y * this.scale - y0 + dy, phase) + ddy * factor) + 'px';
+			position = -Math.round(phase - mxUtils.mod(this.translate.x * this.scale - x0 + dx, phase) + ddx) + 'px ' +
+				-Math.round(phase - mxUtils.mod(this.translate.y * this.scale - y0 + dy, phase) + ddy) + 'px';
 		}
 		
 		var canvas = graph.view.canvas;
@@ -5436,7 +6096,54 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		}
 	};
 	
-	// Returns the distance between the minor lines of the background grid.
+	// Returns true if the background grid is adaptive (see createAdaptiveSvgGrid):
+	// crisp lines of one pixel, at 100 % only the major lines, the lines between
+	// them fading in from 100 to 200 %, and zoomed out the major lines doubled
+	// until they are at least adaptiveGridMajorMin apart; the grid size and
+	// snapping do not change. This returns false, the grid of before; the
+	// application returns the feature adaptiveGrid (diagramly/Editor.js), on by
+	// default in the theme Fusion, which the URL and the configuration turn on
+	// or off in every theme.
+	mxGraphView.prototype.isAdaptiveGrid = function()
+	{
+		return false;
+	};
+
+	// The least distance of the major lines of the adaptive grid in pixels when
+	// zoomed out.
+	mxGraphView.prototype.adaptiveGridMajorMin = 32;
+
+	// The opacity of the lines between the major lines of the adaptive grid when
+	// they are shown in full, and the distance of the cells in pixels on the
+	// screen where they start to fade in and where they are shown in full.
+	mxGraphView.prototype.adaptiveGridMinorOpacity = 0.45;
+	mxGraphView.prototype.adaptiveGridFadeFrom = 10;
+	mxGraphView.prototype.adaptiveGridFadeTo = 20;
+
+	// Returns the period of the position of the background grid in pixels at the
+	// scale of the view times the given factor: the distance of its major lines
+	// at the grid size, or the size of the tile that the adaptive grid draws,
+	// where the major lines are doubled when zoomed out, so that a major line
+	// stays on the origin of the page.
+	mxGraphView.prototype.getGridPhase = function(factor)
+	{
+		return (this.isAdaptiveGrid()) ? this.gridSteps * this.getGridLineDistance(factor) :
+			this.graph.gridSize * this.scale * this.gridSteps *
+			((factor != null) ? factor : 1);
+	};
+
+	// Returns the scale at which the PNG export with a grid draws the tile of
+	// its grid for an export of the given scale: 1, the tile of 100 % scaled
+	// with the image, or the scale of the export for the adaptive grid, which
+	// depends on the zoom.
+	mxGraphView.prototype.getExportGridScale = function(scale)
+	{
+		return (this.isAdaptiveGrid() && scale > 0) ? scale : 1;
+	};
+
+	// Returns the distance between the minor lines of the background grid. The
+	// adaptive grid doubles it until its major lines are at least
+	// adaptiveGridMajorMin apart, so the canvas is calmest where it was busiest.
 	mxGraphView.prototype.getGridLineDistance = function(factor)
 	{
 		var tmp = this.graph.gridSize * this.scale * ((factor != null) ? factor : 1);
@@ -5452,12 +6159,100 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			tmp *= 2;
 		}
 
+		if (this.gridSteps > 0 && this.isAdaptiveGrid())
+		{
+			while (tmp * this.gridSteps < this.adaptiveGridMajorMin)
+			{
+				tmp *= 2;
+			}
+		}
+
 		return tmp;
 	};
 
-	// Returns the SVG required for painting the background grid.
+	// Returns the color of the lines of the background grid for the given color
+	// as an object of mxUtils.getLightDarkColor. The theme Fusion draws the
+	// default colors of the grid in its own colors (SimpleModern.js).
+	mxGraphView.prototype.getGridCssColor = function(color)
+	{
+		return mxUtils.getLightDarkColor(color);
+	};
+
+	// Returns the opacity of the lines between the major lines of the adaptive
+	// grid for the given factor of the scale: none where the cells are doubled,
+	// else fading in from adaptiveGridFadeFrom to adaptiveGridFadeTo pixels a
+	// cell on the screen.
+	mxGraphView.prototype.getAdaptiveGridMinorOpacity = function(factor)
+	{
+		var cell = this.graph.gridSize * this.scale * ((factor != null) ? factor : 1);
+		var d = this.getGridLineDistance(factor);
+
+		if (!(cell > 0) || Math.abs(d - cell) > 1e-9 * d)
+		{
+			return 0;
+		}
+
+		var t = (cell - this.adaptiveGridFadeFrom) /
+			(this.adaptiveGridFadeTo - this.adaptiveGridFadeFrom);
+
+		return this.adaptiveGridMinorOpacity * Math.max(0, Math.min(1, t));
+	};
+
+	// Returns the SVG of the tile of the adaptive grid: every line half a pixel
+	// into the tile, so it covers one pixel (on the pixel of the outlines of
+	// shapes, which are drawn with a translate of 0.5), the major lines on the
+	// left and top edge (the next tile draws the others), the lines between
+	// them only where they are shown. Where these are not a whole number of
+	// pixels apart (12.5 at 125 % and the grid size 10), each is rounded to the
+	// nearest pixel of the tile, at most half a pixel from its place (snapping
+	// does not change), so that it covers one pixel too. A tile that is not a
+	// whole number of pixels itself (at the grid size 10 a zoom off the stops
+	// of 5 %, such as a fit or a pinch) still falls between pixels from tile to
+	// tile, as the grid of before. The color is a light-dark color with the
+	// color-scheme of the tile, as in createSvgGrid.
+	mxGraphView.prototype.createAdaptiveSvgGrid = function(color, factor)
+	{
+		var dist = this.getGridLineDistance(factor);
+		var size = this.gridSteps * dist;
+		var opacity = this.getAdaptiveGridMinorOpacity(factor);
+		var cssColor = this.getGridCssColor(color);
+		var stroke = 'fill="none" style="stroke:' + mxUtils.htmlEntities(cssColor.cssText) +
+			';" stroke="' + mxUtils.htmlEntities(cssColor.light) + '" stroke-width="1"';
+		var minor = [];
+
+		for (var i = 1; i < this.gridSteps && opacity > 0; i++)
+		{
+			var p = Math.round(i * dist) + 0.5;
+			minor.push('M 0 ' + p + ' L ' + size + ' ' + p + ' M ' + p + ' 0 L ' + p + ' ' + size);
+		}
+
+		var scheme = 'color-scheme: light dark;';
+
+		// Workaround for ignored parent scheme in Safari (see createSvgGrid)
+		if (mxClient.IS_SF)
+		{
+			scheme = 'color-scheme: ' + (this.graph.getAdaptiveColors() != 'none' &&
+				Editor.isDarkMode() ? 'dark' : 'light');
+		}
+
+		return '<svg style="' + scheme + '" width="' + size + '" height="' + size +
+			'" viewBox="0 0 ' + size + ' ' + size + '" xmlns="' + mxConstants.NS_SVG + '">' +
+			'<defs><pattern id="grid" width="' + size + '" height="' + size + '" patternUnits="userSpaceOnUse">' +
+			((minor.length > 0) ? '<path d="' + minor.join(' ') + '" ' + stroke +
+				' opacity="' + opacity + '"/>' : '') +
+			'<path d="M 0.5 0 L 0.5 ' + size + ' M 0 0.5 L ' + size + ' 0.5" ' + stroke + '/>' +
+			'</pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>';
+	};
+
+	// Returns the SVG required for painting the background grid (the adaptive
+	// grid where isAdaptiveGrid is true).
 	mxGraphView.prototype.createSvgGrid = function(color, factor)
 	{
+		if (this.isAdaptiveGrid())
+		{
+			return this.createAdaptiveSvgGrid(color, factor);
+		}
+
 		var tmp = this.getGridLineDistance(factor);
 		var tmp2 = this.gridSteps * tmp;
 		
@@ -5478,7 +6273,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		// KNOWN: Rounding errors for certain scales (eg. 144%, 121% in Chrome, FF and Safari). Workaround
 		// in Chrome is to use 100% for the svg size, but this results in blurred grid for large diagrams.
 		var size = tmp2;
-		var cssColor = mxUtils.getLightDarkColor(color);
+		var cssColor = this.getGridCssColor(color);
 		var scheme = 'color-scheme: light dark;';
 
 		// Workaround for ignored parent scheme in Safari
@@ -5518,7 +6313,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 				canvas = canvas.ownerSVGElement;
 			}
 			
-			var phase = this.gridSize * this.view.scale * this.view.gridSteps;
+			var phase = this.view.getGridPhase();
 			var position = -Math.round(phase - mxUtils.mod(this.view.translate.x * this.view.scale + dx, phase)) + 'px ' +
 				-Math.round(phase - mxUtils.mod(this.view.translate.y * this.view.scale + dy, phase)) + 'px';
 			canvas.style.backgroundPosition = position;

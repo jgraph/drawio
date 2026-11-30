@@ -151,7 +151,13 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 {
 	if (window.onGitHubCallback == null)
 	{
+		// The auth server takes every state once, so another try needs a new one
 		var auth = mxUtils.bind(this, function()
+		{
+			this.authenticate(success, error);
+		});
+
+		var signIn = mxUtils.bind(this, function()
 		{
 			var acceptAuthResponse = true;
 			
@@ -163,26 +169,40 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 				
 				req.send(mxUtils.bind(this, function(req)
 				{
-					if (req.getStatus() >= 200 && req.getStatus() <= 299)
+					var status = req.getStatus();
+
+					if (status >= 200 && status <= 299)
 					{
 						try
 						{
 							_token = JSON.parse(req.getText()).access_token;
-							this.setUser(null);
-							success();
+
+							if (_token != null)
+							{
+								this.setUser(null);
+								success();
+							}
+							else
+							{
+								// GitHub answers an invalid refresh token with status 200 and an error
+								status = 401;
+							}
 						}
 						catch (e)
 						{
 							error({message: mxResources.get('authFailed'), retry: auth});
 						}
 					}
-					else 
+
+					if (!(status >= 200 && status <= 299))
 					{
 						this.clearPersistentToken();
 						this.setUser(null);
 						_token = null;
 
-						if (req.getStatus() == 401) // (Unauthorized) [e.g, invalid refresh token]
+						// (Unauthorized) [e.g, invalid refresh token], which is not
+						// repeated if the token was not cleared
+						if (status == 401 && this.getPersistentToken(true) == null)
 						{
 							auth();
 						}
@@ -195,7 +215,10 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 			}
 			else
 			{
-				this.ui.showAuthDialog(this, true, mxUtils.bind(this, function(remember, authSuccess)
+				this.ui.showAuthDialog(this, true, this.createAuthorizeFn(state, 'ghauth', null, function()
+				{
+					return acceptAuthResponse;
+				}, mxUtils.bind(this, function(state, remember, authSuccess)
 				{
 					var win = window.open(this.baseHostUrl + '/login/oauth/authorize?client_id=' +
 						this.clientId +  
@@ -211,17 +234,18 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 								window.onGitHubCallback = null;
 								acceptAuthResponse = false;
 								
+								// Closes the dialog, also after a failed sign-in
+								if (authSuccess != null)
+								{
+									authSuccess();
+								}
+								
 								if (newAuthInfo == null)
 								{
 									error({message: mxResources.get('accessDenied'), retry: auth});
 								}
 								else
 								{
-									if (authSuccess != null)
-									{
-										authSuccess();
-									}
-									
 									_token = newAuthInfo.access_token;
 									this.setUser(null);
 									
@@ -231,11 +255,11 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 									}
 									
 									success();
-									
-									if (authWindow != null)
-									{
-										authWindow.close();
-									}
+								}
+								
+								if (authWindow != null)
+								{
+									authWindow.close();
 								}
 							}
 							else if (authWindow != null)
@@ -246,9 +270,17 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 					}
 					else
 					{
+						window.onGitHubCallback = null;
+						acceptAuthResponse = false;
+						
+						if (authSuccess != null)
+						{
+							authSuccess();
+						}
+						
 						error({message: mxResources.get('serviceUnavailableOrBlocked'), retry: auth});
 					}
-				}), mxUtils.bind(this, function()
+				})), mxUtils.bind(this, function()
 				{
 					if (acceptAuthResponse)
 					{
@@ -260,7 +292,7 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 			}
 		});
 		
-		auth();
+		signIn();
 	}
 	else
 	{

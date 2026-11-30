@@ -36,7 +36,7 @@
 		var ew = 160;
 		var eh = 0;
 		var s1 = 'shape=mxgraph.bpmn.data2;labelPosition=center;verticalLabelPosition=bottom;align=center;verticalAlign=top;size=15;html=1;';
-		var s2 = 'swimlane;html=1;startSize=20;fontStyle=0;collapsible=0;';
+		var s2 = 'swimlane;swimlaneCorners=1;html=1;startSize=20;fontStyle=0;collapsible=0;';
 		var s3 = 'shape=mxgraph.bpmn.conversation2;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;aspect=fixed;bpmnConversationType=';
 		var s4 = 'edgeStyle=elbowEdgeStyle;fontSize=12;html=1;endArrow=blockThin;endFill=1;';
 		var s5 = 'edgeStyle=elbowEdgeStyle;fontSize=12;html=1;endFill=0;startFill=0;endSize=6;startSize=6;dashed=1;dashPattern=1 4;endArrow=';
@@ -55,9 +55,9 @@
 			this.createVertexTemplateEntry(s2 + 'horizontal=0;swimlaneLine=0;fillColor=none;whiteSpace=wrap;', 440, 100, '', 'Horizontal Lane', null, null, dt + 'horizontal lane'),
 			this.createVertexTemplateEntry(s2 + 'horizontal=1;swimlaneLine=0;fillColor=none;whiteSpace=wrap;', 440, 100, '', 'Vertical Lane', null, null, dt + 'vertical lane'),
 			this.createVertexTemplateEntry(s2 + 'horizontal=0;swimlaneLine=1;swimlaneFillColor=#ffffff;strokeWidth=2;whiteSpace=wrap;', 440, 100, '', 'Horizontal Lane', null, null, dt + 'horizontal lane'),
-			this.createVertexTemplateEntry('shape=mxgraph.bpmn.swimlane;html=1;startSize=20;horizontal=0;swimlaneLine=1;collapsible=0;fontStyle=0;swimlaneFillColor=#ffffff;strokeWidth=2;isCollection=1;whiteSpace=wrap;', 440, 100, '', 'Horizontal Lane', null, null, dt + 'horizontal lane'),
+			this.createVertexTemplateEntry('shape=mxgraph.bpmn.swimlane;swimlaneCorners=1;html=1;startSize=20;horizontal=0;swimlaneLine=1;collapsible=0;fontStyle=0;swimlaneFillColor=#ffffff;strokeWidth=2;isCollection=1;whiteSpace=wrap;', 440, 100, '', 'Horizontal Lane', null, null, dt + 'horizontal lane'),
 			this.createVertexTemplateEntry(s2 + 'horizontal=1;swimlaneLine=1;strokeWidth=2;swimlaneFillColor=#ffffff;whiteSpace=wrap;', 220, 100, '', 'Vertical Lane', null, null, dt + 'vertical lane'),
-			this.createVertexTemplateEntry('shape=mxgraph.bpmn.swimlane;html=1;startSize=20;horizontal=1;swimlaneLine=1;collapsible=0;fontStyle=0;strokeWidth=2;swimlaneFillColor=#ffffff;isCollection=1;whiteSpace=wrap;', 220, 100, '', 'Vertical Lane', null, null, dt + 'vertical lane'),
+			this.createVertexTemplateEntry('shape=mxgraph.bpmn.swimlane;swimlaneCorners=1;html=1;startSize=20;horizontal=1;swimlaneLine=1;collapsible=0;fontStyle=0;strokeWidth=2;swimlaneFillColor=#ffffff;isCollection=1;whiteSpace=wrap;', 220, 100, '', 'Vertical Lane', null, null, dt + 'vertical lane'),
 			
 			this.createVertexTemplateEntry(s3 + 'conv;', 70, 60, '', 'Conversation', null, null, dt + 'conversation'),
 			this.createVertexTemplateEntry(s3 + 'conv;isLoopSub=1;', 70, 60, '', 'Sub-Conversation', null, null, dt + 'sub conversation'),
@@ -68,15 +68,15 @@
 	 		this.addDataEntry('crossfunctional cross-functional cross functional flowchart swimlane table', 400, 400, 'Cross-Functional Flowchart',
 				'7Zldb5swFIZ/DZeb+EjS7nIhTXexSVO2P+DCabDq+CD75Ku/fnZskipAi6JmUxkSkezDscHnfWK9MkGSrnb3ipXFD8xBBMldkKQKkVxrtUtBiCAOeR4ksyCOQ/ML4nnL3ehwNyyZAkldBsRuwIaJNbiIebjWn+ZrmRFHyWzyXOA2K5gil6xpL3yyLlhpm8QebGiaFVzk39ke11RFq95Uk5nhF3+2+aPQJqMQrNT8MHRmIwqytdJ8AwvQLtFGYVcymfvOI8pqkmhS9f0L+dVvQBHsWgtyCPlq3AOugNTepGx5ToXLGIWuaGEBfFnQWZBpF1gex57qaxq+xM3lTmrl/poRKhOKXq/tArdmsQUq/mwWbFRx1dBbvhJMwjdg+VloivnehwhL3xLwSFUeKXyCFIV5fDLjsgDFrUwPSISrShC/ftvOFZa/mVoCvZTiWHrT50JU80mUlocSuaRDvcZTc5kKpuHncTA260tNPzr1zWXTFaUozasxfpALmKYt6Ovh04mYuJmYfQWGG/EWQFH8DgCNagD9LJiGZoA8CZ05ORe0DZEMpYTM/+fdyLr0/1CvpFmvXateR2k66+VnX9gyyKWAS+ZjgkBJRkaCtcx1DYPjq3ciY9xKRjyQ0Y2MaNJPNCataCQDGt3QiG/7icZNqyFp2DUGQ/IhDEnTNnY9R3JbI+j995T63tEGyxt7yt+V6eZ/9CFfBh4u46Gv7iMKByIuI6KvpiOKakRUrqPBkA6u40O4jiZYr+c6ovrB5bCpVAVuOeHst++I6merAxHdiOit86iflg5IdEOiJ9bDdE/f0lz6y09tfwA='),
 			this.addDataEntry('container swimlane pool horizontal', 480, 380, 'Horizontal Pool 1',
-				'zZTPboMwDMafJvf8YdPOpVsvrVSJJ4jAaqIFgkI6oE8/Q0KrdmXjsE09RLI/f7aT3yFEpGW3cbJWO1uAIeKViNRZ60NUdikYQzjVBRFrwjnFQ/jbTJWNVVpLB5Vf0sBDw4c0RwjK3loTxMb3JopNq0sjK8xWypd4yzXDMFfaFFvZ2+Owq/Eyf5+ylYNGn2A/XYTdSDvZoUqHedbpk628nKbiHOczdGLOrx3ZsCL2tUp7yGqZD74WAaIWHwPOQzcLZJQijQ3YErzr0dLqwqvgSF4CNKpAH1RsE5MomyAczr0XvhhExPdxiy+4twNVTtlC5N/AiVwWMeD3GfSxGl/6ExLGfwFJMoeEPxISlvwnk6c5JuKRmPDnP2SC6eUXHGtXn+Qn'),
+				'1ZTJbsMgEIafhjuLW/Uct80lkSL5CZA9CqjYWEBqO0/fscGN0sZtpC5qD0gz/yzANwgi8rpfO9mqra3AEPFARO6sDdGq+xyMIZzqioh7wjnFRfjjQpRNUdpKB024poDHgmdpDhCVnbUmij4MJom+07WRDXqr2cyta8B5jDNUVahNMkulTbWRgz2MJ/BBlk+zt3Lg9RF28/HYG2kre1Tp2M86fbRNkHNX7ONCgZno8/OMYtwi1XVKByhaWY55HWJFLV0RXIB+EdMkJUZrsDUEN2BKp6ugYkZ2F1FSBXqvUpmYRemjsH+tPVFHI4G/PATxbgibkTWn7EuD+ABZonUVGX6ZzJCi6f6fgWL8G0BlS6D43wfFst8kdbNESvyDJ3X7g6TQPf2uU+zs830B'),
 			this.addDataEntry('container swimlane pool horizontal', 480, 360, 'Horizontal Pool 2',
-				'zZRNboMwEIVP472xadR1SJtNIkXiBBaMYqsGI+MEyOk7YCcRCVQs2ioLpJk37/nnEzLhSdFurajk3uSgCf8gPLHGOF8VbQJaE0ZVTviGMEbxI+xzZhoNU1oJC6VbEmA+cBb6BF45GKO9WLtOB7FuVKFFid1augJPuYmwzKTS+U505tTvVTuRfV27tYVaXeBwPUj0IO1Fiyrt1zNWXUzphA4CrmNdik7s2diR9lsEWyOVg7QSWe9rECBq4TJgHbSzQAYp0NiCKcDZDi2Nyp30jvjdQ6MS1FGGGF8FUdReON6yd75YBMTTuPkT7l1PldFoIfIf4AQuixiwaQYhEP6ZEZLVBJKI/QKSeA4Je0Uk3cPN/wXR2xwi/sKIWPyHiLC9v5HDbPSEfgM='),
-			this.createVertexTemplateEntry('swimlane;startSize=20;horizontal=0;html=1;whiteSpace=wrap;', 320, 120, 'Lane', 'Horizontal Swimlane', null, null, 'swimlane lane pool'),
+				'1ZTdjoMgEIWfhnsEt9nruru9aZMmPgHRSSGLYoBW7dPvKHQbu7ppsj9JL0hmzpxB/IZAeFZ1GysauTMlaMJfCc+sMT5EVZeB1oRRVRL+QhijuAh7W6gmY5U2wkLt72lgoeEk9BGCsjdGB9H5XkfRtarSosZsfQkzY2uwDusJqtJXOoaFVLrcit4chxM4L4r3S7a24NQZ9pfjJTfSTnSo0mE/Y9XZ1F7oKOA+1ufoxJxNHfnwiWhrpfKQN6IYfC1iRS3+IlgP3SKmUYqMNmAq8LZHS6tKL4MjfQ4oqQR1kLGNr6IoXBAOn71X6hhE8PND4F+GsB1YM5r8aBDfIIu07iLD5snEhni/JqBWM6AS9gug0iVQ7HFA9Tc8/gXc0xI4/nDgWPqH4DC9vr1jbfI0fwA='),
+			this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;startSize=20;horizontal=0;html=1;whiteSpace=wrap;', 320, 120, 'Lane', 'Horizontal Swimlane', null, null, 'swimlane lane pool'),
 			this.addDataEntry('container swimlane pool horizontal', 360, 480, 'Vertical Pool 1',
-				'xZTBboMwDIafJvfgsGrn0q2XVqrUJ4jAaqKFBoW0wJ5+hqTr1oLEYRoHpPhzLPx/hzCRle3WyUrtbYGGiTcmMmetD6eyzdAYBlwXTGwYAKePwftENxm6vJIOz37OAISBqzQXDORgrQmw9p2JsG50aeSZqrXyJW25SeiYK22Knezspf9X7WX+cavWDmv9iYfbIskD2suWKCdKY84fqUE19KBR2uOxknlPGjJDLG6JzmM7mXRAMeYWbYnedXSl0YVX4YZYBRtcoT6pOJa+RijrAE7fs3dxdIjuxj2KJ4+7XhfwZKbLJw2zIsN45C52Y7AfBhIYM7D6AwPplAFYwkD7EHcJIy9TRsSCRiD9PyNU3l+yoffrofsC'),
+				'zZRNasMwEEZPo71+3NB13DabBAI5gbCHSFS2jKTUdk/fsSU3bWJDoKXNwjDzPg0evYWIyKtu42SjdrYEQ8QzEbmzNsSq6nIwhnCqSyKeCOcUP8JfFlI2prSRDupwywCPA2/SnCCSvbUmQh96k6BvdWVkjd16KnPranAec4ZUhcqkslDalFvZ29OwgQ+yeJ26tQOv32E/rccu0E52SOnwlyBdOGCAPR9Aq3SAQyOLgbToC1naHVyAbvH+I0qX34CtILgej7S6DCqeEKvoiCrQR5XGsscEpY/g+Dl71olFMjpvV1zZ3Q4SOWU/Mnwl5yYRfF5En9J03S9eGJ/zsvoFL9mSF34/XroLCf/h6WHJk7g7Tzz7O0/Ynl/IMfv2gH4A'),
 			this.addDataEntry('container swimlane pool vertical', 380, 480, 'Vertical Pool 2',
-				'xZTfboMgFIefhnv+uGbXtVtv2qSJT0D0pJChGKRT+/Q7Cs5trYk3XS9MON/hJ/CFQERadnsna3W0BRgi3ohInbU+jMouBWMIp7ogYkc4p/gR/r7QZWOX1tJB5dcEeAh8SnOBQE7WmgAb35sIm1aXRlZYbZUvcZc7hsNcaVMcZG8vw1qNl/nHVG0dNPoKp2kj7A86yg4pRYox5zNsYM0HoKzTV1t5aeKMGWTDEvFvrdIeslrmQ7BFgcjiYcB56BaFjCja2IMtwbsep7S68CrMEK9BGlWgzyrGkgnKJoDzd3b2i4Oo+L5ucaP7MFjllK1UfmNr1ZH5/SPHQLwiPw0w/igDyZIB/kQDLPlPBS9LCsQzL8HmgQqwnJ+0sffrxfsC'),
-			this.createVertexTemplateEntry('swimlane;startSize=20;whiteSpace=wrap;html=1;', 120, 320, 'Lane', 'Vertical Swimlane', null, null, 'swimlane lane pool'),
+				'zZRRa8MgEMc/je9Ru7LnZltfWijkE0hyVJmJQe2S9NPvjGbZ1gYKo6MPgbv/3V/N70TC87rfWtHKvalAE/5KeG6N8TGq+xy0JixTFeEvhLEMP8LeFqp0rGatsND4WwwsGj6EPkFUDsboKDo/6CS6TtVaNJhtpjA3tgHrsE5Rlb7WKSyl0tVODOYUTuC8KN+nbGPBqTMcpuPRX9Je9KhmYRcvrC+wgDkLgjRWnU3jhU4ds1CELdJqnVQeilaUwdghVtTSL4L10C9iGqXEaAumBm8HbOlU5WXs4M8RZSZBHWWyrSZRuCgcv7wzdQwS+OtD4BdD2AXWLKN/GsQFw5tAsOsgkiFdp+9cKLsXl9USF/ZwXOjqP8E8LYHhj3dh1ncEg+n8VI61Hy/pJw=='),
+			this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;startSize=20;whiteSpace=wrap;html=1;', 120, 320, 'Lane', 'Vertical Swimlane', null, null, 'swimlane lane pool'),
 			this.createVertexTemplateEntry('points=[[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];rounded=1;arcSize=10;dashed=1;fillColor=none;gradientColor=none;dashPattern=8 3 1 3;strokeWidth=2;whiteSpace=wrap;html=1;roundedPerimeter=1;',
 				200, 200, '', 'Group', null, null, this.getTagsForStencil('bpmn', 'group', 'bpmn business process model ').join(' ')),
 				

@@ -425,7 +425,7 @@
 			this.addEntry('list group erd table', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Cras justo odio', new mxGeometry(0, 0, 80, 30),
@@ -449,7 +449,7 @@
 			this.addEntry('list group erd table', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Featured', new mxGeometry(0, 0, 80, 30),
@@ -3029,7 +3029,7 @@
 			this.addEntry('list group', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Cras justo odio', new mxGeometry(0, 0, 80, 30),
@@ -3056,7 +3056,7 @@
 			this.addEntry('list group with active item', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Cras justo odio', new mxGeometry(0, 0, 80, 30),
@@ -3083,7 +3083,7 @@
 			this.addEntry('list group with disabled item', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Cras justo odio', new mxGeometry(0, 0, 80, 30),
@@ -3110,7 +3110,7 @@
 			this.addEntry('list group flush', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Cras justo odio', new mxGeometry(0, 0, 80, 30),
@@ -3158,7 +3158,7 @@
 			this.addEntry('list group', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 250, 30),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Dapibus ac facilisis in', new mxGeometry(0, 0, 250, 30),
@@ -3212,7 +3212,7 @@
 			this.addEntry('list group with badges', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 300, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Cras justo odio', new mxGeometry(0, 0, 120, 40),
@@ -3251,7 +3251,7 @@
 			this.addEntry('custom content', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 300, 300),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 			   	var button1 = new mxCell('<font style="font-size: 16px">List group item heading</font><br><br>Donec id elit non mi porta gravida at eget metus. Maecenas sed diam eget risus varius blandit.<br><font style="font-size: 11px">Donec id elit mi porta.</font>', 
@@ -3293,7 +3293,7 @@
 			this.addEntry('list group', function()
 			{
 				var cell = new mxCell('', new mxGeometry(0, 0, 200, 120),
-			    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
+			    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=0;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;strokeColor=none;fillColor=none;');
 				cell.vertex = true;
 
 				var field1 = new mxCell('Home', new mxGeometry(0, 0, 80, 30),

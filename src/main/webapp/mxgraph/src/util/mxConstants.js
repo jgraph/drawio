@@ -880,10 +880,23 @@
 	 * overflow fill and for horizontal alignment, left should be used to avoid
 	 * pixel offsets in Internet Explorer 11 and earlier or if foreignObjects
 	 * are disabled. The label is top aligned if block is used with a center
-	 * vertical alignment and a label that is larger than the vertex height.
-	 * Value is "overflow".
+	 * vertical alignment and a label that is larger than the vertex height,
+	 * unless <STYLE_BLOCK_OVERFLOW> is both. Value is "overflow".
 	 */
 	STYLE_OVERFLOW: 'overflow',
+
+	/**
+	 * Variable: STYLE_BLOCK_OVERFLOW
+	 *
+	 * Defines the key for the blockOverflow style. Possible values are
+	 * 'bottom' and 'both'. The default is 'bottom'. This value specifies
+	 * where a label with overflow block and a center vertical alignment that
+	 * is larger than the vertex height overflows the vertex. With 'bottom'
+	 * the label is top aligned and overflows the bottom of the vertex, with
+	 * 'both' it stays centered and overflows the top and bottom of the vertex
+	 * by the same amount (as in Visio). Value is "blockOverflow".
+	 */
+	STYLE_BLOCK_OVERFLOW: 'blockOverflow',
 
 	/**
 	 * Variable: STYLE_BLOCK_SPACING
@@ -1562,6 +1575,18 @@
 	 * (default) for visible. Value is "swimlaneBody".
 	 */
 	STYLE_SWIMLANE_BODY: 'swimlaneBody',
+
+	/**
+	 * Variable: STYLE_SWIMLANE_CORNERS
+	 * 
+	 * Defines the key for the swimlaneCorners style. This style specifies
+	 * whether the rounded corners of a swimlane keep their radius for every
+	 * title size, also for small titles and none (see
+	 * <mxSwimlane.getSwimlaneCornerSize>). Use 1 for the corners of new
+	 * swimlanes or 0 (default) for corners within the title as in swimlanes
+	 * of before. Tables ignore it. Value is "swimlaneCorners".
+	 */
+	STYLE_SWIMLANE_CORNERS: 'swimlaneCorners',
 
 	/**
 	 * Variable: STYLE_FOOTER_SIZE

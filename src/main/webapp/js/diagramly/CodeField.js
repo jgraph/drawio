@@ -162,47 +162,55 @@ CodeField.isLatin = function(c)
 };
 
 /**
- * Returns the embeddings, overrides and isolates (CodeField.bidiControls)
- * that are still open after the given text, which starts with the given ones
- * open (a string, e for an embedding or override, i for an isolate, the
- * innermost last). As in the Unicode Bidirectional Algorithm, U+202C closes
- * the innermost embedding or override unless an isolate was opened after it,
- * U+2069 the innermost isolate and what was opened in it, and the others that
- * close nothing are ignored.
+ * Returns how many isolates, and how many embeddings and overrides outside of
+ * isolates (CodeField.bidiControls), are still open after the given text.
  */
-CodeField.getOpenBidi = function(value, open)
+CodeField.getOpenBidi = function(value)
 {
-	var re = /[\u202a-\u202e\u2066-\u2069]/g;
-	var match = null;
-	open = (open != null) ? open : '';
+	var open = {isolates: 0, embeddings: 0};
+	var i = value.search(CodeField.bidiControls);
 
-	while ((match = re.exec(value)) != null)
+	if (i >= 0)
 	{
-		var c = match[0].charCodeAt(0);
-
-		if (c == 0x202c)
+		for (; i < value.length; i++)
 		{
-			if (open.charAt(open.length - 1) == 'e')
-			{
-				open = open.substring(0, open.length - 1);
-			}
-		}
-		else if (c == 0x2069)
-		{
-			var k = open.lastIndexOf('i');
-
-			if (k >= 0)
-			{
-				open = open.substring(0, k);
-			}
-		}
-		else
-		{
-			open += (c >= 0x2066) ? 'i' : 'e';
+			CodeField.addBidi(open, value.charCodeAt(i));
 		}
 	}
 
 	return open;
+};
+
+/**
+ * Adds the given character code to what is open (CodeField.getOpenBidi). As in
+ * the Unicode Bidirectional Algorithm, U+202C closes the innermost embedding or
+ * override unless an isolate was opened after it, U+2069 the innermost isolate
+ * and what was opened in it, and the others that close nothing are ignored. So
+ * what is opened and closed in an isolate does not change whether something is
+ * open and needs no list: each control takes the same time however many are
+ * open (a line can have as many as it has characters). The depth is not
+ * limited, as the controls beyond the limit of the algorithm (125) are closed
+ * by the same ones.
+ */
+CodeField.addBidi = function(open, c)
+{
+	if (c >= 0x2066 && c <= 0x2069)
+	{
+		open.isolates = Math.max(0, open.isolates + ((c == 0x2069) ? -1 : 1));
+	}
+	else if (c >= 0x202a && c <= 0x202e && open.isolates == 0)
+	{
+		open.embeddings = Math.max(0, open.embeddings + ((c == 0x202c) ? -1 : 1));
+	}
+};
+
+/**
+ * Returns true if an embedding, override or isolate is open in the given
+ * numbers (CodeField.getOpenBidi).
+ */
+CodeField.isBidiOpen = function(open)
+{
+	return open.isolates > 0 || open.embeddings > 0;
 };
 
 /**
@@ -314,21 +322,18 @@ CodeField.getBidiEnd = function(value, start, to, end, limit)
 			i--;
 		}
 
-		if (open.length > 0 || CodeField.rtlChars.test(value.substring(i, to)))
+		if (CodeField.isBidiOpen(open) || CodeField.rtlChars.test(value.substring(i, to)))
 		{
 			while (to < end)
 			{
 				var c = value.charCodeAt(to);
 
-				if ((open.length == 0) ? CodeField.isLatin(c) : (limit != null && to >= limit))
+				if ((CodeField.isBidiOpen(open)) ? (limit != null && to >= limit) : CodeField.isLatin(c))
 				{
 					break;
 				}
-				else if ((c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069))
-				{
-					open = CodeField.getOpenBidi(value.charAt(to), open);
-				}
 
+				CodeField.addBidi(open, c);
 				to++;
 			}
 		}

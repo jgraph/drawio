@@ -354,7 +354,10 @@ EditorUi.prototype.setSimpleOutlineLabel = function(cell, text)
  * Enter and leaving the field call fn with the trimmed value, Escape
  * and a value that was not changed restore the name (fn is called with
  * null, so a value with spaces at its ends is not trimmed by a blur
- * without an edit). The keys stay in the field. className is the class of
+ * without an edit). The value is compared with the text that the field
+ * showed at its start: a field of one line drops the line breaks of a
+ * name (&#10; in the file), which renamed it without an edit (Codex's
+ * review of #1656). The keys stay in the field. className is the class of
  * the field (default geSmInlineField, the field of Fusion).
  */
 EditorUi.prototype.startSimpleRename = function(name, value, label, fn, className)
@@ -365,6 +368,7 @@ EditorUi.prototype.startSimpleRename = function(name, value, label, fn, classNam
 	input.setAttribute('aria-label', label);
 	input.setAttribute('spellcheck', 'false');
 	input.value = value;
+	var initial = input.value;
 	name.style.display = 'none';
 	name.parentNode.insertBefore(input, name.nextSibling);
 	var done = false;
@@ -382,7 +386,7 @@ EditorUi.prototype.startSimpleRename = function(name, value, label, fn, classNam
 			}
 
 			name.style.display = '';
-			fn((apply && input.value != value) ? mxUtils.trim(input.value) : null, focused);
+			fn((apply && input.value != initial) ? mxUtils.trim(input.value) : null, focused);
 		}
 	};
 

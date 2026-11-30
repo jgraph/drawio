@@ -360,10 +360,12 @@ Menus.prototype.init = function()
 		var ss = this.editorUi.getSelectionState();
 		var enabled = ss.vertices.length > 1;
 
-		// Disabled items say why (see getDisabledReason)
-		var addAlign = mxUtils.bind(this, function(key, align)
+		// Disabled items say why (see getDisabledReason). The items are the
+		// actions Align Left, ... under the words of this menu (setItemAction)
+		var addAlign = mxUtils.bind(this, function(key, align, action)
 		{
 			var item = menu.addItem(mxResources.get(key), null, function() { graph.alignCells(align); }, parent, null, enabled);
+			this.setItemAction(item, action, key);
 
 			if (!enabled && item != null)
 			{
@@ -372,19 +374,22 @@ Menus.prototype.init = function()
 			}
 		});
 
-		addAlign('leftAlign', mxConstants.ALIGN_LEFT);
-		addAlign('center', mxConstants.ALIGN_CENTER);
-		addAlign('rightAlign', mxConstants.ALIGN_RIGHT);
+		addAlign('leftAlign', mxConstants.ALIGN_LEFT, 'alignCellsLeft');
+		addAlign('center', mxConstants.ALIGN_CENTER, 'alignCellsCenter');
+		addAlign('rightAlign', mxConstants.ALIGN_RIGHT, 'alignCellsRight');
 		menu.addSeparator(parent);
-		addAlign('topAlign', mxConstants.ALIGN_TOP);
-		addAlign('middle', mxConstants.ALIGN_MIDDLE);
-		addAlign('bottomAlign', mxConstants.ALIGN_BOTTOM);
+		addAlign('topAlign', mxConstants.ALIGN_TOP, 'alignCellsTop');
+		addAlign('middle', mxConstants.ALIGN_MIDDLE, 'alignCellsMiddle');
+		addAlign('bottomAlign', mxConstants.ALIGN_BOTTOM, 'alignCellsBottom');
 		this.addMenuItems(menu, ['-', 'snapToGrid'], parent);
 	})));
 	this.put('distribute', new Menu(mxUtils.bind(this, function(menu, parent)
 	{
-		menu.addItem(mxResources.get('horizontal'), null, function() { graph.distributeCells(true); }, parent);
-		menu.addItem(mxResources.get('vertical'), null, function() { graph.distributeCells(false); }, parent);
+		// The actions Distribute Horizontally and Vertically (setItemAction)
+		this.setItemAction(menu.addItem(mxResources.get('horizontal'), null,
+			function() { graph.distributeCells(true); }, parent), 'distributeHorizontal', 'horizontal');
+		this.setItemAction(menu.addItem(mxResources.get('vertical'), null,
+			function() { graph.distributeCells(false); }, parent), 'distributeVertical', 'vertical');
 		menu.addSeparator(parent);
 		this.addSubmenu('distributeSpacing', menu, parent, mxResources.get('spacing'));
 	})));
@@ -1584,6 +1589,29 @@ Menus.prototype.addMenuItem = function(menu, key, parent, trigger, sprite, label
 	}
 	
 	return null;
+};
+
+/**
+ * Marks the given item as an item of the action with the given name that it
+ * runs under other words, eg. Left Align of Arrange › Align for the action
+ * Align Left, so the omnibox offers the action once, with the path of the
+ * item and its label as a keyword (Omnibox.recordMenus). The item is null if
+ * it is hidden. The optional labelKey is the resource key of the label of the
+ * item, whose English text is a keyword too: a translated label may be the
+ * text of several keys (Center and Middle of Arrange › Align are both Orta in
+ * Turkish), so the omnibox only guesses the key of a label without it.
+ */
+Menus.prototype.setItemAction = function(item, name, labelKey)
+{
+	if (item != null)
+	{
+		item.omniboxAction = name;
+
+		if (labelKey != null)
+		{
+			item.omniboxLabelKey = labelKey;
+		}
+	}
 };
 
 /**

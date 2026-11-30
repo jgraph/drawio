@@ -381,6 +381,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'layersPanel' },
 			{ key: 'tagsPanel' },
 			{ key: 'textOutlinePanel' },
+			{ key: 'generatePanel' },
 			{ key: 'panelResize' },
 			{ key: 'touchSupport' },
 			{ key: 'showLinkIcons' },
@@ -388,8 +389,11 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'showNoteIcons' },
 			{ key: 'showConnectHandle' },
 			{ key: 'intersectionSelect' },
+			{ key: 'interactiveRubberband' },
 			{ key: 'swimlaneSelectionEnabled' },
-			{ key: 'multiSelectionHandles' }
+			{ key: 'multiSelectionHandles' },
+			{ key: 'canvasAccent' },
+			{ key: 'adaptiveGrid' }
 		],
 		'appearance-toggles': [
 			{ key: 'enableCssDarkMode' },
@@ -402,7 +406,8 @@ DrawioConfigEditor.install = function(container, options)
 		'sidebar-toggles': [
 			{ key: 'sidebarTitles' },
 			{ key: 'expandLibraries' },
-			{ key: 'usedShapes' }
+			{ key: 'usedShapes' },
+			{ key: 'librariesButton' }
 		],
 		'library-toggles': [
 			{ key: 'enableCustomLibraries' },
@@ -413,6 +418,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'compressXml' },
 			{ key: 'compressStyles', experimental: true, helpLink: 'https://www.drawio.com/docs/reference/style-compression/' },
 			{ key: 'includeDiagram' },
+			{ key: 'enableAugmentedSvg', experimental: true },
 			{ key: 'enableExportUrl' },
 			{ key: 'lockdown' },
 			{ key: 'restrictExport' },

@@ -61,6 +61,9 @@
 	Editor.thinShareImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTExLjkgNDVxLTEuMiAwLTIuMDUtLjg1UTkgNDMuMyA5IDQyLjFWMTguOHEwLTEuMTUuODUtMiAuODUtLjg1IDIuMDUtLjg1aDYuOXYyLjI1aC02LjlxLS4yNSAwLS40NS4ydC0uMi40djIzLjNxMCAuMjUuMi40NXQuNDUuMmgyNC4ycS4yNSAwIC40NS0uMnQuMi0uNDVWMTguOHEwLS4yLS4yLS40dC0uNDUtLjJoLTYuOTV2LTIuMjVoNi45NXExLjIgMCAyLjA1Ljg1Ljg1Ljg1Ljg1IDJ2MjMuM3EwIDEuMi0uODUgMi4wNS0uODUuODUtMi4wNS44NVptMTAuOTUtMTQuNVY4LjFsLTQuNiA0LjU1LTEuNjUtMS42IDcuMzUtNy4zNSA3LjM1IDcuMzUtMS42IDEuNi00LjYtNC41NXYyMi40WiIvPjwvc3ZnPg==';
 	Editor.thinTextImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTMuNCA0NC42di05LjI1aDMuNTV2LTIyLjdIMy40VjMuNGg5LjI1djMuNTVoMjIuN1YzLjRoOS4yNXY5LjI1aC0zLjU1djIyLjdoMy41NXY5LjI1aC05LjI1di0zLjU1aC0yMi43djMuNTVabTkuMjUtNS44NWgyMi43di0zLjRoMy40di0yMi43aC0zLjR2LTMuNGgtMjIuN3YzLjRoLTMuNHYyMi43aDMuNFptMy4xNS02LjI1IDcuMzUtMTkuMTVoMS42NWw3LjQ1IDE5LjE1aC0yLjFMMjggMjdoLTcuODVsLTIuMSA1LjVabTQuOTUtNy4zNWg2LjVMMjQuMSAxNi44aC0uM1ptLTE1LjEtMTQuOGg0Ljd2LTQuN2gtNC43Wm0zMiAwaDQuN3YtNC43aC00LjdabTAgMzJoNC43di00LjdoLTQuN1ptLTMyIDBoNC43di00LjdoLTQuN1ptMzItMzJabTAgMjcuM1ptLTI3LjMgMFptMC0yNy4zWiIvPjwvc3ZnPg==';
 	Editor.thinRectangleImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTUgMzlWOWgzOHYzMFptMi4yNS0yLjI1aDMzLjV2LTI1LjVINy4yNVptMCAwdi0yNS41IDI1LjVaIi8+PC9zdmc+';
+	// The sparkle of Generate (Editor.thinSparklesImage of grapheditor) in the box
+	// and the weight of the thin icons: the Layout menu of the top bar of Simple
+	Editor.thinSparklesToolbarImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iLTQ3IC00NyA2MDYgNjA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTI1OS45MiwyNjIuOTEsMjE2LjQsMTQ5Ljc3YTksOSwwLDAsMC0xNi44LDBMMTU2LjA4LDI2Mi45MWE5LDksMCwwLDEtNS4xNyw1LjE3TDM3Ljc3LDMxMS42YTksOSwwLDAsMCwwLDE2LjhsMTEzLjE0LDQzLjUyYTksOSwwLDAsMSw1LjE3LDUuMTdMMTk5LjYsNDkwLjIzYTksOSwwLDAsMCwxNi44LDBsNDMuNTItMTEzLjE0YTksOSwwLDAsMSw1LjE3LTUuMTdMMzc4LjIzLDMyOC40YTksOSwwLDAsMCwwLTE2LjhMMjY1LjA5LDI2OC4wOEE5LDksMCwwLDEsMjU5LjkyLDI2Mi45MVoiLz48cG9seWdvbiBwb2ludHM9IjEwOCA2OCA4OCAxNiA2OCA2OCAxNiA4OCA2OCAxMDggODggMTYwIDEwOCAxMDggMTYwIDg4IDEwOCA2OCIvPjxwb2x5Z29uIHBvaW50cz0iNDI2LjY3IDExNy4zMyA0MDAgNDggMzczLjMzIDExNy4zMyAzMDQgMTQ0IDM3My4zMyAxNzAuNjcgNDAwIDI0MCA0MjYuNjcgMTcwLjY3IDQ5NiAxNDQgNDI2LjY3IDExNy4zMyIvPjwvc3ZnPg==';
 	Editor.thinDataImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI4Ljg1IDM5LjF2LTIuMjVIMzRxMS4yIDAgMi4wMjUtLjgyNVQzNi44NSAzNHYtNC45cTAtMS43NSAxLjA3NS0zLjEyNXQyLjcyNS0xLjgyNXYtLjNxLTEuNjUtLjQ1LTIuNzI1LTEuODI1UTM2Ljg1IDIwLjY1IDM2Ljg1IDE4LjlWMTRxMC0xLjItLjgyNS0yLjAyNVQzNCAxMS4xNWgtNS4xNVY4LjlIMzRxMi4xNSAwIDMuNjI1IDEuNVQzOS4xIDE0djQuOXEwIDEuMjUuODUgMi4wNzUuODUuODI1IDIuMS44MjVoLjg1djQuNGgtLjg1cS0xLjI1IDAtMi4xLjgyNS0uODUuODI1LS44NSAyLjA3NVYzNHEwIDIuMS0xLjUgMy42VDM0IDM5LjFaTTE0IDM5LjFxLTIuMTUgMC0zLjYyNS0xLjVUOC45IDM0di00LjlxMC0xLjI1LS44NS0yLjA3NS0uODUtLjgyNS0yLjEtLjgyNUg1LjF2LTQuNGguODVxMS4yNSAwIDIuMS0uODI1Ljg1LS44MjUuODUtMi4wNzVWMTRxMC0yLjEgMS41LTMuNlQxNCA4LjloNS4xNXYyLjI1SDE0cS0xLjIgMC0yLjAyNS44MjVUMTEuMTUgMTR2NC45cTAgMS43NS0xLjA3NSAzLjEyNVQ3LjM1IDIzLjg1di4zcTEuNjUuNDUgMi43MjUgMS44MjVRMTEuMTUgMjcuMzUgMTEuMTUgMjkuMVYzNHEwIDEuMi44MjUgMi4wMjVUMTQgMzYuODVoNS4xNXYyLjI1WiIvPjwvc3ZnPg==';
 	Editor.thinExpandImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI0IDMwLjEgMTIuNyAxOC43NWwxLjYtMS42IDkuNyA5LjcgOS43LTkuNyAxLjYgMS42NVoiLz48L3N2Zz4=';
 	Editor.thinGridImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iNDgiPjxwYXRoIGQ9Ik0yMjMuMjkxLTE1NC41cS0yOS4xMTcgMC00OC45NTQtMTkuODM3VDE1NC41LTIyMy4yOTFxMC0yOS4xMTggMTkuODM3LTQ4LjkxM1ExOTQuMTc0LTI5MiAyMjMuMjkxLTI5MnEyOS4xMTggMCA0OC45MTMgMTkuNzk2UTI5Mi0yNTIuNDA5IDI5Mi0yMjMuMjkxcTAgMjkuMTE3LTE5Ljc5NiA0OC45NTQtMTkuNzk1IDE5LjgzNy00OC45MTMgMTkuODM3Wm0yNTYuOCAwcS0yOS4wNDggMC00OC44ODUtMTkuODM3LTE5LjgzNi0xOS44MzctMTkuODM2LTQ4Ljk1NCAwLTI5LjExOCAxOS43NDUtNDguOTEzUTQ1MC44NjEtMjkyIDQ3OS45MDktMjkydDQ4Ljg4NSAxOS43OTZxMTkuODM2IDE5Ljc5NSAxOS44MzYgNDguOTEzIDAgMjkuMTE3LTE5Ljc0NSA0OC45NTQtMTkuNzQ2IDE5LjgzNy00OC43OTQgMTkuODM3Wm0yNTYuNjE4IDBxLTI5LjExOCAwLTQ4LjkxMy0xOS44MzdRNjY4LTE5NC4xNzQgNjY4LTIyMy4yOTFxMC0yOS4xMTggMTkuNzk2LTQ4LjkxM1E3MDcuNTkxLTI5MiA3MzYuNzA5LTI5MnEyOS4xMTcgMCA0OC45NTQgMTkuNzk2IDE5LjgzNyAxOS43OTUgMTkuODM3IDQ4LjkxMyAwIDI5LjExNy0xOS44MzcgNDguOTU0VDczNi43MDktMTU0LjVaTTIyMy4yOTEtNDExLjM3cS0yOS4xMTcgMC00OC45NTQtMTkuNzQ1LTE5LjgzNy0xOS43NDYtMTkuODM3LTQ4Ljc5NHQxOS44MzctNDguODg1cTE5LjgzNy0xOS44MzYgNDguOTU0LTE5LjgzNiAyOS4xMTggMCA0OC45MTMgMTkuNzQ1UTI5Mi01MDkuMTM5IDI5Mi00ODAuMDkxdC0xOS43OTYgNDguODg1cS0xOS43OTUgMTkuODM2LTQ4LjkxMyAxOS44MzZabTI1Ni44IDBxLTI5LjA0OCAwLTQ4Ljg4NS0xOS43NDUtMTkuODM2LTE5Ljc0Ni0xOS44MzYtNDguNzk0dDE5Ljc0NS00OC44ODVxMTkuNzQ2LTE5LjgzNiA0OC43OTQtMTkuODM2dDQ4Ljg4NSAxOS43NDVxMTkuODM2IDE5Ljc0NiAxOS44MzYgNDguNzk0dC0xOS43NDUgNDguODg1cS0xOS43NDYgMTkuODM2LTQ4Ljc5NCAxOS44MzZabTI1Ni42MTggMHEtMjkuMTE4IDAtNDguOTEzLTE5Ljc0NVE2NjgtNDUwLjg2MSA2NjgtNDc5LjkwOXQxOS43OTYtNDguODg1cTE5Ljc5NS0xOS44MzYgNDguOTEzLTE5LjgzNiAyOS4xMTcgMCA0OC45NTQgMTkuNzQ1IDE5LjgzNyAxOS43NDYgMTkuODM3IDQ4Ljc5NHQtMTkuODM3IDQ4Ljg4NXEtMTkuODM3IDE5LjgzNi00OC45NTQgMTkuODM2Wk0yMjMuMjkxLTY2OHEtMjkuMTE3IDAtNDguOTU0LTE5Ljc5Ni0xOS44MzctMTkuNzk1LTE5LjgzNy00OC45MTMgMC0yOS4xMTcgMTkuODM3LTQ4Ljk1NHQ0OC45NTQtMTkuODM3cTI5LjExOCAwIDQ4LjkxMyAxOS44MzdRMjkyLTc2NS44MjYgMjkyLTczNi43MDlxMCAyOS4xMTgtMTkuNzk2IDQ4LjkxM1EyNTIuNDA5LTY2OCAyMjMuMjkxLTY2OFptMjU2LjggMHEtMjkuMDQ4IDAtNDguODg1LTE5Ljc5Ni0xOS44MzYtMTkuNzk1LTE5LjgzNi00OC45MTMgMC0yOS4xMTcgMTkuNzQ1LTQ4Ljk1NCAxOS43NDYtMTkuODM3IDQ4Ljc5NC0xOS44Mzd0NDguODg1IDE5LjgzN3ExOS44MzYgMTkuODM3IDE5LjgzNiA0OC45NTQgMCAyOS4xMTgtMTkuNzQ1IDQ4LjkxM1E1MDkuMTM5LTY2OCA0ODAuMDkxLTY2OFptMjU2LjYxOCAwcS0yOS4xMTggMC00OC45MTMtMTkuNzk2UTY2OC03MDcuNTkxIDY2OC03MzYuNzA5cTAtMjkuMTE3IDE5Ljc5Ni00OC45NTQgMTkuNzk1LTE5LjgzNyA0OC45MTMtMTkuODM3IDI5LjExNyAwIDQ4Ljk1NCAxOS44Mzd0MTkuODM3IDQ4Ljk1NHEwIDI5LjExOC0xOS44MzcgNDguOTEzUTc2NS44MjYtNjY4IDczNi43MDktNjY4WiIvPjwvc3ZnPg==';
@@ -618,15 +621,18 @@
 	 * (the theme Fusion, Editor.isSimpleModern), sketch, min and atlas; a
 	 * theme that a row does not list has the feature off. Every new switch is
 	 * added here, in the Configuration dialog (ConfigEditor.js) and in the
-	 * documentation of the configuration. The public build (jgraph/drawio, the
-	 * desktop app, the Docker image, Editor.isPublicBuild) has the dialogs and
-	 * menus of before: a row without publicBuild is off there whatever the
-	 * theme, the URL and the configuration say, and the new dialogs and menus
-	 * of the work on the theme Fusion and the theme itself stay in the
-	 * internal builds (the driver, 22 November 2026: "auf die bisherigen.
-	 * fusion theme mit dialogen bleibt in den internen builds"; the columns of
-	 * the platforms below, eg. desktop of newDialog, apply to the internal
-	 * builds only).
+	 * documentation of the configuration. The public build (jgraph/drawio and
+	 * the Docker image, Editor.isPublicBuild) has the dialogs and menus of
+	 * before: a row without publicBuild is off there whatever the theme, the
+	 * URL and the configuration say, and the new dialogs and menus of the work
+	 * on the theme Fusion and the theme itself stay in the internal builds
+	 * (the driver, 22 November 2026: "auf die bisherigen. fusion theme mit
+	 * dialogen bleibt in den internen builds"; the columns of the platforms
+	 * below apply to the internal builds only). The desktop app is an
+	 * internal build: its release (electron-builder.yml of drawio-desktop-dev)
+	 * puts the *.min.js of the release branch of drawio-dev, fusion.min.js
+	 * among them, and styles/fusion.min.css into the public tree, so the
+	 * column desktop applies there.
 	 */
 	Editor.featureDefaults = {
 		// Arrange my diagram and Layout Settings in the layout menus
@@ -635,18 +641,24 @@
 		// keeps all its layouts, online first, since 22 November 2026 also in Sketch, Minimal and Atlas as in
 		// Classic (the driver: "alles was im classic ist solle auch in min,
 		// sketch und atlas sein") (Arrange › Layout ▸ of Atlas,
-		// Insert › Layout ▸ of Sketch and Minimal); Fusion is built on it
+		// Insert › Layout ▸ of Sketch and Minimal); Fusion is built on it.
+		// Simple has it on every platform since 25 November 2026, so that the
+		// Layout menu of its top bar has Arrange my diagram also in the desktop
+		// app, Confluence, Jira and embeds (the driver: "arrange und style
+		// überall einschalten"); the public build keeps it off (no publicBuild)
 		layoutPicker: {url: 'layoutPicker', config: 'enableLayoutPicker',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			kennedy: Editor.featureOnline, simple: true, fusion: true, fixed: ['fusion'],
 			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
 		// Tidy up and Style my diagram (Editor.isTidyOn, tidy/TidyActions.js),
 		// Tidy up as the first tile of Arrange my diagram in Classic and Simple,
 		// online first, since 22 November 2026 also in Sketch, Minimal and Atlas as in
 		// Classic (the driver: "alles was im classic ist solle auch in min,
-		// sketch und atlas sein"). The public build has them off by default, and
+		// sketch und atlas sein"). Simple has them on every platform since 25
+		// November 2026, as layoutPicker (the driver: "arrange und style
+		// überall einschalten"). The public build has them off by default, and
 		// enableTidy and tidy=1 switch them on, as in release 32.7.5 (publicBuild optIn)
 		tidy: {url: 'tidy', config: 'enableTidy',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true,
+			kennedy: Editor.featureOnline, simple: true, fusion: true,
 			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline,
 			publicBuild: 'optIn'},
 		// The search of actions and settings (EditorUi.isOmniboxEnabled,
@@ -780,6 +792,18 @@
 		usedShapes: {url: 'usedShapes', config: 'usedShapes',
 			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: false, fixed: ['fusion'],
 			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Libraries at the bottom of the shapes instead of More Shapes: the
+		// button of Fusion (the glyph of the libraries, Libraries and a
+		// chevron across the panel below a line, Sidebar.createLibrariesButton)
+		// in the look of the theme, which opens what More Shapes opens
+		// (Sidebar.isLibrariesButtonShown, updateMoreShapes), in Simple online
+		// first (the driver, 25 November 2026: "das bitte ins simple theme
+		// übernehmen und 'More Shapes' ersetzen"); Classic, Sketch, Minimal and
+		// Atlas keep More Shapes. Fusion always has it in the footer of its
+		// Shapes card, where it shows the libraries in the card
+		// (SimpleShapeLibraries.js)
+		librariesButton: {url: 'librariesButton', config: 'librariesButton',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
 		// The page overview in the menu of the page tabs: the pages as a list
 		// or as tiles with previews, with a search (PageOverview.js,
 		// EditorUi.isPageOverviewEnabled) in Classic, Simple, Sketch, Minimal
@@ -789,8 +813,11 @@
 			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
 			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
 		// The hints of the Format panel: Start and End in the menus of the line
-		// ends (StyleFormatPanel.isLineEndLabels); Fusion is built on them,
-		// with its own labels in its fields (SimpleFillLine.js)
+		// ends (StyleFormatPanel.isLineEndLabels) and the names of the shape
+		// and the waypoints of connectors (Line, Arrow, ...; Orthogonal,
+		// Straight, ...) as the tooltips of the menus Connection and Waypoints,
+		// which show only their images (isEdgeMenuValueTitle); Fusion is built
+		// on them, with its own labels in its fields (SimpleFillLine.js)
 		formatHints: {url: 'formatHints', config: 'enableFormatHints',
 			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
 		// The themes of the Style tab of the Format panel as named tiles in a
@@ -815,8 +842,8 @@
 		// dialog in all themes"), in the web app, the desktop app and the embed
 		// mode, not yet in Confluence and Jira (the driver, 17 November 2026:
 		// "Also Desktop und Embed bekommen den neuen Dialog, nur Confluence und
-		// Jira nicht"), in the internal builds only: the public build, also
-		// of the desktop app, keeps the New dialog of before (the driver, 22
+		// Jira nicht"), in the internal builds only (the desktop app is one):
+		// the public build keeps the New dialog of before (the driver, 22
 		// November 2026: "auf die bisherigen. fusion theme mit dialogen bleibt
 		// in den internen builds"); Fusion is built on it
 		newDialog: {url: 'newDialog', config: 'newDialog',
@@ -1142,6 +1169,15 @@
 			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
 		textOutlinePanel: {url: 'textOutlinePanel', config: 'textOutlinePanel',
 			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		// Generate (the chat of ChatWindow) as a panel in the place of the
+		// Format panel instead of the floating window, with the conversations
+		// as a menu in a bar above the conversation (decorateSidePanelChat in
+		// PanelHost.js), as Fusion shows it in its right panel (the driver, 25
+		// November 2026: "im simple den generate dialog mit dem panel
+		// ersetzen") in Simple, online first; Classic, Sketch, Minimal and
+		// Atlas keep the window; Fusion has its own host (SimpleGenerate.js)
+		generatePanel: {url: 'generatePanel', config: 'generatePanel',
+			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
 		// The width of the right panel (the Format panel and the panels of
 		// PanelHost.js) can be dragged on its left edge and is kept in the
 		// settings of the browser (EditorUi.updatePanelResizer, H33 of batch
@@ -1158,6 +1194,30 @@
 		// own code for its look
 		touchSupport: {url: 'touchSupport', config: 'touchSupport',
 			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		// The rubberband selects every cell that it intersects, not only the
+		// cells that it contains (Graph.isIntersectionSelectEvent below), with
+		// the existing key intersectionSelect: on in Fusion on every platform,
+		// as in Figma and Miro (the driver, 25 November 2026: "sollen wir im
+		// fusion theme noch intersect rubberband default machen? es gibt einen
+		// schalter, kann also deaktiviert werden"), off in Classic, Simple,
+		// Sketch, Minimal and Atlas, where only a configured true or Alt
+		// intersects, as before. A configured false turns it off in Fusion.
+		// The public build, which has no Fusion, keeps the toggle of the key
+		intersectionSelect: {config: 'intersectionSelect',
+			kennedy: false, simple: false, fusion: true, publicBuild: true},
+		// The rubberband updates the selection while it is dragged, by the
+		// rules of its release (intersection or containment, Shift and Alt),
+		// and the release gives the selection of before
+		// (Graph.isInteractiveRubberband below) with the key
+		// interactiveRubberband: on in Fusion on every platform (the driver,
+		// 26 November 2026: "can we have a config switch that updates the
+		// selection as we drag the rubberband selection (interactiveRubberband
+		// or similar), which is true only in fusion for now?"), off in
+		// Classic, Simple, Sketch, Minimal and Atlas; the configuration
+		// switches it on or off in every theme. No URL parameter, as for
+		// intersectionSelect
+		interactiveRubberband: {config: 'interactiveRubberband',
+			kennedy: false, simple: false, fusion: true},
 		// One box with resize and rotation handles for several selected
 		// shapes of the diagram (Graph.MultiSelectionHandler, read by
 		// Graph.isMultiSelectionHandlesEnabled below) with the existing key
@@ -1167,7 +1227,68 @@
 		// multiSelectionHandles true haben"), off in Classic, Sketch, Minimal
 		// and Atlas, where only a configured true turns it on, as before
 		multiSelectionHandles: {config: 'multiSelectionHandles',
-			kennedy: false, simple: Editor.featureOnline, fusion: true}
+			kennedy: false, simple: Editor.featureOnline, fusion: true},
+		// The colors of the canvas in the accent of the theme
+		// (Graph.getCanvasPalette below, Graph.canvasPalettes): selection
+		// borders over a casing, handles, the feedback of connections and
+		// drops in the accent instead of green, the drop targets of the
+		// shapes, Replace, the rubber band and the guides, in light and dark
+		// mode; the orange handles stay. On in Fusion on every platform (the
+		// driver, 25 November 2026: "wie empfohlen") and in Simple online
+		// first in its own accent (the same day: "in fusion und simple theme
+		// einbauen"), off in Classic, Sketch, Minimal and Atlas, which keep
+		// the light blues of before; the URL and the configuration only change
+		// the other themes
+		canvasAccent: {url: 'canvasAccent', config: 'canvasAccent',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// The adaptive grid of the canvas (mxGraphView.isAdaptiveGrid below,
+		// variant C of Fusion, #1708): crisp lines of one pixel, at 100 % only
+		// the major lines, the lines between them fading in from 100 to 200 %,
+		// the major lines doubled when zoomed out, the PNG export at the grid of
+		// its scale; on in Fusion on every platform, off in Classic, Simple,
+		// Sketch, Minimal and Atlas, which keep their grid unless the URL or the
+		// configuration turn it on (the driver, 27 November 2026: "die neue
+		// grid-rendering option im fusion theme, ist das ein config switch, so
+		// dass die anderen themes das auch aktivieren können? wenn nein bitte
+		// adden"). The colors stay those of the grid of each theme (Fusion
+		// draws Classic's defaults in its colors, also with the row off)
+		adaptiveGrid: {url: 'adaptiveGrid', config: 'adaptiveGrid',
+			kennedy: false, simple: false, fusion: true},
+		// The option Store images once of Export as SVG, which writes an
+		// augmented SVG (.drawiox.svg, Graph.addAugmentedSvgData), a new file
+		// format whose copy of the diagram shares the images of the SVG:
+		// off in every theme and on every platform, so that only the URL
+		// (augmentedSvg=1) or the configuration (enableAugmentedSvg) offer it
+		// while the versions that read it spread (draw.io before this format
+		// opens such a file as a picture). Every version with this row reads
+		// augmented SVGs and saves a file with that extension in its format,
+		// whatever the switch says
+		augmentedSvg: {url: 'augmentedSvg', config: 'enableAugmentedSvg',
+			kennedy: false, simple: false, fusion: false, sketch: false, min: false,
+			atlas: false, publicBuild: 'optIn'}
+	};
+
+	/**
+	 * Returns the palette of the colors of the canvas where the feature
+	 * canvasAccent is on: the tokens of Fusion in the theme Fusion, else the
+	 * accent of Simple (also where the URL or the configuration switch it on
+	 * in another theme), or null for the colors of before.
+	 */
+	Graph.getCanvasPalette = function()
+	{
+		return (Graph.canvasPalettes != null && Editor.isFeatureEnabled('canvasAccent')) ?
+			((Editor.getFeatureTheme() == 'fusion') ? Graph.canvasPalettes.fusion :
+			Graph.canvasPalettes.simple) : null;
+	};
+
+	/**
+	 * Returns true if the grid of the canvas is adaptive (see
+	 * grapheditor/Editor.js): the feature adaptiveGrid, read when the grid is
+	 * drawn, as the theme can change without a restart.
+	 */
+	mxGraphView.prototype.isAdaptiveGrid = function()
+	{
+		return Editor.isFeatureEnabled('adaptiveGrid');
 	};
 
 	/**
@@ -1224,6 +1345,47 @@
 	Editor.isUndoToastOn = function(theme)
 	{
 		return Editor.isFeatureEnabled('undoToast', theme);
+	};
+
+	/**
+	 * Returns true if the rubberband of the given event selects the cells
+	 * that it intersects: Alt or a configured intersectionSelect: true in
+	 * every theme, as before (Graph.js), else the feature intersectionSelect
+	 * of Editor.featureDefaults (on in Fusion), which a configured false
+	 * turns off.
+	 */
+	var graphIsIntersectionSelectEvent = Graph.prototype.isIntersectionSelectEvent;
+
+	Graph.prototype.isIntersectionSelectEvent = function(evt)
+	{
+		return graphIsIntersectionSelectEvent.apply(this, arguments) ||
+			Editor.isFeatureEnabled('intersectionSelect');
+	};
+
+	/**
+	 * Returns true in the themes whose rubberband intersects by default (the
+	 * defaults of the feature intersectionSelect, Fusion), also with Alt or
+	 * the key intersectionSelect: a rubberband that intersects selects a
+	 * connector only where it crosses its path, not its bounding box, and no
+	 * shape that it lies in (Graph.isRegionIntersectingState). The other
+	 * themes keep the bounding boxes.
+	 */
+	Graph.prototype.isPreciseIntersectionSelect = function()
+	{
+		return Editor.isFeatureInBuild('intersectionSelect') &&
+			Editor.getFeatureDefault(Editor.featureDefaults.intersectionSelect,
+				Editor.getFeatureTheme(), Editor.getFeaturePlatform());
+	};
+
+	/**
+	 * Returns true if the rubberband updates the selection while it is
+	 * dragged: the feature interactiveRubberband of Editor.featureDefaults
+	 * (on in Fusion), which the key interactiveRubberband of the
+	 * configuration turns on or off in every theme.
+	 */
+	Graph.prototype.isInteractiveRubberband = function()
+	{
+		return Editor.isFeatureEnabled('interactiveRubberband');
 	};
 
 	/**
@@ -1397,6 +1559,16 @@
 	};
 
 	/**
+	 * Returns true if Export as SVG offers Store images once, which writes an
+	 * augmented SVG (see Graph.addAugmentedSvgData): the feature augmentedSvg
+	 * of Editor.featureDefaults, off by default.
+	 */
+	Editor.isAugmentedSvgEnabled = function()
+	{
+		return Editor.isFeatureEnabled('augmentedSvg');
+	};
+
+	/**
 	 * Returns true if Insert › Image and Edit Image show the layout of Fusion
 	 * in the Classic skin (ImageDialog.createLayout in Dialogs.js): the
 	 * feature imageDialog of Editor.featureDefaults (imageDialog in the
@@ -1495,17 +1667,27 @@
 		'direction=west;gradientDirection=north;gradientColor=#FFF2A1;shadow=1;size=20;autosizeText=1;'
 	
 	/**
+	 * True on the Cloudflare Pages project of drawio-dev: drawio-dev.pages.dev
+	 * and its subdomains (the previews of a branch or a commit), which only
+	 * the branches of this repository deploy to. Matched as the host or a
+	 * dotted suffix, never pages.dev itself: every Pages project of every
+	 * account is a subdomain of it.
+	 */
+	Editor.isDrawioDevPreview = /(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname);
+
+	/**
 	 * Specifies if ChatGPT should be enabled. Default is true only
 	 * on app.diagrams.net (including test and preprod) and on the
-	 * Cloudflare Pages previews of drawio-dev (<branch>.drawio-dev.pages.dev,
-	 * which only the branches of this repository deploy to). The hosted
+	 * previews of drawio-dev (Editor.isDrawioDevPreview). The hosted
 	 * service (GENERATE_URL) takes requests only from the origins of its
-	 * allow-list (ALLOWED_HOST_SUFFIXES in cf-workers/generate3/lib/security.js).
+	 * allow-list (ALLOWED_HOST_SUFFIXES in cf-workers/generate3/lib/security.js),
+	 * and the previews show Generate for testing only, without calling it
+	 * (EditorUi.isGeneratePreviewOnly).
 	 */
 	Editor.enableAi = (/test\.draw\.io$/.test(window.location.hostname)) ||
 		(/preprod\.diagrams\.net$/.test(window.location.hostname)) ||
 		(/app\.diagrams\.net$/.test(window.location.hostname)) ||
-		(/(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname));
+		Editor.isDrawioDevPreview;
 	
 	/**
 	 * Available AI configurations.
@@ -1659,9 +1841,10 @@
 	/**
 	 * Maximum number of characters (prompt, attached context and conversation
 	 * history combined) sent to the hosted AI service, which is free for the
-	 * user and paid for by draw.io. The conversation is truncated to the
-	 * newest turns that fit; a prompt/attachment that alone exceeds the limit
-	 * is rejected with the promptTooLarge error. 0 disables the limit.
+	 * user and paid for by draw.io. A chat whose message, attachment and
+	 * history exceed it is not sent and shows the chatTooLong error, the
+	 * text of a create link the promptTooLarge error; both name the length
+	 * and the excess. 0 disables the limit.
 	 * BYO-key models are not limited.
 	 */
 	Editor.maxPublicPromptLength = 10000;
@@ -3810,6 +3993,25 @@
 				shapePaintGlassEffect.apply(this, arguments);
 			}
 		};
+
+		// Same for the glass of swimlanes on corners that cross the title or are
+		// larger than its arc (swimlaneCorners=1), which restores the previous
+		// state as the plain pass of mxShape.paint also paints the glass
+		var swimlanePaintSplitGlassEffect = mxSwimlane.prototype.paintSplitGlassEffect;
+		mxSwimlane.prototype.paintSplitGlassEffect = function(c, x, y, w, h, arc)
+		{
+			if (c.handJiggle != null && c.handJiggle.constructor == RoughCanvas)
+			{
+				var passThrough = c.handJiggle.passThrough;
+				c.handJiggle.passThrough = true;
+				swimlanePaintSplitGlassEffect.apply(this, arguments);
+				c.handJiggle.passThrough = passThrough;
+			}
+			else
+			{
+				swimlanePaintSplitGlassEffect.apply(this, arguments);
+			}
+		};
 	})();
 
 	/**
@@ -3899,7 +4101,8 @@
 		
 		if (node != null && node.nodeName == 'svg')
 		{
-			var tmp = node.getAttribute('content');
+			// The content attribute of editable SVGs, else the XML of augmented SVGs
+			var tmp = Graph.getSvgFileXml(node);
 			
 			if (tmp != null && tmp.charAt(0) != '<' && tmp.charAt(0) != '%')
 			{
@@ -6251,7 +6454,9 @@
 		try
 		{
 			var svgRoot = mxUtils.parseXml(svg).documentElement;
-			var tmp = svgRoot.getAttribute('content');
+
+			// The content attribute of editable SVGs, else the XML of augmented SVGs
+			var tmp = Graph.getSvgFileXml(svgRoot);
 			
 			if (tmp != null)
 			{
@@ -7192,6 +7397,31 @@
 	};
 
 	/**
+	 * Glyphs that Fusion shares with the other themes, as the content of an
+	 * SVG on a 24 px grid (Editor.createGlyphImage): the libraries (books on a
+	 * shelf) and the chevron of Libraries at the bottom of the shapes
+	 * (Sidebar.createLibrariesButton), in Fusion SimpleUi.icons.library and
+	 * SimpleUi.icons.chevronRight.
+	 */
+	Editor.glyphs = {
+		library: '<path d="M4.5 4.5h4v15h-4zM10.5 4.5h4v15h-4zM16 6l3.4-.9 3 13.8-3.4.9z"/>',
+		chevronRight: '<path d="M9.5 6l6 6-6 6"/>'
+	};
+
+	/**
+	 * Returns the given glyph (the content of an SVG on a 24 px grid, eg. of
+	 * Editor.glyphs) as a data URI, drawn as Fusion draws its icons (an
+	 * outline with a stroke of 1.8 px and round caps, SimpleUi.createSvgIcon),
+	 * to be used as a mask in the color of the text.
+	 */
+	Editor.createGlyphImage = function(content)
+	{
+		return Editor.createSvgDataUri('<svg xmlns="http://www.w3.org/2000/svg" ' +
+			'viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" ' +
+			'stroke-linecap="round" stroke-linejoin="round">' + content + '</svg>');
+	};
+
+	/**
 	 * 
 	 */
 	Editor.prototype.convertImageToDataUri = function(url, callback, error, convertScale, forceConvert)
@@ -8084,11 +8314,66 @@
 	};
 	
 	/**
+	 * Returns true if the given font URL can only be loaded through the
+	 * proxy (see mapFontUrl).
+	 */
+	Editor.prototype.isProxyFontUrl = function(url)
+	{
+		return (/^https?:\/\//.test(url)) && !this.isCorsEnabledForUrl(url);
+	};
+
+	/**
+	 * Returns true if the given URL points to the proxy (PROXY_URL) in any
+	 * spelling: resolved against the page (relative URLs, dot segments,
+	 * capitals in the scheme or host), its path compared without doubled
+	 * or trailing slashes, escapes and case. Comparing more paths than the
+	 * server takes is safe, as callers only skip a load. A data URI is
+	 * never the proxy and is not parsed (images and fonts of megabytes).
+	 */
+	Editor.prototype.isProxyUrl = function(url)
+	{
+		if (typeof url === 'string' && typeof PROXY_URL === 'string' &&
+			url.substring(0, 5).toLowerCase() != 'data:')
+		{
+			try
+			{
+				var base = document.baseURI || window.location.href;
+				var proxy = new URL(PROXY_URL, base);
+				var target = new URL(url, base);
+
+				var path = function(value)
+				{
+					try
+					{
+						value = decodeURIComponent(value);
+					}
+					catch (e)
+					{
+						// keeps an escape that does not decode
+					}
+
+					return value.replace(/\/{2,}/g, '/').replace(/\/+$/, '').toLowerCase();
+				};
+
+				return target.origin == proxy.origin &&
+					path(target.pathname) == path(proxy.pathname);
+			}
+			catch (e)
+			{
+				// Without URL (or a URL it cannot read) the prefix
+				return url.substring(0, PROXY_URL.length) == PROXY_URL;
+			}
+		}
+
+		return false;
+	};
+
+	/**
 	 * Returns the URL and mime type to be used for the given font.
 	 */
 	Editor.prototype.mapFontUrl = function(mime, url, fn)
 	{
-		if ((/^https?:\/\//.test(url)) && !this.isCorsEnabledForUrl(url))
+		if (this.isProxyFontUrl(url))
 		{
 			url = PROXY_URL + '?url=' + encodeURIComponent(url);
 		}
@@ -8099,11 +8384,19 @@
 	/**
 	 * For the fonts in CSS to be applied when rendering images on canvas, the actual
 	 * font data must be made available via a data URI encoding of the file.
+	 * If noProxy is a function then a font that is not in the cache and that
+	 * only the proxy could load (see isProxyFontUrl) or whose URL points to
+	 * the proxy already (see isProxyUrl) is not loaded: the CSS keeps its
+	 * URL, nothing is cached for it and noProxy is called with the URL (the
+	 * size estimate of the export dialog, see EditorUi.exportSvg). then is
+	 * called once, after every font of the CSS was seen, also where a load
+	 * ends before it returns (an error of loadUrl).
 	 */
-    Editor.prototype.embedCssFonts = function(fontCss, then)
+    Editor.prototype.embedCssFonts = function(fontCss, then, noProxy)
     {
         var parts = fontCss.split('url(');
         var waiting = 0;
+        var looping = true;
 		
         if (this.cachedFonts == null) 
         {
@@ -8113,7 +8406,7 @@
 
         var finish = mxUtils.bind(this, function()
         {
-            if (waiting == 0)
+            if (waiting == 0 && !looping)
             {
                 // Constructs string
                 var result = [parts[0]];
@@ -8121,8 +8414,11 @@
                 for (var j = 1; j < parts.length; j++)
                 {
                     var idx = parts[j].indexOf(')');
+                    var key = Editor.trimCssUrl(parts[j].substring(0, idx));
+                    var uri = this.cachedFonts[key];
                     result.push('url("');
-                    result.push(this.cachedFonts[Editor.trimCssUrl(parts[j].substring(0, idx))]);
+                    // A font that was not loaded (noProxy) keeps its URL
+                    result.push((typeof uri === 'string') ? uri : key);
                     result.push('"' + parts[j].substring(idx));
                 }
 				
@@ -8149,7 +8445,12 @@
                 {
                 	var cached = this.cachedFonts[url];
 
-                    if (cached == null)
+                    if (cached == null && typeof noProxy === 'function' &&
+                    	(this.isProxyFontUrl(url) || this.isProxyUrl(url)))
+                    {
+                    	noProxy(url);
+                    }
+                    else if (cached == null)
                     {
                         // Marks font as being fetched, concurrent calls wait
                         // for the result via the callbacks in the waiters list
@@ -8224,7 +8525,8 @@
                 }))(Editor.trimCssUrl(parts[i].substring(0, idx)), format);
             }
             
-            //In case all fonts are cached
+            // In case all fonts are cached or ended before their load returned
+            looping = false;
             finish();
         }
         else
@@ -8279,9 +8581,10 @@
     /**
      * Embeds the external fonts in the given font lookup. Default lookup
      * is Graph.customFontElements. The optional graph has the fonts of the
-     * file (extFonts), default is the graph of the editor.
+     * file (extFonts), default is the graph of the editor. The optional
+     * noProxy is passed to embedCssFonts.
      */
-    Editor.prototype.embedExtFonts = function(callback, lookup, graph)
+    Editor.prototype.embedExtFonts = function(callback, lookup, graph, noProxy)
     {
 		graph = (graph != null) ? graph : this.graph;
 		var extFonts = graph.getCustomFonts(lookup);
@@ -8300,7 +8603,7 @@
 			{
 				if (waiting == 0)
 	            {
-					this.embedCssFonts(content.join(''), callback);
+					this.embedCssFonts(content.join(''), callback, noProxy);
 	            }
 			});
 			
@@ -9145,34 +9448,57 @@
 						    {
 							    var view = graph.view;
 							    var curViewScale = view.scale;
-							    view.scale = 1; //Reset the scale temporary to generate unscaled grid image which is then scaled
+								// The tile is drawn at scale 1 and scaled with the image, or
+								// at the scale of the export where the grid depends on the zoom
+								var gridScale = view.getExportGridScale(scale);
+							    view.scale = gridScale; //Reset the scale temporary to generate unscaled grid image which is then scaled
 								var gridImage = btoa(unescape(encodeURIComponent(view.createSvgGrid(view.gridColor))));
 								// Steps by the size of the tile, which is the grid size if
 								// it is at least minGridSize (the loop ends as it is positive)
-								var phase = view.getGridLineDistance() * view.gridSteps * scale;
+								var tile = view.getGridLineDistance() * view.gridSteps;
+								var phase = tile * scale / gridScale;
 								view.scale = curViewScale;
 								gridImage = 'data:image/svg+xml;base64,' + gridImage;
 				                
-				                var b = graph.getGraphBounds();
-								var tx = view.translate.x * curViewScale;
-								var ty = view.translate.y * curViewScale;
-								var x0 = tx + (b.x - tx) / curViewScale - border;
-								var y0 = ty + (b.y - ty) / curViewScale - border;
-								
+								// The tiles start at the origin of the diagram in the image,
+								// which getSvg records, as Size: Page, Selection Only and the
+								// strokes move it away from the corner of the bounds of the
+								// graph [jgraph/drawio-desktop#2611]
+								var origin = svgRoot.diagramOrigin;
+
+								// The corner of the bounds of the graph of before for an SVG
+								// without it (eg. of a getSvg that a plugin replaced)
+								if (origin == null)
+								{
+									var b = graph.getGraphBounds();
+									origin = new mxPoint(view.translate.x - b.x / curViewScale + border,
+										view.translate.y - b.y / curViewScale + border);
+								}
+
 								var background = new Image();
-		
+
 								background.onload = function()
 								{
 									try
 									{
-										var x = -Math.round(phase - mxUtils.mod((tx - x0) * scale, phase));
-										var y = -Math.round(phase - mxUtils.mod((ty - y0) * scale, phase));
+										var x = -Math.round(phase - mxUtils.mod(origin.x * scale, phase));
+										var y = -Math.round(phase - mxUtils.mod(origin.y * scale, phase));
 			
 										for (var i = x; i < w; i += phase)
 										{
 											for (var j = y; j < h; j += phase)
 											{
-												ctx.drawImage(background, i / scale, j / scale);	
+												if (gridScale == 1)
+												{
+													ctx.drawImage(background, i / scale, j / scale);
+												}
+												else
+												{
+													// The tile of the scale of the export, one pixel of it
+													// on one pixel of the image (the context is scaled)
+													ctx.drawImage(background, i / scale, j / scale,
+														tile / gridScale, tile / gridScale);
+												}
 											}
 										}
 									
@@ -9810,97 +10136,6 @@
 			}
 
 			return theme;
-		};
-
-		/**
-		 * Adds Arrange My Diagram... and Style My Diagram... after Edit Data...
-		 * and Clear Default Style in the Diagram tab of Simple (the driver, 23
-		 * November 2026), each a button of the full width that runs the action
-		 * of the layout menu: chooseLayout (the layout picker, Menus.js) and
-		 * styleMyDiagram (tidy/TidyActions.js). As the other buttons of the
-		 * panel, a button is only there while its action is enabled
-		 * (addAction). Classic, Sketch, Minimal and Atlas keep the buttons of
-		 * before, Fusion has its own Diagram tab (its feature theme is fusion).
-		 */
-		var diagramFormatPanelAddStyleOps = DiagramFormatPanel.prototype.addStyleOps;
-
-		DiagramFormatPanel.prototype.addStyleOps = function(div)
-		{
-			div = diagramFormatPanelAddStyleOps.apply(this, arguments);
-
-			if (this.isDiagramToolsVisible())
-			{
-				this.addDiagramTool(div, 'chooseLayout', 'arrangeMyDiagram');
-				this.addDiagramTool(div, 'styleMyDiagram', 'styleMyDiagram');
-			}
-
-			return div;
-		};
-
-		/**
-		 * Returns true if the Diagram tab has the buttons of Arrange My
-		 * Diagram... and Style My Diagram...: in Simple.
-		 */
-		DiagramFormatPanel.prototype.isDiagramToolsVisible = function()
-		{
-			return Editor.getFeatureTheme() == 'simple';
-		};
-
-		/**
-		 * Adds the button of the given action with the label of the given
-		 * resource (getDiagramToolLabel) and a line break after it, as
-		 * addActions adds one button. Returns the button or null if the action
-		 * is missing or disabled.
-		 */
-		DiagramFormatPanel.prototype.addDiagramTool = function(div, name, key)
-		{
-			var btn = this.addAction(div, name);
-
-			if (btn != null)
-			{
-				var label = DiagramFormatPanel.getDiagramToolLabel(key);
-				btn.innerText = '';
-				mxUtils.write(btn, label);
-				btn.setAttribute('title', label);
-				mxUtils.br(div);
-			}
-
-			return btn;
-		};
-
-		/**
-		 * Words that Title Case writes in lower case (getDiagramToolLabel).
-		 */
-		DiagramFormatPanel.titleCaseSmallWords = ['a', 'an', 'the', 'and', 'but', 'or',
-			'for', 'on', 'at', 'to', 'by', 'of', 'in', 'with', 'from', 'as'];
-
-		/**
-		 * Returns the given resource with ... for a button of the Diagram tab of
-		 * Simple: in Title Case where the resources are English, as the other
-		 * labels of the tab (Edit Data..., Clear Default Style), as Arrange my
-		 * diagram and Style my diagram are in sentence case for Fusion and the
-		 * layout menu; other languages show their resource. Only the display
-		 * changes, the resources stay as they are.
-		 */
-		DiagramFormatPanel.getDiagramToolLabel = function(key)
-		{
-			var label = mxResources.get(key);
-			var lan = (typeof PreviewDialog !== 'undefined' &&
-				typeof PreviewDialog.getResourceLanguage === 'function') ?
-				PreviewDialog.getResourceLanguage() : mxClient.language;
-
-			if (lan != null && String(lan).split(/[-_]/)[0].toLowerCase() == 'en')
-			{
-				var small = DiagramFormatPanel.titleCaseSmallWords;
-
-				label = label.split(' ').map(function(word, index)
-				{
-					return (index > 0 && mxUtils.indexOf(small, word) >= 0) ? word :
-						word.charAt(0).toUpperCase() + word.substring(1);
-				}).join(' ');
-			}
-
-			return label + '...';
 		};
 
 		/**
@@ -12905,7 +13140,8 @@
 	
 	Graph.prototype.getSvg = function(background, scale, border, nocrop, crisp,
 		ignoreSelection, showText, imgExport, linkTarget, hasShadow,
-		incExtFonts, theme, exportType, cells, noCssClass, disableLinks, grid)
+		incExtFonts, theme, exportType, cells, noCssClass, disableLinks, grid,
+		optimize)
 	{
 		// Sizes the export crop to the rendered MathJax output rather than the
 		// raw formula source. Export paths that build a temporary graph (and the
@@ -13894,6 +14130,128 @@
 		this.transitionViewState(s0, new mxPoint(
 			tr0.x + (container.scrollLeft - left) / s0,
 			tr0.y + (container.scrollTop - top) / s0), duration);
+	};
+
+	/**
+	 * Duration in ms of the zoom transitions of the buttons of presentation
+	 * mode, the new Lightbox and the new Viewer (see animateViewChange).
+	 */
+	Graph.zoomTransitionDuration = 300;
+
+	/**
+	 * Returns the scale and translate of the view that is shown: those of the
+	 * view, or during a transition of the view state (see
+	 * transitionViewState) those of its current frame, which the CSS
+	 * transform of the canvas or its SVG element maps to the view.
+	 */
+	Graph.prototype.getShownViewState = function()
+	{
+		var view = this.view;
+		var result = {scale: view.scale, translate: view.translate.clone()};
+		var node = view.getCanvas();
+
+		if (this.stopViewStateTransition != null && node != null)
+		{
+			var svg = node.ownerSVGElement;
+
+			if (svg != null && svg.style.transform != '')
+			{
+				node = svg;
+			}
+
+			// The computed transform is the one of the current frame
+			var m = /^matrix\(([^)]*)\)$/.exec(mxUtils.getCurrentStyle(node).transform);
+			var v = (m != null) ? m[1].split(',') : [];
+
+			if (v.length == 6)
+			{
+				var k = parseFloat(v[0]);
+				var s = k * view.scale;
+				var dx = parseFloat(v[4]);
+				var dy = parseFloat(v[5]);
+
+				if (s > 0 && isFinite(s) && isFinite(dx) && isFinite(dy))
+				{
+					result = {scale: s, translate: new mxPoint(
+						view.translate.x + dx / s, view.translate.y + dy / s)};
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Applies the given change of the view at once and transitions from the
+	 * previous view with an ease-out (see transitionViewState), as the zoom
+	 * buttons of presentation mode: the change of the scroll position of the
+	 * container is part of the previous translate. During a transition the
+	 * previous view is its current frame (see getShownViewState), so a
+	 * change that reverses it does not jump to its end first. The duration
+	 * is zoomTransitionDuration by default; with prefers-reduced-motion, or a
+	 * duration of 0, the change has no transition.
+	 */
+	Graph.prototype.animateViewChange = function(change, duration)
+	{
+		var container = this.container;
+		var shown = this.getShownViewState();
+		var s0 = shown.scale;
+		var tr0 = shown.translate;
+		var left = container.scrollLeft;
+		var top = container.scrollTop;
+		change();
+
+		duration = (duration != null) ? duration : Graph.zoomTransitionDuration;
+
+		if (duration > 0 && !(window.matchMedia != null &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches))
+		{
+			this.transitionViewState(s0, new mxPoint(
+				tr0.x + (container.scrollLeft - left) / s0,
+				tr0.y + (container.scrollTop - top) / s0), duration);
+		}
+	};
+
+	/**
+	 * Returns true if the view is at actual size (100 %). A Fit button that
+	 * toggles between actual size and fit, as the one of presentation mode,
+	 * fits the diagram next if this returns true and zooms to 100 %
+	 * otherwise, and its icon and tooltip say which (see toggleActualSize).
+	 */
+	Graph.prototype.isActualSize = function()
+	{
+		return Math.abs(this.view.scale - 1) < 1e-4;
+	};
+
+	/**
+	 * Toggles the view between actual size and the given fit with the
+	 * transition of animateViewChange: fit is called at actual size (see
+	 * isActualSize), actualSize otherwise (default zoomTo(1)), then the
+	 * optional done function inside the same change, eg. to update the
+	 * scrollbars.
+	 */
+	Graph.prototype.toggleActualSize = function(fit, actualSize, done, duration)
+	{
+		this.animateViewChange(mxUtils.bind(this, function()
+		{
+			if (this.isActualSize())
+			{
+				fit();
+			}
+			else if (actualSize != null)
+			{
+				actualSize();
+			}
+			else
+			{
+				this.zoomTo(1);
+			}
+
+			if (done != null)
+			{
+				done();
+			}
+		}), duration);
 	};
 
 	/**

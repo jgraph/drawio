@@ -12,6 +12,8 @@ StorageFile = function(ui, data, title)
 	
 	this.title = title;
 	this.etag = this.getEtag(data);
+	this.dataDescriptor = this.etag;
+	this.savesInProgress = [];
 };
 
 //Extends mxEventSource
@@ -148,10 +150,11 @@ StorageFile.prototype.notifyWritten = function(etag)
 };
 
 /**
- * Number of saves of this file in progress, from the bytes of the save to
- * the end of its write, with its retries (see saveFile). Default is 0.
+ * Objects of the saves of this file in progress, from the bytes of the save
+ * to the end of its write, with its retries (see saveFile). Each file has its
+ * own array.
  */
-StorageFile.prototype.savesInProgress = 0;
+StorageFile.prototype.savesInProgress = null;
 
 /**
  * Overridden to return true while a save of this file is in progress (see
@@ -159,8 +162,48 @@ StorageFile.prototype.savesInProgress = 0;
  */
 StorageFile.prototype.isSaving = function()
 {
-	return this.savesInProgress > 0 ||
+	return this.savesInProgress.length > 0 ||
 		DrawioFile.prototype.isSaving.apply(this, arguments);
+};
+
+/**
+ * Descriptor of the stored copy that the data of this file is based on. It is
+ * not the descriptor of the file if a change of another tab was merged into
+ * the diagram in the editor after the data was updated.
+ */
+StorageFile.prototype.dataDescriptor = null;
+
+/**
+ * Overridden to update the descriptor of the data.
+ */
+StorageFile.prototype.updateFileData = function()
+{
+	DrawioFile.prototype.updateFileData.apply(this, arguments);
+	this.dataDescriptor = this.getDescriptor();
+};
+
+/**
+ * Overridden to update the file data if a save is in progress that has no
+ * change that was merged since: the editor has the diagram of this file for
+ * the last time, and a save that ends after the file was closed uses the data
+ * instead of the diagram (see saveFile). Other data stays as it is, as the
+ * user can have discarded the edits that were made since.
+ */
+StorageFile.prototype.close = function(unloading)
+{
+	if (this.isSaving() && this.dataDescriptor != this.getDescriptor())
+	{
+		try
+		{
+			this.updateFileData();
+		}
+		catch (e)
+		{
+			// ignore
+		}
+	}
+
+	DrawioFile.prototype.close.apply(this, arguments);
 };
 
 /**
@@ -422,19 +465,15 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 	// file that is asked for after it would wait for its end. For the same
 	// reason a dismissed confirm and an exception end the save too.
 	var end = null;
+	var save = {};
 
 	if (retry == null)
 	{
-		var ended = false;
-		this.savesInProgress++;
+		this.savesInProgress.push(save);
 
 		end = mxUtils.bind(this, function(fn, args)
 		{
-			if (!ended)
-			{
-				ended = true;
-				this.savesInProgress--;
-			}
+			mxUtils.remove(save, this.savesInProgress);
 
 			try
 			{
@@ -445,9 +484,15 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 			}
 			finally
 			{
-				if (!this.isSaving() && this.sync != null)
+				if (!this.isSaving())
 				{
-					this.sync.runDeferredPoll();
+					// Continues a rename that waits (see afterOtherSaves)
+					this.saveCompleted();
+
+					if (this.sync != null)
+					{
+						this.sync.runDeferredPoll();
+					}
 				}
 			}
 		});
@@ -519,6 +564,15 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 				var etag = (lastBytes) ? this.getEtag(this.getData()) :
 					this.getDescriptor();
 
+				// A rename that waits for another save, or for the answer of
+				// the user, ends like Cancel if another file was opened since
+				// or if the file was renamed: its merge would change the
+				// diagram of the other file, and it would delete its old title
+				// again and leave the one that the file has now
+				// (browser-tab-rename-during-save-closed and -renamed)
+				var currentFile = this.ui.getCurrentFile();
+				var oldTitle = this.getTitle();
+
 				// Writes the stored copy for a rename. The file stays modified
 				// if it was, also after a failed save, which took its edits
 				// into the bytes but cleared the shadow of the modified state.
@@ -532,26 +586,77 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 						}
 
 						this.setData(file.getData());
+						this.dataDescriptor = file.getDescriptor();
 					}
 
 					fn();
 				});
 
 				// Checks the stored copy of the file, which has its title until
-				// the write, and merges a change of another tab before the write
+				// the write, and merges a change of another tab before the write.
 				var check = mxUtils.bind(this, function()
 				{
 					this.getLatestVersion(mxUtils.bind(this, function(file)
 					{
+						if (lastBytes && (this.ui.getCurrentFile() != currentFile ||
+							this.getTitle() != oldTitle))
+						{
+							error();
+
+							return;
+						}
+
+						// A save in progress has its bytes in the data, but the
+						// stored copy and the descriptor are those before it,
+						// which a rename takes for a failed save: it wrote that
+						// copy under its title and deleted the old title, where
+						// the save had written its bytes, or the save wrote that
+						// copy in place of its bytes (browser-tab-rename-during-*).
+						// A rename starts again after the save, which can also
+						// start while the rename checks or asks to replace a file.
+						if (lastBytes && this.savesInProgress.some(function(other)
+						{
+							return other != save;
+						}))
+						{
+							this.afterOtherSaves(save, function()
+							{
+								etag = this.getEtag(this.getData());
+								start();
+							}, error);
+
+							return;
+						}
+
 						EditorUi.debug('StorageFile.saveFile', [this], 'title', title,
 							'latestVersion', [file], 'descriptor', this.getDescriptor(),
 							'latestVersionDescriptor', file.getDescriptor(),
 							'bytesDescriptor', etag);
 
-						if (file.getDescriptor() != this.getDescriptor() ||
-							(!lastBytes && this.getDescriptor() != etag))
+						// The editor has the diagram of another file, or none,
+						// if this file was closed meanwhile: merging into it
+						// changed the other file, and the bytes of the retry
+						// were those of the other file, or of an empty diagram.
+						// The file uses its data instead, which has what close
+						// has taken from the editor (browser-tab-close-*).
+						var open = this.ui.getCurrentFile() == this;
+
+						if (!open && !lastBytes && (this.invalidChecksum ||
+							this.dataDescriptor != this.getDescriptor()))
 						{
-							this.mergeFile(file, mxUtils.bind(this, function()
+							// The data lacks a change that was merged, or the
+							// merge of a change has failed
+							if (error != null)
+							{
+								error();
+							}
+						}
+						else if (file.getDescriptor() != this.getDescriptor() ||
+							(open && !lastBytes && this.getDescriptor() != etag))
+						{
+							var merge = (open) ? this.mergeFile : this.mergeData;
+
+							merge.call(this, file, mxUtils.bind(this, function()
 							{
 								if (retry >= this.maxRetries ||
 									this.invalidChecksum ||
@@ -577,8 +682,12 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 										// never end
 										try
 										{
-											this.updateFileData();
-											this.setShadowModified(false);
+											if (this.ui.getCurrentFile() == this)
+											{
+												this.updateFileData();
+												this.setShadowModified(false);
+											}
+
 											this.saveFile((current) ? this.getTitle() : title,
 												revision, success, error, retry + 1, current);
 										}
@@ -604,44 +713,58 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 					}), error);
 				});
 
-				StorageFile.getFileInfo(this.ui, title, mxUtils.bind(this, function(data)
+				// Asks to confirm before replacing another file. After a wait
+				// for another save the file is only replaced without asking
+				// again if it is the one that was confirmed, which localStorage
+				// does not tell (browser-tab-rename-during-save-replace).
+				var replaced = null;
+
+				var start = mxUtils.bind(this, function()
 				{
-					EditorUi.debug('StorageFile.saveFile', [this], 'title', title,
-						'data', data);
-
-					if (!this.isRenamable() || this.getTitle() == title || data == null)
+					StorageFile.getFileInfo(this.ui, title, mxUtils.bind(this, function(data)
 					{
-						check();
-					}
-					else
-					{
-						// Replacing another file checks the stored copy too
-						// (browser-tab-rename-replace-after-merge). A dismissal
-						// (eg. Escape) runs neither button and ends the save
-						// like Cancel. It closes the dialog before the buttons
-						// run, so it waits for their answer.
-						var answered = false;
+						EditorUi.debug('StorageFile.saveFile', [this], 'title', title,
+							'data', data);
 
-						this.ui.confirm(mxResources.get('replaceIt', [title]), function()
+						if (!this.isRenamable() || this.getTitle() == title || data == null ||
+							(replaced != null && replaced.lastModified != null &&
+							replaced.lastModified == data.lastModified))
 						{
-							answered = true;
 							check();
-						}, function()
+						}
+						else
 						{
-							answered = true;
-							error.apply(null, arguments);
-						}, null, null, null, function()
-						{
-							window.setTimeout(function()
+							// Replacing another file checks the stored copy too
+							// (browser-tab-rename-replace-after-merge). A dismissal
+							// (eg. Escape) runs neither button and ends the save
+							// like Cancel. It closes the dialog before the buttons
+							// run, so it waits for their answer.
+							var answered = false;
+
+							this.ui.confirm(mxResources.get('replaceIt', [title]), function()
 							{
-								if (!answered)
+								answered = true;
+								replaced = data;
+								check();
+							}, function()
+							{
+								answered = true;
+								error.apply(null, arguments);
+							}, null, null, null, function()
+							{
+								window.setTimeout(function()
 								{
-									error();
-								}
-							}, 0);
-						});
-					}
-				}), error);
+									if (!answered)
+									{
+										error();
+									}
+								}, 0);
+							});
+						}
+					}), error);
+				});
+
+				start();
 			}
 		}
 	}
@@ -659,6 +782,157 @@ StorageFile.prototype.saveFile = function(title, revision, success, error, retry
 
 	EditorUi.debug('StorageFile.saveFile', [this], 'title', title,
 		'revision', revision, 'retry', retry);
+};
+
+/**
+ * Invokes the given function with this file as its context after the saves
+ * in progress other than the given one, which waits for them, have ended, or
+ * after the timeout of the requests. A save whose transaction aborts at its
+ * end calls no handler, so it never ends: after the timeout the saves that
+ * were waited for count as failed for good and are no longer in progress, so
+ * that no later rename waits for them again. The save that waits is not in
+ * progress until then, so that two of them do not wait for each other. An
+ * exception of the function is passed to error.
+ */
+StorageFile.prototype.afterOtherSaves = function(save, fn, error)
+{
+	var waiting = true;
+	var thread = null;
+
+	mxUtils.remove(save, this.savesInProgress);
+	var others = this.savesInProgress.slice();
+
+	var resume = mxUtils.bind(this, function()
+	{
+		if (waiting)
+		{
+			waiting = false;
+			window.clearTimeout(thread);
+			this.savesInProgress.push(save);
+
+			// Runs in a timeout, where an exception would reach no one and
+			// the save that waits would never end
+			try
+			{
+				fn.call(this);
+			}
+			catch (e)
+			{
+				error(e);
+			}
+		}
+	});
+
+	thread = window.setTimeout(mxUtils.bind(this, function()
+	{
+		EditorUi.debug('StorageFile.afterOtherSaves timeout', [this], 'others', others);
+
+		for (var i = 0; i < others.length; i++)
+		{
+			mxUtils.remove(others[i], this.savesInProgress);
+		}
+
+		resume();
+	}), this.ui.timeout);
+
+	this.afterSave(resume);
+};
+
+/**
+ * Merges the given stored copy of this file into its data like mergeFile
+ * merges it into the diagram in the editor, for a file that is not open in
+ * the editor. Invokes error if the data is not the XML of a file, eg. SVG,
+ * as that is created from the diagram in the editor.
+ */
+StorageFile.prototype.mergeData = function(file, success, error)
+{
+	try
+	{
+		var root = mxUtils.parseXml(this.getData()).documentElement;
+		var pages = file.getShadowPages();
+
+		if (root == null || root.nodeName != 'mxfile' ||
+			pages.length == 0 || pages.indexOf(null) >= 0)
+		{
+			throw new Error(mxResources.get('notADiagramFile'));
+		}
+
+		var ui = this.ui;
+		var shadow = this.getShadowPages();
+		var own = ui.getPagesForNode(root);
+		var changes = ui.diffPages(shadow, own);
+		var patch = ui.diffPages(shadow, pages);
+
+		if (file.getShadowVars() != this.getShadowVars())
+		{
+			patch[EditorUi.DIFF_FILE] = {vars: file.getShadowVars()};
+		}
+
+		this.diffSyncedFileAttributes(patch,
+			this.getShadowAttributes(), file.getShadowAttributes());
+
+		// Patches the shadow to verify the checksum
+		if (ui.getHashValueForPages(ui.patchPages(ui.clonePages(shadow), patch)) !=
+			ui.getHashValueForPages(pages))
+		{
+			throw new Error(mxResources.get('checksum'));
+		}
+
+		own = ui.applyPatches(own, [patch], true,
+			(DrawioFile.LAST_WRITE_WINS) ? changes : null, true);
+
+		if (own.length == 0)
+		{
+			throw new Error(mxResources.get('notADiagramFile'));
+		}
+
+		// Creates the data from the merged pages
+		for (var key in patch[EditorUi.DIFF_FILE])
+		{
+			if (patch[EditorUi.DIFF_FILE][key] != null)
+			{
+				root.setAttribute(key, patch[EditorUi.DIFF_FILE][key]);
+			}
+			else
+			{
+				root.removeAttribute(key);
+			}
+		}
+
+		EditorUi.removeChildNodes(root);
+
+		for (var i = 0; i < own.length; i++)
+		{
+			if (own[i].isNodeStale())
+			{
+				var enc = new mxCodec(mxUtils.createXmlDocument());
+				var node = enc.encode(new mxGraphModel(own[i].root));
+				ui.editor.graph.saveViewState(own[i].viewState, node);
+				EditorUi.removeChildNodes(own[i].node);
+				own[i].node.appendChild(node);
+			}
+
+			root.appendChild(own[i].node);
+		}
+
+		this.setData(Graph.zapGremlins(mxUtils.getXml(root)));
+		this.setShadowPages(pages, file.getShadowVars(), file.getShadowAttributes());
+		this.clearConflict();
+		this.setDescriptor(file.getDescriptor());
+		this.dataDescriptor = this.getDescriptor();
+
+		EditorUi.debug('StorageFile.mergeData', [this], 'file', [file],
+			'patch', patch, 'changes', changes);
+
+		success();
+	}
+	catch (e)
+	{
+		if (error != null)
+		{
+			error(e);
+		}
+	}
 };
 
 /**
@@ -694,6 +968,13 @@ StorageFile.prototype.writeFile = function(title, success, error)
 		var saveDone = mxUtils.bind(this, function()
 		{
 			this.setModified(this.getShadowModified());
+
+			// Data that was updated since has what was written too
+			if (this.dataDescriptor == this.getDescriptor())
+			{
+				this.dataDescriptor = this.getEtag(data);
+			}
+
 			this.setDescriptor(this.getEtag(data));
 			this.contentChanged();
 
@@ -768,7 +1049,8 @@ StorageFile.prototype.writeFile = function(title, success, error)
  * edits keep the file modified. Bytes that are not those of the descriptor,
  * eg. after a change of another tab was merged, are replaced with the stored
  * copy that the editor has merged, also when the rename replaces another
- * file (see saveFile).
+ * file. Waits for a save in progress, which writes its bytes first (see
+ * saveFile).
  */
 StorageFile.prototype.rename = function(title, success, error)
 {

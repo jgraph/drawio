@@ -110,7 +110,13 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 {
 	if (window.onGitLabCallback == null)
 	{
+		// The auth server takes every state once, so another try needs a new one
 		var auth = mxUtils.bind(this, function()
+		{
+			this.authenticate(success, error);
+		});
+
+		var signIn = mxUtils.bind(this, function()
 		{
 			var acceptAuthResponse = true;
 			
@@ -141,7 +147,9 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 						this.setUser(null);
 						_token = null;
 
-						if (req.getStatus() == 401) // (Unauthorized) [e.g, invalid refresh token]
+						// (Unauthorized) [e.g, invalid refresh token], which is not
+						// repeated if the token was not cleared
+						if (req.getStatus() == 401 && this.getPersistentToken(true) == null)
 						{
 							auth();
 						}
@@ -154,7 +162,10 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 			}
 			else
 			{
-				this.ui.showAuthDialog(this, true, mxUtils.bind(this, function(remember, authSuccess)
+				this.ui.showAuthDialog(this, true, this.createAuthorizeFn(state, 'gitlabauth', null, function()
+				{
+					return acceptAuthResponse;
+				}, mxUtils.bind(this, function(state, remember, authSuccess)
 				{
 					var win = window.open(DRAWIO_GITLAB_URL + '/oauth/authorize?client_id=' +
 						this.clientId + '&scope=' + this.scope + 
@@ -171,17 +182,18 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 								window.onGitLabCallback = null;
 								acceptAuthResponse = false;
 								
+								// Closes the dialog, also after a failed sign-in
+								if (authSuccess != null)
+								{
+									authSuccess();
+								}
+								
 								if (newAuthInfo == null)
 								{
 									error({message: mxResources.get('accessDenied'), retry: auth});
 								}
 								else
 								{
-									if (authSuccess != null)
-									{
-										authSuccess();
-									}
-									
 									_token = newAuthInfo.access_token;
 									this.setUser(null);
 									
@@ -191,11 +203,11 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 									}
 									
 									success();
-									
-									if (authWindow != null)
-									{
-										authWindow.close();
-									}
+								}
+								
+								if (authWindow != null)
+								{
+									authWindow.close();
 								}
 							}
 							else if (authWindow != null)
@@ -206,10 +218,18 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 					}
 					else
 					{
+						window.onGitLabCallback = null;
+						acceptAuthResponse = false;
+						
+						if (authSuccess != null)
+						{
+							authSuccess();
+						}
+						
 						error({message: mxResources.get('serviceUnavailableOrBlocked'), retry: auth});
 					}
 	
-				}), mxUtils.bind(this, function()
+				})), mxUtils.bind(this, function()
 				{
 					if (acceptAuthResponse)
 					{
@@ -221,7 +241,7 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 			}
 		});
 		
-		auth();
+		signIn();
 	}
 	else
 	{

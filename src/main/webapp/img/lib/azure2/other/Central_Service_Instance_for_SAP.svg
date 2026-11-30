@@ -1,12 +1,11 @@
-<svg viewBox="0 0 17.999 9.424"
-	xmlns="http://www.w3.org/2000/svg" width="17.999" height="9.424">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17.999 9.424" width="17.999" height="9.424">
 	<defs>
-		<linearGradient id="A" x1="9" y1="9.424" x2="9" y2="0" gradientUnits="userSpaceOnUse">
+		<linearGradient id="b0hig1" x1="9" y1="9.424" x2="9" y2="0" gradientUnits="userSpaceOnUse">
 			<stop offset="0" stop-color="#005ba1"/>
 			<stop offset="1" stop-color="#0078d4"/>
 		</linearGradient>
 	</defs>
-	<path d="M.609 9.424h8.663a.606.606 0 0 0 .432-.181l8.119-8.206A.609.609 0 0 0 17.39 0H.609A.608.608 0 0 0 0 .612v8.2a.608.608 0 0 0 .609.612z" fill="url(#A)"/>
+	<path d="M.609 9.424h8.663a.606.606 0 0 0 .432-.181l8.119-8.206A.609.609 0 0 0 17.39 0H.609A.608.608 0 0 0 0 .612v8.2a.608.608 0 0 0 .609.612z" fill="url(#b0hig1)"/>
 	<g fill="#fff">
 		<path opacity=".6" d="M6.388 6.855v-2.25l1.941-1.126v2.247z"/>
 		<path opacity=".9" d="M4.443 3.476l1.945-1.129 1.941 1.132-1.941 1.129z"/>

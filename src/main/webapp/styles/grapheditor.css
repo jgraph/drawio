@@ -270,6 +270,28 @@ div[id*="dgeMermaidOutput-"] {
 	display: none !important;
 }
 
+/* A color window whose colors apply to nothing (ColorWindow.setDisabledReason,
+   eg. the color window of the inline toolbar while nothing is selected): the
+   reason as a hint above the controls, which are dimmed and take no pointer
+   (the title with its close button and Escape keep working) */
+.geColorWindowHint {
+	padding: 0 0 8px 0;
+	font-size: 12px;
+	line-height: 16px;
+	white-space: normal;
+	text-align: left;
+	color: light-dark(#666666, #a0a0a0);
+}
+
+.geColorWindowDisabled>:not(.geColorWindowHint) {
+	opacity: 0.45;
+}
+
+.geColorWindowDisabled>:not(.geColorWindowHint),
+.geColorWindowDisabled>:not(.geColorWindowHint) * {
+	pointer-events: none !important;
+}
+
 .geEditor>.geTabContainer {
 	grid-column: 1 / -1;
 	grid-row: 4;
@@ -430,11 +452,11 @@ div[id*="dgeMermaidOutput-"] {
 	cursor: crosshair !important;
 }
 
-/* The Hand tool (EditorUi.setPanMode, Simple and Fusion): the canvas shows
-   the hand while the tool is on, also over shapes, labels, links, handles and
-   folding icons, where a drag pans and a click only selects (their cursors
-   stay on their nodes), except in the text editor of a label, which the keys
-   start */
+/* The Hand tool (EditorUi.setPanMode, Simple and Fusion) and Read-only in
+   Simple (EditorUi.isReadOnlyPanning): the canvas shows the hand while a drag
+   pans, also over shapes, labels, links, handles and folding icons (their
+   cursors stay on their nodes), except in the text editor of a label, which
+   the keys start in the Hand tool */
 .geDiagramContainer.gePanMode {
 	cursor: grab !important;
 }
@@ -720,6 +742,58 @@ div.geActivePage:hover {
 	margin-right: 5px;
 }
 
+/* Libraries instead of More Shapes at the bottom of the shapes of Simple (the
+   row librariesButton of Editor.featureDefaults, Sidebar.updateMoreShapes):
+   the button of Fusion (the glyph of the libraries, Libraries and a chevron,
+   Sidebar.createLibrariesButton) in the look of the theme, across the panel
+   below a line. Its glyphs are masks in the secondary color of the text
+   (.geMenuGlyph). The footer sits at the bottom edge of the panel, as the
+   footer of Fusion's Shapes card, also where the palettes end higher up
+   (collapsed, few or no search results): More Shapes of Classic follows the
+   palettes, at the bottom only where they fill the panel. The palettes
+   scroll above it (max-height of the first child, .geSidebarContainer:has
+   above) */
+.geSidebarFooter>.geLibrariesBtn,
+.geSidebarFooter.geLibrariesFooter>.gePrimaryBtn {
+	display: none;
+}
+
+.geSidebarFooter.geLibrariesFooter {
+	left: 0px;
+	bottom: 0px;
+	padding: 0 8px;
+	box-sizing: border-box;
+	border-top: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+}
+
+.geSidebarFooter.geLibrariesFooter>.geLibrariesBtn {
+	display: flex;
+	flex: 1 1 auto;
+	justify-content: flex-start;
+	gap: 8px;
+	min-width: 0;
+	height: 32px;
+	margin: 0;
+	padding: 0 6px 0 10px;
+}
+
+.geLibrariesBtn>.geLibrariesBtnLabel {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: left;
+}
+
+.geLibrariesBtn>.geMenuGlyph {
+	color: light-dark(var(--secondary-text-color), var(--dark-secondary-text-color));
+}
+
+.geLibrariesBtn>.geLibrariesBtnChevron {
+	width: 16px;
+	height: 16px;
+}
+
 html body.geEditor .gePrimaryBtn:hover:not([disabled]) {
 	background-color: light-dark(var(--primary-hover-color), var(--dark-active-accent-color));
 	box-shadow: none;
@@ -945,6 +1019,28 @@ div.geTemplatePreview {
 
 .geTemplateSelected .geTemplatePreview {
 	opacity: 1 !important;
+}
+
+/* The PNG pictures of templates and the SVG where the browser draws it in
+   its light colors only (Safari, geAdaptiveAsset, see
+   NewDialog.setTemplatePreview) are inverted in dark mode, the PNG with
+   its white paper (which becomes #121212), the SVG without one
+   (geSvgPreview), with hue-rotate so that the hues stay (red stays red),
+   instead of the invert(1) of .geDarkMode .geAdaptiveAsset (the driver, 25
+   November 2026).
+   The pictures of the examples of From Text, From Mermaid and From a sheet
+   (geBrowserExampleImage, TemplateBrowser.createTextExample), which a
+   search shows among the templates, have the same filter, so their paper
+   and hues match (Claude's review of #1703). The light color scheme keeps
+   the SVG light where the browser follows the color scheme, so that it is
+   not inverted twice */
+.geTemplatePreview.geAdaptiveAsset {
+	color-scheme: light;
+}
+
+.geDarkMode .geTemplatePreview.geAdaptiveAsset,
+.geDarkMode .geBrowserExampleImage.geAdaptiveAsset {
+	filter: invert(0.93) hue-rotate(180deg);
 }
 
 .geTemplate span {
@@ -1488,6 +1584,30 @@ div.geFormatContainer {
 	white-space: nowrap;
 	pointer-events: none;
 	z-index: 3;
+}
+
+/* Above a sheet at the bottom of the editor, or over it where the editor
+   has no room above it (UndoToast.place in UndoToast.js) */
+.geEditor .geToast.geToastAboveSheet {
+	z-index: 5;
+}
+
+/* No room in a low editor for the toast where it leaves the bar, the grabber
+   and the head of a sheet to the taps (UndoToast.place): until there is, its
+   text is a live region of 1 px as without geToastOpen, its buttons hidden */
+.geEditor .geToast.geToastOpen.geToastNoRoom {
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	border: none;
+	overflow: hidden;
+	clip-path: inset(50%);
+	box-shadow: none;
+	pointer-events: none;
+}
+
+.geEditor .geToast.geToastNoRoom .geToastBtn {
+	visibility: hidden;
 }
 
 .geEditor .geToast.geToastOpen {
@@ -2881,8 +3001,13 @@ a.geStatus>div {
 	border: light-dark(none, 1px solid rgba(255, 255, 255, 0.1));
 	left: 50%;
 	top: 50%;
-	max-height: 100%;
-	max-width: 100%;
+	/* No dialog is ever cut (the driver, 25 November 2026): the frame is at
+	   most its room, the visible area (the window, or the part of an inline
+	   embed that its host shows, which Dialog.fitFrame sets), less its margin
+	   on every side, and its content scrolls; themes change the margin */
+	--dialog-margin: 8px;
+	max-height: calc(var(--dialog-room-height, 100%) - 2 * var(--dialog-margin));
+	max-width: calc(var(--dialog-room-width, 100%) - 2 * var(--dialog-margin));
 	transform: translate(-50%, -50%);
 	box-sizing: border-box;
 }
@@ -2900,6 +3025,22 @@ a.geStatus>div {
 	max-height: 100%;
 	overflow-y: auto;
 	box-sizing: border-box;
+}
+
+/* The content scrolls, and overflow-y auto makes overflow-x auto too: a
+   part that bleeds past its side for the focus rings (margin -4, padding 4:
+   the tiles of New, Insert > Template and More Shapes, the rules of Style
+   Rules, the body of Drafts on phones) made the whole dialog scroll sideways
+   by 4, a scrollbar below the buttons (the driver, 25 November 2026). The
+   templates of the Classic skin take the room for the bleed from the
+   padding of the frame, as the content of Fusion's dialogs does
+   (fusion.css); their content box stays as it was. Test 37-dialog-sideways
+   of test/classic-simple */
+.geDialog > :is(.geBrowser, .geRules, .geDraftLayout) {
+	margin-right: -4px;
+	margin-left: -4px;
+	padding-right: 4px;
+	padding-left: 4px;
 }
 
 .geDialog > .geButton {
@@ -3031,6 +3172,116 @@ a.geStatus>div {
 	color: light-dark(#5f5f63, var(--dark-secondary-text-color));
 }
 
+/* The reason of a control that is grayed out (EditorUi.setOptionDisabledReason):
+   a line of hint text at the end of the row of the control, under the field
+   of a form row (its last column: the second, or the only one of a row whose
+   label stands above the field, so that the line makes no column of its own
+   beside the label) and under the label of a check row (after the checkbox of
+   13 and its margin of 8), which wraps in the row; its text is generated
+   content, so that the text of the row stays its label */
+.geDialogFormRow.geDialogReasonRow {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	row-gap: 2px;
+}
+
+.geDialogFormRow.geDialogReasonRow > select {
+	width: 100%;
+}
+
+.geDialogFormRow > .geDialogDisabledReason {
+	grid-column: -2 / -1;
+}
+
+.geDialogCheckRow.geDialogReasonRow {
+	flex-wrap: wrap;
+}
+
+.geDialogCheckRow > .geDialogDisabledReason {
+	flex-basis: 100%;
+	box-sizing: border-box;
+	padding-left: 21px;
+}
+
+.geDialogDisabledReason {
+	white-space: normal;
+}
+
+/* The estimated size of Export as SVG with and without Optimize, a line of
+   hint text (.geDialogHint) after the check row of Optimize
+   (EditorUi.installSvgSizeEstimate), under its label like the reason of a
+   check row; the public build has no fusion.css, and Fusion, whose label
+   starts the row, keeps its own rule there */
+.geSvgSizeEstimate:not(.geSimpleModern *) {
+	padding-left: 21px;
+}
+
+.geDialogDisabledReason::after {
+	content: attr(data-reason);
+}
+
+/* The info button after the label of an option that needs explaining, in
+   the gray of the hints, and its tooltip, a child of the frame of the dialog
+   (EditorUi.prototype.addOptionInfos in PreviewDialog.js); with a coarse
+   pointer the button takes 36 x 36. Fusion has its skin in fusion.css */
+.geOptionInfo {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	position: relative;
+	box-sizing: border-box;
+	width: 20px;
+	height: 20px;
+	margin: 0 0 0 4px;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: none;
+	color: light-dark(#5f5f63, var(--dark-secondary-text-color));
+	cursor: pointer;
+}
+
+.geOptionInfo:hover {
+	color: light-dark(var(--strong-text-color), var(--dark-strong-text-color));
+}
+
+.geOptionInfo:focus-visible {
+	outline: 2px solid light-dark(var(--focus-color), var(--dark-focus-color));
+	outline-offset: 1px;
+}
+
+.geOptionInfo > svg {
+	width: 16px;
+	height: 16px;
+	pointer-events: none;
+}
+
+@media (pointer: coarse) {
+	.geOptionInfo::after {
+		content: '';
+		position: absolute;
+		inset: -8px;
+	}
+}
+
+.geOptionInfoTip {
+	z-index: 1;
+	box-sizing: border-box;
+	max-width: 280px;
+	padding: 6px 8px;
+	border: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+	border-radius: 4px;
+	background: light-dark(#ffffff, #383838);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+	color: light-dark(var(--strong-text-color), var(--dark-strong-text-color));
+	font-size: 12px;
+	line-height: 16px;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+
 /* The Preview template of dialogs in Classic, Simple and the other themes
    (PreviewDialog.js, docs/dialog-style-guide.md "Preview template"): the
    preview on the left, the fields on the right in sections, the footer of
@@ -3051,6 +3302,20 @@ a.geStatus>div {
 	height: 100%;
 }
 
+/* In a window too low for the head, the formats, the preview and the
+   options, the body keeps the height of the preview (min-height of
+   .gePreviewPane) and the template scrolls (.geDialog > :first-child): the
+   options beside the preview got the rest of the window, 68 px beside the
+   200 px of the preview at 1000 x 360 (Codex on #1726). Not the PDF of
+   Export, which has the layout of Print (.gePrint): its body shrinks with
+   the window so that only the column of the fields scrolls (.gePrint
+   .gePreviewBody); with this least height the content of the dialog
+   scrolled as well and the buttons left the window (Claude on #1730,
+   print-one-scrollbar of test/classic-simple) */
+.geDialogFixedHeight > .gePreviewTemplate:not(.gePrint) .gePreviewBody {
+	min-height: 200px;
+}
+
 .gePreviewHead {
 	flex-shrink: 0;
 	margin-bottom: 12px;
@@ -3060,8 +3325,21 @@ a.geStatus>div {
 	margin-bottom: 4px;
 }
 
+/* The subtitle names the file, the page or the selection, data of any
+   length: a name without a break wraps, the dialog never scrolls sideways */
 .gePreviewSubtitle {
 	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+/* In the Preview template (Export, Print) the subtitle takes at most three
+   lines: a name of thousands of letters would take the height of the
+   preview and the options, which Export keeps for every format */
+.gePreviewTemplate .gePreviewHead > .gePreviewSubtitle {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
 }
 
 .gePreviewBody {
@@ -3218,6 +3496,31 @@ button.gePreviewTile[aria-checked="true"] {
 
 	.gePreviewOptions {
 		flex: 1 1 auto;
+	}
+
+	/* In the Export dialog, whose height is fixed (geDialogFixedHeight), a
+	   low window takes the height of the preview down to 64 px before the
+	   options get less than 96 px (100 % of the body less the 96 px and the
+	   gap of 12 px): the head never shrinks, and three lines of a long
+	   subtitle took the last lines of the options (Codex on #1705) */
+	.geDialogFixedHeight > .gePreviewTemplate .gePreviewPane {
+		min-height: 64px;
+		max-height: calc(100% - 108px);
+	}
+
+	/* Lower still, the body keeps the 64 px of the preview, the gap and the
+	   96 px of the options, and the template scrolls to them: with the
+	   min-height of the preview over its max-height, the options got 7 px
+	   at 667 x 375 (a small phone turned), 0 px in a body of 76 px, and
+	   scrolling the dialog could not show what they cut (Codex on #1726).
+	   The PDF too, unlike above: here the body of Print does not shrink with
+	   the window and the content of the dialog scrolls (.gePrint
+	   .gePreviewBody below), and without this least height the fields of the
+	   PDF got 69 px at 667 x 375 (Claude on #1738). The second selector has
+	   the specificity of the first and of the rule above */
+	.geDialogFixedHeight > .gePreviewTemplate:not(.gePrint) .gePreviewBody,
+	.geDialogFixedHeight > .gePreviewTemplate.gePrint .gePreviewBody {
+		min-height: 172px;
 	}
 }
 
@@ -3893,6 +4196,7 @@ button.geBrowserSub {
 	margin: 4px -4px 0;
 	padding: 4px;
 	overflow-y: auto;
+	container-type: inline-size;
 }
 
 .geBrowserGrid > :not(.geTemplate) {
@@ -3921,14 +4225,24 @@ button.geBrowserSub {
 	opacity: 1;
 }
 
-/* The pictures of templates (.geTemplatePreview.geAdaptiveAsset of
-   NewDialog) keep the filter of .geDarkMode .geAdaptiveAsset, which inverts
-   them with their white paper in dark mode as in the dialog of before; the
-   images of hosts (photos) and the glyphs are never inverted */
+/* The pictures of templates (.geTemplatePreview of NewDialog): the SVG of a
+   bundled template (svg="1" in templates/index.xml, etc/xmltosvg) has the
+   colors of light and dark mode on a transparent background, so where the
+   browser draws it in the color scheme of the page (geAdaptivePreview, see
+   NewDialog.setTemplatePreview) it is never inverted; it has no paper
+   (geSvgPreview, also where Safari inverts it), so the tile shows through
+   and dark mode draws no dark square in the tile (the driver, 25 November
+   2026: "hintergrund ist kicht transparent wäre das nicht besser?"); the PNG
+   pictures keep their white paper, as many of them are opaque; the images
+   of hosts (photos) and the glyphs are never inverted either */
 .geBrowserGrid > .geTemplate > :is(.geBrowserIcon, img:not(.geButton)),
 .geBrowserGrid > .geTemplate > .geTemplatePreview:not(.geAdaptiveAsset),
 .geBrowserGenerate > .geTemplatePreview:not(.geAdaptiveAsset) {
 	filter: none;
+}
+
+.geBrowserGrid > .geTemplate > .geTemplatePreview.geSvgPreview {
+	background-color: transparent;
 }
 
 .geBrowserGrid > .geTemplate > span.geBrowserIcon {
@@ -3952,6 +4266,111 @@ button.geBrowserSub {
 	font-weight: 600;
 }
 
+/* The entries of From Text (Kym's F7, the driver, 25 November 2026): two
+   columns wide where the grid has two, the picture shows the first lines
+   of the example of the dialog as code on the left and what it makes on its
+   paper on the right, which dark mode inverts as the PNG pictures of the
+   templates and keeps the hues (invert(0.93) hue-rotate(180deg), see
+   .geDarkMode .geBrowserExampleImage.geAdaptiveAsset;
+   TemplateBrowser.createTextExample) */
+@container (min-width: 332px) {
+	.geBrowserGrid > .geTemplate.geBrowserExampleTile {
+		grid-column: span 2;
+	}
+}
+
+/* A grid of these tiles alone (From Text, From Mermaid, From a sheet; the
+   driver, 25 November 2026: "für die default dialoggrösse ist die grösse
+   der kacheln suboptimal, entweder grösser oder 3 pro zeile") has columns
+   of at least 260, each tile one column wide: three at the default size of
+   the dialog, more in a larger one, two in the smallest, one on phones, so
+   no column stays empty (TemplateBrowser.js: decorateTiles); a grid
+   narrower than 260 (a phone of 280) has one column as wide as it */
+.geBrowserGrid.geBrowserExampleGrid {
+	grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+}
+
+.geBrowserGrid.geBrowserExampleGrid > .geTemplate.geBrowserExampleTile {
+	grid-column: auto;
+}
+
+.geBrowserGrid > .geTemplate > .geBrowserExample {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	box-sizing: border-box;
+	height: 110px;
+	border-radius: 6px;
+	background: light-dark(var(--soft-color), var(--dark-soft-color));
+	overflow: hidden;
+}
+
+.geBrowserExample > code.geBrowserExampleCode {
+	display: block;
+	min-width: 0;
+	padding: 10px;
+	overflow: hidden;
+	background: none;
+	color: var(--tb-text-2);
+	font: 12px/16px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+	white-space: pre;
+	text-overflow: ellipsis;
+}
+
+/* The tile Google Sheets of From a sheet: the same lines as the tile CSV as
+   a small sheet on the left (the header and two rows of two columns, a
+   card with the lines of fields, each cell with an ellipsis;
+   TemplateBrowser.createSheetExample) */
+.geBrowserExample > .geBrowserExampleSheet {
+	box-sizing: border-box;
+	min-width: 0;
+	padding: 10px;
+	overflow: hidden;
+}
+
+.geBrowserExampleSheet > table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+	background: var(--tb-card);
+	color: var(--tb-text-2);
+	font-size: 12px;
+	line-height: 20px;
+}
+
+.geBrowserExampleSheet :is(th, td) {
+	padding: 0 4px;
+	border: 1px solid var(--tb-line);
+	overflow: hidden;
+	font-weight: normal;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.geBrowserExampleSheet th {
+	background: light-dark(#0000000f, #ffffff14);
+	color: light-dark(var(--strong-text-color), var(--dark-strong-text-color));
+	font-weight: 600;
+}
+
+/* Its rows for screen readers (the description of the tile) stay hidden:
+   the display of .geTemplate span would show them below the sheet */
+.geBrowserExample > .geBrowserExampleSheet > [hidden] {
+	display: none;
+}
+
+.geBrowserExample > img.geBrowserExampleImage {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	padding: 8px;
+	background: #fff;
+	object-fit: contain;
+}
+
 .geEditor .geBrowserGrid > .geTemplate > img.geButton {
 	top: 12px;
 	right: 12px;
@@ -3967,11 +4386,12 @@ button.geBrowserSub {
 }
 
 /* Dark mode: the large preview on the picture of a template inverts with it
-   (as .geDarkMode .geButton in the dialog of before), so it is not a white
-   disc on the inverted paper; on the image of a host (white paper, never
-   inverted) it stays as it is */
-.geDarkMode .geBrowserGrid > .geTemplate > .geTemplatePreview.geAdaptiveAsset ~ img.geButton {
-	filter: invert(1);
+   (as .geDarkMode .geButton in the dialog of before, with the filter of the
+   pictures), so it is not a white disc on the dark paper or tile (the SVG
+   pictures, which have no paper, get the same as the PNG pictures); on the
+   image of a host (white paper, never inverted) it stays as it is */
+.geDarkMode .geBrowserGrid > .geTemplate > .geTemplatePreview:is(.geAdaptiveAsset, .geAdaptivePreview) ~ img.geButton {
+	filter: invert(0.93) hue-rotate(180deg);
 }
 
 .geBrowserGenerate, .geBrowserGenerate > .geGenerateDiagramForm {
@@ -4113,12 +4533,22 @@ button.geBrowserSub {
 		gap: 8px;
 	}
 
-	.geBrowserGrid > .geTemplate > :is(.geTemplatePreview, .geBrowserIcon, img:not(.geButton)) {
+	.geBrowserGrid > .geTemplate > :is(.geTemplatePreview, .geBrowserIcon, .geBrowserExample, img:not(.geButton)) {
 		height: 90px;
+	}
+
+	.geBrowserGrid > .geTemplate.geBrowserExampleTile {
+		grid-column: span 2;
 	}
 
 	.geBrowserFile, .geDialog input.geBrowserName {
 		flex: 1 1 100%;
+	}
+
+	/* The frame fills the window, so it has no handles to resize it
+	   (EditorUi.addNewDialogResize) */
+	.geDialog.geBrowserFrame > :is(div, img)[style*="-resize"] {
+		display: none;
 	}
 }
 
@@ -5257,6 +5687,40 @@ button.geStartTile:focus-visible, button.geStartRow:focus-visible, .geStart .geS
 
 .geEmbedStatus.geEmbedStatusOn {
 	opacity: 1;
+}
+
+/* The warning of a link that the address bar can cut, under the field: the
+   text as a field error, then the ways that keep the diagram
+   (EmbedDialog.createLongLinkWarning) */
+.geEmbedWarning {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	margin-top: 8px;
+	white-space: normal;
+}
+
+.geEmbedWarning > .geDialogFieldError {
+	margin-top: 0;
+}
+
+/* Above the warning the field keeps three lines of the link (20px each and its
+   padding and border) where the dialog has no room for both: the dialog
+   scrolls instead (Codex 2 of #1660) */
+.geEmbedField:has(+ .geEmbedWarning) {
+	min-height: 78px;
+}
+
+.geEmbedWarningActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.geEmbedWarningActions > .geBtn {
+	margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6577,9 +7041,16 @@ button.geStartTile:focus-visible, button.geStartRow:focus-visible, .geStart .geS
 	outline-offset: -2px;
 }
 
-/* Small windows: the preview on top, the choices below it, the body scrolls */
+/* Small windows: the preview on top, the choices below it, the body scrolls
+   (with the room for the bleed of the choices at its sides, else it scrolls
+   sideways by 4; it bleeds into the room of .geDraftLayout, see
+   .geDialog > :is(.geBrowser, .geRules, .geDraftLayout)) */
 @media (max-width: 639px) {
 	.geDraftLayoutBody {
+		margin-right: -4px;
+		margin-left: -4px;
+		padding-right: 4px;
+		padding-left: 4px;
 		overflow-y: auto;
 	}
 
@@ -8796,6 +9267,21 @@ body:not(.geSimpleModern) .geFormColor.geFormColorDialog > h3 {
 	flex: 0 1 auto;
 }
 
+/* The name of a property and the hint of Placeholders that names one are
+   data of the diagram, of any length: a long name wraps (at most 40 % of
+   its row, so its field keeps the rest) and the form never scrolls
+   sideways */
+.geFormEditData .geFormDataRow > .geDialogFormLabel {
+	flex-shrink: 1;
+	max-width: 40%;
+	overflow-wrap: anywhere;
+}
+
+.geFormEditData .geFormCheckHint {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 a.geFormRemove {
 	display: inline-flex;
 	align-items: center;
@@ -9233,7 +9719,15 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
    (TidyWindow.prototype.margin), which takes its place (Kym, 20 November
    2026: the background around it was 6px above, 12px at the right, 8px
    below and 4px at the left) */
-.geEditor>.geLayoutPanel {
+/* The frame of Arrange my diagram is the tool panel (EditorUi.ToolPanel in
+   LayoutPicker.js), which Simple also uses for Style my diagram, Tidy up and
+   Generate (the driver, 25 November 2026: "ich finde das von Anordnen am
+   besten, bitte überall verwenden"): the container in the place of the
+   Format panel, the card and its head (Back, the title, the count or Help,
+   Close). The parts keep the classes of their tool (geLayoutPanelCard,
+   geTidyPanelTitle, ...), so the rules of the head are stronger than those
+   of the tools */
+.geEditor>.geToolPanel {
 	grid-column: 4;
 	grid-row: 3;
 	min-height: 0;
@@ -9243,7 +9737,7 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	padding: 12px;
 }
 
-.geLayoutPanelCard {
+.geToolPanelCard {
 	flex: 1;
 	min-width: 0;
 	display: flex;
@@ -9259,26 +9753,30 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	line-height: normal;
 }
 
-.geLayoutPanelHeader {
+.geToolPanel .geToolPanelHeader {
+	flex: none;
 	display: flex;
 	align-items: center;
 	column-gap: 8px;
 	margin-bottom: 4px;
 }
 
-.geLayoutPanelTitle {
+/* The count, Help and Close follow at the end of the head */
+.geToolPanel .geToolPanelTitle {
+	flex: 0 1 auto;
+	margin-right: auto;
 	font-size: 15px;
 	font-weight: 700;
 }
 
-.geLayoutPanelCount {
-	margin-left: auto;
+.geToolPanel .geToolPanelCount {
 	color: light-dark(var(--secondary-text-color), var(--dark-secondary-text-color));
 	font-size: 11px;
 	white-space: nowrap;
 }
 
-.geLayoutPanelClose {
+.geToolPanel .geToolPanelClose, .geToolPanel .geToolPanelHelp {
+	flex: none;
 	width: 24px;
 	height: 24px;
 	padding: 0;
@@ -9291,8 +9789,47 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	cursor: pointer;
 }
 
-.geLayoutPanel .geLayoutPanelClose:hover {
+.geToolPanel .geToolPanelHelp {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+/* Back to the tool that showed this one, before the title (Tidy up of the
+   tile of Arrange my diagram): the size and colors of Close, the arrow at
+   the inset of the text below */
+.geToolPanel .geToolPanelBack {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	margin-left: -4px;
+	margin-right: -2px;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: light-dark(var(--secondary-text-color), var(--dark-secondary-text-color));
+	cursor: pointer;
+}
+
+.geToolPanel .geToolPanelClose:hover, .geToolPanel .geToolPanelHelp:hover,
+.geToolPanel .geToolPanelBack:hover {
 	background: light-dark(var(--highlight-color), var(--dark-soft-hover-color));
+}
+
+.geToolPanel .geToolPanelHeader>button:focus-visible {
+	outline: 2px solid light-dark(var(--focus-color), var(--dark-focus-color));
+	outline-offset: -2px;
+}
+
+/* Style my diagram and Tidy up as a tool panel of Simple (TidyWindow.js):
+   the panel of the tool is the card, in its place instead of fixed */
+.geToolPanel>.geTidyPanel.geToolPanelCard {
+	position: static;
+	z-index: auto;
+	box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
 }
 
 .geLayoutPanelHint {
@@ -9551,7 +10088,8 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	white-space: nowrap;
 }
 
-.geEditor>.geSidePanel.geSidePanelSheet {
+.geEditor>.geSidePanel.geSidePanelSheet,
+.geEditor>.geToolPanel.geSidePanelSheet {
 	grid-column: 1 / -1;
 	grid-row: 1 / -1;
 	position: absolute;
@@ -9662,6 +10200,347 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	pointer-events: none;
 }
 
+/* Generate in the panel host of Simple (the row generatePanel,
+   decorateSidePanelChat in PanelHost.js): the chat of the window without
+   its list of conversations, which is a menu in the bar above the
+   conversation, the hint of an empty conversation in the free height and the
+   composer of the window at the bottom; the texts wrap */
+.geSidePanelBody .geChatWindow.geChatPanel {
+	white-space: normal;
+}
+
+.geChatPanel>.geChatMain {
+	padding: 8px 12px 12px 12px;
+}
+
+.geChatPanelBar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	column-gap: 4px;
+	margin: 0 -6px 4px -6px;
+}
+
+.geChatPanelTitle {
+	flex: 0 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	column-gap: 6px;
+	height: 28px;
+	padding: 0 6px;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.geChatPanelTitleText {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.geChatPanelTitleText.geChatPanelUntitled {
+	font-weight: normal;
+	font-style: italic;
+}
+
+.geChatPanelChevron {
+	flex: none;
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid currentColor;
+	opacity: 0.6;
+}
+
+.geChatPanelSpacer {
+	flex: 1;
+}
+
+.geChatPanel .geChatPanelTitle:hover {
+	background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+}
+
+.geChatPanel .geChatPanelTitle:focus-visible {
+	outline: 2px solid light-dark(var(--focus-color), var(--dark-focus-color));
+	outline-offset: -2px;
+}
+
+/* The space above the hint is a margin of its title, so the hint can give
+   all of its height to the composer in a low sheet */
+.geChatPanelEmpty {
+	display: none;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	padding: 0 4px;
+	color: light-dark(#5f6368, #9aa0a6);
+	text-align: center;
+}
+
+.geChatPanelEmptyTitle {
+	margin: 24px 0 6px 0;
+	color: light-dark(#202124, #e8eaed);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.geChatPanel.geChatPanelIsEmpty .geChatPanelEmpty {
+	display: block;
+}
+
+.geChatPanel.geChatPanelIsEmpty .geChatHistory {
+	display: none;
+}
+
+/* Prompts take more of the narrow width than in the window */
+.geChatPanel .geChatPrompt {
+	margin-left: 15% !important;
+}
+
+.geChatPanelEmptyIcon {
+	display: none;
+}
+
+/* Generate in the frame of Arrange my diagram (a tool panel, see
+   showSidePanel in PanelHost.js): the card in the place of the Format panel
+   at the width of Arrange my diagram, without the divider of the width; on
+   phones the sheet as before, with a flat card. The chat has more of the
+   Generate panel of Fusion (the driver, 25 November 2026: "beim simple
+   generate panel mehr style von fusion reinbringen (also breiter etc,
+   ähnlicher wie style und arrange panel)") in the colors of Simple: the
+   bar of the conversation, the empty state with the sparkle in the free
+   height, the composer with a border that shows the focus, a quiet backend
+   and Send as the one button in the accent color */
+.geEditor>.geSidePanel.geToolPanel {
+	white-space: normal;
+}
+
+.geEditor>.geSidePanel.geToolPanel:not(.geSidePanelSheet) {
+	flex-direction: row;
+	width: min(500px, 50vw);
+	padding: 12px;
+	overflow: visible;
+	border-left: none;
+	background: none;
+}
+
+.geSidePanelSheet>.geToolPanelCard {
+	min-height: 0;
+	padding: 10px 12px 0 12px;
+	border: none;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+
+/* Arrange my diagram, Style my diagram and Tidy up are the sheet of
+   Generate on phones in Simple (ToolPanel.updateSheet in LayoutPicker.js;
+   the driver, 25 November 2026): the container has the column, the colors
+   and the clip of the panels of the host, the card of Style is the flat card
+   of the sheet, and the tiles of Arrange my diagram are two in a row, as
+   those of Style */
+.geEditor>.geToolPanel.geSidePanelSheet {
+	flex-direction: column;
+	overflow: hidden;
+	background-color: light-dark(var(--ge-panel-color), var(--ge-dark-panel-color));
+}
+
+.geSidePanelSheet>.geTidyPanel.geToolPanelCard {
+	box-shadow: none;
+}
+
+.geSidePanelSheet .geLayoutPanelGrid {
+	grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+}
+
+/* A short editor (a phone across, an embed) keeps the head and the foot of
+   the tool sheets in reach (Claude's and Codex's review of #1690: the sheet
+   of half the height cut its foot, Undo and Done): the sheet is at least
+   320px high (the head, the hints and the foot of Arrange my diagram take
+   270px on a phone, those of Style my diagram 302px), but leaves at least a
+   quarter of the editor to the canvas below the bar (Codex's review of
+   #1723: in an editor of 260px it was as high as the full sheet, so the
+   eye of a tile, a layout and Collapse showed no diagram), the tiles keep
+   100px, and the card scrolls where that is still too low, with its head on
+   top. Generate keeps its own floor (--ge-sheet-min) */
+.geEditor>.geToolPanel.geSidePanelSheet:not(.geSidePanel) {
+	height: max(50%, min(75% - 56px, 320px));
+}
+
+.geEditor>.geToolPanel.geSidePanelSheet:not(.geSidePanel)>.geToolPanelCard {
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+.geEditor>.geToolPanel.geSidePanelSheet:not(.geSidePanel)>.geToolPanelCard>.geToolPanelHeader {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background-color: light-dark(var(--ge-panel-color), var(--ge-dark-panel-color));
+}
+
+.geSidePanelSheet:not(.geSidePanel) .geLayoutPanelGrid,
+.geSidePanelSheet:not(.geSidePanel) .geTidyPanelTiles {
+	min-height: 100px;
+}
+
+/* The conversation bleeds 8 to the right for its scrollbar and the bar of
+   the chat 6 on both sides (geChatHistory, geChatPanelBar), and the window
+   of the chat clips: it reaches 8 into the padding of the card on both
+   sides and the chat keeps 8 on each side, so the content stays in its
+   place and neither the scrollbar of the conversation nor New Chat is cut */
+.geSidePanel.geToolPanel[data-panel="generate"] .geSidePanelBody>div.mxWindow.geSidePanelWindow {
+	inset: 0 -8px;
+}
+
+.geToolPanel .geChatPanel>.geChatMain {
+	padding: 6px 8px 0 8px;
+}
+
+.geSidePanelSheet.geToolPanel .geChatPanel>.geChatMain {
+	padding-bottom: 12px;
+}
+
+.geToolPanel .geChatPanelTitle {
+	height: 30px;
+	font-size: 14px;
+}
+
+.geToolPanel .geChatPanel .geChatHistory {
+	font-size: 13px;
+}
+
+/* The space above and below the hint are the margins of the sparkle and of
+   the text, so the hint gives all of its height to the composer in a low
+   sheet and scrolls from its top */
+.geToolPanel .geChatPanel.geChatPanelIsEmpty .geChatPanelEmpty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 0 16px;
+	line-height: 1.45;
+}
+
+.geToolPanel .geChatPanelEmptyIcon {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	margin: auto 0 12px 0;
+	border-radius: 12px;
+	background: light-dark(var(--highlight-color), var(--dark-soft-color));
+}
+
+.geToolPanel .geChatPanelEmptyIcon>img {
+	width: 22px;
+	height: 22px;
+	opacity: 0.75;
+}
+
+.geToolPanel .geChatPanelEmpty>.geChatPanelEmptyTitle {
+	margin: 0 0 4px 0;
+	font-size: 14px;
+}
+
+.geToolPanel .geChatPanelEmpty>div:last-child {
+	max-width: 320px;
+	margin-bottom: auto;
+}
+
+.geToolPanel .geChatPanel .geChatComposer {
+	margin-top: 12px;
+	padding: 8px 8px 6px 12px;
+	border: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+	border-radius: 12px;
+	background: light-dark(var(--highlight-color), var(--dark-soft-color));
+}
+
+.geToolPanel .geChatPanel .geChatComposer:focus-within {
+	border-color: light-dark(var(--focus-color), var(--dark-focus-color));
+	background: light-dark(var(--field-color), var(--dark-field-color));
+	box-shadow: 0 0 0 3px light-dark(color-mix(in srgb, var(--focus-color) 22%, transparent),
+		color-mix(in srgb, var(--dark-focus-color) 35%, transparent));
+}
+
+.geToolPanel .geChatPanel .geChatInput {
+	padding: 2px 0 4px 0;
+	color: inherit;
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.geToolPanel .geChatPanel .geChatControls {
+	margin-top: 4px !important;
+}
+
+.geToolPanel .geChatPanel .geChatAttach:hover, .geToolPanel .geChatPanel .geChatDictate:hover {
+	opacity: 1 !important;
+}
+
+.geToolPanel .geChatPanel select.geChatBackend {
+	padding: 3px 4px;
+	border: 1px solid light-dark(var(--field-border-color), var(--dark-field-border-color));
+	border-radius: 6px;
+	background: light-dark(var(--field-color), var(--dark-field-color));
+	color: light-dark(var(--secondary-text-color), var(--dark-secondary-text-color));
+	font-size: 12px;
+}
+
+.geChatPanelSend {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+	background: light-dark(var(--focus-color), var(--dark-focus-color));
+	cursor: pointer;
+}
+
+.geChatPanelSend:hover {
+	background: light-dark(color-mix(in srgb, var(--focus-color) 88%, black),
+		color-mix(in srgb, var(--dark-focus-color) 88%, white));
+}
+
+.geChatPanelSend:focus-visible {
+	outline: 2px solid light-dark(var(--focus-color), var(--dark-focus-color));
+	outline-offset: 2px;
+}
+
+/* The image of the window in white on the accent, also in dark mode */
+.geToolPanel .geChatPanelSend>img.geChatSend {
+	height: 16px;
+	filter: brightness(0) invert(1);
+}
+
+/* The sheet of Generate is at least as high as the head, the bar and the
+   composer (--ge-sheet-min, updateSidePanelMinHeight in PanelHost.js), up to
+   its full height, so the input and Send are in view in a short editor (a
+   phone across, an embed); where even the full height is too low, the
+   conversation scrolls */
+.geEditor>.geSidePanel.geSidePanelSheet[data-panel="generate"] {
+	height: max(50%, min(100% - 56px, var(--ge-sheet-min, 0px)));
+}
+
+.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelFull[data-panel="generate"] {
+	height: calc(100% - 56px);
+}
+
+.geSidePanelSheet .geChatPanel>.geChatMain {
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
 /* The width of the right panel (the Format panel and the panels above) can
    be dragged on its left edge (the row panelResize, updatePanelResizer in
    PanelHost.js); the divider shows a line on hover and focus only */
@@ -9708,19 +10587,23 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 /* The sheet of the panels on phones: a grabber above the head, the grabber
    and the head follow the finger (installSidePanelDrag), the sheet snaps to
    half or full height (the top bar stays) or closes */
-.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelDraggable {
+.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelDraggable,
+.geEditor>.geToolPanel.geSidePanelSheet.geSidePanelDraggable {
 	transition: height 200ms ease-out;
 }
 
-.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelFull {
+.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelFull,
+.geEditor>.geToolPanel.geSidePanelSheet.geSidePanelFull {
 	height: calc(100% - 56px);
 }
 
-.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelDragging {
+.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelDragging,
+.geEditor>.geToolPanel.geSidePanelSheet.geSidePanelDragging {
 	transition: none;
 }
 
-.geSidePanelDraggable>.geSidePanelHeader {
+.geSidePanelDraggable>.geSidePanelHeader,
+.geSidePanelDraggable>.geToolPanelCard>.geToolPanelHeader {
 	touch-action: none;
 	-webkit-user-select: none;
 	user-select: none;
@@ -9759,7 +10642,8 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelDraggable {
+	.geEditor>.geSidePanel.geSidePanelSheet.geSidePanelDraggable,
+	.geEditor>.geToolPanel.geSidePanelSheet.geSidePanelDraggable {
 		transition: none;
 	}
 }
@@ -10140,12 +11024,16 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	background: #fff;
 }
 
+/* The pictures load in view (loading="lazy"): they reach into their box
+   before they have a height, else they never load in a frame of another
+   origin, where the browser only loads what is visible */
 .geShapesDlgThumb > img {
 	position: absolute;
 	top: -12px;
 	left: 0;
 	width: 224px;
 	height: auto;
+	min-height: 24px;
 	max-width: none;
 	filter: none;
 }
@@ -11008,6 +11896,7 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	left: auto;
 	transform: none;
 	z-index: 4;
+	--dialog-margin: 0px;
 }
 
 .geTransDialog {
@@ -14098,6 +14987,28 @@ html body.geEditor:not(.geDarkMode) .geInlineToolbarUi :is(.geSmToolbarPanel, .g
 
 .geInlineToolbarUi .geSmToolbarControlRow .geSmSlider {
 	min-width: 0;
+}
+
+/* The flow rows of animated connectors under the effects of More
+   (addSimpleFlowRows): one grid, so the rows share their label column, as
+   wide as their longest label and at most half the rows; the types take
+   the whole width above them */
+.geInlineToolbarUi .geSmToolbarFlowRows {
+	display: grid;
+	grid-template-columns: fit-content(50%) minmax(0, 1fr);
+	grid-auto-rows: minmax(var(--sm-row), auto);
+	align-items: center;
+	column-gap: 8px;
+	padding: 0 12px 8px 12px;
+}
+
+.geInlineToolbarUi .geSmToolbarMore .geSmToolbarFlowRows>.geSmToolbarControlRow {
+	display: contents;
+}
+
+.geInlineToolbarUi .geSmToolbarFlowRows>.geSmToolbarFlowTypes {
+	display: flex;
+	grid-column: 1 / -1;
 }
 
 .geInlineToolbarUi .geSmToolbarPanel.geSmInlinePanel {

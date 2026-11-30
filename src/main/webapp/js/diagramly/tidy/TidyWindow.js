@@ -393,6 +393,46 @@ TidyWindow.prototype.init = function()
 	panel.setAttribute('role', 'dialog');
 	this.container = panel;
 
+	// In Simple the panel is the card of a tool panel in the place of the
+	// Format panel, as Arrange my diagram (EditorUi.ToolPanel and
+	// isToolPanelDocked in LayoutPicker.js, in app.min.js, which can be older
+	// than this file, see diagramly/CLAUDE.md): the frame has the head, Close
+	// and Back, the panel the rest
+	if (typeof EditorUi.ToolPanel === 'function' && typeof ui.isToolPanelDocked === 'function' &&
+		ui.isToolPanelDocked())
+	{
+		this.frame = new EditorUi.ToolPanel(ui, {card: panel, prefix: 'geTidyPanel',
+			className: 'geTidyToolPanel', count: true,
+			title: mxResources.get((style) ? 'styleMyDiagram' : 'tidyUp'),
+			back: (this.back != null) ? {label: this.back.label || mxResources.get('back'),
+				fn: mxUtils.bind(this, function()
+				{
+					this.goBack();
+				})} : null,
+			close: mxUtils.bind(this, function()
+			{
+				this.closeKeepingResult();
+			}),
+			// The panel has its own Escape (below)
+			escape: false,
+			focus: mxUtils.bind(this, function()
+			{
+				var tile = this.thumbs.querySelector('.geTidyTile:not(:disabled)');
+
+				if (tile != null)
+				{
+					tile.focus();
+				}
+				else
+				{
+					panel.focus();
+				}
+			})});
+
+		panel.removeAttribute('role');
+		this.count = this.frame.count;
+	}
+
 	// The panel is in the document, not in the editor, so it follows the
 	// color scheme of the editor explicitly, and so do the pictures of the
 	// tiles (see updateThumbnail)
@@ -416,13 +456,17 @@ TidyWindow.prototype.init = function()
 
 	var header = document.createElement('div');
 	header.className = 'geTidyPanelHeader';
-	panel.appendChild(header);
+
+	if (this.frame == null)
+	{
+		panel.appendChild(header);
+	}
 
 	// Back to the tiles of Arrange my diagram before the title, named after
 	// the place it returns to, as Back of the hosts of Fusion that another
 	// host showed (driver, 23 November 2026: "wenn geklickt gibt es kein
 	// Back zum vorherigen screen")
-	if (this.back != null)
+	if (this.back != null && this.frame == null)
 	{
 		var backLabel = this.back.label || mxResources.get('back');
 		var back = document.createElement('button');
@@ -439,28 +483,33 @@ TidyWindow.prototype.init = function()
 		}));
 	}
 
-	var title = document.createElement('div');
-	title.className = 'geTidyPanelTitle';
-	title.setAttribute('id', 'geTidyPanelTitle' + (++TidyWindow.counter));
-	mxUtils.write(title, mxResources.get((style) ? 'styleMyDiagram' : 'tidyUp'));
-	header.appendChild(title);
-	panel.setAttribute('aria-labelledby', title.getAttribute('id'));
+	TidyWindow.counter++;
 
-	this.count = document.createElement('div');
-	this.count.className = 'geTidyPanelCount';
-	header.appendChild(this.count);
-
-	var close = document.createElement('button');
-	close.className = 'geTidyPanelClose';
-	close.setAttribute('title', mxResources.get('close'));
-	close.setAttribute('aria-label', mxResources.get('close'));
-	mxUtils.write(close, '×');
-	header.appendChild(close);
-
-	mxEvent.addListener(close, 'click', mxUtils.bind(this, function()
+	if (this.frame == null)
 	{
-		this.closeKeepingResult();
-	}));
+		var title = document.createElement('div');
+		title.className = 'geTidyPanelTitle';
+		title.setAttribute('id', 'geTidyPanelTitle' + TidyWindow.counter);
+		mxUtils.write(title, mxResources.get((style) ? 'styleMyDiagram' : 'tidyUp'));
+		header.appendChild(title);
+		panel.setAttribute('aria-labelledby', title.getAttribute('id'));
+
+		this.count = document.createElement('div');
+		this.count.className = 'geTidyPanelCount';
+		header.appendChild(this.count);
+
+		var close = document.createElement('button');
+		close.className = 'geTidyPanelClose';
+		close.setAttribute('title', mxResources.get('close'));
+		close.setAttribute('aria-label', mxResources.get('close'));
+		mxUtils.write(close, '×');
+		header.appendChild(close);
+
+		mxEvent.addListener(close, 'click', mxUtils.bind(this, function()
+		{
+			this.closeKeepingResult();
+		}));
+	}
 
 	// Style with the palettes of Classic and Simple says at the top what it
 	// does, in the words of the tooltip of Style my diagram automatically in
@@ -478,7 +527,8 @@ TidyWindow.prototype.init = function()
 			'data, note), rounded steps, one font. Also styles connectors, gives their ' +
 			'labels a gap and fixes overlaps and crossings.'));
 		panel.appendChild(about);
-		panel.setAttribute('aria-describedby', about.getAttribute('id'));
+		((this.frame != null) ? this.frame.container : panel).setAttribute(
+			'aria-describedby', about.getAttribute('id'));
 	}
 
 	var hint = document.createElement('div');
@@ -566,8 +616,15 @@ TidyWindow.prototype.init = function()
 		}
 	}));
 
-	document.body.appendChild(panel);
-	this.updatePosition();
+	if (this.frame != null)
+	{
+		this.frame.attach();
+	}
+	else
+	{
+		document.body.appendChild(panel);
+		this.updatePosition();
+	}
 
 	// The focus moves into the panel, so that keyboards and screen readers
 	// reach it, and back when it closes (see cleanup)
@@ -630,7 +687,8 @@ TidyWindow.prototype.updatePosition = function()
 	var ui = this.ui;
 	var panel = this.container;
 
-	if (panel != null)
+	// A tool panel has its place in the editor
+	if (panel != null && this.frame == null)
 	{
 		var c = ui.container.getBoundingClientRect();
 		var d = ui.diagramContainer.getBoundingClientRect();
@@ -1142,11 +1200,13 @@ TidyWindow.prototype.rerun = function()
 /**
  * Applies the result with the given index instead of the current one, with
  * the undo toast of Classic and Simple (see showUndoToast; Fusion shows its
- * own with Hold to compare, SimpleTidy.js).
+ * own with Hold to compare, SimpleTidy.js). A full sheet goes to half
+ * height first (see showDiagram).
  */
 TidyWindow.prototype.select = function(index)
 {
 	var edit = this.edit;
+	this.showDiagram();
 	var result = this.doSelect(index);
 
 	if (this.edit != null && this.edit !== edit && !this.destroyed &&
@@ -1161,6 +1221,22 @@ TidyWindow.prototype.select = function(index)
 	}
 
 	return result;
+};
+
+/**
+ * Returns the sheet of the panel from its full height to half height on
+ * phones in Simple (EditorUi.ToolPanel.showDiagram in LayoutPicker.js, in
+ * app.min.js, which can be older than this file, see diagramly/CLAUDE.md),
+ * so that the picture of a tile and a result that is applied are in view
+ * above it, as in Arrange my diagram (Claude's review of #1723: the full
+ * sheet hid them).
+ */
+TidyWindow.prototype.showDiagram = function()
+{
+	if (this.frame != null && typeof this.frame.showDiagram === 'function')
+	{
+		this.frame.showDiagram();
+	}
 };
 
 /**
@@ -2002,6 +2078,8 @@ TidyWindow.prototype.createThumbnail = function(result, index, count)
 			}
 			else
 			{
+				// The picture is on the canvas above the sheet
+				this.showDiagram();
 				this.preview(index);
 			}
 
@@ -2276,7 +2354,13 @@ TidyWindow.prototype.cleanup = function()
 		this.resizeListener = null;
 	}
 
-	if (this.container != null && this.container.parentNode != null)
+	if (this.frame != null)
+	{
+		// The Format panel shows again and the diagram gets the focus if it
+		// was in the panel, as with Arrange my diagram
+		this.frame.detach();
+	}
+	else if (this.container != null && this.container.parentNode != null)
 	{
 		var focused = this.container.contains(document.activeElement);
 		this.container.parentNode.removeChild(this.container);

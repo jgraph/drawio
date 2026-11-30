@@ -949,6 +949,19 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	// Debounced apply for live mode (picker drag)
 	var liveApplyTimer = null;
 
+	function runLiveApply()
+	{
+		liveApplyTimer = null;
+		var result = buildFinalColor();
+
+		if (result.valid)
+		{
+			addCurrentToRecent();
+			applyFunction(result.color);
+			refreshRecentColors();
+		}
+	};
+
 	function doLiveApply(delay)
 	{
 		if (liveApply)
@@ -958,18 +971,29 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				clearTimeout(liveApplyTimer);
 			}
 
-			liveApplyTimer = setTimeout(function()
-			{
-				liveApplyTimer = null;
-				var result = buildFinalColor();
+			liveApplyTimer = setTimeout(runLiveApply, delay || 0);
+		}
+	};
 
-				if (result.valid)
-				{
-					addCurrentToRecent();
-					applyFunction(result.color);
-					refreshRecentColors();
-				}
-			}, delay || 0);
+	/**
+	 * Applies the color of a live apply that is still pending now, or drops it
+	 * if cancel is true: the window that reuses the dialog calls it before
+	 * it applies to another color or closes, and drops it where its colors
+	 * apply to nothing (see ColorWindow), so that the timer neither applies
+	 * to the next color nor adds a recent color while the window is disabled
+	 * (Codex's review of #1668).
+	 */
+	this.endLiveApply = function(cancel)
+	{
+		if (liveApplyTimer != null)
+		{
+			clearTimeout(liveApplyTimer);
+			liveApplyTimer = null;
+
+			if (!cancel)
+			{
+				runLiveApply();
+			}
 		}
 	};
 
@@ -2090,8 +2114,51 @@ var ColorWindow = function(editorUi, x, y, w)
 	// Text selection of the in-place editor that colors are applied to
 	this.selState = null;
 
+	// The reason why the colors apply to nothing (see setDisabledReasonFn)
+	this.disabledReasonFn = null;
+	this.disabledReason = null;
+	this.owner = null;
+
+	// The controls of a disabled window take no input: pointers are off in
+	// the CSS (geColorWindowDisabled), and keys other than Tab, Escape (which
+	// closes the window) and the shortcuts with Ctrl or Cmd (undo and redo,
+	// see below) are stopped in the capture phase, so that Enter applies and
+	// closes nothing and a field takes no typing
+	var stopDisabled = mxUtils.bind(this, function(evt)
+	{
+		if (this.disabledReason != null && (evt.type != 'keydown' &&
+			evt.type != 'keypress' || (evt.key != 'Tab' && evt.key != 'Escape' &&
+			!evt.ctrlKey && !evt.metaKey)))
+		{
+			mxEvent.consume(evt);
+		}
+	});
+
+	var stopEvents = ['keydown', 'keypress', 'mousedown', 'pointerdown',
+		'click', 'dblclick'];
+
+	for (var i = 0; i < stopEvents.length; i++)
+	{
+		container.addEventListener(stopEvents[i], stopDisabled, true);
+	}
+
+	this.window.addListener(mxEvent.HIDE, mxUtils.bind(this, function()
+	{
+		// A color of the window that is still pending applies to the
+		// cells of its opener before they are reset (see endLiveApply)
+		this.colorDialog.endLiveApply();
+		this.owner = null;
+		this.disabledReasonFn = null;
+		this.setDisabledReason(null);
+	}));
+
 	var refreshColor = mxUtils.bind(this, function()
 	{
+		if (this.window.isVisible())
+		{
+			this.updateDisabled();
+		}
+
 		if (this.window.isVisible() && this.getColorFn != null &&
 			!this.applying)
 		{
@@ -2104,6 +2171,12 @@ var ColorWindow = function(editorUi, x, y, w)
 				this.colorDialog.setColor(color, this.currentDefaultColor,
 					this.getDefaultColorValue(), this.currentSingleColorMode,
 					this.currentAllowInherit);
+
+				// Controls that the dialog built again are disabled too
+				if (this.disabledReason != null)
+				{
+					this.updateDisabledControls();
+				}
 			}
 		}
 	});
@@ -2208,19 +2281,159 @@ ColorWindow.prototype.getDefaultColorValue = function()
 ColorWindow.prototype.update = function(color, applyFn, title,
 	defaultColor, defaultColorValue, singleColorMode, getColorFn, allowInherit)
 {
+	// A color that is still pending applies to the color property of before,
+	// not to the new one (see ColorDialog.endLiveApply)
+	this.colorDialog.endLiveApply();
 	this.getColorFn = getColorFn || null;
 	this.currentDefaultColor = defaultColor;
 	this.currentDefaultColorValue = defaultColorValue;
 	this.currentSingleColorMode = singleColorMode;
 	this.currentAllowInherit = allowInherit;
 
+	// A new color property applies to the cells of its opener, which may
+	// disable the window again (see setDisabledReasonFn)
+	this.owner = null;
+	this.disabledReasonFn = null;
+	this.setDisabledReason(null);
+
 	this.window.setTitle(title);
-	this.colorDialog.setApplyFn(applyFn);
+
+	// Colors apply to nothing while the window is disabled
+	this.colorDialog.setApplyFn(mxUtils.bind(this, function()
+	{
+		if (this.disabledReason == null)
+		{
+			applyFn.apply(null, arguments);
+		}
+	}));
+
 	this.colorDialog.setColor(color, defaultColor, this.getDefaultColorValue(),
 		singleColorMode, allowInherit);
 	this.window.setVisible(true);
 	this.fitHeight();
 	this.colorDialog.init();
+};
+
+/**
+ * Sets the function that returns the reason why the colors of the window
+ * apply to nothing, eg. Nothing selected, or null if they apply, and the
+ * owner of the window (eg. the inline toolbar that opened it). The window
+ * then stays open while it returns a reason, with its controls disabled and
+ * the reason as a hint, and applies to the cells of the opener again once it
+ * returns null; it asks the function when the selection, the diagram or a
+ * style changes. update and closing the window reset both.
+ */
+ColorWindow.prototype.setDisabledReasonFn = function(fn, owner)
+{
+	this.disabledReasonFn = fn;
+	this.owner = owner;
+	this.updateDisabled();
+};
+
+/**
+ * Disables or enables the window for the reason that the function of
+ * setDisabledReasonFn returns.
+ */
+ColorWindow.prototype.updateDisabled = function()
+{
+	this.setDisabledReason((this.disabledReasonFn != null) ?
+		this.disabledReasonFn() : null);
+};
+
+/**
+ * Disables the controls of the window and shows the given reason as a hint
+ * above them, or enables them if the reason is null. Disabled controls stay
+ * where they are and keep the focus (aria-disabled and read-only, not
+ * disabled), the hint is a status that screen readers announce, and the
+ * title with its close button and Escape keep working.
+ */
+ColorWindow.prototype.setDisabledReason = function(reason)
+{
+	reason = (reason != null && reason != '') ? reason : null;
+
+	if (reason != this.disabledReason)
+	{
+		var container = this.colorDialog.container;
+		this.disabledReason = reason;
+
+		// A color that is still pending applies to nothing and is not added
+		// to the recent colors (see ColorDialog.endLiveApply)
+		if (reason != null)
+		{
+			this.colorDialog.endLiveApply(true);
+		}
+
+		if (this.disabledHint == null && reason != null)
+		{
+			this.disabledHint = document.createElement('div');
+			this.disabledHint.className = 'geColorWindowHint';
+			this.disabledHint.setAttribute('role', 'status');
+			container.insertBefore(this.disabledHint, container.firstChild);
+		}
+
+		if (this.disabledHint != null)
+		{
+			this.disabledHint.textContent = (reason != null) ? reason : '';
+			this.disabledHint.style.display = (reason != null) ? '' : 'none';
+		}
+
+		container.classList.toggle('geColorWindowDisabled', reason != null);
+		this.updateDisabledControls();
+
+		if (this.window.isVisible())
+		{
+			this.fitHeight();
+		}
+	}
+};
+
+/**
+ * Marks the controls of the window as disabled while it has a reason (see
+ * setDisabledReason) and restores them otherwise.
+ */
+ColorWindow.prototype.updateDisabledControls = function()
+{
+	var disabled = this.disabledReason != null;
+	var elts = this.colorDialog.container.querySelectorAll('input, button, select, ' +
+		'textarea, a[href], [tabindex], [role="button"], [data-ge-aria-disabled]');
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		var elt = elts[i];
+		var marked = elt.hasAttribute('data-ge-aria-disabled');
+
+		if (disabled && !marked)
+		{
+			elt.setAttribute('data-ge-aria-disabled', elt.getAttribute('aria-disabled') || '');
+			elt.setAttribute('aria-disabled', 'true');
+
+			if (elt.nodeName == 'INPUT' && !elt.readOnly)
+			{
+				elt.setAttribute('data-ge-read-only', '1');
+				elt.readOnly = true;
+			}
+		}
+		else if (!disabled && marked)
+		{
+			var prev = elt.getAttribute('data-ge-aria-disabled');
+			elt.removeAttribute('data-ge-aria-disabled');
+
+			if (prev != '')
+			{
+				elt.setAttribute('aria-disabled', prev);
+			}
+			else
+			{
+				elt.removeAttribute('aria-disabled');
+			}
+
+			if (elt.getAttribute('data-ge-read-only') == '1')
+			{
+				elt.removeAttribute('data-ge-read-only');
+				elt.readOnly = false;
+			}
+		}
+	}
 };
 
 /**

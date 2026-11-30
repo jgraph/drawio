@@ -15,13 +15,14 @@
  *   labels, label_<code>), Layers, Tags (tags URL parameter), the buttons of
  *   lightboxToolbarActions, Refresh, Edit and Close; hidden without them.
  * - Bottom centre: the page menu (only with more than one page), zoom,
- *   Fit, Full screen, Open in New Window (fullscreenBtn of toolbar-config in
- *   a frame) and Export (or Print). It hides after 3 s without movement and
- *   comes back on movement, focus or touch (toolbar-nohide=1 keeps it).
+ *   Fit (toggles with actual size, see toggleFit), Full screen, Open in New
+ *   Window (fullscreenBtn of toolbar-config in a frame) and Export (or
+ *   Print). It hides after 3 s without movement and comes back on
+ *   movement, focus or touch (toolbar-nohide=1 keeps it).
  * - Phones (narrower than 600): Back and Close top left, More (with the
  *   other items of the top right bar) top right; the page menu, Fit, the
  *   language and Export (or Print) at the bottom.
- * - Keys: left and right change pages, + and - zoom, F fits, Escape closes
+ * - Keys: left and right change pages, + and - zoom, F as Fit, Escape closes
  *   a menu or the lightbox (not the Escape that closes a dialog). Tab goes
  *   through the top bars, the diagram and the bottom bar.
  *
@@ -137,6 +138,8 @@ LightboxModern.icons = (function()
 	var icon = LightboxModern.createSvgIcon;
 
 	return {
+		// 1:1, the next click of Fit zooms to 100 % (see updateFitButtons)
+		actualSize: icon('<path d="M6 9l2.5-2v10M15.5 9L18 7v10M12 10h.01M12 14h.01"/>'),
 		back: icon('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
 		check: icon('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
 		chevronDown: icon('<path d="M6 9.5l6 6 6-6"/>'),
@@ -1677,11 +1680,13 @@ LightboxModern.prototype.createDesktopBars = function()
 
 	bottom.appendChild(this.createSeparator());
 
-	bottom.appendChild(this.createButton(LightboxModern.icons.fit, mxResources.get('fit') + ' (F)',
+	// Fit or Actual Size, whichever the next click does (see toggleFit)
+	this.fitBtn = this.createButton(LightboxModern.icons.fit, mxResources.get('fit') + ' (F)',
 		mxUtils.bind(this, function()
 	{
-		this.fit();
-	})));
+		this.toggleFit();
+	}));
+	bottom.appendChild(this.fitBtn);
 
 	if (this.isFullscreenEnabled())
 	{
@@ -1753,11 +1758,12 @@ LightboxModern.prototype.createPhoneBars = function()
 	bottom.appendChild(this.phonePageBtn);
 	bottom.appendChild(this.createSeparator());
 
-	bottom.appendChild(this.createButton(LightboxModern.icons.fit, mxResources.get('fit'),
+	this.phoneFitBtn = this.createButton(LightboxModern.icons.fit, mxResources.get('fit'),
 		mxUtils.bind(this, function()
 	{
-		this.fit();
-	})));
+		this.toggleFit();
+	}));
+	bottom.appendChild(this.phoneFitBtn);
 
 	this.phoneLangBtn = this.createButton(LightboxModern.icons.globe, mxResources.get('diagramLanguage'),
 		mxUtils.bind(this, function()
@@ -2024,6 +2030,8 @@ LightboxModern.prototype.update = function()
 		this.zoomValue.textContent = '';
 		mxUtils.write(this.zoomValue, zoom);
 	}
+
+	this.updateFitButtons();
 
 	this.updateCanvas();
 	this.updateLayout();
@@ -3460,12 +3468,54 @@ LightboxModern.prototype.openInNewWindow = function()
 
 /**
  * Fits the diagram into the window (the fit of smartFit in the lightbox,
- * without its toggle to 100 %).
+ * without its toggle to 100 %, see toggleFit).
  */
 LightboxModern.prototype.fit = function()
 {
 	this.ui.lightboxFit();
 	this.ui.chromelessResize(false);
+};
+
+/**
+ * Fit and F: toggles between actual size and the fit of the window with a
+ * transition, as the Fit button of presentation mode and smartFit in the
+ * lightbox: fits at 100 %, else zooms to 100 % (Graph.toggleActualSize).
+ */
+LightboxModern.prototype.toggleFit = function()
+{
+	var ui = this.ui;
+
+	this.graph.toggleActualSize(function()
+	{
+		ui.lightboxFit();
+	}, null, function()
+	{
+		ui.chromelessResize(false);
+	});
+};
+
+/**
+ * Shows on the Fit buttons what their next click does: Fit at 100 %, else
+ * Actual Size (see toggleFit), also after a zoom by other means.
+ */
+LightboxModern.prototype.updateFitButtons = function()
+{
+	var fit = this.graph.isActualSize();
+	var icon = 'url(\'' + ((fit) ? LightboxModern.icons.fit : LightboxModern.icons.actualSize) + '\')';
+	var title = mxResources.get((fit) ? 'fit' : 'actualSize');
+	var btns = [[this.fitBtn, title + ' (F)'], [this.phoneFitBtn, title]];
+
+	for (var i = 0; i < btns.length; i++)
+	{
+		var btn = btns[i][0];
+
+		if (btn != null && btn.getAttribute('title') != btns[i][1])
+		{
+			btn.setAttribute('title', btns[i][1]);
+			btn.setAttribute('aria-label', btns[i][1]);
+			btn.firstChild.style.setProperty('--sm-ic', icon);
+		}
+	}
 };
 
 /**
@@ -3632,8 +3682,8 @@ LightboxModern.prototype.installListeners = function()
 };
 
 /**
- * Keys of the lightbox: left and right change pages, + and - zoom, F fits,
- * Escape closes a popover or the lightbox. Not in fields, dialogs (also not
+ * Keys of the lightbox: left and right change pages, + and - zoom, F as Fit
+ * (toggleFit), Escape closes a popover or the lightbox. Not in fields, dialogs (also not
  * the Escape that closed a dialog) or with modifiers.
  */
 LightboxModern.prototype.keyDown = function(evt)
@@ -3682,7 +3732,11 @@ LightboxModern.prototype.keyDown = function(evt)
 	}
 	else if (evt.key == 'f' || evt.key == 'F')
 	{
-		this.fit();
+		// A held F toggles once, not at the rate of the key repeat
+		if (!evt.repeat)
+		{
+			this.toggleFit();
+		}
 	}
 	else if (evt.key == 'Escape' && this.isCloseEnabled())
 	{

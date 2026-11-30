@@ -1,3 +1,397 @@
+29-NOV-2026: 32.7.10
+
+- Bundle bqb4 of #1646: libavoid-limits' run() of dev starts its case child through testDetail.nodeArgs (test-select test-detail-memory)
+- Loads: test that a file of the device that opens in a new window or not at all puts the hash of the file that shows back (Claude on #1724) (#1777)
+- Test map in parts: the entries that run one suite move to test/<suite>/test-map.json, which the root names ("parts": "test/*/test-map.json"); etc/test-map.js reads them as the voice gateway's affected-tests does, for etc/coverage-map.js and test/test-select (map-parts) (#1783)
+- classic-simple: each file of tests has its description in tests/<file>.md, and the README's index of them is generated (etc/test-docs-index.js, --check in Source Checks) (#1785)
+- Test sideways-scroll: a part an action only added to a hidden panel no longer credits the panel once a late refresh removed it (Codex on #1754) (#1779)
+- New dialog of before: a category of the host's Search keeps the way back of the search of the templates (Codex on #1763) (#1780)
+- Fusion: the state of the file and its name no longer move Shapes, Undo and Redo in the top bar (merge after #1646) (#1762)
+- New dialog: SVG pictures for all 155 templates, made smaller by etc/xmltosvg/shrink.js (6vy7) (#1784)
+- Template pictures: the README shows the SVG commands and what to install, and a hash check keeps the pictures current (export.js --stale / --changed, job template-previews) (#1787)
+- Instructions: the test comes first, for a feature as for a fix, and the root says to read docs/claude/pre-push.md when a change starts; test/instructions keeps both in the root (test-red-first, pre-push-checklist) (#1786)
+- Merge-Test, stage 1: a shorter day form of dev-ga into dev, the night as before (#1771)
+- Fusion: the rubberband updates the selection while it is dragged (interactiveRubberband, on in Fusion only) (#1793)
+- Drive link: a visit during the read of a file of the device keeps its hash over a change of the file that shows and asks once, after the read (Codex on #1759) (#1782)
+- Tests: test-docs-index cuts the detail of its failures and gives its node children the heap cap of the run, as does the lock test of 14-new-dialog (test-select's test-detail and test-detail-memory red on dev-ga) (#1797)
+- Rubberband of Fusion: a line as painted, ending where its hollow marker starts, and curves within 0.25 px (Codex on #1757 and #1753) (#1781)
+- SVG export: Optimize option, lossless and with the diagram (off by default) (#1796)
+- Wrapped SVG text: measures blocks above the CSS limit, spends the budget only for wrapped text, shares the CSS of identical styles and copies it only after the check
+- Augmented SVG (.drawiox.svg): the diagram in the metadata, each image stored once, opt-in (off by default) (#1805)
+- Optimize: control points and ends of curves, rooted rules of groups, attribute selectors of IDs and cell IDs (Codex 2–4 of #1800) (#1803)
+- Test dialog-export of simple-modern: read allPages at its position in exportSvg, not as the last argument (#1809)
+- SVG export: Image Size (Original, Actual, Small), grayed out where the diagram shares the images or none can be resized, svgImageSize in the CLI (#1807)
+- Fusion top bar: the first pen places the tool pill again for Draw, so it no longer covers Redo (Codex on #1762) (#1813)
+- Optimize: the lossless steps of svgo, with the same pixels as before (#1808)
+- Wrapped SVG text above maxWrappedStyleLength keeps the width of its single line for clipped text
+- Wrapped SVG text: words share the font of the record that sets it, and a block that stops at maxWrappedStyleLength spends only the CSS it checked
+- Optimize: joins near a miter limit and @scope keep their look (follows up #1796, Codex findings 2 and 3) (#1814)
+- Wrapped SVG text: words with the same font values share one font, and inline text at the limits starts at the left edge of a clipped cell (review of #1816)
+- Template pictures: draw.io's own SVG export with Optimize and the diagram embedded, instead of svgo (#1800)
+- Export dialog: an info icon with one sentence for the options that need explaining, in all languages (#1802)
+- Bundle b2jb reds of #1798: no-flag declares the toggle Augmented SVG, top-bar-file-slot runs on translation changes (#1818)
+- Tests red on dev at 34143d1d52 (bup4): classic-features-table follows #1590, libavoid-limits starts its cases with nodeArgs (#1817)
+- Simple: Generate in a section of its own in the menu of the sparkle (#1820)
+- Adaptive grid: the grid of Fusion as a switch for every theme (adaptiveGrid, on in Fusion only) (#1819)
+- SVG text with line breaks checks the style of an element once, not for each of its lines
+- Public mirror: etc/ is internal as a whole, its public files are copied by name
+- Wrapped SVG text writes no style that its CSS records inherit
+- Tests: public-mirror checks which files reach the public repository
+- AI service: no prompt or result logging, and no invocation logs
+- AI service: no log line quotes a provider's reply; test/ai-no-storage
+- test/ai-no-storage: the triage reply repeats its token, so the quoted window always holds one
+- AI requests send a Drive flag, not the domain of the user's email address
+- Pins the realtime relay's shards to the EU jurisdiction
+- AI service: provider errors by status and type, no Logpush or tail workers (security review)
+- Optimize: an absolute curve starts where the absolute path starts it (follows up #1803, Codex's medium finding) (#1827)
+- Tests red on dev at 34143d1d52: shape-loops crafted cases count CPU time, the fastest of 3 paints and a limit for the load (#1824)
+- Wrapped SVG text counts the CSS of an element around line breaks once, so its lines share maxWrappedCssLength
+- CLAUDE.md: the working branch depends on the user (dev-ga Gaudenz's, dev-db David's)
+- Drive link: Escape on the error of a device file read loads or asks for a visit held back during the read, and a visit while the error shows opens once (Claude on #1782) (#1831)
+- Instructions: dev is the main branch and goes to production only through a release; no rule names the driver's own working branch (the same as #1837, for dev-ga) (#1838)
+- Export as SVG: the estimated size with and without Optimize under Optimize, also while Image Size is greyed out (#1832)
+- Revert #1838 from dev-ga: the coding rules follow David's #1833 (plain revert) (#1841)
+- svg-views view-rules: 8000 pages show in an image in less than 3 s, as 1 s failed on a busy computer (#1843)
+- svg-views: --list prints the names that --filter chooses, without Chrome, so test-select's map-only finds optimize-size-estimate (bundle bnu2 of #1835) (#1842)
+- Optimize keeps the marker at every join (Codex's medium finding on #1835); the Drive part is gone with the revert of #1829 (#1840)
+- Export as SVG: a grayed-out option shows why (Image Size: No images on this page, ...) (#1836)
+- SVG text checks at most maxCheckedStyleLength characters of styles for a label, which is an HTML label above that
+- Tests: public-mirror reads github-deploy.xml as a tree, so a copy that is no fileset cannot pass deploy-inventory unseen
+- Optimize: the marker at the end of a close and a marker at a join that turns back keep their side (Codex's two medium findings on #1840) (#1844)
+- svg-views optimize-paths: 40,000 paths are relative in less than 5 s, the fastest of up to 3 runs, as 2 s failed in a bundle (bhh9) (#1847)
+- Fusion: Fit of the zoom bar toggles between Reset view and Fit window as in the other themes, its icon and tooltip say which (#1845)
+- Adds blockOverflow=both: a middle aligned label with overflow=block that is taller than its shape stays centered
+- [vsdx] Fixes clipping of text that is taller than its text block [jgraph/drawio#5813]
+- SVG of all pages: a view for each visible layer, #Page-2--Notes shows the page with only that layer (also File › Export as › SVG of one page) [jgraph/drawio#5821] (#1846)
+- Cleans the SVGs of the Dynamics 365 set (same rendering)
+- AI service: every model call to Claude on Bedrock in the EU, with zero data retention
+- Sends client error reports to Cloud Run in Frankfurt instead of App Engine
+- Reads the client error log from the Frankfurt bucket
+- Export as SVG: the size estimate loads no font through the proxy, and a label that names <img> as text is no image (Claude on #1832 and #1836, review of #1835) (#1849)
+- Removes the references to bugs/drawio-5813 from the vsdx docs, as the test set is not updated
+- Revert #1829 from dev-ga: the Drive flag of AI requests reaches dev through David's #1834 (#1839)
+- Rounded swimlanes keep their corners for small title bars and none with the new style swimlaneCorners=1, which new swimlanes get [jgraph/drawio#5861] (#1821)
+- Members without connection points of an imported Visio group with points are not connectable, so a picture covering the group no longer hides its ports [jgraph/drawio#5634]
+- The label of an imported Visio group with connection points is not connectable either, and members that a connector is glued to stay connectable [jgraph/drawio#5634]
+- AI requests also send the constant driveDomain "drive", so a generate3 worker deployed before the Drive flag keeps the premium tier
+- drawio-release skill: lessons of 32.7.8 and 32.7.9
+- Evals: a judge on Bedrock costs the Bedrock price, and an old run resumes on the APIs it started on
+- Updates stable channel to 32.7.9
+- Export as SVG: style the size estimate outside fusion.css for the public build and the other themes (#1860)
+- Eval doc: results on Bedrock in the EU, and what the AWS setup ran into
+- Eval doc: the anonymous tier's monthly cost on Haiku 5.5 on Bedrock
+- Test option-completeness: an info button of the Export dialog stands for its sentence (red on dev) (#1865)
+- log-worker sends client error reports to client-log in Frankfurt
+- Reads the client error log from textPayload, where Cloud Logging stores it
+- Posts new client error groups to #gae-errors from Frankfurt
+- client-log-notify: redacts quoted URLs and ids, carries on after a capped read
+- generate/v3: take the Mermaid code out of a reply with a sentence before it
+- extractMermaid: drop closing sentences and stray fences, prefer the last block
+- extractMermaid: a line with any Mermaid syntax is never a closing sentence
+- Sends usage events and Worker log lines to Frankfurt instead of App Engine
+- Says what App Engine's request log kept without the IP address
+- Stores usage events in a bucket of their own, client-events, which errlog-reader cannot read
+- generate/v3: stream Bedrock calls and retry one that goes silent for 45 s
+- Mermaid fix gets room for a stall retry; the privacy test streams its Bedrock reply
+- Records what was deleted on 28 Nov 2026 in the client-log README
+- Writes the mask shapes of the Dynamics 365 icons in white
+- Log worker and receiver: a report with non-ASCII text is no longer dropped by the body limits
+- Log worker: a form that is cut ends on a whole character
+- Client error notifier: redaction in linear time, every run within its task timeout, no window lost
+- Log worker: a cut form with raw UTF-8 ends on a whole character too
+- Log worker: readForm's comment says it can drop two characters of a crafted body
+- Client error notifier: the state keeps at most 200,000 groups
+- Client error notifier: a group of a crafted report holds 1.5 KB, not 60 KB
+- Client error notifier: a heap of 320 MB beside npm, and own() keeps lone surrogates
+- Client error notifier: a failed page keeps what was read, versions are the highest 20 of 32 characters
+- Client error notifier: a page body that times out or is cut off keeps what was read, and its parse error quotes nothing
+- Client error notifier: Claude on Vertex AI in the EU labels new and spiking groups, critical ones post within 5 minutes, a morning digest, and a view of all groups
+- Blocked images message: drops the sentence about a draw.io configuration setting
+- Client error notifier: labelled groups stay for the digest, a group that comes back can spike, retries on their own budget, compact counts, a failed digest keeps the state, a label ends at its time
+- Client error notifier: a group that came back to the stats can spike whenever it came back, also from the run before
+- Client error notifier: a group comes back only once the stats were kept 30 days, and a posted or spiked group stays for the digest
+- Client error notifier: a group in Chinese holds as little as one in English, and half an emoji no longer crashes a run
+- Client error notifier: a group keeps its search words, redacted before they are cut
+- Client error notifier: the triage asks for its JSON in the prompt, as the organization policy forbids structured outputs for Claude
+- Client error notifier setup: the job's binding on the state bucket says it has no condition
+- Client error notifier: a URL's query, hash and credentials no longer reach Slack, also after an e-mail address, ( ) or ' (Codex on #1885) (#1888)
+- Client error notifier: the triage gets the group's own text, no partial address at the head's cut, a spike stays a day over the digest, the digest waits for time to write (review of #1890)
+- Client error notifier: old groups get their key from a run, a cut word with nothing masked stays, versions in the state are digits and dots (review of #1895)
+- Client error notifier: a failed alert keeps its labels and the day's count, and setup.sh verify fails on a failed test label (Claude on #1890)
+
+27-NOV-2026: 32.7.9
+
+- Cleans the SVGs of the SAP set (same rendering)
+- Keeps the separate paths of 8 SAP icons (same edges as before)
+- The two Copy icons of the SAP set keep their white square in SVG exports
+- Wrapped SVG text checks the style of each inherited CSS once, and text whose words inherit too much CSS is not wrapped
+- Wrapped SVG text counts the CSS of its words as it is written and shares the limit among the blocks of a label
+- Wrapped SVG text with a long run of spaces in a line opens without delay
+- Wrapped SVG text measures its words font by font, so a long font-family around many words opens without delay
+- Wrapped SVG text writes at most 1,000,000 characters of styles for the words of a label
+- The white square of the two SAP Copy icons covers their whole view box
+- Wrapped SVG text may write maxWrappedCssFactor times the style attributes of its elements, not of the longhands they list
+
+26-NOV-2026: 32.7.8
+
+- Cleans the SVGs of azure2/ai_machine_learning (same rendering)
+- Cleans the SVGs of azure2/analytics (same rendering)
+- Cleans the SVGs of azure2/app_services (same rendering)
+- Cleans the SVGs of azure2/azure_ecosystem (same rendering)
+- Cleans the SVGs of azure2/azure_stack (same rendering)
+- Cleans the SVGs of azure2/azure_vmware_solution (same rendering)
+- Cleans the SVGs of azure2/blockchain (same rendering)
+- Cleans the SVGs of azure2/compute (same rendering)
+- Cleans the SVGs of azure2/containers (same rendering)
+- Cleans the SVGs of azure2/cxp (same rendering)
+- Cleans the SVGs of azure2/databases (same rendering)
+- Cleans the SVGs of azure2/devops (same rendering)
+- Cleans the SVGs of azure2/general (same rendering)
+- Cleans the SVGs of azure2/hybrid_multicloud (same rendering)
+- Cleans the SVGs of azure2/identity (same rendering)
+- Cleans the SVGs of azure2/integration (same rendering)
+- Cleans the SVGs of azure2/internet_of_things (same rendering)
+- Cleans the SVGs of azure2/intune (same rendering)
+- Cleans the SVGs of azure2/iot (same rendering)
+- Cleans the SVGs of azure2/management_governance (same rendering)
+- Cleans the SVGs of azure2/menu (same rendering)
+- Cleans the SVGs of azure2/migrate (same rendering)
+- Cleans the SVGs of azure2/mixed_reality (same rendering)
+- Cleans the SVGs of azure2/monitor (same rendering)
+- Cleans the SVGs of azure2/networking (same rendering)
+- Cleans the SVGs of azure2/other (same rendering)
+- Cleans the SVGs of azure2/power_platform (same rendering)
+- Cleans the SVGs of azure2/preview (same rendering)
+- Cleans the SVGs of azure2/security (same rendering)
+- Cleans the SVGs of azure2/storage (same rendering)
+- Cleans the SVGs of azure2/web (same rendering)
+- Shortens the path data of the azure2 SVGs (same rendering)
+- Shortens colours, numbers and gradient stops of the azure2 SVGs (same rendering)
+- Removes hidden shapes and dead attributes, merges same-styled paths of the azure2 SVGs (same rendering)
+- Edit Diagram: many Unicode direction controls in a line no longer block the page
+- Adds the new texts of the Configuration dialog in all languages
+- Test: the texts of every row of the Configuration dialog in every language
+- Page data: a page with many tags no longer blocks the editor
+- Browser storage files: a rename during a save keeps the new content
+- Edit Style: a style with many colors no longer blocks the page (one layout for each swatch)
+- Updates the vendored drawio-plantuml bundle to commit a198ce76: regular expressions take linear time
+- test/script-charset: the PlantUML bundle is no exception any more
+- Public mirror: leave etc/coverage-map.js and etc/test-select.js out
+- Turns off error logging in the monday.com app
+- Shows a "Diagram saved" notice when Save in the monday editor succeeds
+- Simple: Layout menu in the top bar instead of the Diagram tab buttons (#1571)
+- Simple and Fusion: Read-only pans instead of the Hand tool (#1572)
+- Instructions: which theme gets a feature (Fusion, Simple, Classic) (#1583)
+- Simple: the Layout menu of the top bar gets the sparkle, Arrange and Style first (#1584)
+- Tests: page-groups --list and the translations' Simple layout menu test, map-only green again (#1586)
+- Browser storage files: a rename waits only once for a save that never ends
+- Test harnesses: exit code 2 for an argument that is no option (#1585)
+- Updates the vendored drawio-plantuml bundle to commit 63e816d1: %splitstr_regex warns about a pattern it refuses
+- Page data: a new tag of a page with many tags keeps its chip
+- Simple: Arrange my diagram and Style my diagram on every platform (#1590)
+- Generate on the previews for testing only: a message instead of the request to the hosted service (#1589)
+- Browser storage files: a save that ends after its file was closed keeps the content
+- Test: a merge in the first save of a new browser storage file is counted again
+- Both themes keep the Hand: Simple's Hand tool and Select as in production, Fusion's Hand is Read-only (#1587)
+- Local files: a file that is closed while it is saved keeps its content
+- Print and Export preview: the no-drag test also in Minimal and Atlas (#1595)
+- Page Setup is centered again when Advanced / More options opens or closes, in every theme (#1593)
+- Fusion and Simple: the Hand is named Interact, in every language (#1597)
+- Fusion: both side panels open, close, look closed and go back alike (Kym F10, F11) (#1598)
+- The configuration stored in a PlantUML cell is no longer passed to the converter
+- Simple: Libraries instead of More Shapes at the bottom of the shapes (#1599)
+- Desktop: a PNG file that is closed while it is saved keeps its content
+- Instructions: the root CLAUDE.md shorter, keeping them small in docs/claude/instructions.md (#1588)
+- Interact: four translations, the search alias only where the tool is, German test (#1604)
+- Desktop: a PNG that is closed, opened and closed again writes no older data
+- Interact: the noun in the translations where it is natural for a tool (#1610)
+- Tests: shell-keyboard walks over the Shapes button of the top bar (#1612)
+- Dialogs: no sideways scrollbar from the bleed of their scrolling parts (#1603)
+- New › From Text: each tile shows its example text next to what it makes (Kym's F7) (#1602)
+- No dialog is cut by the visible area, in every theme and in inline embeds (#1611)
+- Generate on the previews: the message, then a sample flowchart as the answer (#1609)
+- Page tabs: the tab of the current page entirely in view in every theme (#1608)
+- Format panel: the tooltip of Connection says what it shows (Line), in Fusion and Simple (#1601)
+- Desktop: sends the menus of the editor for the macOS menu bar [jgraph/drawio-desktop#2551]
+- Test more-options: another host has Back to Format since #1598 (Kym F10) (#1616)
+- Generate on the previews: Back abandons a link, and Insert leaves no spinner after another selection (#1615)
+- Format panel: the tooltip of Waypoints says what it shows (Orthogonal), in Fusion and Simple (#1614)
+- More Shapes: the pictures of the libraries load in a frame of another origin
+- Page tabs: the current tab in view also with a focused field and in a narrow Fusion bar (Codex's review of #1608) (#1619)
+- OneDrive picker: the Shared tab says how to reach shared folders, and a failed list is an error
+- Fusion: the side panels leave the floating tool pill free, a hidden top bar keeps the Shapes handle (Codex review of #1598) (#1605)
+- Dialogs: above an on-screen keyboard, and smaller where the visible part is below their padding (Codex on #1611) (#1621)
+- Generate in Insert › Template: Insert while a run is in flight inserts, and a template file after Insert changes nothing (#1622)
+- Simple: Libraries at the bottom edge of the shapes panel, as in Fusion (#1624)
+- New › Start from: Aus Text shows the tiles of From Text with their examples (#1625)
+- Fusion: the canvas shows its native scrollbars again (#1620)
+- Select gets the key V, shown as Select (V) like Interact (H), in Fusion and Simple (#1629)
+- Generate in Insert › Template: a template file that arrives after the dialog closed inserts nothing (Codex on #1622) (#1630)
+- Dialogs: a zoom with two fingers leaves them in place, and Fusion's phone sheets go above an on-screen keyboard (Claude's review of #1621) (#1631)
+- Office add-in: a list answer that is no JSON is an error at once
+- New: From a sheet can take a Google Sheet next to CSV, in every theme (#1613)
+- Page tabs: a renamed group keeps the current tab in view, and the field fits in a narrow tab (Codex's review of #1619) (#1626)
+- SVG images that use the same IDs keep their own colors and shapes in SVG exports
+- Azure icons: IDs that are unique in the library, offsets of all gradient stops
+- New › Start from: Aus Text chosen before the index loads shows From Text (Claude's review of #1625) (#1636)
+- Office add-in: Insert inserts a shared OneDrive file instead of downloading it again and again
+- Generate on the previews: Back and Forward abandon the message and a pending link, and a late template leaves no spinner (Codex 1-4 of #1615) (#1627)
+- Fusion: the cards under the floating pill keep a row of shapes in short windows, the Shapes handle follows the top bar as it is shown (Codex 1, 2 of #1605) (#1628)
+- Renamed IDs of SVG exports are free in the output and in the renamed element
+- Generate in Insert › Template: Insert while a run is in flight inserts its result, not the result of earlier in the session (Claude's review of #1622) (#1633)
+- Dialogs: a zoom with two fingers also leaves them in place with an on-screen keyboard open and in Safari on iOS (Claude's review of #1631) (#1635)
+- Tests the menus for the macOS menu bar in Fusion and adds all their names to test-map.json [jgraph/drawio-desktop#2551]
+- Page tabs: the tab with the focus stays in view, and a tab without room for the field renames in the dialog (Codex's review of #1626) (#1640)
+- Fusion: the Shapes handle follows a media query that hides the top bar without a resize, the Format side sheet stays under the floating pill in short windows (Codex 1, 2 of #1628) (#1642)
+- Office add-in: the Recent list keeps no names and addresses of people in the document
+- Dialogs: a frame that changes its size during a zoom with two fingers stays above an on-screen keyboard, and a keyboard that opens after a zoom that ended near 1 is fit (Codex 1, 2 of #1635) (#1643)
+- Fixes the four open Dependabot alerts in the lockfiles of etc/
+- Azure icons: references in ten icons use xlink:href
+- Viewer and Lightbox (viewer-ui=modern): Fit toggles between 1:1 and fit with the transition of presentation mode (#1647)
+- Generate on the previews: Back, Forward or a link while the sample of a link is pending abandons it at once (Codex 1, 2 of #1627) (#1649)
+- Simple: the sparkle menu of the top bar starts with Generate where the editor has it (#1648)
+- Dialogs: a dialog opened near the scale 1 keeps its place as a zoom goes back to 1, and a window that turns during a zoom gives the frame its new area (Codex and Claude's review of #1643) (#1650)
+- ELK options with values that hang a layout are removed
+- Simple: Generate opens as a panel in the place of the Format panel instead of the floating window (generatePanel) (#1651)
+- Desktop: a PDF file gets its own data if exports overlap or fail
+- New: the dialog can be resized, From Text has a tile for every type, and no row of its own on the left (#1654)
+- Documents the eight monday app features and their descriptions
+- Page tabs: a click on a tab stays in view while another tab has the keyboard focus, a cancelled rename leaves one active tab, the rename field is measured with the arrows and goes on in the dialog after a resize (Claude's and Codex's review of #1640) (#1656)
+- Fusion: the side sheet under the floating pill keeps a row of Layers in short windows (Codex 1 of #1642) (#1645)
+- Inline toolbar: a color from a dropdown keeps the toolbar, its dropdown and the selection, and the focus returns to the swatch (#1657)
+- Simple: the sheet of Generate takes the height of its composer in a short editor (Codex's review of #1651) (#1659)
+- Export as › URL: the copy of a large diagram is compressed as one stream, a link over 32,768 characters warns and offers Publish and Export as HTML (#1660)
+- Loads: an answer that comes once the hash is another one is dropped, and an abandoned link asks again also for no hash (Codex 1, 2 of #1649) (#1662)
+- New: a row during a search ends From Text, a large frame gets all its tiles, Table keeps the example of the dialog of before (Codex's review of #1654) (#1664)
+- simple-modern format-fill-line: the menus of the connector pair by their names, as their tooltips are their values (#1665)
+- Removes gradients that hidden-shape removal left unused in 3 azure2 SVGs
+- Dialogs: Fusion's phone sheets above an on-screen keyboard, a frame shown smaller keeps its scale (Codex on #1621) (#1634)
+- Simple: Generate of the sparkle menu only while it is enabled, hidden otherwise (#1666)
+- Desktop: a PDF file is saved if a later save has the changes of a failed one
+- Inline toolbar: Gradient of a filled connector follows its fill in the open Line dropdown, None for a label background gives the focus to the Background dropdown (reviews of #1657) (#1674)
+- New: From Mermaid shows its own 12 example tiles, From Text drops Mermaid and ends with PlantUML (#1675)
+- Viewer and Lightbox (viewer-ui=modern): Fit during its transition starts from the frame shown, a held F toggles once (Codex and Claude's review of #1647) (#1658)
+- Loads: the Drive fallback of a link keeps its hash, the file that shows closes a question for another one, client mode does not follow the hash, and a save keeps the hash of a pending load (Codex and Claude on #1662) (#1676)
+- Dialogs: a small zoom with two fingers leaves them in place, also above a keyboard, and a sheet fits in the 100 above a keyboard (Codex's review of #1631) (#1641)
+- Simple: Generate and Style my diagram open in the card of Arrange my diagram, and the chat of Generate takes the look of Fusion's Generate panel (#1678)
+- Page tabs: a second rename is in an active tab, a name with a line break stays, the dialog of a resize checks like the field, the field after a resize in view (Claude's and Codex's review of #1656) (#1680)
+- Export as › URL and Publish › Link: Open with Editor, Lightbox and Lightbox Classic in place of the checkbox Lightbox (#1661)
+- Simple embeds: the folded menu has only the host buttons that the bar shows (#1667)
+- Fusion: the panel button stays next to the rail and puts the rail away with the panel (#1644)
+- Test edit-style-swatch-touch-shared-line: the wide target probed inside the layer that clips it (red on dev-ga since #1611) (#1669)
+- Generate: the conversation never scrolls sideways, in every theme, and a guard test for panels and dialogs that do (#1671)
+- Viewer: languages count like the new Lightbox, at most 200 translations of a cell, other attributes do not count (red base test viewer-modern limits-and-gates) (#1653)
+- New: the tiles with examples three per row at the default size, no empty column on the right (#1682)
+- Dialogs: a frame shown smaller keeps its scale and its top after a click also where it gets lower or fits (Codex on #1634) (#1683)
+- Test storage-files: a save of the file that shows keeps the hash of a pending load, also for #U and no hash (Claude's review of #1662) (#1685)
+- Turns off the logging of the monday editor from the start
+- Fixes Save, Ctrl+S and Rename in the monday editor
+- Styles of inlined SVG images and of SVG in labels keep their text when their IDs are renamed
+- Inline toolbar: the color window stays open while nothing is selected, disabled with the hint Nothing selected, and applies to the next selection (follow-up of #1657) (#1668)
+- New: a sheet that grows in height gets the next tiles, Recent of an embed shows nothing of the list of before while it loads, tighter tests (Codex's and Claude's review of #1664) (#1677)
+- Long links: Publish only for a file in a storage, the field of Simple keeps three lines over the warning, a link over 2 MiB says that it does not open (Claude and Codex on #1660) (#1686)
+- Dialogs: a test for the dialog above a keyboard after a move of the visual viewport near the scale 1 (Codex's review of #1641) (#1688)
+- Page tabs: OK in Rename without an edit keeps a page or group name with a line break (Claude's review of #1680) (#1689)
+- References in upper case in SVG images and labels follow their renamed IDs
+- Dialogs: a window that is resized or turns during a zoom fits the frame at once, in its new area with the cut of a keyboard (Claude's review and Codex on #1650) (#1670)
+- Simple: on phones Arrange my diagram and Style my diagram open as the sheet of Generate, with the same head, Close and drag (#1690)
+- realtime-sync.md: the Nextcloud app creates the channel key since 4.3.10
+- Fixes Save, Ctrl+S and new files in the Nextcloud plugin
+- New: From a sheet with its own tiles CSV and Google Sheets, no row of sources below the chips, CSV no tile of From Text (#1692)
+- Fusion: the rubberband selects every cell that it intersects by default, connectors by their path and no container it lies in; the key intersectionSelect turns it off (#1691)
+- CSS of labels and SVG images is checked as the browser reads it, also in attributes and after it is written again
+- Loads: a covered question for a hash that was left closes, the wait for the client of Drive ends with the hash, a link that generates keeps its hash, and a cancelled sign-in ends the load (Codex and Claude on #1676) (#1695)
+- Test sideways-scroll: an action that opens nothing fails, cut icons and labels count, Generate is scanned at each scroll position, Node 22.12 (Codex on #1671) (#1696)
+- Effects of connectors in every theme: the flow rows in the Format panel and More, Orthogonal ends, Follow terminals and Auto label placement in More (#1679)
+- Mermaid and PlantUML images are not rendered again for remote changes and in the lightbox
+- Release skill: lessons from the 32.7.5, 32.7.6 and 32.7.7 releases
+- Labels as SVG text wrap with the size of the CSS font shorthand, and styles that are copied or written again are checked
+- Generate: the error of a too long chat names its length, the excess and the limit in every language, not the key chatTooLong (Claude's review of #1671) (#1699)
+- Test mermaid-alt: the padding of an image in the Minimal theme, changeListenerEnabled selects the suite
+- Dialogs: a window that turns and back during a zoom with a keyboard open keeps the whole cut of the keyboard (Claude's review of #1670) (#1700)
+- Release skill: the suites on an archive find the Visio test set and a work tree
+- Fixes the sign-in to OneDrive, GitHub and GitLab after an expired session and after a declined sign-in
+- Layers without a name in SVG styles keep their order, and SVG text keeps colors with functions and font shorthands with variables
+- Wrapped SVG text keeps inherited values and priorities, and colors restored in the label editor are checked
+- Generate: the actions of an answer wrap in a narrow window, the panel of Simple no longer cuts the scrollbar of the conversation, the subtitle of Export and Print takes at most three lines (Codex's review of #1671) (#1705)
+- OneDrive and Microsoft 365 sign in without access to all SharePoint sites
+- Updates the Mermaid bundle to jgraph/drawio-mermaid@e7454b2
+- Test tidy: the panel of Simple is the card of a tool panel in the place of the Format panel since #1678, the model compares without the view (red base test tidy) (#1711)
+- The timeout of the OneDrive picker also stops for a sign-in for the SharePoint sites
+- The second sign-in window of OneDrive is centered over the app like the first
+- Labels as SVG text use a color as the fill only if it has no reference
+- Orthogonal routing of many connectors that compete for the same channels ends in seconds
+- Test script-charset checks its arguments with checkArgs, as every harness must (red base test test-select stray-args) (#1713)
+- Updates the Mermaid bundle to jgraph/drawio-mermaid@e8bad8f
+- Simple tool panels: the Format panel refreshes after a tool closes, a test of Style in a window made narrower (Claude's and Codex's review of #1678) (#1712)
+- Omnibox: every result shows its context, one entry per action (Align Left, Left Align), merge after #1646 (#1697)
+- New dialog: SVG pictures of the templates in the colors of light and dark mode, the PNG pictures keep their hues in dark mode (#1703)
+- Fusion: the grid of the canvas as variant C, crisp major lines, the lines between fade in from 100 to 200 % (#1708)
+- Tests: the detail of a failure cut to 500 characters, error lists capped at 20, heap caps for node and Chrome (#1710)
+- Labels as SVG text use the color of a block as the fill only if it has no reference
+- Orthogonal routing of shapes with a rotation or pin that is not finite no longer aborts or hangs libavoid
+- Colors with light-dark() are parsed in linear time
+- Simple embeds: an open menu of the folded host buttons closes when the configured CSS hides one, and its item sends nothing for a hidden button (Codex's review of #1667) (#1719)
+- Dialogs: a test that a turn during a zoom takes back the scale a frame kept after a click (Codex on #1683, follow-up of #1661 and #1683) (#1718)
+- Colors nested deeper than 100 levels are ignored in cell styles and page backgrounds
+- Colors with light-dark() keep rgb() and var() arguments with functions in them
+- Test classic-simple-layout-reasons: Run Last Layout is the entry of its action in the omnibox since #1697 (#1720)
+- The depth of colors skips strings, comments and escapes like CSS
+- Follow-ups of #1700, #1695 and #1696: a turn back during a zoom keeps a low keyboard cut, Back ends a pending Generate link, a stricter sideways-scroll guard (#1721)
+- Review follow-ups of #1682, #1685, #1691 and #1692: curved and turned shapes in Fusion's rubberband, Google Sheets of From a sheet, narrow example grids, test-map words (#1722)
+- Review follow-ups of #1679, #1689, #1690 and #1699: Size and More's tiles of connectors, Rename and line breaks, the phone sheets of the tools, the chat-languages check (#1723)
+- Loads: a cancelled sign-in ends only its own load, a question ends the wait for Drive, a load asks once, Back to a created file ends a link, a file of the device ends the wait (Codex on #1695) (#1724)
+- Review fixes for dev-ga: the omnibox gives Align Center and Align Middle their own English words, the preview of Export shrinks before its options in a low window, the tidy test asserts Simple's docked panel (Codex on #1697, #1705 and #1711) (#1726)
+- Dialogs: a layout that keeps its height but not its width during a zoom keeps a low keyboard cut (Codex on #1721) (#1727)
+- Font families stay in their quotes and more colors are checked for deep nesting
+- Follow-up of #1723 (Codex's review): the tool sheet of a short editor leaves canvas, the undo toast follows a resize and leaves the bar (#1728)
+- Review fixes of #1668, #1675, #1677 and #1686 (Codex): the color picker only where its option is, no pending color, Fusion keeps its anchor, New drops a hidden example and a queued search, no Open for a link over 2 MiB (#1729)
+- Export: in a window too low for the preview and the options, the body keeps their least height and the dialog scrolls to the end of the options (Codex on #1726) (#1730)
+- Review fixes of #1710 and #1703: test details cut without keeping their strings, heap cap for node children, SVG template previews only from the bundled index and with light-dark(), the exporter takes only templates (Codex) (#1731)
+- Dialogs: the test of a turn during a zoom proves that the frame keeps its scale right before the turn, also through a fit (Codex on #1718) (#1725)
+- Loads: a sign-in of an earlier request ends no newer load, the offer of a new window keeps the question, a failed file of the device leaves the link (Codex on #1724) (#1733)
+- Review follow-ups of #1723 (Claude, round 2): the toast follows the host's sheet, Tidy's full sheet shows the diagram, More's disabled tiles keep focus and reason (#1734)
+- Codex's review of #1722: an older Google Picker launch ends with a tile change, flex arrows by their body and heads in Fusion's rubberband (#1732)
+- Follow-up of #1729 (Codex's review): Enter creates nothing while Create is disabled, a search ends the load of Google Sheets, Templates leaves a category of the host, Gradient only for filled connectors (#1737)
+- Export as PDF: in a low window only the column of the fields scrolls again, the buttons stay in the window (Claude on #1730) (#1738)
+- Test sideways-scroll: Generate needs its conversation shown, an action counts only what it changed itself, the self-test runs each surface without the bug too (Codex on #1721) (#1736)
+- New dialog: a tile that a search removes ends its loads through entryLoadDrops again, no implicit global dropEntryLoad (#1741)
+- Loads: the download of an earlier Drive load ends no newer load, a device file that fails to import or opens elsewhere leaves the link (Claude on #1733) (#1743)
+- Codex's review of #1728: the undo toast over the sheet of a short editor leaves the grabber and the head to the taps, and waits hidden where there is no room (#1742)
+- Follow-up of #1729 (Claude's review): another category of the New dialog drops a hidden tile with an action (#1744)
+- Review fixes of #1731: test-map.json routes the load questions to storage-files again, a cut detail bounded for long keys, objects without JSON and short slices, the SVG exporter stops at symbolic links (Claude and Codex) (#1745)
+- Follow-up of #1728 (Claude's review): the card of Draw a tie follows a resize of the editor like the undo toast (#1735)
+- Test sideways-scroll: closeAll closes Fusion's popover of Edit Tooltip and Edit Note, so Edit Note counts as opened (follow-up of #1721) (#1739)
+- Follow-up of #1722 (Claude's review): Fusion's rubberband selects wires and filled edges where it crosses their line, not anywhere in their bounding box (#1740)
+- Merge of dev: dev's new harness code follows dev-ga's rules of etc/test-detail.js (test-select)
+- Follow-up of #1738 (Claude's review): below 700 px the PDF of Export keeps the least body of 172 px again, so its fields keep 96 px in a low phone window (#1747)
+- Test sideways-scroll: an action counts only what was there when its call returned, a box without opacity hides what it holds, a run without the bug that failed rejects the entry (Codex on #1736) (#1749)
+- Follow-up of #1735 (Codex's review): the undo toast that opens while Draw a tie draws is above the card of Draw a tie, not over it (#1755)
+- Test new-dialog-config: the category to click is the label the dialogs give the section, not a label looked up as a resource key (Codex's review of #1744) (#1746)
+- Codex's review of #1740: Fusion's rubberband selects a connector, wire or filled edge also where it touches a large marker at its end (#1748)
+- Fusion and Simple: the colors of the canvas in the accent of the theme, light and dark (merge after #1646) (#1694)
+- Loads: an old device-file dialog leaves a new visit of the link, a revision download ends no load (Codex on #1743) (#1750)
+- Follow-up of #1737 (Codex's review): Templates chooses the new rows of the list it builds again after a Search of the host (#1751)
+- Follow-up of #1745 (Codex): the SVG exporter of the templates stops at a linked templates folder and never writes through a link made after its guard (#1752)
+- Test sideways-scroll: a part whose change by the action is gone opened nothing, a base names the failure it rejects (Codex on #1749) (#1754)
+- Follow-up of #1755 (Codex's review): the undo toast that opens while Draw a tie draws never moves the card of Draw a tie over the sheet, and never leaves the canvas (#1756)
+- Follow-up of #1694 (Codex): a change of the appearance during the drag of a handle keeps the resize or the reconnection (#1758)
+- Follow-up of #1748 (Codex's review): Fusion's rubberband selects a connector also where its marker or arrow reaches outside the bounds of its points (#1757)
+- Follow-up of #1750 (Codex): Back, then Forward to a Drive link while a file of the device is read keeps that visit (#1759)
+- Follow-up of #1752 (Codex): the SVG exporter of the templates replaces a link made at an SVG or the index while Chrome draws and goes on, enters the folders of a file one at a time, and fails where its new file is replaced before the rename (#1760)
+- Follow-up of #1756 (Codex's review): the undo toast that opens while Draw a tie draws leaves the card of Draw a tie at its place alone (#1761)
+- Follow-up of #1751 (Codex's review): a category chosen during a search of the templates ends the way back of that search in the dialog of before (#1763)
+- Follow-up of #1694: test hover-arrows expects the triangles of the previous Simple look in Simple's accent, and the old ones with canvasAccent=0 (#1764)
+- Codex's review of #1732: Fusion's rubberband takes a flex arrow or link by the outline it paints, not beside a diagonal body or its tapering head (#1753)
+- Dialogs: Fusion's phone sheets stay above an on-screen keyboard in a scrolled page (Claude's review of #1634) (#1681)
+- Bundle bbsy of #1646: test-select map-only checks the names of "only" in viewer-modern, lightbox-modern and omnibox, and the translations take in generate-panel-preview (#1765)
+- PNG export: the grid of Size: Page starts at the corner of the page, as in the SVG [jgraph/drawio-desktop#2611] (#1766)
+- Instructions: the coding conventions "Before you push" in the root and the checklist docs/claude/pre-push.md, with the test pre-push (via dev-ga, replaces #1768 and #1767) (#1769)
+- Pre-push checklist: the revert refuses uncommitted product files, the listing names both paths of a rename; test pre-push checks its arguments (reviews of #1769) (#1770)
+- Pre-push checklist: the new tests run without the fix in a throwaway worktree; the revert and restore in the checkout and their guards are removed (follows up #1770) (#1772)
+- Desktop CLI: export.js writes the JSON export for -f json [jgraph/drawio-desktop#2591]
+- export-size: the grid check finds the major lines at 200 % on macOS (follow-up of #1766) [jgraph/drawio-desktop#2611]
+
 24-NOV-2026: 32.7.7
 
 - Embed mode: embedLoaded event for plugins and readOnly in the load message [jgraph/drawio#5837]

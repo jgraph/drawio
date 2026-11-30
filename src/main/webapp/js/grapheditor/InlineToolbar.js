@@ -454,8 +454,11 @@ InlineToolbar.prototype.init = function()
 		this.callFromListener(this.updatePopover);
 	});
 
+	// A label that is edited hides the toolbar and closes its color window
+	// (see closeColorWindow)
 	this.hideHandler = mxUtils.bind(this, function()
 	{
+		this.closeColorWindow();
 		this.hide();
 	});
 
@@ -477,6 +480,24 @@ InlineToolbar.prototype.init = function()
 	this.graph.view.addListener(mxEvent.UP, this.repaintHandler);
 	this.graph.addListener(mxEvent.ROOT, this.repaintHandler);
 	this.graph.addListener(mxEvent.ESCAPE, this.selectionHandler);
+
+	// A rubberband that updates the selection while it is dragged shows the
+	// handlers of other cells than the selection (Graph.showLiveSelection):
+	// the toolbar of the selection hides while it does, and is updated when
+	// the handlers of the selection are shown again
+	this.liveSelectionHandler = mxUtils.bind(this, function(sender, evt)
+	{
+		if (evt.getProperty('cells') != null)
+		{
+			this.hide();
+		}
+		else
+		{
+			this.updateSelection();
+		}
+	});
+
+	this.graph.addListener('liveSelectionChanged', this.liveSelectionHandler);
 	this.graph.addListener(mxEvent.START_EDITING, this.hideHandler);
 	this.graph.addListener(mxEvent.EDITING_STOPPED, this.selectionHandler);
 
@@ -624,10 +645,17 @@ InlineToolbar.prototype.updateSelection = function()
 	this.handleBounds = null;
 	this.placement = null;
 
-	if (!this.suspended && this.graph.isEnabled() && !this.graph.isEditing() &&
-		!this.editorUi.isInlineToolbarSuppressed() && this.isToolbarSelection(cells))
+	var shown = !this.suspended && this.graph.isEnabled() && !this.graph.isEditing() &&
+		!this.editorUi.isInlineToolbarSuppressed() && Editor.isInlineToolbarEnabled();
+
+	if (shown && this.isToolbarSelection(cells))
 	{
 		state = this.graph.view.getState(cells[0]);
+	}
+	else if (!shown)
+	{
+		// The toolbar is hidden for the UI, not for the selection
+		this.closeColorWindow();
 	}
 
 	if (state != null)
@@ -1137,6 +1165,28 @@ InlineToolbar.prototype.hide = function()
 		this.toolbar.style.display = 'none';
 		this.hideTimeout = null;
 	}), this.toolbarAnimDuration);
+};
+
+/**
+ * Closes the color window that a swatch of a popover opened (see
+ * createColorSwatch). The window stays open while nothing is selected or
+ * the selection has no toolbar, disabled where its colors apply to no cell,
+ * and applies to the cells selected next (the driver, 25 November 2026: "Der
+ * Farbwähler-Dialog soll nicht verschwinden, wenn nichts markiert ist"); it
+ * closes with its close button and Escape, and here, where the toolbar
+ * itself is hidden: while a label is edited, the shape picker is shown, the
+ * diagram is disabled or the UI suppresses the toolbar, and when the
+ * toolbar is switched off or destroyed.
+ */
+InlineToolbar.prototype.closeColorWindow = function()
+{
+	var cw = this.editorUi.colorWindow;
+
+	if (cw != null && cw.owner == this && cw.window != null &&
+		cw.window.isVisible())
+	{
+		cw.window.setVisible(false);
+	}
 };
 
 /**
@@ -3192,15 +3242,19 @@ InlineToolbar.prototype.buildIconGrid = function(body, items, activeIndex, callb
 /**
  * Creates a clickable color swatch that opens the color picker for the
  * given style key and applies the chosen color to the given cells.
- * Picking a color (or closing the picker) hides the toolbar, matching
- * the behaviour of the other color swatches. The style key can be a
- * function that returns the key for a given cell. The optional post
+ * Picking a color and closing the picker in any way keep the toolbar, its
+ * popover and the selection, as every other change in a popover, and the
+ * focus returns to the swatch when the picker closes. The picker stays open,
+ * disabled, while nothing is selected (see closeColorWindow). The style key
+ * can be a function that returns the key for a given cell. The optional post
  * function is called with the color and the cells in the same edit.
  * The color applies to the selected cells for the options of the
- * current popover (see getTargetCells).
+ * current popover (see getTargetCells) and, if the optional isTarget
+ * function is given, to those of them whose state it returns true for (eg.
+ * the fill of the Line dropdown of filled connectors, see showLineStyleMenu).
  */
 InlineToolbar.prototype.createColorSwatch = function(title, currentColor, styleKey,
-	defaultColorValue, post)
+	defaultColorValue, post, isTarget)
 {
 	var graph = this.graph;
 	var kind = this.popoverKind;
@@ -3210,10 +3264,32 @@ InlineToolbar.prototype.createColorSwatch = function(title, currentColor, styleK
 		return (typeof styleKey === 'function') ? styleKey(cell) : styleKey;
 	};
 
+	// The cells of the given or selected cells that the color applies to:
+	// the persistent picker checks the option of the swatch for every
+	// selection, as the dropdown checks it before it shows the swatch (a
+	// connector without a fill took the fill of a filled arrow, Codex's
+	// review of #1668)
+	var getTargets = mxUtils.bind(this, function(cells)
+	{
+		var result = this.getTargetCells(kind, cells);
+
+		if (isTarget != null)
+		{
+			result = result.filter(function(cell)
+			{
+				var state = graph.view.getState(cell);
+
+				return state != null && isTarget(state);
+			});
+		}
+
+		return result;
+	});
+
 	// First cell of the popover for the key of the current color
 	var getCell = mxUtils.bind(this, function()
 	{
-		var cells = this.getTargetCells(kind);
+		var cells = getTargets();
 
 		return (cells.length > 0) ? cells[0] : this.currentState.cell;
 	});
@@ -3272,26 +3348,40 @@ InlineToolbar.prototype.createColorSwatch = function(title, currentColor, styleK
 		// changes; passing this lets ColorWindow re-sync its swatch to the
 		// new selection (it refreshes from getColorFn on selectionChange/
 		// styleChanged), matching the Format panel and font color menus.
+		// Without such cells it returns null, so that the disabled window keeps
+		// the last color (see ColorWindow.setDisabledReason). It takes the
+		// cells that the color applies to, without locked cells (see
+		// EditorUi.createSelectionState)
 		var getColorFn = mxUtils.bind(this, function()
 		{
-			var cells = this.getTargetCells(kind, graph.getSelectionCells());
+			var cells = getTargets(this.editorUi.getSelectionState().cells);
 			var cell = (cells.length > 0) ? cells[0] : null;
 			var cellStyle = (cell != null) ? graph.resolveInheritedLabelStyles(cell,
 				graph.getCellStyle(cell, false)) : null;
 
 			return (cellStyle != null) ? (cellStyle[getKey(cell)] || mxConstants.NONE) :
-				mxConstants.NONE;
+				null;
 		});
 
-		this.editorUi.pickColor(getColorFn(),
+		var color = getColorFn();
+
+		this.editorUi.pickColor((color != null) ? color : mxConstants.NONE,
 			mxUtils.bind(this, function(color)
 			{
 				// Apply to the live selection read at apply time, not the cells
 				// captured when the swatch was built. Same reason as above:
 				// the selection may have changed while the picker was open.
-				var cells = this.getTargetCells(kind,
-					this.editorUi.getSelectionState().cells);
-				graph.stopEditing(false);
+				var cells = getTargets(this.editorUi.getSelectionState().cells);
+
+				// Stops editing only while a label is edited: without one, the
+				// event editingStopped would move the focus to the typing shim
+				// of the diagram afterwards (see EditorUi.updateTypingShim),
+				// away from the swatch that the closing picker gives it back to
+				if (graph.isEditing())
+				{
+					graph.stopEditing(false);
+				}
+
 				graph.getModel().beginUpdate();
 
 				try
@@ -3310,21 +3400,38 @@ InlineToolbar.prototype.createColorSwatch = function(title, currentColor, styleK
 				{
 					graph.getModel().endUpdate();
 				}
-
-				this.hide();
 			}), 'default', defaultColorValue, null, title, getColorFn);
 
+		// The toolbar and its popover stay while the picker is open and after
+		// it closes, as after the other changes in a popover (the driver, 25
+		// November 2026: "sie soll bleiben wie bei allen anderen änderungen
+		// via inline toolbar"), and the picker gives the focus back to the
+		// swatch, also after a click (see ColorWindow), so that the keys of
+		// the popover keep working
 		var cw = this.editorUi.colorWindow;
 
-		if (cw != null)
+		if (cw != null && cw.window != null && cw.window.isVisible() &&
+			swatch.getAttribute('tabindex') != null)
 		{
-			var hideListener = mxUtils.bind(this, function()
-			{
-				cw.window.removeListener(hideListener);
-				this.hide();
-			});
+			cw.returnFocus = swatch;
+		}
 
-			cw.window.addListener(mxEvent.HIDE, hideListener);
+		// The picker stays open while nothing is selected, disabled with the
+		// hint Nothing selected (Not available for cells without the option,
+		// eg. the fill of connectors), and applies to the cells selected next
+		// (the driver, 25 November 2026: "Der Farbwähler-Dialog soll nicht
+		// verschwinden, wenn nichts markiert ist"); it closes where the
+		// toolbar itself is hidden (see closeColorWindow). Not available
+		// takes the cells that the color applies to, so that locked cells
+		// (Edit > Lock/Unlock), which the apply leaves out, disable it too
+		if (cw != null && cw.window != null && cw.window.isVisible())
+		{
+			cw.setDisabledReasonFn(mxUtils.bind(this, function()
+			{
+				return (graph.isSelectionEmpty()) ? mxResources.get('nothingSelected') :
+					((getTargets(this.editorUi.getSelectionState().cells).length == 0) ?
+					mxResources.get('notAvailable') : null);
+			}), this);
 		}
 
 		mxEvent.consume(e);
@@ -3353,7 +3460,7 @@ InlineToolbar.prototype.createLabel = function(text)
  * Creates a label with a color swatch (see createColorSwatch).
  */
 InlineToolbar.prototype.createColorGroup = function(labelText, title, color,
-	styleKey, defaultColorValue, post)
+	styleKey, defaultColorValue, post, isTarget)
 {
 	var group = document.createElement('div');
 	group.style.display = 'flex';
@@ -3361,7 +3468,7 @@ InlineToolbar.prototype.createColorGroup = function(labelText, title, color,
 	group.style.gap = '6px';
 	group.appendChild(this.createLabel(labelText));
 	group.appendChild(this.createColorSwatch(title, color, styleKey,
-		defaultColorValue, post));
+		defaultColorValue, post, isTarget));
 
 	return group;
 };
@@ -4206,19 +4313,47 @@ InlineToolbar.prototype.showLineStyleMenu = function(evt)
 		row3.style.alignItems = 'center';
 		row3.style.gap = '14px';
 		row3.style.marginTop = '8px';
+		// The color picker of the swatches stays open for other selections,
+		// so it applies to filled connectors only (see createColorSwatch)
 		row3.appendChild(this.createColorGroup(mxResources.get('fill'),
 			mxResources.get('fillColor'), fillColor, mxConstants.STYLE_FILLCOLOR,
-			graph.shapeBackgroundColor));
+			graph.shapeBackgroundColor, null, function(state)
+			{
+				return graph.model.isEdge(state.cell) && graph.isFillState(state);
+			}));
 
-		// Gradient needs a fill color and a shape that supports gradients
-		// (excludes wire/pipe).
-		if (this.isFillSelection(true, cells) && fillColor != null &&
-			fillColor != mxConstants.NONE)
+		// Gradient needs a shape that supports gradients (excludes wire/pipe)
+		// and is shown for the current fill color, as the popover stays open
+		// after a color of Fill (see showFillMenu). The picker that stays
+		// open applies it to such connectors with a fill only, as a gradient
+		// of a connector without a fill is hidden until it is filled (Codex's
+		// review of #1729)
+		var hasFill = function(style)
 		{
-			row3.appendChild(this.createColorGroup(mxResources.get('gradient'),
+			var fill = mxUtils.getValue(style, mxConstants.STYLE_FILLCOLOR, null);
+
+			return fill != null && fill != mxConstants.NONE;
+		};
+
+		if (this.isFillSelection(true, cells))
+		{
+			var gradientGroup = this.createColorGroup(mxResources.get('gradient'),
 				mxResources.get('gradientColor'), mxUtils.getValue(style,
 				mxConstants.STYLE_GRADIENTCOLOR, null), mxConstants.STYLE_GRADIENTCOLOR,
-				graph.shapeForegroundColor));
+				graph.shapeForegroundColor, null, function(state)
+				{
+					return graph.model.isEdge(state.cell) && graph.isGradientState(state) &&
+						hasFill(state.style);
+				});
+			row3.appendChild(gradientGroup);
+
+			var updateGradient = function(style)
+			{
+				gradientGroup.style.display = (hasFill(style)) ? 'flex' : 'none';
+			};
+
+			updateGradient(style);
+			this.addPopoverUpdate(updateGradient);
 		}
 
 		body.appendChild(row3);
@@ -4701,7 +4836,24 @@ InlineToolbar.prototype.showTextMenu = function(evt)
 
 		var updateSwatch = function()
 		{
-			swatch.style.display = (getValue() == 'solid') ? '' : 'none';
+			var solid = getValue() == 'solid';
+			var cw = ui.colorWindow;
+			var focusable = dropdown.getAttribute('tabindex') != null;
+			swatch.style.display = (solid) ? '' : 'none';
+
+			// None in the color window hides the swatch that opened it: the
+			// closing window gives the focus to the dropdown instead, and
+			// back to the swatch once a color shows it again (see
+			// createColorSwatch)
+			if (focusable && cw != null && cw.returnFocus == ((solid) ? dropdown : swatch))
+			{
+				cw.returnFocus = (solid) ? swatch : dropdown;
+			}
+
+			if (focusable && !solid && document.activeElement == swatch)
+			{
+				dropdown.focus();
+			}
 		};
 
 		updateSwatch();
@@ -7470,10 +7622,84 @@ InlineToolbar.prototype.getOptions = function(cells)
 		{
 			this.addToggleOption(result, 'flowAnimation', InlineToolbar.flowAnimationImage,
 				'effects', 'flowAnimation');
+			this.addEdgeEffectOptions(result, cells);
 		}
 	}
 
 	return result;
+};
+
+/**
+ * Adds the effects of the Format panel that only connectors have after Flow
+ * animation to the given options for the given connectors in every theme
+ * (the driver, 25 November 2026: "die müssen in allen themes sichtbar
+ * sein"): Orthogonal ends and Follow terminals where the panel offers them
+ * (the function of the panel, StyleFormatPanel.addEdgeRoutingEffects) and
+ * Auto label placement (StyleFormatPanel.addAutoLabelPlacementOption), with
+ * the keys and values of the panel.
+ */
+InlineToolbar.prototype.addEdgeEffectOptions = function(options, cells)
+{
+	if (typeof StyleFormatPanel !== 'undefined')
+	{
+		// With the resource key of the reason of a disabled effect (see
+		// StyleFormatPanel.addEdgeRoutingEffects), which its tile shows
+		var addOption = mxUtils.bind(this, function(label, key, defaultValue,
+			fn, enabledValue, disabledValue, disabled, reason)
+		{
+			this.addSimpleCellOption(options, label, key, defaultValue, fn,
+				enabledValue, disabledValue, disabled, reason);
+		});
+
+		StyleFormatPanel.addEdgeRoutingEffects(this.graph, cells, addOption);
+		StyleFormatPanel.prototype.addAutoLabelPlacementOption(addOption);
+	}
+};
+
+/**
+ * Adds an effect to the given options of More with the arguments of
+ * addOption in StyleFormatPanel.addEffects (the label, the style key, its
+ * default value, a function after the change, the values when on and off,
+ * 'null' for null, true if it is disabled and the resource key of the
+ * reason, which the tile shows as in the panel, see createSimpleEffect)
+ * and the rules of BaseFormatPanel.createCellOption: it is on if the
+ * value of the cells is not the value when off, and a click writes the
+ * other value to all cells in one edit.
+ */
+InlineToolbar.prototype.addSimpleCellOption = function(options, label, key, defaultValue,
+	fn, enabledValue, disabledValue, disabled, reason)
+{
+	var graph = this.graph;
+	enabledValue = (enabledValue != null) ? ((enabledValue == 'null') ? null : enabledValue) : 1;
+	disabledValue = (disabledValue != null) ? ((disabledValue == 'null') ? null : disabledValue) : 0;
+
+	var isSelected = function(style)
+	{
+		return mxUtils.getValue(style, key, defaultValue) != disabledValue;
+	};
+
+	options.push({title: label, group: 'effects', styleKey: key, keepOpen: true,
+		disabled: disabled == true, disabledReason: (disabled == true) ? reason : null,
+		isSelected: isSelected, fn: mxUtils.bind(this, function()
+		{
+			var value = (isSelected(this.getCurrentStyle(this.currentCells))) ?
+				disabledValue : enabledValue;
+			graph.getModel().beginUpdate();
+
+			try
+			{
+				this.setCellStyles([key], [value], this.currentCells);
+
+				if (fn != null)
+				{
+					fn(graph.getEditableCells(this.currentCells), value);
+				}
+			}
+			finally
+			{
+				graph.getModel().endUpdate();
+			}
+		})});
 };
 
 /**
@@ -7661,6 +7887,7 @@ InlineToolbar.prototype.popoverClosed = function()
  */
 InlineToolbar.prototype.destroy = function()
 {
+	this.closeColorWindow();
 	this.hidePopover(true);
 	this.closingPopover = null;
 	this.repaintAfterClose = false;
@@ -7691,6 +7918,7 @@ InlineToolbar.prototype.destroy = function()
 	this.graph.removeListener(this.selectionHandler);
 	this.graph.removeListener(this.repaintHandler);
 	this.graph.removeListener(this.hideHandler);
+	this.graph.removeListener(this.liveSelectionHandler);
 	this.editorUi.removeListener(this.selectionHandler);
 	mxEvent.removeListener(this.graph.container, 'scroll', this.scrollHandler);
 

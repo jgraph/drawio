@@ -285,9 +285,11 @@ DriveClient.prototype.logout = function()
 /**
  * Authorizes the client, gets the userId and calls <open>. The optional
  * cancelFn is called if the sign-in dialog closes without a sign-in, and
- * a sign-in that completes after that only keeps the token.
+ * a sign-in that completes after that only keeps the token. The optional
+ * fileLoad is the load of a file that the sign-in is for (see
+ * App.showAuthDialog), null for none.
  */
-DriveClient.prototype.execute = function(fn, cancelFn)
+DriveClient.prototype.execute = function(fn, cancelFn, fileLoad)
 {
 	// Handles error in immediate authorize call via callback that shows a
 	// UI with a button that executes the second non-immediate authorize
@@ -329,7 +331,12 @@ DriveClient.prototype.execute = function(fn, cancelFn)
 					}
 				}
 				
-				this.logout();
+				// A sign-in that was declined or failed in its window leaves
+				// the accounts as they are
+				if (resp == null || !resp.declined)
+				{
+					this.logout();
+				}
 				
 				this.ui.showError(mxResources.get('error'), msg, mxResources.get('help'), mxUtils.bind(this, function()
 				{
@@ -343,7 +350,7 @@ DriveClient.prototype.execute = function(fn, cancelFn)
 				cancelled = true;
 				cancelFn();
 			}
-		} : null);
+		} : null, null, fileLoad);
 	});
 	
 	// First immediate authorize attempt
@@ -351,7 +358,10 @@ DriveClient.prototype.execute = function(fn, cancelFn)
 };
 
 /**
- * Executes the given request.
+ * Executes the given request. The optional reqObj.fileLoad is the load of a
+ * file that the sign-in of this request is for (see execute), null for none
+ * (eg. a request in the background, which must not end an unrelated load).
+ * Default is the load that is current as this request starts.
  */
 DriveClient.prototype.executeRequest = function(reqObj, success, error)
 {
@@ -372,6 +382,11 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 		{
 			error({code: 401, message: mxResources.get('cancel')});
 		} : null;
+		// The load of a file that is current as this request starts (eg. the
+		// request of App.loadFile): a sign-in that it asks for once a newer
+		// load has started is not the one of that load (App.showAuthDialog)
+		var fileLoad = (reqObj.fileLoad !== undefined) ? reqObj.fileLoad :
+			((this.ui.currentFileLoad != null) ? this.ui.currentFileLoad : null);
 		
 		// Cancels any pending requests
 		if (!parallel && this.requestThread != null)
@@ -505,7 +520,7 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 									else
 									{
 										retryAuth = true;
-										this.execute(fn, authCancelled);
+										this.execute(fn, authCancelled, fileLoad);
 									}
 								}
 								// Schedules a retry if no new request was executed
@@ -566,7 +581,7 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 		// Must get token before first request in this case
 		if (_token == null || !this.authCalled)
 		{
-			this.execute(fn, authCancelled);
+			this.execute(fn, authCancelled, fileLoad);
 		}
 		else
 		{
@@ -1121,7 +1136,7 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 							{
 								if (error != null)
 								{
-									error({message: mxResources.get('accessDenied')}); //TODO Check this error handling is correct
+									error({message: mxResources.get('accessDenied'), declined: true}); //TODO Check this error handling is correct
 								}
 							}
 							else
@@ -1343,20 +1358,24 @@ DriveClient.prototype.createDriveRequest = function(id, body)
 };
 
 /**
- * Loads the given file as a library file.
+ * Loads the given file as a library file. This is no load of a file (eg. the
+ * libraries of the settings), so its sign-in ends no load (see getFile).
  */
 DriveClient.prototype.getLibrary = function(id, success, error)
 {
-	return this.getFile(id, success, error, true, true);
+	return this.getFile(id, success, error, true, true, null);
 };
 
 /**
- * Loads the descriptorf for the given file ID.
+ * Loads the descriptorf for the given file ID. The optional fileLoad is the
+ * load of a file that the sign-in of the request is for (see
+ * executeRequest), null for none. Default is the load that is current.
  */
-DriveClient.prototype.loadDescriptor = function(id, success, error, fields)
+DriveClient.prototype.loadDescriptor = function(id, success, error, fields, fileLoad)
 {
 	this.executeRequest({
-		url: '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=' + (fields != null ? fields : this.allFields)
+		url: '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=' + (fields != null ? fields : this.allFields),
+		fileLoad: fileLoad
 	}, success, error);
 };
 
@@ -1815,9 +1834,13 @@ DriveClient.prototype.getCustomProperty = function(desc, key)
 /**
  * Checks if the client is authorized and calls the next step. The optional
  * readXml argument is used for import. Default is false. The optional
- * readLibrary argument is used for reading libraries. Default is false.
+ * readLibrary argument is used for reading libraries. Default is false. The
+ * optional fileLoad is the load of a file that the sign-in of the requests
+ * is for (see executeRequest), null for none (eg. DriveFile.getLatestVersion
+ * or getLibrary, whose sign-in must not end an unrelated load). Default is
+ * the load that is current as this starts (eg. App.loadFile).
  */
-DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrary)
+DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrary, fileLoad)
 {
 	readXml = (readXml != null) ? readXml : false;
 	readLibrary = (readLibrary != null) ? readLibrary : false;
@@ -1825,6 +1848,12 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 	// Is encoded in ?rev= and decoded in #P links
 	var rev = (urlParams['rev'] != null) ? mxUtils.safeDecodeURIComponent(urlParams['rev']) : null;
 	var dots = /^\.{0,2}$/;
+
+	// The load of a file that is current as this starts (eg. App.loadFile),
+	// for the sign-in of the download that follows the descriptor once a
+	// newer load may have started (see executeRequest)
+	fileLoad = (fileLoad !== undefined) ? fileLoad :
+		((this.ui.currentFileLoad != null) ? this.ui.currentFileLoad : null);
 
 	// A 2xx answer that is not JSON (eg. the page of a network filter) is null.
 	// Both callers below pass what is thrown to error.
@@ -1845,7 +1874,8 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 	else if (rev != null)
 	{
 		this.executeRequest({
-				url: '/files/' + encodeURIComponent(id) + '/revisions/' + encodeURIComponent(rev) + '?supportsAllDrives=true'
+				url: '/files/' + encodeURIComponent(id) + '/revisions/' + encodeURIComponent(rev) + '?supportsAllDrives=true',
+				fileLoad: fileLoad
 			},
 			mxUtils.bind(this, function(resp)
 			{
@@ -1860,7 +1890,7 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 				resp.headRevisionId = resp.id;
 				resp.id = id;
 
-   				this.getXmlFile(resp, success, error);
+   				this.getXmlFile(resp, success, error, null, null, fileLoad);
 			}), error);
 	}
 	else
@@ -1889,11 +1919,11 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 						if (readXml || readLibrary || resp.mimeType == this.libraryMimeType ||
 							resp.mimeType == this.xmlMimeType)
 						{
-							this.getXmlFile(resp, success, error, true, readLibrary);
+							this.getXmlFile(resp, success, error, true, readLibrary, fileLoad);
 						}
 						else
 						{
-							this.getXmlFile(resp, success, error);
+							this.getXmlFile(resp, success, error, null, null, fileLoad);
 						}
 					}
 				}
@@ -1913,7 +1943,7 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 					throw e;
 				}
 			}
-		}), error);
+		}), error, null, fileLoad);
 	}
 };
 
@@ -1959,9 +1989,10 @@ DriveClient.prototype.getErrorReason = function(req)
  * ignoreMime argument is used for import via getFile. Default is false. The
  * optional readLibrary argument is used for reading libraries. Default is
  * false. A 401 gets a new access token and one more attempt, and each attempt
- * sends the current token.
+ * sends the current token. The optional fileLoad is the load of a file that
+ * the sign-in of that token is for (see execute), null or omitted for none.
  */
-DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, readLibrary)
+DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, readLibrary, fileLoad)
 {
 	try
 	{
@@ -2134,11 +2165,15 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 					// A 401 gets a new token and one more attempt, so a second
 					// 401 is final. This uses execute and not checkToken as the
 					// server rejected the token whatever its age says, and
-					// closing the sign-in dialog must end the download
+					// closing the sign-in dialog must end the download. A
+					// download without a load (eg. of a revision, see
+					// DriveFile.getRevisions) passes null and not undefined,
+					// which would give the sign-in the load that is current
+					// then, and its Cancel would end that load
 					if (!authRetried && req != null && req.getStatus() == 401)
 					{
 						authRetried = true;
-						this.execute(fn, fail);
+						this.execute(fn, fail, (fileLoad != null) ? fileLoad : null);
 					}
 					else if (retryCount < this.maxRetries && req != null && req.getStatus() == 403 &&
 						(reason == null || /ratelimit/i.test(reason)))
@@ -3059,6 +3094,143 @@ DriveClient.prototype.pickFile = function(fn, acceptAllFiles, cancelFn)
 				this.ui.handleError(e);
 			}
 		}));
+	}
+};
+
+/**
+ * The MIME type of Google Sheets (see pickSheet).
+ */
+DriveClient.prototype.sheetMimeType = 'application/vnd.google-apps.spreadsheet';
+
+/**
+ * Shows the Google Picker for Google Sheets (Google Sheets of From a sheet
+ * of New, see EditorUi.pickNewDialogSheet) and passes the picked sheet to fn as
+ * {id, name}. cancelFn is called if the pick or the sign-in is cancelled.
+ * Only Google Sheets can be picked (setSelectableMimeTypes, as Recently
+ * picked has no filter of its own); another file that is picked anyway
+ * shows Invalid or missing file and calls cancelFn. Every pick is granted
+ * to this app (setAppId), which is how drive.file reads a sheet that
+ * draw.io did not create (see getSheetCsv).
+ */
+DriveClient.prototype.pickSheet = function(fn, cancelFn)
+{
+	var cancel = mxUtils.bind(this, function()
+	{
+		this.ui.spinner.stop();
+
+		if (cancelFn != null)
+		{
+			cancelFn();
+		}
+	});
+
+	if (this.ui.spinner.spin(document.body, mxResources.get('authorizing')))
+	{
+		this.execute(mxUtils.bind(this, function()
+		{
+			try
+			{
+				this.ui.spinner.stop();
+
+				if (typeof google === 'undefined' || google.picker == null)
+				{
+					throw new Error(mxResources.get('unknownError'));
+				}
+
+				this.showPicker('sheetPicker', mxUtils.bind(this, function()
+				{
+					var views = this.createPickerViews(this.sheetMimeType);
+					views.push(google.picker.ViewId.RECENTLY_PICKED);
+
+					return this.createPickerBuilder(views)
+						.setSelectableMimeTypes(this.sheetMimeType);
+				}), mxUtils.bind(this, function(data)
+				{
+					if (data.action == google.picker.Action.PICKED && data.docs != null &&
+						data.docs.length > 0 && DriveClient.isFileId(data.docs[0].id))
+					{
+						// Only a Google Sheet has the CSV export of getSheetCsv
+						if (data.docs[0].mimeType == this.sheetMimeType)
+						{
+							fn({id: data.docs[0].id, name: String((data.docs[0].name != null) ?
+								data.docs[0].name : '')});
+						}
+						else
+						{
+							if (cancelFn != null)
+							{
+								cancelFn();
+							}
+
+							this.ui.handleError({message: mxResources.get('invalidOrMissingFile')});
+						}
+					}
+					else if (data.action == google.picker.Action.CANCEL && cancelFn != null)
+					{
+						cancelFn();
+					}
+				}), cancelFn);
+			}
+			catch (e)
+			{
+				cancel();
+				this.ui.handleError(e);
+			}
+		}), cancel);
+	}
+	else if (cancelFn != null)
+	{
+		cancelFn();
+	}
+};
+
+/**
+ * Loads the Google Sheet with the given ID as CSV and passes the text to
+ * success: the export of Google Drive, which has the first tab of the sheet.
+ * It uses the current token (eg. of the sign-in of pickSheet) and signs in
+ * only without one, as executeRequest: a sign-in without Remember has no
+ * refresh token, so another sign-in would show the dialog again. Errors go
+ * to error, also a sign-in that is cancelled. A 401 gets a new token and
+ * one more attempt, so a second 401 is final.
+ */
+DriveClient.prototype.getSheetCsv = function(id, success, error)
+{
+	var authRetried = false;
+
+	var cancelled = function()
+	{
+		error({message: mxResources.get('cancel'), code: 401});
+	};
+
+	var fn = mxUtils.bind(this, function()
+	{
+		this.ui.editor.loadUrl(this.GDriveV3BaseUrl + '/files/' + encodeURIComponent(id) +
+			'/export?mimeType=' + encodeURIComponent('text/csv'), success,
+			mxUtils.bind(this, function(e, req)
+		{
+			if (!authRetried && req != null && req.getStatus() == 401)
+			{
+				authRetried = true;
+				this.execute(fn, cancelled);
+			}
+			else
+			{
+				error(e);
+			}
+		}), false, null, null, true, {'Authorization': 'Bearer ' + _token});
+	});
+
+	if (!DriveClient.isFileId(id))
+	{
+		error({message: mxResources.get('fileNotFound')});
+	}
+	else if (_token == null || !this.authCalled)
+	{
+		this.execute(fn, cancelled);
+	}
+	else
+	{
+		fn();
 	}
 };
 

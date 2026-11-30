@@ -2483,9 +2483,9 @@ EditorUi.prototype.createPrintLayout = function(div, remote)
 	c.fit.classList.add('gePrintFitRadio');
 
 	// Print is centered again when Advanced opens or closes, as its height
-	// changes (the driver, 22 November 2026, an exception for Print only:
-	// every other dialog keeps its top, see Dialog.setFrameHeight); the
-	// segments of Print still switch in place
+	// changes (the driver, 22 November 2026, an exception for Print and,
+	// since 25 November 2026, Page Setup: every other dialog keeps its top,
+	// see Dialog.setFrameHeight); the segments of Print still switch in place
 	if (!remote)
 	{
 		div.classList.add('geDialogCenterAdvanced');
@@ -3053,7 +3053,10 @@ EditorUi.lastExportSettings = {lastExportSelectionOnly: 'boolean', lastExportZoo
 	lastExportDpi: 'integer', lastExportType: ['selectionOnly', 'diagram', 'page'],
 	lastExportPages: ['allPages'], lastEmbedInclude: ['allPages', 'currentPage'],
 	lastEmbedImages: 'boolean', lastEmbedFonts: 'boolean', lastEmbedCellMetadata: 'boolean',
-	lastEmbedIcons: 'boolean', lastExportPngEditable: 'boolean', lastExportSvgEditable: 'boolean',
+	lastEmbedIcons: 'boolean', lastExportOptimize: 'boolean', lastExportAugmentedSvg: 'boolean',
+	lastExportImageSize: ['actual', 'small'],
+	lastExportPngEditable: 'boolean',
+	lastExportSvgEditable: 'boolean',
 	lastExportAnimationSource: ['page', 'flow'], lastExportAnimationFormat: ['gif', 'mp4'],
 	lastExportFps: 'integer', lastExportLoops: 'integer'};
 
@@ -4389,6 +4392,9 @@ EditorUi.prototype.createExportLayout = function(elt, format)
 		scrollWrapper.style.display = 'none';
 	}
 
+	// The info buttons of the options that need explaining
+	this.addOptionInfos(scrollWrapper, [mxResources.get(format.name)]);
+
 	// Copy (a PNG of what is exported) for pictures
 	if (this.isExportCopyEnabled(format))
 	{
@@ -4558,4 +4564,367 @@ EditorUi.prototype.addExportOptions = function(layout, scrollWrapper, controls, 
 
 		pixels.textContent = EditorUi.formatExportSize(s);
 	};
+};
+
+/**
+ * Adds an info button after the label of every input in the given container
+ * whose data-info names the resource of its explanation (the driver, 26
+ * November 2026: options of the Export dialog that need explaining get one
+ * sentence, as a small info icon with a tooltip next to the label, not as
+ * permanent text). The dialogs of the formats mark their inputs and the
+ * Export dialog adds the buttons (createExportLayout, and
+ * createSimpleExportLayout in Fusion), so the dialogs of before stay as they
+ * were. The given arguments go to the resources (the name of the format), the
+ * given classes ({button, tip}) are added to the button and to its tooltip
+ * (the skin of Fusion). The explanation describes the button and the input
+ * for screen readers. Returns the buttons that were added.
+ */
+EditorUi.prototype.addOptionInfos = function(container, args, classes)
+{
+	var inputs = container.querySelectorAll('input[data-info]');
+	var all = container.getElementsByTagName('label');
+	var result = [];
+
+	for (var i = 0; i < inputs.length; i++)
+	{
+		var input = inputs[i];
+		var text = mxResources.get(input.getAttribute('data-info'), args, '');
+		var label = null;
+
+		// The label that is shown (Classic and Fusion hide the rows that
+		// their own rows replace). The labels of the container, as
+		// input.labels is empty while the dialog is not in the page yet
+		// (createExportLayout runs before showDialog)
+		for (var j = 0; j < all.length && label == null; j++)
+		{
+			if (((input.id != '' && all[j].htmlFor == input.id) ||
+				(all[j].htmlFor == '' && all[j].contains(input))) &&
+				all[j].closest('.gePreviewReplaced, .geSmReplaced') == null)
+			{
+				label = all[j];
+			}
+		}
+
+		if (label != null && text != null && text != '' && (label.nextElementSibling == null ||
+			!label.nextElementSibling.classList.contains('geOptionInfo')))
+		{
+			var desc = document.createElement('span');
+			desc.id = 'geOptionInfo-' + Editor.guid();
+			desc.className = 'geOptionInfoText';
+			desc.style.display = 'none';
+			mxUtils.write(desc, text);
+
+			var button = document.createElement('button');
+			button.setAttribute('type', 'button');
+			button.className = 'geOptionInfo' + ((classes != null && classes.button != null) ?
+				' ' + classes.button : '');
+			button.setAttribute('aria-label', mxResources.get('details'));
+			button.setAttribute('aria-describedby', desc.id);
+			button.appendChild(EditorUi.createOptionInfoGlyph());
+
+			var described = input.getAttribute('aria-describedby');
+			input.setAttribute('aria-describedby', ((described != null && described != '') ?
+				described + ' ' : '') + desc.id);
+
+			label.parentNode.insertBefore(button, label.nextSibling);
+
+			// The hidden copy of the sentence outside the rows, so that the
+			// text of a row stays the text of its label
+			container.appendChild(desc);
+
+			// The sentence of the button replaces a native tooltip of the row
+			// (the title optimizeSvgHint of Optimize), so there are not two
+			var row = input.closest('.geDialogCheckRow');
+
+			if (row != null && container.contains(row))
+			{
+				row.removeAttribute('title');
+			}
+
+			this.installOptionInfo(button, text, (classes != null) ? classes.tip : null);
+			result.push(button);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the glyph of the info buttons: an i in a circle in the color of the
+ * text (outline of 1.8 on a grid of 24, the size comes from the CSS).
+ */
+EditorUi.createOptionInfoGlyph = function()
+{
+	var svg = document.createElementNS(mxConstants.NS_SVG, 'svg');
+	svg.setAttribute('viewBox', '0 0 24 24');
+	svg.setAttribute('aria-hidden', 'true');
+	svg.setAttribute('focusable', 'false');
+
+	var circle = document.createElementNS(mxConstants.NS_SVG, 'circle');
+	circle.setAttribute('cx', '12');
+	circle.setAttribute('cy', '12');
+	circle.setAttribute('r', '9');
+	circle.setAttribute('fill', 'none');
+	circle.setAttribute('stroke', 'currentColor');
+	circle.setAttribute('stroke-width', '1.8');
+	svg.appendChild(circle);
+
+	var line = document.createElementNS(mxConstants.NS_SVG, 'path');
+	line.setAttribute('d', 'M12 11v5.5');
+	line.setAttribute('fill', 'none');
+	line.setAttribute('stroke', 'currentColor');
+	line.setAttribute('stroke-width', '1.8');
+	line.setAttribute('stroke-linecap', 'round');
+	svg.appendChild(line);
+
+	var dot = document.createElementNS(mxConstants.NS_SVG, 'circle');
+	dot.setAttribute('cx', '12');
+	dot.setAttribute('cy', '7.6');
+	dot.setAttribute('r', '1.15');
+	dot.setAttribute('fill', 'currentColor');
+	svg.appendChild(dot);
+
+	return svg;
+};
+
+/**
+ * Delay in milliseconds before the tooltip of an info button goes after the
+ * pointer left it, so that the pointer can move onto the tooltip.
+ */
+EditorUi.optionInfoHideDelay = 300;
+
+/**
+ * Hides the tooltip of the info button that is shown, if any: one tooltip
+ * at a time, so that hovering an info button closes the tooltip of another
+ * one that a click pinned or its keyboard focus shows.
+ */
+EditorUi.hideOptionInfo = null;
+
+/**
+ * Shows the given text as the tooltip of the given info button: on hover with
+ * a mouse, on keyboard focus and on a click or a tap (a tap is the only way
+ * where nothing can hover; a second click or tap closes it). It goes when the
+ * pointer leaves the button and the tooltip, the focus leaves the button, on
+ * Escape (which then does not close the dialog), a click or tap elsewhere, a
+ * resize or a scroll that takes the button out of view (it follows a scroll
+ * that does not). The tooltip is a child of the frame of the dialog,
+ * under the button or above it where there is no room below, inside the
+ * frame (which clips its children), so the scrolling options do not cut it
+ * and it goes with the dialog; it is hidden from screen readers, as the
+ * explanation describes the button. The tooltip of another info button goes
+ * when this one shows its own (EditorUi.hideOptionInfo), and the direction
+ * of the tooltip is the one of its text, as the translations of the
+ * languages that are written from right to left have no marks of their
+ * direction and the frame is left to right. The given class is added to the
+ * tooltip.
+ */
+EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
+{
+	var tip = null;
+	var pinned = false;
+	var timer = null;
+	var frame = null;
+
+	var hide = function()
+	{
+		window.clearTimeout(timer);
+		timer = null;
+		pinned = false;
+
+		if (EditorUi.hideOptionInfo == hide)
+		{
+			EditorUi.hideOptionInfo = null;
+		}
+
+		if (tip != null)
+		{
+			if (tip.parentNode != null)
+			{
+				tip.parentNode.removeChild(tip);
+			}
+
+			tip = null;
+			document.removeEventListener('keydown', keyListener, true);
+			document.removeEventListener('pointerdown', downListener, true);
+			window.removeEventListener('resize', hide);
+
+			if (frame != null)
+			{
+				frame.removeEventListener('scroll', scrollListener, true);
+				frame = null;
+			}
+		}
+	};
+
+	// Listeners of the document check that the button is still shown, as the
+	// dialog may close in other ways while the tooltip is shown
+	var keyListener = function(evt)
+	{
+		if (!document.body.contains(button))
+		{
+			hide();
+		}
+		else if (evt.keyCode == 27 /* Escape */)
+		{
+			hide();
+			mxEvent.consume(evt);
+		}
+	};
+
+	var downListener = function(evt)
+	{
+		var source = mxEvent.getSource(evt);
+
+		if (!document.body.contains(button) || source == null ||
+			(!button.contains(source) && (tip == null || !tip.contains(source))))
+		{
+			hide();
+		}
+	};
+
+	// A scroll moves the tooltip with its button (the focus of a button that
+	// is partly out of view scrolls the options), and closes it once the
+	// button is out of view (the point in its middle is not on it). The
+	// tooltip, which is not moved yet, is left out of the hit test, as the
+	// middle of the button may now be where it is
+	var scrollListener = function()
+	{
+		if (tip != null)
+		{
+			var bb = button.getBoundingClientRect();
+			tip.style.visibility = 'hidden';
+			var elt = document.elementFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2);
+			tip.style.visibility = '';
+
+			if (elt != null && button.contains(elt))
+			{
+				place();
+			}
+			else
+			{
+				hide();
+			}
+		}
+	};
+
+	var place = function()
+	{
+		var fixed = frame == document.body;
+		var fb = (fixed) ? {left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight} :
+			frame.getBoundingClientRect();
+		var bb = button.getBoundingClientRect();
+		var inset = 8;
+		var ox = (fixed) ? 0 : fb.left + frame.clientLeft - frame.scrollLeft;
+		var oy = (fixed) ? 0 : fb.top + frame.clientTop - frame.scrollTop;
+		var width = (fixed) ? window.innerWidth : frame.clientWidth;
+		tip.style.maxWidth = Math.max(0, Math.min(280, width - 2 * inset)) + 'px';
+
+		var w = tip.offsetWidth;
+		var h = tip.offsetHeight;
+		var left = Math.max(inset, Math.min(bb.left + bb.width / 2 - w / 2 - ox, width - w - inset));
+		var top = bb.bottom + 4;
+
+		// Above the button where there is no room below it
+		if (top + h > Math.min(fb.bottom, window.innerHeight) - inset &&
+			bb.top - 4 - h >= Math.max(fb.top, 0) + inset)
+		{
+			top = bb.top - 4 - h;
+		}
+
+		tip.style.left = Math.round(left + ((fixed) ? 0 : frame.scrollLeft)) + 'px';
+		tip.style.top = Math.round(top - oy) + 'px';
+	};
+
+	var show = function(pin)
+	{
+		window.clearTimeout(timer);
+		timer = null;
+		pinned = pinned || pin;
+
+		if (tip == null && document.body.contains(button))
+		{
+			if (EditorUi.hideOptionInfo != null)
+			{
+				EditorUi.hideOptionInfo();
+			}
+
+			EditorUi.hideOptionInfo = hide;
+			frame = button.closest('.geDialog') || document.body;
+			tip = document.createElement('div');
+			tip.className = 'geOptionInfoTip' + ((tipClass != null) ? ' ' + tipClass : '');
+			tip.setAttribute('aria-hidden', 'true');
+			tip.setAttribute('dir', 'auto');
+			tip.style.position = (frame == document.body) ? 'fixed' : 'absolute';
+			mxUtils.write(tip, text);
+			frame.appendChild(tip);
+			place();
+
+			mxEvent.addListener(tip, 'pointerenter', function()
+			{
+				window.clearTimeout(timer);
+				timer = null;
+			});
+
+			mxEvent.addListener(tip, 'pointerleave', function(evt)
+			{
+				if (evt.pointerType == 'mouse')
+				{
+					hideLater();
+				}
+			});
+
+			document.addEventListener('keydown', keyListener, true);
+			document.addEventListener('pointerdown', downListener, true);
+			window.addEventListener('resize', hide);
+			frame.addEventListener('scroll', scrollListener, true);
+		}
+	};
+
+	var hideLater = function()
+	{
+		if (!pinned && document.activeElement != button)
+		{
+			window.clearTimeout(timer);
+			timer = window.setTimeout(hide, EditorUi.optionInfoHideDelay);
+		}
+	};
+
+	mxEvent.addListener(button, 'pointerenter', function(evt)
+	{
+		if (evt.pointerType == 'mouse')
+		{
+			show(false);
+		}
+	});
+
+	mxEvent.addListener(button, 'pointerleave', function(evt)
+	{
+		if (evt.pointerType == 'mouse')
+		{
+			hideLater();
+		}
+	});
+
+	mxEvent.addListener(button, 'focus', function()
+	{
+		show(false);
+	});
+
+	mxEvent.addListener(button, 'blur', function()
+	{
+		hide();
+	});
+
+	// A click or tap pins the tooltip, a second one closes it
+	mxEvent.addListener(button, 'click', function()
+	{
+		if (tip != null && pinned)
+		{
+			hide();
+		}
+		else
+		{
+			show(true);
+		}
+	});
 };

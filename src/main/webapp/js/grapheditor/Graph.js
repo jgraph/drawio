@@ -1122,10 +1122,21 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 		// Overrides zIndex for dragElement
 		mxDragSource.prototype.dragElementZIndex = mxPopupMenu.prototype.zIndex;
 		
-		// Overrides color for virtual guides for page centers
+		// Overrides color for virtual guides for page centers. In the colors of
+		// the canvas (Graph.getCanvasPalette) every guide is in the accent and
+		// the guides of the page are dashed instead of orange
 		mxGuide.prototype.getGuideColor = function(state, horizontal)
 		{
-			return (state.cell == null) ? '#ffa500' /* orange */ : mxConstants.GUIDE_COLOR;
+			var palette = Graph.getCanvasPalette();
+			var guide = (horizontal) ? this.guideX : this.guideY;
+
+			if (guide != null && (palette != null || guide.isDashed))
+			{
+				guide.isDashed = palette != null && state.cell == null;
+			}
+
+			return (palette != null) ? Graph.getCanvasColor(palette, 'accent') :
+				((state.cell == null) ? '#ffa500' /* orange */ : mxConstants.GUIDE_COLOR);
 		};
 
 		// Changes color of move preview for black backgrounds
@@ -1535,11 +1546,32 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 		// Changes rubberband selection ignore locked cells
 		this.selectRegion = function(rect, evt)
 		{
-			var isect = (Graph.intersectionSelect ||
-				mxEvent.isAltDown(evt)) ? rect : null;
+			var isect = this.isIntersectionSelectEvent(evt) ? rect : null;
 			var cells = this.getCells(rect.x, rect.y,
 				rect.width, rect.height, null, null,
 				isect, null, true);
+
+			// Checks the cells whose bounding boxes intersect the rectangle
+			// more closely where the application asks for it (see
+			// isPreciseIntersectionSelect), with the connectors whose markers,
+			// line or arrow reach it outside the bounds of their points
+			if (isect != null && this.isPreciseIntersectionSelect())
+			{
+				cells = cells.concat(this.getRegionIntersectionEdges(rect, cells));
+				var hits = [];
+
+				for (var i = 0; i < cells.length; i++)
+				{
+					var state = this.view.getState(cells[i]);
+
+					if (state == null || this.isRegionIntersectingState(rect, state))
+					{
+						hits.push(cells[i]);
+					}
+				}
+
+				cells = hits;
+			}
 
 			// Collapses descendants of locked groups into the group itself
 			if (cells != null && cells.length > 0)
@@ -2012,7 +2044,9 @@ Graph.selectParentLayer = false;
 /**
  * Specifies if intersection selection should be used for rubberband. Default is false.
  * When true, cells that intersect the rubberband selection rectangle are selected,
- * rather than requiring cells to be fully contained within the rectangle.
+ * rather than requiring cells to be fully contained within the rectangle. Alt
+ * selects the cells that the rubberband intersects in any case, and the
+ * application adds the default of its themes (Graph.isIntersectionSelectEvent).
  */
 Graph.intersectionSelect = false;
 
@@ -2532,18 +2566,47 @@ Graph.addSvgTitle = function(root, text)
 Graph.svgViewSpacing = 20;
 
 /**
+ * Most visible layers of a page that get views in an SVG with views (see
+ * Graph.getSvgLayerViewIds). A page with more gets no views of layers, as
+ * the size of their rules grows with the square of the layers of a page
+ * (about 80 KB for 200 layers).
+ */
+Graph.svgMaxLayerViews = 200;
+
+/**
+ * Returns the rule that resets the custom properties of the views in nested
+ * SVGs and uses of the given selector of the root (see
+ * Graph.createSvgWithViews), so that an SVG with views in a layer (eg. an
+ * image that Embed Images inlines, which has the same classes and
+ * properties) shows all its layers in each view of a layer (--ge-layer) and
+ * an SVG of all pages its default page (--ge-default-page, which the root
+ * of an SVG of all pages sets while any of its views is the target, Codex
+ * on the pull request). Its own rules of the root are more specific
+ * (an ID and :has), so its pages and layers are unchanged.
+ */
+Graph.getSvgLayerResetRule = function(root, nested)
+{
+	return root + ' svg' + ((nested) ? ' svg' : '') + ',' + root +
+		' use{--ge-layer:initial;--ge-default-page:initial;}';
+};
+
+/**
  * Returns an SVG with the given pages below each other and an SVG view for
  * each page. The pages are objects with the SVG root (svg), the ID (id) and
- * the name (name) of a page. The SVG shows the page with the given index, and
- * the fragment of a link to the SVG selects the page of a view, eg.
+ * the name (name) of a page and optionally its layers (layers, see
+ * Graph.getSvgLayers). The SVG shows the page with the given index,
+ * and the fragment of a link to the SVG selects the page of a view, eg.
  * diagram.svg#Page-2 in an image, without JavaScript (see
  * Graph.getSvgViewIds). As a view is shown in the size of the SVG, the other
- * pages are hidden while a view is the target of the link. Viewers that do
- * not support views show the page with the given index.
+ * pages are hidden while a view is the target of the link. Each layer of a
+ * page with more than one layer has a view that shows the page with only
+ * that layer, eg. diagram.svg#Page-2--Notes (see Graph.getSvgLayerViewIds).
+ * Viewers that do not support views show the page with the given index.
  */
 Graph.createSvgWithViews = function(pages, index)
 {
 	var ids = Graph.getSvgViewIds(pages);
+	var layerIds = Graph.getSvgLayerViewIds(pages, ids);
 	var bounds = [];
 	var y = 0;
 
@@ -2574,6 +2637,11 @@ Graph.createSvgWithViews = function(pages, index)
 		{
 			used[ids[i][j]] = true;
 		}
+
+		for (var j = 0; layerIds[i] != null && j < layerIds[i].length; j++)
+		{
+			used[layerIds[i][j]] = true;
+		}
 	}
 
 	// The other pages are hidden without a view, so that screen readers and
@@ -2597,24 +2665,58 @@ Graph.createSvgWithViews = function(pages, index)
 		shown.push('#' + id + '>view:target+' + new Array(i + 1).join('view+') + 'svg');
 	}
 
-	style.appendChild(svgDoc.createTextNode([
-		'#' + id + '>svg:not(.gePage' + index + '){display:none;}',
+	var rules = ['#' + id + '>svg:not(.gePage' + index + '){display:none;}',
 		'#' + id + ':has(>view:target){--ge-default-page:none;}',
 		'#' + id + '>.gePage' + index + '{display:var(--ge-default-page,inline);}',
-		shown.join(',') + '{display:inline;}'].join('\n')));
+		shown.join(',') + '{display:inline;}'];
+
+	var layers = false;
+
+	var addView = function(viewId, bounds, cls)
+	{
+		var view = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'view');
+		view.setAttribute('id', viewId);
+
+		if (cls != null)
+		{
+			view.setAttribute('class', cls);
+		}
+
+		view.setAttribute('viewBox', bounds.x + ' ' + bounds.y +
+			' ' + bounds.width + ' ' + bounds.height);
+		root.appendChild(view);
+	};
 
 	// Pages are nested SVGs that clip their content. Moves the pages as the
 	// callers keep references to elements, eg. the trusted icons of exports.
 	for (var i = 0; i < pages.length; i++)
 	{
+		// The views of the layers precede the views of their page, so that the
+		// rules above show the page of a view of a page. The rules of a view
+		// of a layer show its page and set the custom properties of the layers
+		// on the page, which the rule of each layer reads: each group of a
+		// layer is tested with its own rule only and each page with the rules
+		// of its own views (via the classes of the indices), the rules are
+		// linear in the number of pages and layers. Each rule lists the views
+		// between its view and the page (*+, the views precede the page), so
+		// their length grows with the layers of the page.
+		for (var j = 0; layerIds[i] != null && j < layerIds[i].length; j++)
+		{
+			var cls = i + '-' + j;
+			layers = true;
+			addView(layerIds[i][j], bounds[i], 'geV' + cls);
+			Graph.addSvgClass(pages[i].layers[j].node, 'geL' + cls);
+			rules.push('#' + id + '>view.geV' + cls + ':target+' + new Array(
+				layerIds[i].length - j + ids[i].length).join('*+') + '.gePage' + i +
+				'{display:inline;--ge-layer:none;--ge-l' + cls + ':inline;}');
+			rules.push('#' + id + ' g.geL' + cls + '{display:var(--ge-l' + cls +
+				',var(--ge-layer,inline));}');
+		}
+
 		// Views directly precede their page for the rules
 		for (var j = 0; j < ids[i].length; j++)
 		{
-			var view = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'view');
-			view.setAttribute('id', ids[i][j]);
-			view.setAttribute('viewBox', bounds[i].x + ' ' + bounds[i].y +
-				' ' + bounds[i].width + ' ' + bounds[i].height);
-			root.appendChild(view);
+			addView(ids[i][j], bounds[i]);
 		}
 
 		Graph.renameSvgPageIds(pages[i].svg, '-' + id + '-' + i, used);
@@ -2625,12 +2727,176 @@ Graph.createSvgWithViews = function(pages, index)
 		root.appendChild(svg);
 	}
 
+	// Nested SVGs in the pages, not the pages
+	if (layers)
+	{
+		rules.push(Graph.getSvgLayerResetRule('#' + id, true));
+	}
+
+	style.appendChild(svgDoc.createTextNode(rules.join('\n')));
+
 	return root;
 };
 
 /**
+ * Adds a view to the given SVG root of one page (see Graph.prototype.getSvg)
+ * for each layer of the given page if it has more than one layer: the
+ * fragment of a view shows the page with only that layer, as in an SVG with
+ * views (see Graph.createSvgWithViews), eg. diagram.svg#Page-1--Notes. The
+ * page has the ID (id), the name (name) and the layers (layers) as in
+ * Graph.createSvgWithViews, and the IDs of the views are those of an SVG of
+ * this page alone (see Graph.getSvgLayerViewIds). The views are the first
+ * children after the title, the root gets an ID for the rules if it has none
+ * and IDs in the root that a view or the root uses are renamed (see
+ * Graph.renameSvgPageIds). As the views do not precede the cells, the rules
+ * test the root with :has (one root, so linear in the number of layers), and
+ * viewers without :has show all layers. Returns the root.
+ */
+Graph.addSvgLayerViews = function(root, page)
+{
+	var layerIds = Graph.getSvgLayerViewIds([page], Graph.getSvgViewIds([page]))[0];
+	var id = root.getAttribute('id');
+
+	if (layerIds != null && (id == null || /^[\w-]+$/.test(id)))
+	{
+		var svgDoc = root.ownerDocument;
+		var used = Object.create(null);
+
+		if (id == null)
+		{
+			id = 'ge-svg-' + Editor.guid();
+			root.setAttribute('id', id);
+		}
+
+		used[id] = true;
+
+		for (var i = 0; i < layerIds.length; i++)
+		{
+			used[layerIds[i]] = true;
+		}
+
+		Graph.renameSvgPageIds(root, '-' + id, used);
+		var next = root.firstChild;
+
+		while (next != null && next.nodeName == 'title')
+		{
+			next = next.nextSibling;
+		}
+
+		var style = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'style');
+		root.insertBefore(style, next);
+		var rules = [];
+
+		for (var i = 0; i < layerIds.length; i++)
+		{
+			var cls = '0-' + i;
+			var view = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'view');
+			view.setAttribute('id', layerIds[i]);
+			view.setAttribute('class', 'geV' + cls);
+
+			if (root.getAttribute('viewBox') != null)
+			{
+				view.setAttribute('viewBox', root.getAttribute('viewBox'));
+			}
+
+			root.insertBefore(view, next);
+			Graph.addSvgClass(page.layers[i].node, 'geL' + cls);
+			rules.push('#' + id + ':has(>view.geV' + cls + ':target){--ge-layer:none;--ge-l' +
+				cls + ':inline;}');
+			rules.push('#' + id + ' g.geL' + cls + '{display:var(--ge-l' + cls +
+				',var(--ge-layer,inline));}');
+		}
+
+		rules.push(Graph.getSvgLayerResetRule('#' + id, false));
+		style.appendChild(svgDoc.createTextNode(rules.join('\n')));
+	}
+
+	return root;
+};
+
+/**
+ * Adds the given class to the given element.
+ */
+Graph.addSvgClass = function(elt, cls)
+{
+	var value = mxUtils.trim(elt.getAttribute('class') || '');
+	elt.setAttribute('class', (value.length > 0) ? value + ' ' + cls : cls);
+};
+
+/**
+ * Returns the layers of the given graph that have a group in the given SVG
+ * root of Graph.prototype.getSvg as an array of objects with the group
+ * (node), the ID (id) and the name (name, the label) of each layer, for the
+ * views of the layers (see Graph.createSvgWithViews). The groups of the
+ * layers are those of their cell IDs (data-cell-id, see
+ * createSvgImageExport) in the group of the root of the model in a group of
+ * the SVG root, where no label or image of a cell can be. Layers that are
+ * not visible have no group (they are not exported). Returns an empty array
+ * if the SVG has no such groups or shows another root than the root of the
+ * model (view.currentRoot).
+ */
+Graph.getSvgLayers = function(graph, svg)
+{
+	var model = graph.model;
+	var cellRoot = model.getRoot();
+	var result = [];
+
+	if (svg != null && cellRoot != null && cellRoot.id != null && graph.view.currentRoot == null)
+	{
+		var layers = Object.create(null);
+		var found = Object.create(null);
+
+		for (var i = 0; i < model.getChildCount(cellRoot); i++)
+		{
+			var layer = model.getChildAt(cellRoot, i);
+
+			if (layer.id != null)
+			{
+				layers[layer.id] = layer;
+			}
+		}
+
+		// Visits the groups in the given element
+		var groups = function(elt, fn)
+		{
+			for (var node = elt.firstChild; node != null; node = node.nextSibling)
+			{
+				if (node.nodeType == mxConstants.NODETYPE_ELEMENT && node.nodeName == 'g')
+				{
+					fn(node);
+				}
+			}
+		};
+
+		groups(svg, function(canvas)
+		{
+			groups(canvas, function(group)
+			{
+				if (group.getAttribute('data-cell-id') == cellRoot.id)
+				{
+					groups(group, function(node)
+					{
+						var id = node.getAttribute('data-cell-id');
+
+						if (id != null && layers[id] != null && !found[id])
+						{
+							found[id] = true;
+							result.push({node: node, id: id, name: String(
+								graph.convertValueToString(layers[id]) || '')});
+						}
+					});
+				}
+			});
+		});
+	}
+
+	return result;
+};
+
+/**
  * Appends the given suffix to the IDs in the given page of an SVG with
- * views (see Graph.createSvgWithViews) that are in the given lookup of used
+ * views (see Graph.createSvgWithViews) or in the given group with an inlined
+ * SVG image (see EditorUi.embedSvgImages) that are in the given lookup of used
  * IDs, and to the local references to them in url() of attributes and
  * style elements, in href attributes and in the ID selectors of style
  * elements, and adds the IDs of the page to the lookup. The IDs of
@@ -2640,25 +2906,61 @@ Graph.createSvgWithViews = function(pages, index)
  * which is not painted if its page is hidden. The suffix keeps the prefixes
  * that later passes look for (eg. mx-image- in Editor.convertImages, which
  * merges the images of all pages). Other IDs (eg. the scopes of the CSS of
- * SVG labels) are unique and kept.
+ * SVG labels) are unique and kept. If the lookup is empty then nothing is
+ * renamed and the IDs are only added.
  */
 Graph.renameSvgPageIds = function(svg, suffix, used)
 {
 	var elts = svg.getElementsByTagName('*');
 	var renamed = Object.create(null);
+	var own = Object.create(null);
 	var found = false;
 	var ids = [];
+
+	// Ignores IDs that are no names, as Chrome hashes strings of 16 KB or
+	// more by their length, so a lookup takes the time of all such IDs
+	var getId = function(elt)
+	{
+		var id = elt.getAttribute('id');
+
+		return (id != null && id.length <= 1000) ? id : null;
+	};
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		var id = getId(elts[i]);
+
+		if (id != null)
+		{
+			own[id] = true;
+		}
+	}
 
 	// Duplicate IDs in the page keep their references in the page
 	for (var i = 0; i < elts.length; i++)
 	{
-		var id = elts[i].getAttribute('id');
+		var id = getId(elts[i]);
 
 		if (id != null)
 		{
 			if (used[id])
 			{
-				renamed[id] = id + suffix;
+				if (renamed[id] == null)
+				{
+					var name = id + suffix;
+
+					// The new ID can be taken, eg. by the same image of a page
+					// that was inlined before or in an SVG that was exported
+					// before. With a number no other ID tests the same names.
+					for (var n = 1; used[name] || own[name]; n++)
+					{
+						name = id + suffix + '-' + n;
+					}
+
+					renamed[id] = name;
+					own[name] = true;
+				}
+
 				id = renamed[id];
 				elts[i].setAttribute('id', id);
 				found = true;
@@ -2670,11 +2972,21 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 
 	if (found)
 	{
+		// True if a reference was renamed that does not end with a name, where
+		// the suffix can end a string, URL or comment elsewhere
+		var unsafe = false;
+
 		var replaceUrl = function(match, quote, quoted, ref)
 		{
 			ref = (quoted != null) ? quoted : ref;
 
-			return (renamed[ref] != null) ? 'url(' + (quote || '') + '#' + renamed[ref] : match;
+			if (renamed[ref] != null)
+			{
+				unsafe = unsafe || !/[\w\u0080-\uffff-]$/.test(ref);
+				match = match.substring(0, match.length - ref.length) + renamed[ref];
+			}
+
+			return match;
 		};
 
 		// References that end in an escape are kept, as the suffix would
@@ -2685,7 +2997,7 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 		// in url('#g(1)')
 		var replaceUrls = function(value)
 		{
-			return value.replace(/url\(\s*(?:(['"])#([^'"\s\\]+)(?=['"])|#([^'"()\s\\]+)(?=['")\s]))/g, replaceUrl);
+			return value.replace(/url\(\s*(?:(['"])#([^'"\s\\]+)(?=['"])|#([^'"()\s\\]+)(?=['")\s]))/gi, replaceUrl);
 		};
 
 		// Also renames the ID selectors of style elements, eg. the scope of the
@@ -2693,7 +3005,7 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 		// and names that go on with an escape or a non-ASCII character
 		var replaceCss = function(css)
 		{
-			return css.replace(/url\(\s*(?:(['"])#([^'"\s\\]+)(?=['"])|#([^'"()\s\\]+)(?=['")\s]))|#(-?[A-Za-z_][\w-]*)(?![\w\\\u0080-\uffff-])/g,
+			return css.replace(/url\(\s*(?:(['"])#([^'"\s\\]+)(?=['"])|#([^'"()\s\\]+)(?=['")\s]))|#(-?[A-Za-z_][\w-]*)(?![\w\\\u0080-\uffff-])/gi,
 				function(match, quote, quoted, ref, name)
 			{
 				return (quoted != null || ref != null) ? replaceUrl(match, quote, quoted, ref) :
@@ -2713,9 +3025,14 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 				// Also xlink:href set without a namespace (see Editor.js)
 				var next = (/(^|:)href$/i.test(attrs[j].name)) ? ((value.charAt(0) == '#' &&
 					renamed[value.substring(1)] != null) ? '#' + renamed[value.substring(1)] : value) :
-					((value.indexOf('url(') >= 0) ? replaceUrls(value) : value);
+					replaceUrls(value);
 
-				if (next != value)
+				// The styles are sanitized, and text that was part of a string,
+				// URL or comment (see above) may load an external reference.
+				// Keeps the old value, where a reference may show an element of
+				// another page or image, in that case.
+				if (next != value && (attrs[j].name.toLowerCase() != 'style' ||
+					Graph.isStyleAllowed(next)))
 				{
 					attrs[j].value = next;
 				}
@@ -2724,9 +3041,14 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 			if (elts[i].nodeName.toLowerCase() == 'style')
 			{
 				var css = elts[i].textContent;
+				unsafe = false;
 				var next = (css.indexOf('#') >= 0) ? replaceCss(css) : css;
 
-				if (next != css)
+				// Text that was part of a string, URL or comment must not add
+				// rules, eg. outside of the scope of an image (see prefixSvgIds)
+				if (next != css && Graph.isStyleAllowed(next) && (!unsafe ||
+					JSON.stringify(Graph.addCssScopes(Graph.getCssRules(next), [])) ==
+					JSON.stringify(Graph.addCssScopes(Graph.getCssRules(css), [], replaceCss))))
 				{
 					elts[i].textContent = next;
 				}
@@ -2738,6 +3060,2892 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 	{
 		used[ids[i]] = true;
 	}
+};
+
+/**
+ * Most decimals of the numbers of a path that Graph.getRelativePathData
+ * converts (the canvas writes 2, see mxSvgCanvas2D.format).
+ */
+Graph.relativePathMaxDecimals = 6;
+
+/**
+ * Largest offset of a point of Graph.getRelativePathData from the point of
+ * the absolute path data as browsers add up the relative numbers in floats
+ * (in the units of the path).
+ */
+Graph.relativePathTolerance = 0.001;
+
+/**
+ * Returns the given path data with relative commands, or null if it is not
+ * in the form that the canvas writes: absolute M, L, Q, C and Z with decimal
+ * numbers without exponents (see mxAbstractCanvas2D.addOp and
+ * mxSvgCanvas2D.format), at most Graph.relativePathMaxDecimals decimals.
+ *
+ * Lossless at the decimals of the path: the numbers are integers of its most
+ * decimals, so each relative number is the exact difference of two absolute
+ * numbers and the relative numbers of a point add up to its absolute number.
+ * The segments are the same (lines along an axis are h and v), so markers,
+ * dashes and the flow animations of lines are unchanged.
+ *
+ * Renderers add the relative numbers up in floats (Chrome, Safari and
+ * Firefox), so each relative segment can move a point by up to half a float
+ * step (0.00006 at 2000, 0.0005 at 8192), and small steps at large numbers
+ * add up (4096 steps of 0.01 from 8192 ended 0.96 short in Chrome). So a
+ * segment is written absolute where the end or a control point that the
+ * browsers compute would be more than Graph.relativePathTolerance off (far
+ * from 0 a control point could fall on the end and turn the end of a
+ * curve), and a curve where the direction at its start or end would differ
+ * from that of the absolute path by more than 0.06° (a control point near
+ * them). An absolute curve starts at the point that the browsers reached,
+ * so where that would turn it the same way, the segment that ends at its
+ * start is absolute too, after a close the move of its subpath, and so on
+ * for a line made absolute so (Codex on #1803). A marker (orient="auto") at
+ * a join, or at the end of an open subpath, that would turn by more than
+ * 0.06° makes the segments of that join absolute in turn: at a join that
+ * nearly turns back, a tiny turn of a segment that starts where the browsers
+ * reached or that rounds its points flips the marker by 180° (Codex on
+ * #1835). So does the marker at the end of a close, which the browsers put
+ * at the start of its subpath too, along the bisector of the close and the
+ * first segment of the subpath, and a marker at a join that turns back
+ * within 0.0006°, where the renderer decides the side of the bisector by
+ * comparing angles in floats: such a join keeps the floats of the absolute
+ * path (Codex on #1840), also where one of its segments has no length, as
+ * the browsers point it to the right (Codex on #1844). Where a subpath
+ * closes at its start, even a tiny gap would get a closing line that turns
+ * the join of the stroke at the start into a spike, so such a subpath has an
+ * absolute move and absolute segments back to its start. A join whose miter
+ * ratio could cross one of the given miter limits (default 4, the initial
+ * value, and 10, which the canvas writes, and above 90.51 the ratio where
+ * Skia draws a bevel at any limit) as its points move within the tolerance
+ * has absolute segments for its points, so that it does not flip between
+ * miter and bevel, which a wide stroke shows (Codex on #1796: 3.99993 at the
+ * limit 4 was 4.00017 relative). Tolerance:
+ * the points, the control points of curves among them, are within
+ * Graph.relativePathTolerance, the directions at the start and end of
+ * curves and the markers at joins, at the ends of open subpaths and at the
+ * ends of closes within 0.06°, and those at joins that turn back within
+ * 0.0006° (a sine of 0.00001, about 30 times the rounding of the angles in
+ * Chrome's floats) exactly as in the absolute path, which changes a few
+ * levels of the antialiasing of a pixel, and the joins are miters or
+ * bevels as in the absolute path where the renderer computes the sine of
+ * half their angle within 0.00001 (in floats) and drops no segment longer
+ * than 2 sqrt(2) times the tolerance as too short to have a direction (Skia
+ * drops those shorter than 1/4096 at scale 1, longer ones only at smaller
+ * scales, where a miter is small).
+ *
+ * Written as svgo writes path data, without its lossy steps. A segment is
+ * the shorter of its absolute and relative form (relative where both are as
+ * long) only where both give the browsers the same floats for each of its
+ * points; else it is relative, or absolute where the relative one would be
+ * off (see above). So the pixels are those of the relative path data: the
+ * sum of relative numbers can be a float step off the float of the absolute
+ * number, and an absolute segment in its place would move that point and the
+ * points of the relative segments after it, which changed the antialiasing
+ * of a pixel at a round join by 37 of 255 in a template picture. An absolute
+ * h or v is only written where the browsers are exactly at the other number
+ * of the point. A command that repeats the one before is left out (except a
+ * move and a close), so is a
+ * line right after a move of the same kind (the first move is m where a
+ * relative line follows, a relative move at the start is absolute), and
+ * numbers have no leading zero, no space before a minus and no space before
+ * a dot after a number with a dot. Lines along an axis that go on in the
+ * same direction stay separate segments: one line in their place changes
+ * the antialiasing of the pixel at their joint in Chrome where it is not on
+ * a whole pixel.
+ */
+Graph.getRelativePathData = function(d, miterLimits)
+{
+	var tokens = (d != null) ? mxUtils.trim(d.replace(/,/g, ' ').
+		replace(/([A-Za-z])/g, ' $1 ')).split(/\s+/) : [];
+	var counts = {'M': 2, 'L': 2, 'Q': 4, 'C': 6, 'Z': 0};
+	var decimals = 0;
+
+	if (tokens.length == 0 || tokens[0] != 'M')
+	{
+		return null;
+	}
+
+	for (var i = 0; i < tokens.length; i++)
+	{
+		if (counts[tokens[i]] == null)
+		{
+			if (!/^-?(\d+(\.\d*)?|\.\d+)$/.test(tokens[i]))
+			{
+				return null;
+			}
+
+			var dot = tokens[i].indexOf('.');
+
+			if (dot >= 0)
+			{
+				decimals = Math.max(decimals, tokens[i].length - dot - 1);
+			}
+		}
+	}
+
+	if (decimals > Graph.relativePathMaxDecimals)
+	{
+		return null;
+	}
+
+	var scale = Math.pow(10, decimals);
+
+	// The segments with the absolute numbers as integers at the decimals of
+	// the path (numbers after the numbers of a command repeat it, a move as
+	// a line)
+	var segments = [];
+	var cmd = null;
+	var i = 0;
+
+	while (i < tokens.length)
+	{
+		if (counts[tokens[i]] != null)
+		{
+			cmd = tokens[i++];
+		}
+		else if (cmd == 'M')
+		{
+			cmd = 'L';
+		}
+		else if (cmd == 'Z')
+		{
+			return null;
+		}
+
+		var n = counts[cmd];
+
+		if (i + n > tokens.length)
+		{
+			return null;
+		}
+
+		var v = [];
+
+		for (var j = 0; j < n; j++)
+		{
+			var value = (counts[tokens[i + j]] == null) ?
+				Math.round(parseFloat(tokens[i + j]) * scale) : NaN;
+
+			if (!(Math.abs(value) < 1e15))
+			{
+				return null;
+			}
+
+			v.push(value);
+		}
+
+		segments.push({cmd: cmd, v: v});
+		i += n;
+	}
+
+	// The end of each segment and the move of its subpath
+	var ends = [];
+	var starts = [];
+	var start = 0;
+
+	for (var i = 0; i < segments.length; i++)
+	{
+		var s = segments[i];
+		start = (s.cmd == 'M') ? i : start;
+		starts.push(start);
+		ends.push((s.cmd == 'Z') ? ends[start] : s.v.slice(s.v.length - 2));
+	}
+
+	var isAtStart = function(i)
+	{
+		return ends[i][0] == ends[starts[i]][0] && ends[i][1] == ends[starts[i]][1];
+	};
+
+	// Subpaths that close at their start: the move and each segment that
+	// goes back to the start are absolute (see above)
+	for (var i = 1; i < segments.length; i++)
+	{
+		var prev = segments[i - 1].cmd;
+
+		if (segments[i].cmd == 'Z' && prev != 'M' && prev != 'Z' && isAtStart(i - 1))
+		{
+			segments[starts[i]].closed = true;
+		}
+	}
+
+	for (var i = 1; i < segments.length; i++)
+	{
+		var s = segments[i];
+
+		if (segments[starts[i]].closed && (s.cmd == 'M' ||
+			(s.cmd != 'Z' && isAtStart(i) && !isAtStart(i - 1))))
+		{
+			s.absolute = true;
+		}
+	}
+
+	// The first move is written absolute (no segment to go back to for it)
+	segments[0].absolute = true;
+
+	var fround = Math.fround || function(value) { return value; };
+	var tolerance = Graph.relativePathTolerance;
+
+	// Joins near a miter limit (Codex on #1796): a join whose miter ratio is
+	// near a limit flips between miter and bevel as its points move a little,
+	// which a wide stroke shows. Each point that the browsers compute is
+	// within the tolerance of the point of the absolute path (see
+	// getRelativeEnd below), so the direction from a join to the next point
+	// at the distance len turns by at most asin(err / len), with err the
+	// largest offset of two points (2 sqrt(2) times the tolerance), and the
+	// sine of half the angle of the join (the inverse of its miter ratio)
+	// changes by at most half the sum of the turns of its two directions. A
+	// join where that and 0.00001 for the floats of the renderers could reach
+	// the inverse of a limit has absolute segments for each of its points,
+	// the start of the segment before it among them, which the browsers then
+	// compute as in the absolute path.
+	var limits = [];
+	var given = (miterLimits != null) ? miterLimits : [4, 10];
+	var nearly180 = false;
+
+	for (var i = 0; i < given.length; i++)
+	{
+		// A miter ratio is at least 1, and 1e999 is a limit too (no NaN)
+		if (given[i] >= 1)
+		{
+			limits.push(1 / given[i]);
+			nearly180 = nearly180 || given[i] > Math.sqrt(8192);
+		}
+	}
+
+	// Skia draws a bevel where 1 + cos of the turn is at most 1/4096 (a miter
+	// ratio of 90.51) at any limit, kNearly180 in SkStrokerPriv (the explore
+	// review of the fixes of #1796)
+	if (nearly180)
+	{
+		limits.push(Math.sqrt(1 / 8192));
+	}
+
+	var err = 2 * Math.SQRT2 * tolerance;
+	var pieces = [];
+	var cur = 0;
+
+	// The point of the given segment at the given index of its numbers in
+	// floats, as browsers parse the absolute path
+	var getPoint = function(i, j)
+	{
+		return [fround(segments[i].v[j] / scale), fround(segments[i].v[j + 1] / scale)];
+	};
+
+	var getEnd = function(i)
+	{
+		return getPoint(i, segments[i].v.length - 2);
+	};
+
+	var getTurn = function(len)
+	{
+		return (len > err) ? Math.asin(err / len) : Math.PI;
+	};
+
+	// Makes the segments of the points of the join of the given pieces
+	// absolute if it is near a limit
+	var checkJoin = function(a, b)
+	{
+		var p = a.points[a.points.length - 1];
+		var q = (a.points.length > 1) ? a.points[a.points.length - 2] : a.from;
+		var r = b.points[0];
+		var ux = p[0] - q[0], uy = p[1] - q[1];
+		var vx = r[0] - p[0], vy = r[1] - p[1];
+		var lu = Math.sqrt(ux * ux + uy * uy);
+		var lv = Math.sqrt(vx * vx + vy * vy);
+		var margin = (getTurn(lu) + getTurn(lv)) / 2 + 0.00001;
+		var near = margin >= 1;
+
+		if (!near)
+		{
+			var sin = Math.sqrt(Math.max(0, (1 + (ux * vx + uy * vy) / (lu * lv)) / 2));
+
+			for (var k = 0; k < limits.length && !near; k++)
+			{
+				near = Math.abs(sin - limits[k]) <= margin;
+			}
+		}
+
+		if (near)
+		{
+			segments[a.fromSeg].absolute = true;
+			segments[a.seg].absolute = true;
+			segments[b.seg].absolute = true;
+		}
+	};
+
+	// Adds the piece of the given segment from the current point to the
+	// given points, or the closing line to the start (seg is the move),
+	// unless it has no length; one that has none only in floats is absolute
+	var addPiece = function(seg, points, zero)
+	{
+		var from = getEnd(cur);
+		var empty = true;
+
+		for (var k = 0; k < points.length && empty; k++)
+		{
+			empty = points[k][0] == from[0] && points[k][1] == from[1];
+		}
+
+		if (!empty)
+		{
+			pieces.push({from: from, fromSeg: cur, seg: seg, points: points});
+			cur = (segments[seg].cmd == 'M') ? cur : seg;
+		}
+		else if (!zero)
+		{
+			segments[cur].absolute = true;
+			segments[seg].absolute = true;
+		}
+	};
+
+	// The joins of the pieces of a subpath, and at its start if it closes
+	var endSubpath = function(closed)
+	{
+		for (var k = 1; k < pieces.length; k++)
+		{
+			checkJoin(pieces[k - 1], pieces[k]);
+		}
+
+		if (closed && pieces.length > 0)
+		{
+			checkJoin(pieces[pieces.length - 1], pieces[0]);
+		}
+
+		pieces = [];
+	};
+
+	for (var i = 0; i < segments.length && limits.length > 0; i++)
+	{
+		var s = segments[i];
+		var start = starts[i];
+
+		if (s.cmd == 'M')
+		{
+			endSubpath(false);
+			cur = i;
+		}
+		else if (s.cmd == 'Z')
+		{
+			// No length in the integers from the point before it, as the
+			// relative numbers (the explore review of the fixes of #1796)
+			var end = ends[i - 1];
+			addPiece(start, [getEnd(start)], end[0] == ends[start][0] && end[1] == ends[start][1]);
+			endSubpath(true);
+			cur = start;
+		}
+		else
+		{
+			var points = [];
+			var zero = true;
+
+			for (var j = 0; j < s.v.length; j += 2)
+			{
+				points.push(getPoint(i, j));
+				zero = zero && s.v[j] == ends[i - 1][0] && s.v[j + 1] == ends[i - 1][1];
+			}
+
+			addPiece(i, points, zero);
+		}
+	}
+
+	endSubpath(false);
+
+	// The given integer as a number with the decimals of the path
+	var format = function(value)
+	{
+		var s = String(Math.abs(value));
+
+		if (decimals > 0)
+		{
+			while (s.length <= decimals)
+			{
+				s = '0' + s;
+			}
+
+			s = (s.substring(0, s.length - decimals) + '.' +
+				s.substring(s.length - decimals)).replace(/\.?0+$/, '');
+
+			if (s.length > 1 && s.charAt(0) == '0')
+			{
+				s = s.substring(1);
+			}
+		}
+
+		return (value < 0) ? '-' + s : s;
+	};
+
+	// The command that numbers without a command repeat (null after a close,
+	// first after the first move, where a relative line makes it an m) and
+	// the last number written (null after a command)
+	var out = [];
+	var last = null;
+	var lastNumber = null;
+
+	// The text of the given command and numbers after what is written
+	var getText = function(cmd, values)
+	{
+		var omit = cmd == last || (last == 'first' && (cmd == 'l' || cmd == 'L'));
+		var text = (omit) ? '' : cmd;
+		var p = (omit) ? lastNumber : null;
+
+		for (var j = 0; j < values.length; j++)
+		{
+			var s = format(values[j]);
+			text += (p != null && s.charAt(0) != '-' && (s.charAt(0) != '.' ||
+				p.indexOf('.') < 0)) ? ' ' + s : s;
+			p = s;
+		}
+
+		return {cmd: cmd, text: text, omit: omit, number: p};
+	};
+
+	var write = function(t)
+	{
+		if (t.omit && last == 'first' && t.cmd == 'l')
+		{
+			out[0] = 'm' + out[0].substring(1);
+		}
+
+		out.push(t.text);
+		lastNumber = t.number;
+		last = (out.length == 1) ? 'first' : ((t.cmd == 'M') ? 'L' :
+			((t.cmd == 'm') ? 'l' : ((t.cmd == 'z') ? null : t.cmd)));
+	};
+
+	// The current point as browsers add up relative numbers in floats:
+	// Chrome and Safari add the float of each number to it (b), Firefox adds
+	// each number to it as a float (g). A segment whose end or a control
+	// point would be more than Graph.relativePathTolerance off in either one
+	// is written absolute, so that small steps at large numbers do not add up
+	// to a visible offset.
+	var x = 0, y = 0, sx = 0, sy = 0;
+	var b = [0, 0], g = [0, 0], sb = b, sg = g;
+
+	// The direction at the start (or the end) of the given points: to the
+	// first point that is not on the start (or from the last that is not on
+	// the end)
+	var getDirection = function(p, end)
+	{
+		var a = p[(end) ? p.length - 1 : 0];
+
+		for (var k = 1; k < p.length; k++)
+		{
+			var q = p[(end) ? p.length - 1 - k : k];
+
+			if (q[0] != a[0] || q[1] != a[1])
+			{
+				return (end) ? [a[0] - q[0], a[1] - q[1]] : [q[0] - a[0], q[1] - a[1]];
+			}
+		}
+
+		return [0, 0];
+	};
+
+	// True if the given directions differ by more than an angle whose sine
+	// is 0.001 (0.06°), or only one of them has a length
+	var isTurnedDirection = function(d, e)
+	{
+		var ld = Math.sqrt(d[0] * d[0] + d[1] * d[1]);
+		var le = Math.sqrt(e[0] * e[0] + e[1] * e[1]);
+
+		return (ld == 0) != (le == 0) || (ld > 0 && (d[0] * e[0] + d[1] * e[1] <= 0 ||
+			Math.abs(d[0] * e[1] - d[1] * e[0]) > 0.001 * ld * le));
+	};
+
+	// True if the direction at the start or the end of the given curves
+	// differs by more than 0.06° (see isTurnedDirection)
+	var isTurned = function(p, q)
+	{
+		for (var k = 0; k < 2; k++)
+		{
+			if (isTurnedDirection(getDirection(p, k == 1), getDirection(q, k == 1)))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	// The direction of a marker with orient="auto" where the first given
+	// points end and the second ones start: the bisector of the direction at
+	// the end of the first and at the start of the second, or the direction
+	// of the one given where the other is null (the start and the end of an
+	// open subpath). As in Chrome and Firefox, a direction without length
+	// points to the right. Where the two nearly turn back, the bisector has
+	// almost no length, and a tiny turn of either flips it by 180°.
+	var getMarker = function(p, q)
+	{
+		var m = [0, 0];
+
+		for (var k = 0; k < 2; k++)
+		{
+			var pts = (k == 0) ? p : q;
+
+			if (pts != null)
+			{
+				var d = getDirection(pts, k == 0);
+				var ld = Math.sqrt(d[0] * d[0] + d[1] * d[1]);
+				m[0] += (ld > 0) ? d[0] / ld : 1;
+				m[1] += (ld > 0) ? d[1] / ld : 0;
+			}
+		}
+
+		return m;
+	};
+
+	// True if the given directions turn back within an angle whose sine is
+	// 0.00001 (0.0006°), or exactly. A direction without length points to the
+	// right, as in getMarker (Codex on #1844: at a line of length 0 before or
+	// after a line to the left, and in Firefox at a close of length 0 before
+	// the first segment of its subpath, the renderer's floats decide the side
+	// of the bisector too).
+	var isNearlyBack = function(d, e)
+	{
+		d = (d[0] == 0 && d[1] == 0) ? [1, 0] : d;
+		e = (e[0] == 0 && e[1] == 0) ? [1, 0] : e;
+		var ld = Math.sqrt(d[0] * d[0] + d[1] * d[1]);
+		var le = Math.sqrt(e[0] * e[0] + e[1] * e[1]);
+
+		return d[0] * e[0] + d[1] * e[1] < 0 &&
+			Math.abs(d[0] * e[1] - d[1] * e[0]) <= 0.00001 * ld * le;
+	};
+
+	// True if the marker (orient="auto") where the points p end and q start in
+	// the absolute path (see getMarker) points otherwise where the browsers
+	// draw them as pd and qd: by more than 0.06° (see isTurnedDirection), or
+	// at all at a join that turns back within 0.0006° in either one, unless
+	// the browsers get the same directions there as for the absolute path.
+	// There the side of the bisector is decided by the renderer's rounding:
+	// Chrome compares the difference of the angles of the two directions, in
+	// floats, with 180° (Codex on #1840: in M 14562.6944 7641.8562 L 0.0002
+	// 0.0003 L 2591.8475 1360.0869, which turns back within 0.000004°, the
+	// relative line ended at 0 0 and the marker pointed at 298° instead of
+	// 118°, while the bisector of the doubles turned by 0.000001°).
+	var isJoinTurned = function(p, q, pd, qd)
+	{
+		if (isTurnedDirection(getMarker(p, q), getMarker(pd, qd)))
+		{
+			return true;
+		}
+		else if (p != null && q != null)
+		{
+			var u = getDirection(p, true), v = getDirection(q, false);
+			var ud = getDirection(pd, true), vd = getDirection(qd, false);
+
+			return (u[0] != ud[0] || u[1] != ud[1] || v[0] != vd[0] || v[1] != vd[1]) &&
+				(isNearlyBack(u, v) || isNearlyBack(ud, vd));
+		}
+
+		return false;
+	};
+
+	// The current points after the given relative segment and the points of
+	// the segment as the absolute path and either sum give them, or null if
+	// one of its points is off or the direction at an end of a curve turns
+	var getRelativeEnd = function(s, v)
+	{
+		var n = s.v.length;
+		var off = false;
+		var ex, ey, nb, ng;
+
+		// The points of the segment from its start as the absolute path and
+		// the relative one in either sum give them
+		var ap = [[fround(x / scale), fround(y / scale)]];
+		var bp = [b];
+		var gp = [g];
+
+		// Each point, the end last: the control points of a curve are
+		// relative to its start as its end is (Codex on #1800: a control
+		// point that floats put on the end turned the end of the curve)
+		for (var j = 0; j < n; j += 2)
+		{
+			ex = fround(s.v[j] / scale);
+			ey = fround(s.v[j + 1] / scale);
+			var dx = v[j] / scale;
+			var dy = v[j + 1] / scale;
+			nb = [fround(b[0] + fround(dx)), fround(b[1] + fround(dy))];
+			ng = [fround(g[0] + dx), fround(g[1] + dy)];
+			off = off || Math.abs(nb[0] - ex) > tolerance || Math.abs(nb[1] - ey) > tolerance ||
+				Math.abs(ng[0] - ex) > tolerance || Math.abs(ng[1] - ey) > tolerance;
+			ap.push([ex, ey]);
+			bp.push(nb);
+			gp.push(ng);
+		}
+
+		// A curve also keeps the direction of its start and end, which a
+		// control point near them decides: within the tolerance one could
+		// still fall on the end and turn it by 90° (Codex on #1800)
+		if (!off && n > 2)
+		{
+			off = isTurned(ap, bp) || isTurned(ap, gp);
+		}
+
+		return (off) ? null : [nb, ng, {a: ap, b: bp, g: gp}];
+	};
+
+	// The points of the given segment in floats, as browsers parse the
+	// absolute path
+	var getPoints = function(s)
+	{
+		var p = [];
+
+		for (var j = 0; j < s.v.length; j += 2)
+		{
+			p.push([fround(s.v[j] / scale), fround(s.v[j + 1] / scale)]);
+		}
+
+		return p;
+	};
+
+	// Whether the browsers get the same floats for each point of the given
+	// segment from its absolute numbers as from its relative numbers, so
+	// that either form draws the same pixels and the relative numbers after
+	// it add up as they would (else a float step at a sharp or round join
+	// can change the antialiasing of a pixel by a sixth)
+	var isSame = function(s, v)
+	{
+		for (var j = 0; j < s.v.length; j++)
+		{
+			var k = j % 2;
+			var a = fround(s.v[j] / scale);
+			var d = v[j] / scale;
+
+			if (fround(b[k] + fround(d)) !== a || fround(g[k] + d) !== a)
+			{
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	// True if the direction at the start or end of the given curve or line,
+	// written absolute, differs from that of the absolute path (see
+	// isTurned): it starts at the current point of the browsers, which the
+	// relative segments before it may have moved within the tolerance (Codex
+	// on #1803: a relative line ended at 0 instead of 0.0009 in floats, so
+	// the start of the absolute curve after it, whose first control point is
+	// 0.005 below the end of the line, turned by 10°)
+	var isTurnedAbsolute = function(s)
+	{
+		var p = getPoints(s);
+		var a = [[fround(x / scale), fround(y / scale)]].concat(p);
+
+		return isTurned(a, [b].concat(p)) || isTurned(a, [g].concat(p));
+	};
+
+	// The points of each segment as the absolute path and either sum of the
+	// browsers draw them (a, b and g, see getRelativeEnd), null for a move
+	var drawn = [];
+
+	// True if a marker with orient="auto" at the start of the given segment
+	// (a close among them), drawn by the browsers with the given points of
+	// either sum (q), or at its end where it ends an open subpath, points
+	// otherwise than in the absolute path, whose points are a (by more than
+	// 0.06°, see isTurnedDirection). The browsers start a segment where the
+	// segments before it ended, which may be off within the tolerance, so an
+	// absolute segment turns a little, and so does a relative one that rounds
+	// its points. At a join that nearly turns back, that flips the bisector by
+	// 180° (Codex on #1835: a line 1 long, absolute when going back from a
+	// curve, went down by 0.0004 instead of up from the end of a line from
+	// the right that floats put 0.0008 too high, and the marker of that join
+	// pointed down instead of up; Codex's pre-review of the fix and the
+	// explore review: a relative line whose end rounded 0.0005 down after a
+	// line that went back, and a close after a line that floats put too high).
+	var isMarkerTurned = function(i, a, q)
+	{
+		var prev = drawn[i - 1];
+		var next = segments[i + 1];
+		var ends = segments[i].cmd != 'Z' && (next == null || next.cmd == 'M');
+
+		for (var k = 0; k < 2; k++)
+		{
+			if (isJoinTurned((prev != null) ? prev.a : null, a,
+				(prev != null) ? ((k == 0) ? prev.b : prev.g) : null, q[k]) ||
+				(ends && isJoinTurned(a, null, q[k], null)))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	// True if the marker at the end of the given close (with the points as in
+	// isMarkerTurned), which the browsers also put at the start of its
+	// subpath, points otherwise than in the absolute path. Chrome and Firefox
+	// put it along the bisector of the close and the first segment after the
+	// move of the subpath, also after a close before it without a move (Codex
+	// on #1840: in M 1 0.0004 L 0 0.0004 L 10 524288 L 1000 524288 L 0 0.0008
+	// Z, which nearly turns back at its start, floats ended the last relative
+	// line at 0 0, so the close went down instead of up there, which flipped
+	// that marker from 270° to 90°, while the join where the close starts
+	// kept its marker).
+	var isCloseTurned = function(i, a, q)
+	{
+		// A close right after the move is its own first segment
+		var f = starts[i] + 1;
+		var first = (f < i) ? drawn[f] : {a: a, b: q[0], g: q[1]};
+
+		for (var k = 0; k < 2; k++)
+		{
+			if (isJoinTurned(a, first.a, q[k], (k == 0) ? first.b : first.g))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	// The segment that ends where the given one starts, which starts it in
+	// the browsers where the absolute path starts it once it is absolute: the
+	// one before it, or after a close the move of its subpath (-1 for none)
+	var getStartSegment = function(i)
+	{
+		return (i < 1) ? -1 : ((segments[i - 1].cmd == 'Z') ? starts[i - 1] : i - 1);
+	};
+
+	// The first segment that is not absolute yet among those that put the
+	// join at the start of the given segment where the absolute path has it:
+	// the segment that ends at its start, then the segment itself (for a
+	// close the move of its subpath, where it ends), then the one that ends
+	// where the segment before it starts (-1 if all are absolute). With all
+	// three absolute, the browsers draw the join as the absolute path.
+	var getSegmentToFix = function(i)
+	{
+		var c = [getStartSegment(i), (segments[i].cmd == 'Z') ? starts[i] : i,
+			(segments[i - 1].cmd != 'M') ? getStartSegment(i - 1) : -1];
+
+		for (var k = 0; k < c.length; k++)
+		{
+			if (c[k] >= 0 && !segments[c[k]].absolute)
+			{
+				return c[k];
+			}
+		}
+
+		return -1;
+	};
+
+	// The first segment that is not absolute yet among those that put the
+	// marker at the end of the given close where the absolute path has it:
+	// the segment that ends at its start, the move of its subpath, then the
+	// first segment after that move (-1 if all are absolute). With all three
+	// absolute, the browsers draw the close and that segment as the absolute
+	// path.
+	var getCloseSegmentToFix = function(i)
+	{
+		var c = [getStartSegment(i), starts[i], starts[i] + 1];
+
+		for (var k = 0; k < c.length; k++)
+		{
+			if (c[k] >= 0 && c[k] < i && segments[c[k]].cmd != 'Z' &&
+				!segments[c[k]].absolute)
+			{
+				return c[k];
+			}
+		}
+
+		return -1;
+	};
+
+	// What is written and the current points before each segment, to go back
+	// to it (see below)
+	var states = [];
+
+	// Makes the given segment absolute and goes back to it, so that it and
+	// the segments after it are written again, and returns the index before
+	// it for the loop
+	var goBack = function(k)
+	{
+		var state = states[k];
+		segments[k].absolute = true;
+		segments[k].back = true;
+		out.length = state.length;
+
+		if (out.length > 0)
+		{
+			out[0] = state.first;
+		}
+
+		last = state.last;
+		lastNumber = state.lastNumber;
+		x = state.x;
+		y = state.y;
+		sx = state.sx;
+		sy = state.sy;
+		b = state.b;
+		g = state.g;
+		sb = state.sb;
+		sg = state.sg;
+
+		return k - 1;
+	};
+
+	for (var i = 0; i < segments.length; i++)
+	{
+		var s = segments[i];
+		var n = s.v.length;
+		var v = [];
+
+		states[i] = {length: out.length, first: out[0], last: last, lastNumber: lastNumber,
+			x: x, y: y, sx: sx, sy: sy, b: b, g: g, sb: sb, sg: sg};
+
+		for (var j = 0; j < n; j++)
+		{
+			v.push(s.v[j] - ((j % 2 == 0) ? x : y));
+		}
+
+		// The segment to make absolute before this one is written again (see
+		// below), and the points of this one as the absolute path has them
+		var fix = -1;
+		var p = getPoints(s);
+		var a = [[fround(x / scale), fround(y / scale)]].concat((s.cmd == 'Z') ?
+			[[fround(sx / scale), fround(sy / scale)]] : p);
+
+		if (s.cmd == 'Z')
+		{
+			var q = [[b, sb], [g, sg]];
+			fix = (isMarkerTurned(i, a, q)) ? getSegmentToFix(i) : -1;
+
+			if (fix < 0 && isCloseTurned(i, a, q))
+			{
+				fix = getCloseSegmentToFix(i);
+			}
+
+			if (fix >= 0)
+			{
+				i = goBack(fix);
+
+				continue;
+			}
+
+			write(getText('z', v));
+			drawn[i] = {a: a, b: q[0], g: q[1]};
+			x = sx;
+			y = sy;
+			b = sb;
+			g = sg;
+		}
+		else
+		{
+			var ex = fround(s.v[n - 2] / scale);
+			var ey = fround(s.v[n - 1] / scale);
+			var rel = (i > 0 && !s.absolute) ? getRelativeEnd(s, v) : null;
+			var options = [];
+
+			// An absolute curve that turns where the browsers start it makes
+			// the segment that ends at its start absolute (after a close the
+			// move of its subpath), so that the browsers start it at the point
+			// of the absolute path, and goes back to that segment. A line made
+			// absolute so is checked the same way (Codex's pre-review of the
+			// fix: absolute after a relative move, a line 0.003 long turned by
+			// 17°). A segment or a close that turns the marker at its start (or
+			// at the end of an open subpath) makes the first segment that is
+			// not absolute yet of those that put the join there absolute: this
+			// one is then written absolute in place, an earlier one is gone
+			// back to, which keeps the markers of the segments before it (Codex
+			// on #1835). Each segment is made absolute at most once, so this
+			// ends, and each time only the segments from that one on are
+			// written again.
+			if (i > 0 && s.cmd != 'M')
+			{
+				if (rel == null && (n > 2 || (s.back && s.cmd == 'L')) &&
+					!segments[getStartSegment(i)].absolute && isTurnedAbsolute(s))
+				{
+					fix = getStartSegment(i);
+				}
+				else if (isMarkerTurned(i, a, (rel != null) ? [rel[2].b, rel[2].g] :
+					[[b].concat(p), [g].concat(p)]))
+				{
+					fix = getSegmentToFix(i);
+				}
+			}
+
+			if (fix == i)
+			{
+				s.absolute = true;
+				i--;
+
+				continue;
+			}
+			else if (fix >= 0)
+			{
+				i = goBack(fix);
+
+				continue;
+			}
+
+			// Relative first, which is taken where both are as long
+			if (rel != null)
+			{
+				if (s.cmd == 'L' && v[1] == 0)
+				{
+					options.push(getText('h', [v[0]]));
+				}
+				else if (s.cmd == 'L' && v[0] == 0)
+				{
+					options.push(getText('v', [v[1]]));
+				}
+				else
+				{
+					options.push(getText(s.cmd.toLowerCase(), v));
+				}
+			}
+
+			// Absolute where it must be or where it draws the same as the
+			// relative form (see above). An absolute h or v keeps the other
+			// number of the current point of the browsers, so only where that
+			// is the number of the path.
+			if (rel == null || isSame(s, v))
+			{
+				if (s.cmd == 'L' && v[1] == 0 && b[1] === ey && g[1] === ey)
+				{
+					options.push(getText('H', [s.v[0]]));
+				}
+				else if (s.cmd == 'L' && v[0] == 0 && b[0] === ex && g[0] === ex)
+				{
+					options.push(getText('V', [s.v[1]]));
+				}
+				else
+				{
+					options.push(getText(s.cmd, s.v));
+				}
+			}
+
+			var t = options[0];
+
+			for (var j = 1; j < options.length; j++)
+			{
+				t = (options[j].text.length < t.text.length) ? options[j] : t;
+			}
+
+			write(t);
+
+			// The same floats in either form where the segment could be relative
+			if (rel != null)
+			{
+				drawn[i] = (s.cmd == 'M') ? null : rel[2];
+				b = rel[0];
+				g = rel[1];
+			}
+			else
+			{
+				drawn[i] = (s.cmd == 'M') ? null : {a: a, b: [b].concat(p), g: [g].concat(p)};
+				b = [ex, ey];
+				g = b;
+			}
+
+			if (s.cmd == 'M')
+			{
+				sx = s.v[0];
+				sy = s.v[1];
+				sb = b;
+				sg = g;
+			}
+
+			x = s.v[n - 2];
+			y = s.v[n - 1];
+		}
+	}
+
+	return out.join('');
+};
+
+/**
+ * Returns the given CSS with a space for each comment and "" for each
+ * string, in one pass (crafted styles of labels and images). As in CSS, a
+ * string ends at its quote or at a newline that is not escaped, which stays
+ * (the rule with the string is invalid, the next one applies), and an escape
+ * outside strings stays with the character after it, which starts no string
+ * and no comment (.a\"{} and .a\/*{} hide no rules after them, Claude on
+ * #1808 and the explore review of the fixes of #1796). An unquoted URL is
+ * url() (it ends at its parenthesis, with the comment openers and quotes in
+ * it, url(#/*), Codex on #1814), and CR LF, CR and FF are newlines (an
+ * escaped CR LF goes on in a string). Escapes are what this cannot read: a
+ * backslash outside strings may spell any name, so the guards of
+ * Graph.optimizeSvg keep what they guard where the result has one.
+ */
+Graph.removeCssCommentsAndStrings = function(css)
+{
+	css = String(css).replace(/\r\n?|\f/g, '\n');
+	var text = [];
+
+	for (var i = 0; i < css.length;)
+	{
+		var c = css.charAt(i);
+
+		if (c == '\\')
+		{
+			text.push(css.substring(i, i + 2));
+			i += 2;
+		}
+		else if (c == '/' && css.charAt(i + 1) == '*')
+		{
+			var end = css.indexOf('*/', i + 2);
+			i = (end < 0) ? css.length : end + 2;
+			text.push(' ');
+		}
+		else if (c == '"' || c == '\'')
+		{
+			var j = i + 1;
+			var d = css.charAt(j);
+
+			while (j < css.length && d != c && d != '\n' && d != '\r' && d != '\f')
+			{
+				j += (d == '\\') ? 2 : 1;
+				d = css.charAt(j);
+			}
+
+			i = (d == c) ? j + 1 : j;
+			text.push('""');
+		}
+		else if (c == '(' && /^url$/i.test(css.substring(i - 3, i)) &&
+			!/[\w\u0080-\uffff\\#@-]/.test(css.charAt(i - 4)))
+		{
+			// After url( and whitespace a quote starts a string in the
+			// arguments of a function, anything else a URL up to the next )
+			var j = i + 1;
+
+			while (/[ \t\n]/.test(css.charAt(j)))
+			{
+				j++;
+			}
+
+			if (css.charAt(j) == '"' || css.charAt(j) == '\'')
+			{
+				text.push(c);
+				i++;
+			}
+			else
+			{
+				while (j < css.length && css.charAt(j) != ')')
+				{
+					j += (css.charAt(j) == '\\') ? 2 : 1;
+				}
+
+				text.push('()');
+				i = j + 1;
+			}
+		}
+		else
+		{
+			text.push(c);
+			i++;
+		}
+	}
+
+	return text.join('');
+};
+
+/**
+ * Returns true if a rule of the given CSS may match other elements once a
+ * group without attributes that is not a child of the root is replaced by
+ * its children (see Graph.optimizeSvg): a selector with a compound that can
+ * match such a group (g, *, or only pseudo-classes), a child or sibling
+ * combinator or a pseudo-class of the tree. Rules of the given ID of the
+ * root that select only by its children, such as those of the views of all
+ * pages (see Graph.createSvgWithViews), are left out: the root and at most
+ * one of its children and their siblings, with pseudo-classes without
+ * arguments (not :empty), :has(>view:target) and :has(>view.geV1-2:target)
+ * (the views of layers, see Graph.addSvgLayerViews) on the root and
+ * :not(.gePage0) on its children. The rules of the groups of layers
+ * (#root g.geL1-2) select by a class, which they keep. An
+ * approximation on the safe side: comments, strings (see
+ * Graph.removeCssCommentsAndStrings) and the contents of other parentheses
+ * are left out, the preludes of at-rules and keyframes are no selectors, and
+ * CSS with an escape outside strings may match anything, as an escape may
+ * spell any name or hide a parenthesis or a brace (x{a:\(} g{} y{b:\)},
+ * Claude on #1814). An @scope has selectors in its prelude, or the parent
+ * of its style element as its root, so it may match groups.
+ */
+Graph.isTreeCss = function(css, rootId)
+{
+	css = Graph.removeCssCommentsAndStrings(css);
+
+	// @scope (g > g) and @scope without a prelude in a group (Codex on #1796:
+	// unwrapping the group changed the root of the scope)
+	if (css.indexOf('\\') >= 0 || /@scope(?![\w-])/i.test(css))
+	{
+		return true;
+	}
+
+	// Contents of parentheses (innermost first), \u0002 for :has(>view:target)
+	// and :has(>view.geV0-1:target) of the root and \u0003 for :not(.gePage0)
+	// of its children, the arguments of the rules of the views, which look
+	// only at the children of the root (Codex on #1800: #root>g:has(>g) looks
+	// at the groups in a page)
+	var hide = function(match)
+	{
+		return (/^\(>view(\.geV\d+-\d+)?:target\)$/.test(match)) ? '\u0002' :
+			((/^\(\.gePage\d+\)$/.test(match)) ? '\u0003' : '\u0001');
+	};
+
+	for (var i = 0; i < 32 && /\([^()]*\)/.test(css); i++)
+	{
+		css = css.replace(/\([^()]*\)/g, hide);
+	}
+
+	// The text before each { is a selector list or the prelude of an at-rule
+	var parts = css.split(/([{};])/);
+	var root = (rootId != null && /^[\w-]+$/.test(rootId)) ? '#' + rootId : null;
+
+	for (var i = 0; i + 1 < parts.length; i += 2)
+	{
+		var selectors = mxUtils.trim(parts[i]);
+
+		if (parts[i + 1] == '{' && selectors.charAt(0) != '@')
+		{
+			selectors = selectors.split(',');
+
+			for (var j = 0; j < selectors.length; j++)
+			{
+				// Linear in the length (crafted styles)
+				var sel = mxUtils.trim(selectors[j]).replace(/\s+/g, ' ').replace(/ ?([>+~]) ?/g, '$1');
+				var rest = (root != null && sel.substring(0, root.length) == root) ?
+					sel.substring(root.length) : null;
+
+				// Keyframes, and the root with pseudo-classes, then at most one
+				// of its children and their siblings, with only the arguments of
+				// the views and without :empty, which looks into a child (no
+				// descendants after them: #root>rect+g .a needs the rect, which
+				// may have no size, Codex on the pull request)
+				if (/^(from|to|(\d+|\d*\.\d+)%)$/i.test(sel) || (rest != null &&
+					/^(:[\w-]+\u0002?)*(>[^\s>\u0001\u0002]+)?$/.test(rest) &&
+					!/:empty/i.test(rest)))
+				{
+					continue;
+				}
+
+				if (/[>+~]|:(nth-|first-|last-|only-|empty|has|is|where|not|root)/i.test(sel))
+				{
+					return true;
+				}
+
+				var compounds = sel.split(/\s+/);
+
+				for (var k = 0; k < compounds.length; k++)
+				{
+					var base = compounds[k].replace(/:.*$/, '');
+
+					if (!/[#.\[]/.test(base))
+					{
+						var type = base.replace(/^[^|]*\|/, '').toLowerCase();
+
+						if (type == '' || type == '*' || type == 'g')
+						{
+							return true;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Returns the declarations of the given CSS of a style attribute as an
+ * array of their texts without the whitespace that has no meaning: at their
+ * ends, around the colon after the name and around commas (whitespace of CSS
+ * only, a no-break space is part of a name). Empty
+ * declarations are left out. Strings, comments, escapes and url() are kept
+ * as they are, and so is other whitespace (eg. in calc() and between the
+ * words of a value). If colors is true then each rgb(r, g, b) with integers
+ * up to 255 is written as a hex color, #rgb where that is the same, as
+ * light-dark() takes both (see mxUtils.lightDarkColorRegex), except where a
+ * name character, a digit or an escape follows it. The value of a custom
+ * property (--name, also a name with an escape) is kept as it is apart from
+ * its ends, as a style query (@container style(--name: value)) compares its
+ * tokens with their whitespace and the form of a color (Codex on #1808), and
+ * so is a value with an escape, which may spell url( (\75 rl( a , b ) is a
+ * bad URL, without the spaces a URL, Claude on #1808). In linear time
+ * (crafted styles of labels).
+ */
+Graph.getCompactCssDeclarations = function(css, colors)
+{
+	css = String(css);
+
+	// Tokens: 0 text, 1 whitespace, 2 semicolon outside parentheses, 3 colon,
+	// 4 comma
+	var tokens = [];
+	var depth = 0;
+	var n = css.length;
+
+	for (var i = 0; i < n;)
+	{
+		var c = css.charAt(i);
+		var prev = (i > 0) ? css.charAt(i - 1) : '';
+		var j = i + 1;
+		var type = 0;
+		var text = null;
+
+		if (/[ \t\n\r\f]/.test(c))
+		{
+			while (j < n && /[ \t\n\r\f]/.test(css.charAt(j)))
+			{
+				j++;
+			}
+
+			type = 1;
+		}
+		else if (c == '\\')
+		{
+			j = Math.min(i + 2, n);
+		}
+		else if (c == '"' || c == '\'')
+		{
+			while (j < n && css.charAt(j) != c)
+			{
+				j += (css.charAt(j) == '\\') ? 2 : 1;
+			}
+
+			j = Math.min(j + 1, n);
+		}
+		else if (c == '/' && css.charAt(i + 1) == '*')
+		{
+			var end = css.indexOf('*/', i + 2);
+			j = (end < 0) ? n : end + 2;
+		}
+		else if ((c == 'u' || c == 'U') && css.substring(i, i + 4).toLowerCase() == 'url(' &&
+			!/[\w\\-]/.test(prev))
+		{
+			j = i + 4;
+
+			while (j < n && css.charAt(j) != ')')
+			{
+				var d = css.charAt(j);
+
+				if (d == '"' || d == '\'')
+				{
+					j++;
+
+					while (j < n && css.charAt(j) != d)
+					{
+						j += (css.charAt(j) == '\\') ? 2 : 1;
+					}
+				}
+				else if (d == '\\')
+				{
+					j++;
+				}
+
+				j++;
+			}
+
+			j = Math.min(j + 1, n);
+		}
+		else if (colors && c == 'r' && css.substring(i, i + 4) == 'rgb(' && !/[\w\\-]/.test(prev))
+		{
+			var rgb = /^rgb\([ \t\n\r\f]*(\d{1,3})[ \t\n\r\f]*,[ \t\n\r\f]*(\d{1,3})[ \t\n\r\f]*,[ \t\n\r\f]*(\d{1,3})[ \t\n\r\f]*\)/.exec(
+				css.substring(i, i + 40));
+
+			// Not where a name character, a digit or an escape follows, which
+			// the hash would take in (rgb(0,0,0)1px is a color and a length,
+			// #0001px a hash)
+			if (rgb != null && rgb[1] < 256 && rgb[2] < 256 && rgb[3] < 256 &&
+				!/[\w\\\-\u0080-￿]/.test(css.charAt(i + rgb[0].length)))
+			{
+				var hex = '#';
+
+				for (var k = 1; k <= 3; k++)
+				{
+					hex += ('0' + parseInt(rgb[k], 10).toString(16)).slice(-2);
+				}
+
+				text = (hex.charAt(1) == hex.charAt(2) && hex.charAt(3) == hex.charAt(4) &&
+					hex.charAt(5) == hex.charAt(6)) ? '#' + hex.charAt(1) +
+					hex.charAt(3) + hex.charAt(5) : hex;
+				j = i + rgb[0].length;
+			}
+		}
+		else if (c == '(')
+		{
+			depth++;
+		}
+		else if (c == ')')
+		{
+			depth = Math.max(0, depth - 1);
+		}
+		else if (c == ';' && depth == 0)
+		{
+			type = 2;
+		}
+		else if (c == ':')
+		{
+			type = 3;
+		}
+		else if (c == ',')
+		{
+			type = 4;
+		}
+
+		var raw = css.substring(i, j);
+		tokens.push({type: type, text: (text != null) ? text : raw, raw: raw});
+		i = j;
+	}
+
+	tokens.push({type: 2, text: ';', raw: ';'});
+
+	// Each declaration without the whitespace at its ends, around its first
+	// colon and around commas, and a custom property with its value as it is
+	var result = [];
+	var decl = [];
+
+	for (var i = 0; i < tokens.length; i++)
+	{
+		if (tokens[i].type == 2)
+		{
+			var colon = -1;
+			var text = [];
+			var name = [];
+
+			for (var j = 0; j < decl.length && colon < 0; j++)
+			{
+				colon = (decl[j].type == 3) ? j : -1;
+
+				if (colon < 0 && decl[j].type != 1)
+				{
+					name.push(decl[j].raw);
+				}
+			}
+
+			// An escape in the name may make it a custom property (-\-name), and
+			// one in the value may spell url( (\75 rl(), whose whitespace makes it
+			// a bad URL (Claude on #1808)
+			name = name.join('');
+			var escaped = false;
+
+			for (var j = colon + 1; j < decl.length && colon >= 0 && !escaped; j++)
+			{
+				escaped = decl[j].type == 0 && decl[j].raw.charAt(0) == '\\';
+			}
+
+			var asIs = colon >= 0 && (name.substring(0, 2) == '--' || name.indexOf('\\') >= 0 || escaped);
+
+			for (var j = 0; j < decl.length; j++)
+			{
+				var t = decl[j];
+
+				if (t.type != 1 || (j > 0 && j < decl.length - 1 &&
+					((asIs && j > colon) || (decl[j - 1].type != 4 &&
+					decl[j + 1].type != 4)) && j - 1 != colon && j + 1 != colon))
+				{
+					text.push((asIs && j > colon) ? t.raw : t.text);
+				}
+			}
+
+			if (text.length > 0)
+			{
+				result.push(text.join(''));
+			}
+
+			decl = [];
+		}
+		else
+		{
+			decl.push(tokens[i]);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Makes the given SVG of Graph.getSvg smaller without a visible change, as
+ * Optimize of the SVG export does (EditorUi.exportSvg and export.js): after
+ * everything is added to the SVG and right before it is written, as the
+ * export reads the path data of its lines (flow animations), puts its shadow
+ * on the first group and adds to the first defs. The fallback text of the
+ * labels is left out by getSvg (its argument optimize). Here:
+ *
+ * - the path data with relative commands (Graph.getRelativePathData) with
+ *   the miter limits of the SVG, and none where Optimize cannot know each
+ *   limit and join: a limit that is not a number, an escape outside the
+ *   strings of a style, an animation of a limit, a join or a vector effect
+ *   and a non-scaling stroke keep all path data
+ * - no data-cell-id, unless keepCellIds is true (Cell Metadata)
+ * - no definitions that nothing references (gradients, patterns, clip paths,
+ *   masks, filters, markers and symbols), no IDs that nothing references
+ *   except those of the root and of views (the targets of fragments, see
+ *   Graph.createSvgWithViews), no groups without attributes (their children
+ *   take their place, except in a switch and where the group has a title)
+ *   and no empty defs
+ * - no rects of zero width or height (they render nothing) where the style
+ *   elements neither depend on the tree (Graph.isTreeCss) nor set a width,
+ *   a height (also inline-size or block-size), a mask, a clip path or a
+ *   filter of SVG and the SVG has no script, and only rects with the
+ *   attributes of a drawn rect in groups (not in a link, a switch, a
+ *   definition, a mask, a clip path or a filter of SVG, not with an ID or a
+ *   class)
+ * - style attributes without needless whitespace (Graph.
+ *   getCompactCssDeclarations), also in labels, with rgb() colors as hex
+ *   (also in light-dark()) except in labels, custom properties and values
+ *   with an escape, where no script and no rule with a selector of the
+ *   style attribute may read them
+ * - the root without version, without px in its width and height, without
+ *   a transparent background where it resets no other background property
+ *   and no rule may set one, and without xmlns:xlink where no attribute uses
+ *   it, each where no script and no attribute selector of a rule may read it
+ *
+ * The rest of the content of labels (foreignObject) and of images (symbols
+ * and inlined SVG, see EditorUi.embedSvgImages) is kept as it is, and so is
+ * the XML of the diagram in content of the root. The references are those
+ * in url() of attributes and styles, in href, in the ID selectors of style
+ * elements, in the ID lists of ARIA attributes and in the begin and end of
+ * animations; if a reference has a backslash (a CSS escape) or a style
+ * selects by IDs with an attribute selector ([id], [id="a"]) then no IDs and
+ * definitions are removed, and a style that selects by cell IDs
+ * ([data-cell-id]) or has a backslash outside its strings keeps them.
+ * Returns the root.
+ */
+Graph.optimizeSvg = function(root, keepCellIds)
+{
+	var definitions = {lineargradient: true, radialgradient: true, pattern: true,
+		clippath: true, mask: true, filter: true, marker: true, symbol: true};
+	var idLists = {'aria-labelledby': true, 'aria-describedby': true, 'aria-controls': true,
+		'aria-owns': true, 'aria-flowto': true, 'aria-activedescendant': true,
+		'aria-details': true, 'aria-errormessage': true};
+
+	var getName = function(elt)
+	{
+		return elt.nodeName.toLowerCase();
+	};
+
+	var getElements = function(name)
+	{
+		return Array.prototype.slice.call(root.getElementsByTagName(name));
+	};
+
+	// The elements in labels and images, where nothing is changed, decided
+	// before anything is changed (pages of all pages are the SVG children of
+	// the root, an image could otherwise move up there)
+	var kept = (typeof WeakMap === 'function') ? new WeakMap() : null;
+	var all = getElements('*');
+
+	var isInLabelOrImage = function(elt)
+	{
+		for (var e = elt.parentNode; e != null && e != root; e = e.parentNode)
+		{
+			var name = getName(e);
+
+			if (name == 'foreignobject' || name == 'symbol' ||
+				(name == 'svg' && e.parentNode != root))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	if (kept == null)
+	{
+		return root;
+	}
+
+	// Elements in images, also in labels (the HTML of labels has only its
+	// style attributes written shorter)
+	var images = new WeakMap();
+
+	var isInImage = function(elt)
+	{
+		for (var e = elt.parentNode; e != null && e != root; e = e.parentNode)
+		{
+			var name = getName(e);
+
+			if (name == 'symbol' || (name == 'svg' && e.parentNode != root))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	for (var i = 0; i < all.length; i++)
+	{
+		if (isInLabelOrImage(all[i]))
+		{
+			kept.set(all[i], true);
+
+			if (isInImage(all[i]))
+			{
+				images.set(all[i], true);
+			}
+		}
+	}
+
+	var isKept = function(elt)
+	{
+		return kept.has(elt);
+	};
+
+	// True if the given style without comments and strings (see
+	// Graph.removeCssCommentsAndStrings) may select by the given attribute,
+	// as [id], [id="a"] or [svg|id] do (Codex on #1800). Linear in the length
+	// of the style (crafted styles of images).
+	var selectsBy = function(plain, name)
+	{
+		return new RegExp('\\[\\s*([\\w*-]*\\|)?' + name + '\\s*[\\]=~|^$*]', 'i').test(plain);
+	};
+
+	// Returns the referenced IDs, or null if a reference has a CSS escape or a
+	// style an attribute selector of IDs
+	var getRefs = function()
+	{
+		var refs = Object.create(null);
+		var unsafe = false;
+
+		var add = function(id)
+		{
+			if (id != null && id.length > 0)
+			{
+				unsafe = unsafe || id.indexOf('\\') >= 0;
+				refs[id] = true;
+
+				try
+				{
+					refs[decodeURIComponent(id)] = true;
+				}
+				catch (e)
+				{
+					// ignore
+				}
+			}
+		};
+
+		var addUrls = function(value)
+		{
+			if (/url\(/i.test(value))
+			{
+				value.replace(/url\(\s*(?:(['"])#(.*?)\1|#([^)\s]*))/gi, function(match, quote, quoted, ref)
+				{
+					add((quoted != null) ? quoted : ref);
+
+					return match;
+				});
+			}
+		};
+
+		var elts = [root].concat(getElements('*'));
+
+		for (var i = 0; i < elts.length; i++)
+		{
+			var attrs = elts[i].attributes;
+
+			for (var j = 0; j < attrs.length; j++)
+			{
+				var name = attrs[j].name.toLowerCase();
+				var value = attrs[j].value;
+
+				if (/(^|:)href$/.test(name) && value.charAt(0) == '#')
+				{
+					add(value.substring(1));
+				}
+				else if (idLists[name] || name == 'begin' || name == 'end')
+				{
+					var tokens = value.split(/[\s;]+/);
+
+					for (var k = 0; k < tokens.length; k++)
+					{
+						add((idLists[name]) ? tokens[k] : tokens[k].split('.')[0]);
+					}
+				}
+
+				addUrls(value);
+			}
+
+			if (getName(elts[i]) == 'style')
+			{
+				var css = elts[i].textContent;
+
+				// An attribute selector of IDs may select any ID, as an escape may
+				unsafe = unsafe || css.indexOf('\\') >= 0 ||
+					selectsBy(Graph.removeCssCommentsAndStrings(css), 'id');
+				addUrls(css);
+
+				css.replace(/#(-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*)/g, function(match, id)
+				{
+					add(id);
+
+					return match;
+				});
+			}
+		}
+
+		return (unsafe) ? null : refs;
+	};
+
+	// True if the given element or an element in it is referenced
+	var isReferenced = function(elt, refs)
+	{
+		var elts = [elt].concat(Array.prototype.slice.call(elt.getElementsByTagName('*')));
+
+		for (var i = 0; i < elts.length; i++)
+		{
+			var id = elts[i].getAttribute('id');
+
+			if (id != null && refs[id])
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	// Definitions that nothing references, until none is left
+	var refs = getRefs();
+	var removed = refs != null;
+
+	while (removed)
+	{
+		removed = false;
+		var elts = getElements('*');
+
+		for (var i = 0; i < elts.length; i++)
+		{
+			if (definitions[getName(elts[i])] && !isReferenced(elts[i], refs) &&
+				elts[i].parentNode != null && !isKept(elts[i]))
+			{
+				elts[i].parentNode.removeChild(elts[i]);
+				removed = true;
+			}
+		}
+
+		if (removed)
+		{
+			refs = getRefs();
+			removed = refs != null;
+		}
+	}
+
+	var elts = getElements('*');
+
+	// A style that selects by cell IDs or has an escape outside its strings
+	// keeps them, as an escape keeps the IDs ([data-cell-\69 d], Codex on
+	// #1800)
+	for (var i = 0; i < elts.length && !keepCellIds; i++)
+	{
+		if (getName(elts[i]) == 'style')
+		{
+			var plain = Graph.removeCssCommentsAndStrings(elts[i].textContent);
+			keepCellIds = plain.indexOf('\\') >= 0 || selectsBy(plain, 'data-cell-id');
+		}
+	}
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		if (!isKept(elts[i]))
+		{
+			var id = elts[i].getAttribute('id');
+
+			if (id != null && refs != null && !refs[id] && getName(elts[i]) != 'view')
+			{
+				elts[i].removeAttribute('id');
+			}
+
+			if (!keepCellIds)
+			{
+				elts[i].removeAttribute('data-cell-id');
+			}
+		}
+	}
+
+	// Rules that may select by the tree (see Graph.isTreeCss) or set a width
+	// or height (a property in SVG 2, also in keyframes, and inline-size and
+	// block-size, which are the width and the height in a writing mode, Codex
+	// on #1808), a mask, a clip path
+	// or a filter of SVG (url(), see below), read without comments and
+	// strings, and any escape outside strings, which may hide such a name
+	var styles = getElements('style');
+	var unwrap = true;
+	var sized = false;
+
+	var hasSvgFilter = function(css)
+	{
+		// Each filter up to the end of its declaration, in one pass
+		var filters = /(^|[{;\s])(-webkit-)?filter\s*:([^;}]*)/gi;
+		var match = null;
+
+		while ((match = filters.exec(css)) != null)
+		{
+			if (/url\(/i.test(match[3]))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	for (var i = 0; i < styles.length; i++)
+	{
+		var css = styles[i].textContent;
+		var plain = Graph.removeCssCommentsAndStrings(css);
+		unwrap = unwrap && !Graph.isTreeCss(css, root.getAttribute('id'));
+		sized = sized || plain.indexOf('\\') >= 0 ||
+			/(^|[{;\s])(width|height|inline-size|block-size|(-webkit-)?(mask|clip-path)[\w-]*)\s*:/i.test(plain) ||
+			hasSvgFilter(plain);
+	}
+
+	// Rects of zero width or height, which are not rendered (SVG 1.1 11.2),
+	// in groups (not in links, whose click area they may be, switches,
+	// definitions, labels and images) and with no other attributes than
+	// those of the canvas: none with an ID (only the referenced ones are
+	// left), data, a class or children, or a width, a height (also logical,
+	// see above) or an escape in their style (without comments and strings),
+	// none where a script or a rule may need them (see above) and none in a
+	// group with a mask, a clip path or a filter of SVG, whose region may
+	// depend on the bounds of the group (objectBoundingBox) and so on the
+	// rect (a filter of CSS functions only, such as the drop-shadow of the
+	// shadow of the diagram, does not)
+	var drawn = {x: true, y: true, width: true, height: true, rx: true, ry: true,
+		fill: true, stroke: true, 'stroke-width': true, 'stroke-dasharray': true,
+		'stroke-dashoffset': true, 'stroke-miterlimit': true, 'stroke-linejoin': true,
+		'stroke-linecap': true, 'stroke-opacity': true, 'fill-opacity': true,
+		opacity: true, transform: true, style: true, 'pointer-events': true,
+		visibility: true, 'shape-rendering': true, 'vector-effect': true};
+	var rects = (unwrap && !sized && getElements('script').length == 0) ?
+		getElements('rect') : [];
+
+	var isZero = function(value)
+	{
+		return value != null && /^\s*[+-]?(0+\.?0*|\.0+)(px)?\s*$/.test(value);
+	};
+
+	for (var i = 0; i < rects.length; i++)
+	{
+		var rect = rects[i];
+		var remove = !isKept(rect) && rect.firstElementChild == null &&
+			(isZero(rect.getAttribute('width')) || isZero(rect.getAttribute('height')));
+
+		if (remove)
+		{
+			var rectCss = Graph.removeCssCommentsAndStrings(rect.getAttribute('style') || '');
+			remove = rectCss.indexOf('\\') < 0 && !/(^|;)\s*(width|height|inline-size|block-size)\s*:/i.test(rectCss);
+		}
+
+		for (var j = 0; j < rect.attributes.length && remove; j++)
+		{
+			remove = drawn[rect.attributes[j].name] === true;
+		}
+
+		for (var e = rect.parentNode; e != null && e != root && remove; e = e.parentNode)
+		{
+			var parentCss = Graph.removeCssCommentsAndStrings(e.getAttribute('style') || '');
+			remove = (getName(e) == 'g' || (getName(e) == 'svg' && e.parentNode == root)) &&
+				!e.hasAttribute('mask') && !e.hasAttribute('clip-path') && !e.hasAttribute('filter') &&
+				parentCss.indexOf('\\') < 0 && !hasSvgFilter(parentCss) &&
+				!/(^|[;\s])(-webkit-)?(mask|clip-path)[\w-]*\s*:/i.test(parentCss);
+		}
+
+		if (remove && rect.parentNode != null)
+		{
+			rect.parentNode.removeChild(rect);
+		}
+	}
+
+	// Groups without attributes are replaced by their children, except
+	// children of the root and where a style may select them or depend on
+	// the tree (see above)
+
+	var groups = (unwrap) ? getElements('g') : [];
+
+	for (var i = 0; i < groups.length; i++)
+	{
+		var g = groups[i];
+		var parent = g.parentNode;
+
+		if (g.attributes.length == 0 && parent != null && parent != root &&
+			getName(parent) != 'switch' && !isKept(g))
+		{
+			var titled = false;
+
+			for (var child = g.firstChild; child != null && !titled; child = child.nextSibling)
+			{
+				titled = child.nodeType == mxConstants.NODETYPE_ELEMENT &&
+					(getName(child) == 'title' || getName(child) == 'desc');
+			}
+
+			if (!titled)
+			{
+				while (g.firstChild != null)
+				{
+					parent.insertBefore(g.firstChild, g);
+				}
+
+				parent.removeChild(g);
+			}
+		}
+	}
+
+	var defs = getElements('defs');
+
+	for (var i = 0; i < defs.length; i++)
+	{
+		var empty = true;
+
+		for (var child = defs[i].firstChild; child != null && empty; child = child.nextSibling)
+		{
+			empty = child.nodeType != mxConstants.NODETYPE_ELEMENT;
+		}
+
+		if (empty && defs[i].parentNode != null && !isKept(defs[i]))
+		{
+			defs[i].parentNode.removeChild(defs[i]);
+		}
+	}
+
+	// The miter limits of the SVG for the joins of the relative path data
+	// (Codex on #1796): 4, the initial value, and those of the attributes and
+	// styles, or null where Optimize cannot know each limit and join, which
+	// keeps all path data as it is (Codex on #1814): a limit that is not a
+	// number (var(), calc()), a style with an escape outside its strings,
+	// which may spell the name (see Graph.removeCssCommentsAndStrings), an
+	// animation of a limit, a join or a vector effect (set and animate, whose
+	// values are not read), and a non-scaling stroke, whose joins are those
+	// of the transformed points
+	var getMiterLimits = function()
+	{
+		var limits = [4];
+		var seen = {'4': true};
+		var known = true;
+
+		var add = function(value)
+		{
+			value = mxUtils.trim(String(value).replace(/!\s*important\s*$/i, ''));
+
+			// A number of CSS, also signed or with an exponent, linear in the
+			// length (a crafted miterlimit of a cell)
+			if (/^[+-]?(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?$/i.test(value))
+			{
+				var limit = parseFloat(value);
+
+				// Each limit once (the canvas writes 10 on each path), and at
+				// most 256, as each join is checked with each one (the explore
+				// review of the fixes of #1796)
+				if (!seen[limit])
+				{
+					seen[limit] = true;
+					limits.push(limit);
+					known = known && limits.length <= 256;
+				}
+			}
+			else if (!/^(inherit|initial|unset|revert|revert-layer)$/i.test(value))
+			{
+				known = false;
+			}
+		};
+
+		// The declarations of the property, not of --stroke-miterlimit
+		var addCss = function(css)
+		{
+			var plain = Graph.removeCssCommentsAndStrings(css);
+			known = known && plain.indexOf('\\') < 0 && !/non-scaling-stroke/i.test(plain);
+
+			if (known && /stroke-miterlimit/i.test(plain))
+			{
+				plain.replace(/(^|[^\w-])stroke-miterlimit\s*:([^;{}]*)/gi, function(match, before, value)
+				{
+					add(value);
+
+					return match;
+				});
+			}
+		};
+
+		// Also in labels and images, whose style elements apply to the SVG and
+		// whose use elements and animations may reach other paths (href)
+		var elts = [root].concat(getElements('*'));
+
+		for (var i = 0; i < elts.length && known; i++)
+		{
+			var attrs = elts[i].attributes;
+
+			for (var j = 0; j < attrs.length && known; j++)
+			{
+				var name = attrs[j].name.toLowerCase();
+				var value = attrs[j].value;
+
+				if (name == 'stroke-miterlimit')
+				{
+					add(value);
+				}
+				else if (name == 'style')
+				{
+					addCss(value);
+				}
+				else if ((name == 'vector-effect' && /non-scaling-stroke/i.test(value)) ||
+					(name == 'attributename' && /miterlimit|linejoin|vector-effect/i.test(value)))
+				{
+					known = false;
+				}
+			}
+
+			if (getName(elts[i]) == 'style')
+			{
+				addCss(elts[i].textContent);
+			}
+		}
+
+		return (known) ? limits : null;
+	};
+
+	var limits = getMiterLimits();
+	var paths = (limits != null) ? getElements('path') : [];
+
+	for (var i = 0; i < paths.length; i++)
+	{
+		if (!isKept(paths[i]))
+		{
+			var d = Graph.getRelativePathData(paths[i].getAttribute('d'), limits);
+
+			if (d != null)
+			{
+				paths[i].setAttribute('d', d);
+			}
+		}
+	}
+
+	// Style attributes without the whitespace that has no meaning, with hex
+	// colors outside labels (eg. in light-dark() of the theme auto), not in
+	// images (see Graph.getCompactCssDeclarations), and as they are where a
+	// script may read them or a rule may select them by their text ([style],
+	// also behind a comment, with a namespace or with an escape in the name)
+	var elts = [root].concat(getElements('*'));
+	var script = getElements('script').length > 0;
+	var attrs = /(\[|\battr\()[ \t\n\r\f]*((\*|[\w-]*)\|)?([\w-]+)/gi;
+	styles = getElements('style');
+
+	// The names of the attributes that the rules select by or read with
+	// attr(), in lower case (a backslash for all where a style has an escape
+	// outside its strings, which may hide a name), and whether a rule may set
+	// a background, which a transparent background of the root overrides
+	// (Codex on #1808)
+	var selectors = Object.create(null);
+	var backgrounds = false;
+
+	for (var i = 0; i < styles.length; i++)
+	{
+		var plain = Graph.removeCssCommentsAndStrings(styles[i].textContent);
+		var match = null;
+		attrs.lastIndex = 0;
+		backgrounds = backgrounds || /(^|[{;\s])(-webkit-)?background[\w-]*\s*:/i.test(plain);
+
+		if (plain.indexOf('\\') >= 0)
+		{
+			selectors['\\'] = true;
+		}
+
+		while ((match = attrs.exec(plain)) != null)
+		{
+			selectors[match[4].toLowerCase()] = true;
+		}
+	}
+
+	// True if a script or a rule may read the given attribute
+	var isSelected = function(name)
+	{
+		return script || selectors['\\'] === true || selectors[name] === true;
+	};
+
+	var selected = isSelected('style');
+
+	for (var i = 0; i < elts.length && !selected; i++)
+	{
+		var style = elts[i].getAttribute('style');
+		var name = getName(elts[i]);
+
+		if (style != null && !images.has(elts[i]) && name != 'symbol' &&
+			(name != 'svg' || elts[i] == root || elts[i].parentNode == root))
+		{
+			var decls = Graph.getCompactCssDeclarations(style, !isKept(elts[i]));
+
+			// The root has no background where it is transparent (the default)
+			// and no other background property is set, which the shorthand
+			// resets (also behind a comment or an escape), and no rule may set
+			// one (see above)
+			if (elts[i] == root && !backgrounds && !selectors['\\'] && style.indexOf('\\') < 0 &&
+				style.indexOf('/*') < 0)
+			{
+				var bg = decls.filter(function(decl)
+				{
+					return /^background/i.test(decl);
+				});
+
+				if (bg.length > 0 && bg.every(function(decl)
+				{
+					return /^background(-color)?:transparent$/i.test(decl);
+				}))
+				{
+					decls = decls.filter(function(decl)
+					{
+						return bg.indexOf(decl) < 0;
+					});
+				}
+			}
+
+			if (decls.length > 0)
+			{
+				elts[i].setAttribute('style', decls.join(';'));
+			}
+			else
+			{
+				elts[i].removeAttribute('style');
+			}
+		}
+	}
+
+	// The root without version (no effect in browsers), with lengths in px
+	// without the unit (the default) and without the namespace of xlink
+	// where nothing uses it (the diagram in content is kept), each where no
+	// script may read it and no rule select by it or read it ([width$="px"],
+	// [version], [*|xlink], attr(width), Codex on #1808)
+	if (!isSelected('version'))
+	{
+		root.removeAttribute('version');
+	}
+
+	for (var i = 0; i < 2; i++)
+	{
+		var name = (i == 0) ? 'width' : 'height';
+		var value = root.getAttribute(name);
+
+		if (value != null && /^(\d+(\.\d+)?|\.\d+)px$/.test(value) && !isSelected(name))
+		{
+			root.setAttribute(name, value.substring(0, value.length - 2));
+		}
+	}
+
+	var xlink = isSelected('xlink');
+
+	for (var i = 0; i < elts.length && !xlink; i++)
+	{
+		var attrs = elts[i].attributes;
+
+		for (var j = 0; j < attrs.length && !xlink; j++)
+		{
+			xlink = attrs[j].namespaceURI == mxConstants.NS_XLINK ||
+				(attrs[j].name.substring(0, 6) == 'xlink:' &&
+				attrs[j].namespaceURI != 'http://www.w3.org/2000/xmlns/');
+		}
+	}
+
+	if (!xlink)
+	{
+		root.removeAttribute('xmlns:xlink');
+	}
+
+	return root;
+};
+
+/**
+ * Augmented SVG: a plain SVG without the content attribute of the editable
+ * SVG (.drawio.svg) whose diagram rides along in its metadata, as the text of
+ * the element file in this namespace, and shares the images of the SVG: the
+ * base64 data of each image that is also in the SVG is written as a reference
+ * to that image (see Graph.addAugmentedSvgData). Readers that do not know it
+ * (draw.io before this format, the content attribute only) see a plain SVG;
+ * browsers, GitHub and other viewers show it as any SVG.
+ */
+Graph.augmentedSvgNamespace = 'https://www.drawio.com/augmented-svg';
+
+/**
+ * Extension of augmented SVG files (see Graph.isAugmentedSvgFilename).
+ */
+Graph.augmentedSvgExtension = '.drawiox.svg';
+
+/**
+ * Version of the augmented SVG format that Graph.addAugmentedSvgData writes.
+ */
+Graph.augmentedSvgVersion = '1';
+
+/**
+ * Shortest base64 data of an image that is shared, as a reference has 22
+ * characters (#drawio-image- and 8 hexadecimal digits).
+ */
+Graph.augmentedSvgMinImageData = 256;
+
+/**
+ * Prefix of the IDs of the shared images of augmented SVGs, followed by 8
+ * hexadecimal digits.
+ */
+Graph.augmentedSvgImagePrefix = 'drawio-image-';
+
+/**
+ * Longest XML of the file of an augmented SVG with the data of its shared
+ * images (64 MiB of characters): the reader refuses a file whose references
+ * make a longer XML (a small crafted file could otherwise make gigabytes), and
+ * the writer shares no images of a longer XML, which is then read as it is.
+ */
+Graph.augmentedSvgMaxXmlLength = 64 * 1024 * 1024;
+
+/**
+ * Returns the ID of the format for the given base64 data of an image of an
+ * augmented SVG: Graph.augmentedSvgImagePrefix and the hash of the data as 8
+ * hexadecimal digits, plus the given number of collisions.
+ */
+Graph.getAugmentedSvgImageId = function(data, collisions)
+{
+	var h = (parseInt(mxUtils.hashCode(data), 36) + (collisions || 0)) >>> 0;
+
+	return Graph.augmentedSvgImagePrefix + ('0000000' + h.toString(16)).slice(-8);
+};
+
+/**
+ * Returns true if the given file name has the extension of augmented SVG
+ * files (Graph.augmentedSvgExtension).
+ */
+Graph.isAugmentedSvgFilename = function(name)
+{
+	return name != null && /\.drawiox\.svg$/i.test(name);
+};
+
+/**
+ * Returns the base64 data of the given data URI, or null if it is not a
+ * base64 data URI.
+ */
+Graph.getBase64Data = function(src)
+{
+	var result = null;
+
+	if (src != null && src.substring(0, 5) == 'data:')
+	{
+		var comma = src.indexOf(',');
+
+		if (comma > 0 && /;base64$/i.test(src.substring(0, comma)))
+		{
+			var data = src.substring(comma + 1);
+
+			if (/^[A-Za-z0-9+\/]*={0,2}$/.test(data))
+			{
+				result = data;
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the indices of the data of the data URIs in the given XML (after
+ * "data:<type>[;<parameters>],", at most 200 characters, up to where the
+ * base64 data of the URI ends) by data, for the data that the given
+ * candidates have as keys. One pass over the XML.
+ */
+Graph.findAugmentedSvgData = function(xml, candidates)
+{
+	var result = Object.create(null);
+	var re = /data:[A-Za-z0-9.+\/-]{0,200}(?:;[A-Za-z0-9.=_-]{1,200}){0,20},/g;
+	var match = re.exec(xml);
+
+	while (match != null)
+	{
+		var start = match.index + match[0].length;
+		var end = start;
+		var c = xml.charCodeAt(end);
+
+		// The base64 alphabet, then up to two = (as Graph.getBase64Data)
+		while ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) ||
+			(c >= 48 && c <= 57) || c == 43 || c == 47)
+		{
+			c = xml.charCodeAt(++end);
+		}
+
+		for (var i = 0; i < 2 && xml.charAt(end) == '='; i++)
+		{
+			end++;
+		}
+
+		if (match[0].length < 200 && end > start &&
+			!/[A-Za-z0-9+\/=%]/.test(xml.charAt(end)))
+		{
+			var data = xml.substring(start, end);
+
+			if (candidates[data] != null)
+			{
+				if (result[data] == null)
+				{
+					result[data] = [];
+				}
+
+				result[data].push(start);
+			}
+		}
+
+		re.lastIndex = Math.max(end, match.index + 1);
+		match = re.exec(xml);
+	}
+
+	return result;
+};
+
+/**
+ * Characters that end an ID after # in Graph.getAugmentedSvgReferences.
+ */
+Graph.augmentedSvgIdDelimiters = /[\s"'()<>,;#\\]/;
+
+/**
+ * Returns the IDs of the given root of an SVG and all its references (each #
+ * in an attribute or the text of a style element, followed by the ID): the
+ * number of elements of each ID, the use elements that link to each ID with
+ * (xlink:)href="#id" and the IDs that anything else refers to, such as
+ * url(#id) in a style, fill="#id" or a link in a label. One pass over the
+ * SVG. A reference with an escape (\) in it blocks all IDs (escaped).
+ */
+Graph.getAugmentedSvgReferences = function(root)
+{
+	var result = {ids: Object.create(null), links: Object.create(null),
+		blocked: Object.create(null), escaped: false};
+
+	var addRefs = function(value, link)
+	{
+		var i = value.indexOf('#');
+
+		while (i >= 0)
+		{
+			var end = i + 1;
+
+			while (end < value.length && !Graph.augmentedSvgIdDelimiters.test(value.charAt(end)))
+			{
+				end++;
+			}
+
+			var token = value.substring(i + 1, end);
+
+			if (value.charAt(end) == '\\')
+			{
+				result.escaped = true;
+			}
+
+			if (link != null && i == 0 && end == value.length)
+			{
+				var links = result.links[token];
+
+				if (links == null)
+				{
+					links = [];
+					result.links[token] = links;
+				}
+
+				if (links[links.length - 1] != link)
+				{
+					links.push(link);
+				}
+			}
+			else
+			{
+				result.blocked[token] = true;
+
+				// An ID selector of CSS ends at the first character that is not
+				// in an identifier, so #a.b selects a (url(#a.b) refers to a.b)
+				var css = /[^A-Za-z0-9_\-\u0080-\uffff]/.exec(token);
+
+				if (css != null)
+				{
+					result.blocked[token.substring(0, css.index)] = true;
+				}
+			}
+
+			i = value.indexOf('#', end);
+		}
+	};
+
+	var nodes = root.getElementsByTagName('*');
+
+	for (var i = -1; i < nodes.length; i++)
+	{
+		var node = (i < 0) ? root : nodes[i];
+		var id = node.getAttribute('id');
+		var attrs = node.attributes;
+
+		if (id != null)
+		{
+			result.ids[id] = (result.ids[id] || 0) + 1;
+		}
+
+		for (var j = 0; j < attrs.length; j++)
+		{
+			if (attrs[j].value.indexOf('#') >= 0)
+			{
+				// Editor.convertImages sets xlink:href without its namespace
+				var link = node.namespaceURI == mxConstants.NS_SVG && node.localName == 'use' &&
+					((attrs[j].localName == 'href' && (attrs[j].namespaceURI == null ||
+					attrs[j].namespaceURI == mxConstants.NS_XLINK)) ||
+					(attrs[j].name == 'xlink:href' && attrs[j].namespaceURI == null));
+				addRefs(attrs[j].value, (link) ? node : null);
+			}
+		}
+	}
+
+	// The text of a style element can refer to an ID, too
+	var styles = root.getElementsByTagName('style');
+
+	for (var i = 0; i < styles.length; i++)
+	{
+		addRefs(mxUtils.getTextContent(styles[i]) || '', null);
+	}
+
+	return result;
+};
+
+/**
+ * Returns the use elements in the given root of an SVG that link to the given
+ * ID, or an empty array if anything else refers to it, such as url(#id) in a
+ * style or a link in a label, or if the ID is not unique. The optional
+ * references are those of Graph.getAugmentedSvgReferences for the root.
+ */
+Graph.getAugmentedSvgImageRefs = function(root, id, references)
+{
+	references = (references != null) ? references : Graph.getAugmentedSvgReferences(root);
+
+	return (!references.escaped && references.ids[id] == 1 && references.blocked[id] == null &&
+		!Graph.augmentedSvgIdDelimiters.test(id) && references.links[id] != null) ?
+		references.links[id].slice() : [];
+};
+
+/**
+ * Adds the given XML of the file to the given root of an SVG as an augmented
+ * SVG and removes its content attribute. The base64 data of each image of the
+ * SVG of at least Graph.augmentedSvgMinImageData characters that is the data
+ * of a data URI in the XML is replaced with # and the ID of the image, which
+ * gets an ID of Graph.augmentedSvgImagePrefix and 8 hexadecimal digits. The
+ * IDs of the shared images are listed in the attribute images of the file
+ * element, so that Graph.getAugmentedSvgXml restores exactly the given XML.
+ * An XML that contains the prefix of the references already keeps all its
+ * images. Replaces the data of an earlier call. Returns the number of shared
+ * images.
+ */
+Graph.addAugmentedSvgData = function(root, xml)
+{
+	var doc = root.ownerDocument;
+	var ns = Graph.augmentedSvgNamespace;
+	var prefix = Graph.augmentedSvgImagePrefix;
+	root.removeAttribute('content');
+
+	// Removes the data of an earlier call
+	var old = root.getElementsByTagNameNS(ns, 'file');
+
+	for (var i = old.length - 1; i >= 0; i--)
+	{
+		var parent = old[i].parentNode;
+		parent.removeChild(old[i]);
+
+		if (parent.nodeName == 'metadata' && parent.firstChild == null &&
+			parent.parentNode != null)
+		{
+			parent.parentNode.removeChild(parent);
+		}
+	}
+
+	var shared = [];
+
+	// A crafted or unusual file that contains a reference keeps its images, and
+	// so does an XML that is longer than the reader reads with shared images
+	if (xml.indexOf('#' + prefix) < 0 && xml.length <= Graph.augmentedSvgMaxXmlLength)
+	{
+		var images = root.getElementsByTagNameNS(mxConstants.NS_SVG, 'image');
+		var candidates = Object.create(null);
+		var datas = [];
+
+		for (var i = 0; i < images.length; i++)
+		{
+			var data = Graph.getBase64Data(images[i].getAttributeNS(mxConstants.NS_XLINK, 'href') ||
+				images[i].getAttribute('href'));
+			datas.push(data);
+
+			if (data != null && data.length >= Graph.augmentedSvgMinImageData)
+			{
+				candidates[data] = true;
+			}
+		}
+
+		var found = Graph.findAugmentedSvgData(xml, candidates);
+		var references = null;
+		var replace = [];
+		var done = Object.create(null);
+
+		for (var i = 0; i < images.length; i++)
+		{
+			var img = images[i];
+			var data = datas[i];
+
+			if (data != null && found[data] != null && done[data] == null)
+			{
+				references = (references != null) ? references : Graph.getAugmentedSvgReferences(root);
+				var id = img.getAttribute('id');
+				var refs = null;
+
+				// An image with an ID of its own, such as the shared data of images
+				// with more than one aspect (mx-data-), gets a new ID if it is only
+				// the target of links of use elements, which then use the new ID.
+				// An ID of the format is kept if it is unique.
+				if (id != null)
+				{
+					if (id.substring(0, prefix.length) != prefix ||
+						!/^[0-9a-f]{8}$/.test(id.substring(prefix.length)))
+					{
+						refs = Graph.getAugmentedSvgImageRefs(root, id, references);
+					}
+					else if (references.ids[id] != 1)
+					{
+						refs = [];
+					}
+				}
+
+				if (refs == null || refs.length > 0)
+				{
+					var link = (refs != null) ? '#' + id : null;
+
+					if (refs != null)
+					{
+						id = null;
+					}
+
+					if (id == null)
+					{
+						var collisions = 0;
+
+						do
+						{
+							id = Graph.getAugmentedSvgImageId(data, collisions++);
+						}
+						while (references.ids[id] != null);
+
+						references.ids[id] = 1;
+						img.setAttribute('id', id);
+
+						for (var j = 0; refs != null && j < refs.length; j++)
+						{
+							var attrs = refs[j].attributes;
+
+							for (var k = 0; k < attrs.length; k++)
+							{
+								// Other attributes, such as fill="#123456", stay
+								if (attrs[k].value == link)
+								{
+									attrs[k].value = '#' + id;
+								}
+							}
+						}
+					}
+
+					done[data] = id;
+					shared.push(id);
+
+					for (var j = 0; j < found[data].length; j++)
+					{
+						replace.push({index: found[data][j], length: data.length, id: id});
+					}
+				}
+			}
+		}
+
+		// Writes the XML once with the references (the payloads do not overlap)
+		if (replace.length > 0)
+		{
+			replace.sort(function(a, b)
+			{
+				return a.index - b.index;
+			});
+
+			var parts = [];
+			var last = 0;
+
+			for (var i = 0; i < replace.length; i++)
+			{
+				parts.push(xml.substring(last, replace[i].index), '#', replace[i].id);
+				last = replace[i].index + replace[i].length;
+			}
+
+			parts.push(xml.substring(last));
+			xml = parts.join('');
+		}
+	}
+
+	var metadata = doc.createElementNS(mxConstants.NS_SVG, 'metadata');
+	var file = doc.createElementNS(ns, 'drawio:file');
+	file.setAttribute('version', Graph.augmentedSvgVersion);
+
+	if (shared.length > 0)
+	{
+		file.setAttribute('images', shared.join(' '));
+	}
+
+	// CDATA keeps the XML readable, split where it contains ]]>. Linefeeds are
+	// text nodes between the sections, as mxUtils.getXml writes them as &#xa;,
+	// which is a linefeed in a text node but five characters in CDATA.
+	var lines = xml.split('\n');
+
+	for (var l = 0; l < lines.length; l++)
+	{
+		if (l > 0)
+		{
+			file.appendChild(doc.createTextNode('\n'));
+		}
+
+		var parts = lines[l].split(']]>');
+
+		for (var i = 0; i < parts.length; i++)
+		{
+			var text = ((i > 0) ? '>' : '') + parts[i] + ((i < parts.length - 1) ? ']]' : '');
+
+			if (text.length > 0)
+			{
+				try
+				{
+					file.appendChild(doc.createCDATASection(text));
+				}
+				catch (e)
+				{
+					// HTML documents have no CDATA sections
+					file.appendChild(doc.createTextNode(text));
+				}
+			}
+		}
+	}
+
+	metadata.appendChild(file);
+	root.appendChild(metadata);
+
+	return shared.length;
+};
+
+/**
+ * Returns the file element of the given root of an augmented SVG: the first
+ * file element of the namespace of the format in a metadata element that is a
+ * child of the root (as Graph.addAugmentedSvgData writes it), or null. The
+ * metadata of a nested SVG, such as an augmented SVG that another editor
+ * embedded, is not that of the file.
+ */
+Graph.getAugmentedSvgFile = function(root)
+{
+	var child = (root != null) ? root.firstChild : null;
+
+	while (child != null)
+	{
+		if (child.nodeType == mxConstants.NODETYPE_ELEMENT &&
+			child.namespaceURI == mxConstants.NS_SVG &&
+			child.localName == 'metadata')
+		{
+			var node = child.firstChild;
+
+			while (node != null)
+			{
+				if (node.nodeType == mxConstants.NODETYPE_ELEMENT &&
+					node.namespaceURI == Graph.augmentedSvgNamespace &&
+					node.localName == 'file')
+				{
+					return node;
+				}
+
+				node = node.nextSibling;
+			}
+		}
+
+		child = child.nextSibling;
+	}
+
+	return null;
+};
+
+/**
+ * Returns true if the given root of an SVG is an augmented SVG.
+ */
+Graph.isAugmentedSvg = function(root)
+{
+	return Graph.getAugmentedSvgFile(root) != null;
+};
+
+/**
+ * Returns the XML of the file of the given root of an augmented SVG with the
+ * data of the shared images (see Graph.addAugmentedSvgData), without the
+ * whitespace before it (eg. of an XML formatter), or null if it is not an
+ * augmented SVG or has no XML. An image whose ID is missing (eg. removed or
+ * shortened by an SVG optimizer as unused) is found by the hash of its data
+ * (Graph.getAugmentedSvgImageId). Throws an error if a shared image of the XML
+ * is missing (invalidOrMissingFile), so that the file is not opened with
+ * broken images and saved so, or if the XML with the data of the images would
+ * be longer than Graph.augmentedSvgMaxXmlLength (drawingTooLarge). A reference
+ * to an image that the list of the file does not have is left as it is.
+ */
+Graph.getAugmentedSvgXml = function(root)
+{
+	var result = null;
+	var file = Graph.getAugmentedSvgFile(root);
+
+	if (file != null)
+	{
+		result = (mxUtils.getTextContent(file) || '').replace(/^[ \t\r\n]+/, '');
+		var ids = (file.getAttribute('images') || '').split(' ');
+
+		// The IDs come from the file (no prototype)
+		var shared = Object.create(null);
+		var count = 0;
+
+		for (var i = 0; i < ids.length; i++)
+		{
+			if (ids[i].length > 0)
+			{
+				shared[ids[i]] = null;
+				count++;
+			}
+		}
+
+		if (count > 0 && result.length > 0)
+		{
+			var images = root.getElementsByTagNameNS(mxConstants.NS_SVG, 'image');
+			var getData = function(img)
+			{
+				return Graph.getBase64Data(img.getAttributeNS(mxConstants.NS_XLINK,
+					'href') || img.getAttribute('href'));
+			};
+
+			for (var i = 0; i < images.length; i++)
+			{
+				var id = images[i].getAttribute('id');
+
+				if (id != null && id in shared && shared[id] == null)
+				{
+					shared[id] = getData(images[i]);
+				}
+			}
+
+			var re = new RegExp('#' + Graph.augmentedSvgImagePrefix + '[0-9a-f]{8}', 'g');
+			var length = result.length;
+			var hashed = null;
+			var missing = false;
+			var match = re.exec(result);
+
+			// The length of the result before it is built
+			while (match != null)
+			{
+				var id = match[0].substring(1);
+
+				if (id in shared)
+				{
+					if (shared[id] == null && hashed == null)
+					{
+						// Finds the images whose IDs are missing by their data
+						hashed = Object.create(null);
+
+						for (var i = 0; i < images.length; i++)
+						{
+							var data = getData(images[i]);
+
+							if (data != null && data.length >= Graph.augmentedSvgMinImageData)
+							{
+								hashed[Graph.getAugmentedSvgImageId(data)] = data;
+							}
+						}
+
+						for (var key in shared)
+						{
+							if (shared[key] == null && hashed[key] != null)
+							{
+								shared[key] = hashed[key];
+							}
+						}
+					}
+
+					if (shared[id] != null)
+					{
+						length += shared[id].length - match[0].length;
+					}
+					else
+					{
+						missing = true;
+					}
+				}
+
+				match = re.exec(result);
+			}
+
+			if (missing)
+			{
+				throw {message: mxResources.get('invalidOrMissingFile')};
+			}
+			else if (length > Math.max(Graph.augmentedSvgMaxXmlLength, result.length))
+			{
+				throw {message: mxResources.get('drawingTooLarge')};
+			}
+
+			result = result.replace(re, function(ref)
+			{
+				var data = shared[ref.substring(1)];
+
+				return (data != null) ? data : ref;
+			});
+		}
+
+		if (result.length == 0)
+		{
+			result = null;
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the XML of the diagram of the given root of an SVG: the content
+ * attribute of an editable SVG, else the XML of an augmented SVG (see
+ * Graph.getAugmentedSvgXml), or null. The content attribute is returned as
+ * it is written (callers decode base64 and URI encoded values).
+ */
+Graph.getSvgFileXml = function(root)
+{
+	var result = (root != null && root.getAttribute != null) ?
+		root.getAttribute('content') : null;
+
+	if (result == null)
+	{
+		result = Graph.getAugmentedSvgXml(root);
+	}
+
+	return result;
+};
+
+/**
+ * Returns the given name of a page or layer for the ID of a view (see
+ * Graph.getSvgViewIds): runs of spaces and other characters than ASCII
+ * letters, digits, underscores, dashes and the non-ASCII characters of XML
+ * (without surrogates) replaced by a dash, without dashes at the ends.
+ */
+Graph.getSvgViewName = function(name)
+{
+	// Trims with a scan, as -+$ takes quadratic time on a long run of
+	// dashes that is not at the end of the name
+	return mxUtils.trim(String(name || '').replace(
+		/(?:[^\w\u00a1-\ud7ff\ue000-\ufffd-]|\s)+/g, '-'), '-');
+};
+
+/**
+ * Returns the given ID of a page or layer for the ID of a view (see
+ * Graph.getSvgViewIds): each character other than ASCII letters, digits,
+ * underscores and dashes replaced by a dash.
+ */
+Graph.getSvgViewIdOfId = function(id)
+{
+	return String(id || '').replace(/[^\w-]/g, '-');
+};
+
+/**
+ * Returns the IDs of the views of the layers of the given pages (see
+ * Graph.createSvgWithViews) for the given IDs of the views of the pages (see
+ * Graph.getSvgViewIds) as an array with null for each page with less than
+ * two layers (see Graph.getSvgLayers) or more than Graph.svgMaxLayerViews,
+ * and else the ID of each
+ * layer: the first ID of the page, two dashes and the name of the layer as
+ * in the IDs of the pages (Graph.getSvgViewName), eg. Page-2--Notes, where
+ * it is not empty and unique in the page, else the ID of the layer instead
+ * of its name (Graph.getSvgViewIdOfId), and layer-n for the n-th layer if
+ * neither is unique. Names come first in all pages, and the IDs of the views
+ * of pages are never used, so they do not depend on the layers. Where layers
+ * of two pages give the same ID (page A with a layer B--Notes and page A--B
+ * with a layer Notes), the page whose first view ID comes first in the order
+ * of code units gets it (A), so that moving a page does not move a fragment
+ * to the layer of another page (Codex on the pull request).
+ */
+Graph.getSvgLayerViewIds = function(pages, ids)
+{
+	var used = Object.create(null);
+	var result = [];
+	var names = [];
+	var order = [];
+
+	for (var i = 0; i < ids.length; i++)
+	{
+		for (var j = 0; j < ids[i].length; j++)
+		{
+			used[ids[i][j]] = true;
+		}
+	}
+
+	var add = function(i, j, name)
+	{
+		var id = ids[i][0] + '--' + name;
+
+		if (result[i][j] == null && name.length > 0 && !used[id])
+		{
+			used[id] = true;
+			result[i][j] = id;
+		}
+	};
+
+	for (var i = 0; i < pages.length; i++)
+	{
+		var layers = pages[i].layers;
+		result.push((layers != null && layers.length > 1 && layers.length <=
+			Graph.svgMaxLayerViews && ids[i] != null && ids[i].length > 0) ?
+			new Array(layers.length) : null);
+		names.push(null);
+
+		if (result[i] != null)
+		{
+			var count = Object.create(null);
+			names[i] = [];
+			order.push(i);
+
+			for (var j = 0; j < layers.length; j++)
+			{
+				names[i].push(Graph.getSvgViewName(layers[j].name));
+				count[names[i][j]] = (count[names[i][j]] || 0) + 1;
+			}
+
+			// Names that are not unique in the page are not used
+			for (var j = 0; j < layers.length; j++)
+			{
+				if (count[names[i][j]] > 1)
+				{
+					names[i][j] = '';
+				}
+			}
+		}
+	}
+
+	// The first view IDs of the pages are unique, so the order is total
+	order.sort(function(a, b)
+	{
+		return (ids[a][0] < ids[b][0]) ? -1 : ((ids[a][0] > ids[b][0]) ? 1 : 0);
+	});
+
+	// Calls the given function for each layer of the pages in that order
+	var each = function(fn)
+	{
+		for (var k = 0; k < order.length; k++)
+		{
+			for (var j = 0; j < result[order[k]].length; j++)
+			{
+				fn(order[k], j);
+			}
+		}
+	};
+
+	each(function(i, j)
+	{
+		add(i, j, names[i][j]);
+	});
+
+	each(function(i, j)
+	{
+		add(i, j, Graph.getSvgViewIdOfId(pages[i].layers[j].id));
+	});
+
+	each(function(i, j)
+	{
+		for (var k = 0; result[i][j] == null; k++)
+		{
+			add(i, j, 'layer-' + (j + 1) + ((k > 0) ? '-' + k : ''));
+		}
+	});
+
+	return result;
 };
 
 /**
@@ -2767,15 +5975,12 @@ Graph.getSvgViewIds = function(pages)
 	for (var i = 0; i < pages.length; i++)
 	{
 		result.push([]);
-		// Trims with a scan, as -+$ takes quadratic time on a long run of
-		// dashes that is not at the end of the name
-		add(result[i], mxUtils.trim((pages[i].name || '').replace(
-			/(?:[^\w\u00a1-\ud7ff\ue000-\ufffd-]|\s)+/g, '-'), '-'));
+		add(result[i], Graph.getSvgViewName(pages[i].name));
 	}
 
 	for (var i = 0; i < pages.length; i++)
 	{
-		add(result[i], (pages[i].id || '').replace(/[^\w-]/g, '-'));
+		add(result[i], Graph.getSvgViewIdOfId(pages[i].id));
 	}
 
 	for (var i = 0; i < pages.length; i++)
@@ -2985,6 +6190,7 @@ Graph.addLightDarkColors = function(node, attrName, useLightColor, visitor)
 		if (elts[i] != node && elts[i].style != null)
 		{
 			attrValue = null;
+			var style = elts[i].getAttribute('style');
 			
 			for (var j = 0; j < elts[i].style.length; j++)
 			{
@@ -3000,7 +6206,9 @@ Graph.addLightDarkColors = function(node, attrName, useLightColor, visitor)
 				modified = replaceColor(elts[i], 'color', value) || modified;
 			}
 
-			if (attrName != null && attrValue != null)
+			var restored = mxUtils.checkWrittenStyle(elts[i], style);
+
+			if (attrName != null && attrValue != null && !restored)
 			{
 				elts[i].setAttribute(attrName, JSON.stringify(attrValue));
 			}
@@ -3028,6 +6236,7 @@ Graph.removeLightDarkColors = function(node, attrName)
 			if (temp != null)
 			{
 				elts[i].removeAttribute(attrName);
+				var style = elts[i].getAttribute('style');
 				var styles = JSON.parse(temp);
 
 				for (var key in styles)
@@ -3050,6 +6259,8 @@ Graph.removeLightDarkColors = function(node, attrName)
 
 					modified = true;
 				}
+
+				mxUtils.checkWrittenStyle(elts[i], style);
 			}
 		}
 		catch (e)
@@ -4835,6 +8046,36 @@ Graph.getCssUrls = function(css)
 	return result;
 };
 
+/**
+ * The browser writes all declarations again and some are parsed to something
+ * else, so the value before is restored if the new value is not allowed.
+ */
+mxUtils.checkWrittenStyle = function(elt, style)
+{
+	var value = elt.getAttribute('style');
+
+	var restore = value != null && value != style && !Graph.isStyleAllowed(value);
+
+	if (restore)
+	{
+		if (style != null)
+		{
+			elt.setAttribute('style', style);
+		}
+		else
+		{
+			elt.removeAttribute('style');
+		}
+	}
+
+	return restore;
+};
+
+/**
+ * Maximum depth of the blocks and functions in CSS. Deeper CSS is not allowed.
+ */
+Graph.maxCssDepth = 100;
+
 // Disallows external URLs in style attributes. draw.io labels only ever need
 // relative or data: references, so any absolute/external reference is blocked,
 // whichever CSS construct carries it (url(), image-set(), cross-fade(),
@@ -5067,10 +8308,15 @@ Graph.isStyleAllowed = function(css)
     // quote or an apostrophe in a double-quoted string desyncs their string
     // scan and hides the following reference, eg. --a:"'";
     // b:image-set("http://..." 1x) or content:"\""; b:image-set(...).
+    // Also checks the depth of blocks and functions, as deeply nested rules
+    // overflow the stack in the code and the browser that parse them.
     var isTokenAllowed = function(css)
     {
         var urlArg = false;
         var i = 0;
+
+        // Closing characters of the open blocks and functions
+        var blocks = [];
 
         while (i < css.length)
         {
@@ -5096,10 +8342,17 @@ Graph.isStyleAllowed = function(css)
 
                 urlArg = false;
             }
-            else if (c == '@' || /[a-zA-Z0-9_\-\u0080-\uffff\\]/.test(c))
+            else if (c == '<' && css.substring(i, i + 4) == '<!--')
             {
-                // Identifiers and at-keywords, which may be escaped, eg. \75rl(
-                var token = readName(css, (c == '@') ? i + 1 : i);
+                // Not the start of a name
+                i += 4;
+            }
+            else if (c == '@' || c == '#' || /[a-zA-Z0-9_\-\u0080-\uffff\\]/.test(c))
+            {
+                // Identifiers, at-keywords and hashes, which may be escaped,
+                // eg. \75rl(. Only an identifier is the name of a function.
+                var ident = c != '@' && c != '#';
+                var token = readName(css, (ident) ? i : i + 1);
                 var name = token[0].toLowerCase();
                 i = Math.max(token[1], i + 1);
 
@@ -5107,7 +8360,7 @@ Graph.isStyleAllowed = function(css)
                 {
                     return false;
                 }
-                else if (name == 'url' && css.charAt(i) == '(')
+                else if (ident && name == 'url' && css.charAt(i) == '(')
                 {
                     i++;
 
@@ -5122,18 +8375,37 @@ Graph.isStyleAllowed = function(css)
                     {
                         // Unquoted reference up to the closing parenthesis
                         token = readToken(css, i, /\)/);
-                        i = token[1];
+                        i = token[1] + 1;
 
                         if (isExternal(token[0]))
                         {
                             return false;
                         }
                     }
+                    else
+                    {
+                        blocks.push(')');
+                    }
                 }
             }
             else
             {
+                // A block ends only at its own closing character
+                if (c == '(' || c == '[' || c == '{')
+                {
+                    blocks.push((c == '(') ? ')' : ((c == '[') ? ']' : '}'));
+                }
+                else if (blocks.length > 0 && c == blocks[blocks.length - 1])
+                {
+                    blocks.pop();
+                }
+
                 i++;
+            }
+
+            if (blocks.length > Graph.maxCssDepth)
+            {
+                return false;
             }
         }
 
@@ -5197,18 +8469,42 @@ DOMPurify.addHook('afterSanitizeAttributes', function(node)
 		// it back off the sanitized document (via Graph.clipSvgDataUri) to open an
 		// exported SVG as a diagram instead of an image. It is kept for the same
 		// prefixes the import accepts, so nothing that would be used is removed and
-		// no other markup is kept in that attribute either.
+		// no other markup is kept in that attribute either (an mxfile without
+		// attributes is written with the configuration compact).
 		if (!remove && /^\s*</.test(value))
 		{
 			remove = !(name == 'content' && node.nodeName.toLowerCase() == 'svg' &&
 				(value.substring(0, 8) == '<mxfile ' ||
+				value.substring(0, 8) == '<mxfile>' ||
 				value.substring(0, 14) == '<mxGraphModel>' ||
 				value.substring(0, 14) == '<mxGraphModel '));
 		}
 
-		if (!remove && name == 'style')
+		// Line feeds in labels are replaced with <br/> after the sanitizer (see
+		// mxText), which must not change the checked CSS, so they are replaced
+		// with spaces, which are the same in CSS. Attributes with a reference
+		// that is not allowed have none as the value, like a reference that does
+		// not resolve (without its fallback color).
+		if (!remove && (name == 'style' || (value.indexOf('(') >= 0 &&
+			mxUtils.indexOf(Graph.svgReferenceAttributes, name) >= 0)))
 		{
-			remove = !Graph.isStyleAllowed(value);
+			var css = value.replace(/[\r\n]/g, ' ');
+
+			if (Graph.isStyleAllowed(css))
+			{
+				if (css != value)
+				{
+					attr.value = css;
+				}
+			}
+			else if (name == 'style')
+			{
+				remove = true;
+			}
+			else
+			{
+				attr.value = 'none';
+			}
 		}
 
 		if (remove)
@@ -5571,6 +8867,39 @@ Graph.isSameOrigin = function(url)
 };
 
 /**
+ * Names of the attributes of SVG elements with CSS values in which local
+ * references are prefixed (see Graph.prefixSvgIds).
+ */
+Graph.svgReferenceAttributes = ['fill', 'stroke', 'filter', 'clip-path', 'mask',
+	'marker-start', 'marker-mid', 'marker-end', 'style'];
+
+/**
+ * Adds the given prefix to the local references in url() of the given CSS.
+ * Only CSS whitespace is skipped before a reference, eg. U+00A0 is part of an
+ * unquoted URL, and the matched text is kept, so that the CSS parser finds the
+ * same strings, URLs and comments as before.
+ */
+Graph.prefixCssUrls = function(css, prefix)
+{
+	return css.replace(/url\([ \t\n\r\f]*['"]?#/gi, '$&' + prefix);
+};
+
+/**
+ * Returns the given value of the attribute with the given name with the given
+ * prefix added to its local references in url(). Styles are sanitized before,
+ * so if Graph.isStyleAllowed rejects the result then the value is returned
+ * unchanged. It was allowed, so it loads nothing, and the other declarations
+ * of the element are kept. Its references are not prefixed in that case.
+ */
+Graph.prefixAttributeUrls = function(name, value, prefix)
+{
+	var result = Graph.prefixCssUrls(value, prefix);
+
+	return (result == value || name.toLowerCase() != 'style' ||
+		Graph.isStyleAllowed(result)) ? result : value;
+};
+
+/**
  * Prefixes all IDs, local references and CSS class names in the given
  * SVG element with the given prefix, to avoid collisions when the
  * content is inlined into another document. The optional scope is a
@@ -5589,13 +8918,7 @@ Graph.isSameOrigin = function(url)
  */
 Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 {
-	var refAttrs = ['fill', 'stroke', 'filter', 'clip-path', 'mask',
-		'marker-start', 'marker-mid', 'marker-end', 'style'];
-
-	var prefixUrls = function(value)
-	{
-		return value.replace(/url\(\s*(['"]?)#/g, 'url($1#' + prefix);
-	};
+	var refAttrs = Graph.svgReferenceAttributes;
 
 	// Only CSS whitespace separates tokens, eg. U+00A0 is part of a name
 	var trim = function(value)
@@ -5752,6 +9075,23 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 			rule instanceof CSSLayerBlockRule);
 	};
 
+	// Returns true if the given rule is or contains a cascade layer
+	var hasLayer = function(rule)
+	{
+		var result = typeof CSSLayerBlockRule !== 'undefined' &&
+			rule instanceof CSSLayerBlockRule;
+
+		if (!result && isBlock(rule))
+		{
+			for (var i = 0; i < rule.cssRules.length && !result; i++)
+			{
+				result = hasLayer(rule.cssRules[i]);
+			}
+		}
+
+		return result;
+	};
+
 	// Adds the font families and keyframes declared in the given rules
 	var declareNames = function(rules)
 	{
@@ -5896,21 +9236,54 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 		return true;
 	};
 
+	// Returns the decoded name of the given serialized font family
+	var getFamily = function(family)
+	{
+		return getName(family, fontKeywords);
+	};
+
 	// Uses the browser for parsing so that rules are scoped as they are
 	// applied, including comments, strings, escapes and unclosed blocks.
 	var prefixCss = function(rules)
 	{
+		var layer = prefix + 'layer';
+		var scopes = [];
 		var result = [];
 
 		for (var i = 0; i < rules.length; i++)
 		{
 			if (prefixRule(rules[i]))
 			{
-				result.push(rules[i].cssText);
+				var css = rules[i].cssText;
+
+				// The order of layers applies to the whole document, so they are
+				// moved to a layer of the container, where names are relative
+				if (scope != null && hasLayer(rules[i]))
+				{
+					css = '@layer ' + layer + ' { ' + css + ' }';
+					scopes.push('[object CSSLayerBlockRule]', null, layer, null, 1);
+				}
+
+				Graph.addCssScope(rules[i], scopes, null, getFamily);
+				result.push(css);
 			}
 		}
 
-		result = prefixUrls(result.join('\n'));
+		scopes.unshift(result.length);
+
+		// Line breaks in labels are replaced (see Graph.scopeStyleElements),
+		// which must not change the CSS after the checks below
+		result = result.join(' ').replace(/[\r\n\f]/g, ' ');
+
+		// The serialization of some values is parsed to something else, so
+		// the result must have the rules that were scoped and no others
+		if (JSON.stringify(Graph.addCssScopes(Graph.getCssRules(result), [], null, getFamily)) !=
+			JSON.stringify(scopes))
+		{
+			result = '';
+		}
+
+		result = Graph.prefixCssUrls(result, prefix);
 
 		// The serialization decodes escapes, so the result must pass the
 		// checks of the sanitizer for style elements (see DOMPurify hooks)
@@ -5939,6 +9312,16 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 			var rules = Graph.getCssRules(mxUtils.getTextContent(elts[i]));
 			declareNames(rules);
 			sheets.push(rules);
+
+			// A title enables only the style sheets of the document with the
+			// same title. Attribute names of XML are not in lower case.
+			for (var j = elts[i].attributes.length - 1; j >= 0; j--)
+			{
+				if (elts[i].attributes[j].name.toLowerCase() == 'title')
+				{
+					elts[i].removeAttributeNode(elts[i].attributes[j]);
+				}
+			}
 		}
 	}
 
@@ -5983,9 +9366,14 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 			{
 				var value = elt.getAttribute(refAttrs[j]);
 
-				if (value != null && value.indexOf('url(') >= 0)
+				if (value != null)
 				{
-					elt.setAttribute(refAttrs[j], prefixUrls(value));
+					var next = Graph.prefixAttributeUrls(refAttrs[j], value, prefix);
+
+					if (next != value)
+					{
+						elt.setAttribute(refAttrs[j], next);
+					}
 				}
 			}
 
@@ -6078,11 +9466,10 @@ Graph.scopeStyleElements = function(node)
 		// the svg element when the label is parsed. The elements that follow
 		// would be parsed outside of the scope, and style elements as HTML,
 		// where the escaped CSS of SVG style elements is read differently.
-		// Line feeds are whitespace in CSS, where strings cannot contain a
-		// raw line feed, and in SVG text, so they are replaced with spaces in
-		// the text of non-HTML elements, including the style elements (the
-		// scoped CSS has line feeds). HTML elements in a foreignObject are
-		// parsed as HTML, where the inserted line break is not a problem.
+		// Line feeds are whitespace in SVG text, so they are replaced with
+		// spaces in the text of non-HTML elements (the scoped CSS has no line
+		// feeds). HTML elements in a foreignObject are parsed as HTML, where
+		// the inserted line break is not a problem.
 		var walker = document.createTreeWalker(roots[i], NodeFilter.SHOW_TEXT);
 
 		for (var text = walker.nextNode(); text != null; text = walker.nextNode())
@@ -6133,6 +9520,42 @@ Graph.getCssRules = function(css)
 	doc.body.appendChild(styleElement);
 
 	return styleElement.sheet.cssRules;
+};
+
+/**
+ * Adds the type, selector and name of the given rule and of the rules in it,
+ * which limit their scope, to the given array. The optional functions map the
+ * selectors and the font families.
+ */
+Graph.addCssScope = function(rule, result, mapSelector, mapFamily)
+{
+	var family = (rule.type == CSSRule.FONT_FACE_RULE) ?
+		rule.style.getPropertyValue('font-family') : null;
+
+	result.push(String(rule), (mapSelector != null && rule.selectorText != null) ?
+		mapSelector(rule.selectorText) : rule.selectorText, rule.name,
+		(mapFamily != null && family != null) ? mapFamily(family) : family);
+
+	if (rule.cssRules != null)
+	{
+		Graph.addCssScopes(rule.cssRules, result, mapSelector, mapFamily);
+	}
+};
+
+/**
+ * Adds the number of the given rules and their scopes (see Graph.addCssScope)
+ * to the given array and returns the array.
+ */
+Graph.addCssScopes = function(rules, result, mapSelector, mapFamily)
+{
+	result.push(rules.length);
+
+	for (var i = 0; i < rules.length; i++)
+	{
+		Graph.addCssScope(rules[i], result, mapSelector, mapFamily);
+	}
+
+	return result;
 };
 
 /**
@@ -6478,6 +9901,8 @@ Graph.replaceFontElements = function(root)
 			}
 		}
 
+		mxUtils.checkWrittenStyle(span, font.getAttribute('style'));
+
 		while (font.firstChild != null)
 		{
 			span.appendChild(font.firstChild);
@@ -6599,10 +10024,10 @@ Graph.createSvgImageSymbol = function(defs, cache, src, aspect)
 
 										value = tokens.join(' ');
 									}
-									else if (value.indexOf('url(') >= 0)
+									else
 									{
-										value = value.replace(/url\(\s*(['"]?)#/g,
-											'url($1#' + id + '-');
+										value = Graph.prefixAttributeUrls(
+											name, value, id + '-');
 									}
 
 									symbol.setAttribute(attr.name, value);
@@ -8878,6 +12303,755 @@ Graph.prototype.isMultiSelectionHandlesEnabled = function()
 };
 
 /**
+ * Returns true if the rubberband of the given event selects the cells that it
+ * intersects, else the cells that it contains: Graph.intersectionSelect (the
+ * key intersectionSelect of the configuration) or Alt. The application adds
+ * the default of its themes (see diagramly/Editor.js).
+ */
+Graph.prototype.isIntersectionSelectEvent = function(evt)
+{
+	return Graph.intersectionSelect || mxEvent.isAltDown(evt);
+};
+
+/**
+ * Returns true if the rubberband that selects the cells it intersects checks
+ * the cells whose bounding boxes intersect it with
+ * isRegionIntersectingState. This returns false, so that the bounding boxes
+ * decide; the application returns true in the themes whose rubberband
+ * intersects by default (see diagramly/Editor.js).
+ */
+Graph.prototype.isPreciseIntersectionSelect = function()
+{
+	return false;
+};
+
+/**
+ * Returns true if the rubberband updates the selection while it is dragged
+ * (mxRubberband.scheduleLiveSelection): the handles show the cells that a
+ * release at that point would select, by the rules of selectRegion
+ * (intersection or containment, Shift and Alt), and the release gives the
+ * selection of before. This returns false; the application returns true in
+ * the themes whose rubberband updates the selection (see
+ * diagramly/Editor.js).
+ */
+Graph.prototype.isInteractiveRubberband = function()
+{
+	return false;
+};
+
+/**
+ * Shows the handlers of the cells that selectRegion selects for the given
+ * rectangle and event, or of the selection if rect is null, for a rubberband
+ * that updates the selection while it is dragged (isInteractiveRubberband).
+ * The selection keeps its cells and fires no events: everything that reads
+ * it (the Format panel, the toolbars, the actions, the panels, the
+ * collaborators) reads the selection of before until the release, which
+ * changes it as before. The handlers are refreshed while the selection model
+ * holds the cells of the rubberband (with its events off), so that they are
+ * drawn for them; a later refresh of the handlers by others (eg. after a
+ * change of the model) draws those of the selection. shown are the cells
+ * whose handlers are shown, or null for those of the selection. If the
+ * handlers change, the graph fires liveSelectionChanged with the cells whose
+ * handlers are shown, or null for the selection (the inline toolbar hides
+ * while they are other cells). Returns the cells whose handlers are shown,
+ * or null if they are those of the selection.
+ */
+Graph.prototype.showLiveSelection = function(rect, evt, shown)
+{
+	var same = function(a, b)
+	{
+		var result = a.length == b.length;
+
+		for (var i = 0; i < a.length && result; i++)
+		{
+			result = a[i] == b[i];
+		}
+
+		return result;
+	};
+
+	var sm = this.getSelectionModel();
+	var cells = sm.cells.slice();
+	var events = sm.isEventsEnabled();
+	var handler = this.selectionCellsHandler;
+	var result = null;
+	var changed = false;
+	sm.setEventsEnabled(false);
+
+	try
+	{
+		if (rect != null)
+		{
+			this.selectRegion(rect, evt);
+		}
+
+		result = (same(sm.cells, cells)) ? null : sm.cells.slice();
+		changed = !same(result || cells, shown || cells);
+
+		if (changed && handler != null && handler.isEnabled())
+		{
+			handler.refresh(false);
+		}
+	}
+	finally
+	{
+		if (!same(sm.cells, cells))
+		{
+			sm.changeSelection(cells, sm.cells.slice());
+		}
+
+		sm.setEventsEnabled(events);
+	}
+
+	if (changed)
+	{
+		this.fireEvent(new mxEventObject('liveSelectionChanged', 'cells', result));
+	}
+
+	return result;
+};
+
+/**
+ * Returns the connectors that the given rectangle of a rubberband, in the
+ * coordinates of the cell states, reaches outside the bounds of their points,
+ * which mxGraph.getCells tests, and that are not in the given cells (its
+ * result), for the precise rubberband (isPreciseIntersectionSelect): the
+ * connectors that isRegionIntersectingState checks along their path
+ * (getRegionIntersectionPath) or by the outline of their arrow
+ * (getArrowOutline) whose shape has a bounding box that the
+ * rectangle intersects, which holds half the width of the line, the markers
+ * or the body and the heads of an arrow, such as a large oval marker at the
+ * end point (Codex's review of #1748). isRegionIntersectingState then decides
+ * if the rectangle touches them as drawn.
+ */
+Graph.prototype.getRegionIntersectionEdges = function(rect, cells)
+{
+	var seen = new mxDictionary();
+	var result = [];
+
+	for (var i = 0; i < cells.length; i++)
+	{
+		seen.put(cells[i], true);
+	}
+
+	// The view has states only for the visible cells below its current root,
+	// where getCells looks for cells
+	this.view.states.visit(mxUtils.bind(this, function(key, state)
+	{
+		var bbox = (state.shape != null) ? state.shape.boundingBox : null;
+
+		if (bbox != null && !seen.get(state.cell) &&
+			this.model.isEdge(state.cell) &&
+			this.isCellVisible(state.cell) &&
+			mxUtils.intersects(rect, bbox) &&
+			((state.shape instanceof mxArrowConnector) ?
+			this.getArrowOutline(state.shape) != null :
+			this.getRegionIntersectionPath(state) != null))
+		{
+			result.push(state.cell);
+		}
+	}));
+
+	return result;
+};
+
+/**
+ * Returns true if the given rectangle of a rubberband, in the coordinates of
+ * the cell states, intersects the given state whose bounding box, or that of
+ * its shape for a connector (getRegionIntersectionEdges), it intersects: a
+ * connector where it crosses or contains a piece of its line as drawn,
+ * within half the width of the line, or of a marker at its ends
+ * (isRegionIntersectingLine for the shapes of getRegionIntersectionPath), or
+ * of the outline of an arrow as drawn (isRegionIntersectingArrow; without the
+ * points of its path, or with a shape other than a line or an arrow, its
+ * bounding box decides), a shape where it crosses, touches or contains the
+ * outline of its bounds, rotated with the shape, so not if the rectangle lies
+ * inside it (as the rubberband was drawn inside the shape, on a container or
+ * with Alt, to select what is on it).
+ */
+Graph.prototype.isRegionIntersectingState = function(rect, state)
+{
+	var result = true;
+
+	if (this.model.isEdge(state.cell))
+	{
+		if (state.shape instanceof mxArrowConnector)
+		{
+			result = this.isRegionIntersectingArrow(rect, state);
+		}
+		else if (this.getRegionIntersectionPath(state) != null)
+		{
+			result = this.isRegionIntersectingLine(rect, state);
+		}
+	}
+	else if (this.model.isVertex(state.cell))
+	{
+		var deg = parseFloat(mxUtils.getValue(state.style,
+			mxConstants.STYLE_ROTATION, 0));
+		var outline = [new mxPoint(state.x, state.y),
+			new mxPoint(state.x + state.width, state.y),
+			new mxPoint(state.x + state.width, state.y + state.height),
+			new mxPoint(state.x, state.y + state.height),
+			new mxPoint(state.x, state.y)];
+
+		if (!isNaN(deg) && deg % 360 != 0)
+		{
+			var rad = mxUtils.toRadians(deg);
+			var cos = Math.cos(rad);
+			var sin = Math.sin(rad);
+			var ct = new mxPoint(state.getCenterX(), state.getCenterY());
+
+			for (var i = 0; i < outline.length; i++)
+			{
+				outline[i] = mxUtils.getRotatedPoint(outline[i], cos, sin, ct);
+			}
+		}
+
+		result = mxUtils.intersectsPoints(rect, outline);
+	}
+
+	return result;
+};
+
+/**
+ * Returns true if the given rectangle of a rubberband, in the coordinates of
+ * the cell states, touches the line or a marker of the given connector as its
+ * shape paints them, for isRegionIntersectingState: within half the width of
+ * the line, along x or y, of the painted path, or inside an outline that the
+ * shape fills, not inside a marker that it only strokes, such as endFill=0,
+ * where nothing is drawn (Claude's review of #1748). The shape paints its
+ * line and markers with paintEdgeShape (mxConnector and its subclasses such
+ * as wire and filledEdge, mxPolyline) into a canvas that only records their
+ * outlines and which of them fill or fillAndStroke paints, so the line ends
+ * where its markers start, also inside a hollow marker (Codex's review of
+ * #1757), and has its rounded corners, curves and jumps, and a marker much
+ * wider than the line, such as a large box or block, counts where it is drawn
+ * (Codex's review of #1740). Curves and ellipses are replaced by straight
+ * segments within Graph.regionIntersectionTolerance of them
+ * (Graph.flattenCurve). If the shape uses a function of the canvas that
+ * this canvas does not have, this returns true, so that the bounding box
+ * decides as before.
+ */
+Graph.prototype.isRegionIntersectingLine = function(rect, state)
+{
+	var shape = state.shape;
+	var result = false;
+
+	if (shape != null && shape.style != null)
+	{
+		var s = shape.scale;
+		var sw = (isNaN(shape.strokewidth) || shape.strokewidth < 0) ? 0 : shape.strokewidth;
+		var d = sw * s / 2;
+		var bounds = new mxRectangle(rect.x - d, rect.y - d,
+			rect.width + 2 * d, rect.height + 2 * d);
+		var paths = [];
+		// The outlines since the last begin, rect, ellipse or paint, which
+		// the next fill or fillAndStroke fills
+		var pending = [];
+		var path = null;
+		var last = null;
+
+		// Adds a point of an outline in the unscaled coordinates of the
+		// shape, as getWaypoints and paintEdgeShape use them
+		var add = function(x, y)
+		{
+			if (path == null)
+			{
+				path = [];
+				paths.push(path);
+				pending.push(path);
+			}
+
+			last = new mxPoint(x, y);
+			path.push(last);
+		};
+
+		// Adds the points of a quadratic or cubic curve from the last point
+		var addCurve = function(pts)
+		{
+			pts = Graph.flattenCurve(pts, s);
+
+			for (var i = 0; i < pts.length; i++)
+			{
+				add(pts[i].x, pts[i].y);
+			}
+		};
+
+		var curveTo = function(x1, y1, x2, y2, x3, y3)
+		{
+			addCurve([(last != null) ? last : new mxPoint(x1, y1),
+				new mxPoint(x1, y1), new mxPoint(x2, y2), new mxPoint(x3, y3)]);
+		};
+
+		// Adds a closed outline with the given points, which starts a new
+		// path for the next paint, as rect and ellipse of the canvas do
+		var addClosed = function(pts)
+		{
+			path = null;
+			pending = [];
+
+			for (var i = 0; i < pts.length; i++)
+			{
+				add(pts[i].x, pts[i].y);
+			}
+
+			add(pts[0].x, pts[0].y);
+			path.closed = true;
+			path = null;
+		};
+
+		var addRect = function(x, y, w, h)
+		{
+			addClosed([new mxPoint(x, y), new mxPoint(x + w, y),
+				new mxPoint(x + w, y + h), new mxPoint(x, y + h)]);
+		};
+
+		var ignore = function() {};
+
+		// Marks the outlines of the path as filled, so that their inside counts
+		var fill = function()
+		{
+			for (var i = 0; i < pending.length; i++)
+			{
+				pending[i].filled = true;
+			}
+
+			pending = [];
+			path = null;
+		};
+
+		// The canvas has the state and the setters of mxAbstractCanvas2D, as
+		// shapes such as filledEdge read the state of the canvas
+		var canvas = new mxAbstractCanvas2D();
+		canvas.setStrokeWidth(sw);
+		canvas.begin = function() { path = null; pending = []; };
+		canvas.moveTo = function(x, y) { path = null; add(x, y); };
+		canvas.lineTo = add;
+		canvas.quadTo = function(x1, y1, x2, y2)
+		{
+			addCurve([(last != null) ? last : new mxPoint(x1, y1),
+				new mxPoint(x1, y1), new mxPoint(x2, y2)]);
+		};
+		canvas.curveTo = curveTo;
+		canvas.arcTo = function(rx, ry, angle, largeArcFlag, sweepFlag, x, y)
+		{
+			var curves = (last != null) ? mxUtils.arcToCurves(last.x, last.y,
+				rx, ry, angle, largeArcFlag, sweepFlag, x, y) : null;
+
+			if (curves == null)
+			{
+				add(x, y);
+			}
+			else
+			{
+				for (var i = 0; i + 5 < curves.length; i += 6)
+				{
+					curveTo(curves[i], curves[i + 1], curves[i + 2],
+						curves[i + 3], curves[i + 4], curves[i + 5]);
+				}
+			}
+		};
+		canvas.close = function()
+		{
+			if (path != null && path.length > 1)
+			{
+				add(path[0].x, path[0].y);
+				path.closed = true;
+			}
+
+			path = null;
+		};
+		canvas.ellipse = function(x, y, w, h)
+		{
+			// The second derivative of the ellipse by the part of its
+			// course is at most its larger radius times (2 pi)^2
+			var r = Math.max(Math.abs(w), Math.abs(h)) / 2;
+			var n = Math.max(8, Graph.getFlatteningSteps(r * 4 * Math.PI * Math.PI, s));
+			var pts = [];
+
+			for (var i = 0; i < n; i++)
+			{
+				var rad = 2 * Math.PI * i / n;
+				pts.push(new mxPoint(x + w / 2 * (1 + Math.cos(rad)),
+					y + h / 2 * (1 + Math.sin(rad))));
+			}
+
+			addClosed(pts);
+		};
+		canvas.rect = addRect;
+		canvas.roundrect = addRect;
+		canvas.end = ignore;
+		canvas.stroke = function() { pending = []; path = null; };
+		canvas.fill = fill;
+		canvas.fillAndStroke = fill;
+
+		// paintEdgeShape stores the ends of trimmed curves for the next paint
+		var curveEnds = shape.curveEnds;
+
+		try
+		{
+			// As mxShape.paintShape: the markers move the ends of the points
+			// before the line is painted
+			var pts = shape.getWaypoints();
+
+			if (pts != null && pts.length > 1)
+			{
+				shape.paintEdgeShape(canvas, pts);
+			}
+		}
+		catch (e)
+		{
+			result = true;
+		}
+
+		shape.curveEnds = curveEnds;
+		var cx = rect.x + rect.width / 2;
+		var cy = rect.y + rect.height / 2;
+
+		for (var i = 0; i < paths.length && !result; i++)
+		{
+			var p = [];
+
+			for (var j = 0; j < paths[i].length; j++)
+			{
+				p.push(new mxPoint(paths[i][j].x * s, paths[i][j].y * s));
+			}
+
+			// A fill closes an open outline
+			if (paths[i].filled && !paths[i].closed && p.length > 1)
+			{
+				p.push(p[0]);
+			}
+
+			result = mxUtils.intersectsPoints(bounds, p);
+
+			// The center of the rectangle inside a filled outline (even-odd)
+			if (!result && paths[i].filled)
+			{
+				for (var j = 0, k = p.length - 1; j < p.length; k = j++)
+				{
+					if ((p[j].y > cy) != (p[k].y > cy) && cx < p[j].x +
+						(p[k].x - p[j].x) * (cy - p[j].y) / (p[k].y - p[j].y))
+					{
+						result = !result;
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns true if the given rectangle of a rubberband, in the coordinates of
+ * the cell states, intersects the given connector drawn by mxArrowConnector
+ * (such as flexArrow or link) as it is drawn: inside the outline of its body
+ * and heads (getArrowOutline) or within half the width of the line of that
+ * outline, not the empty space of its bounding box, beside a diagonal body or
+ * beside the tapering head (Codex's reviews of #1722 and #1732). Without the
+ * points of its path, its bounding box decides.
+ */
+Graph.prototype.isRegionIntersectingArrow = function(rect, state)
+{
+	var shape = state.shape;
+	var outline = this.getArrowOutline(shape);
+	var result = outline == null;
+
+	if (!result)
+	{
+		var sw = (isNaN(shape.strokewidth) || shape.strokewidth < 0) ? 0 : shape.strokewidth;
+		var d = sw * state.view.scale / 2;
+
+		for (var i = 0; i < outline.length && !result; i++)
+		{
+			result = Graph.isRectangleIntersectingPolygon(rect, outline[i], d);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the outline of the given shape of a connector drawn by
+ * mxArrowConnector (such as flexArrow or link) as its paintEdgeShape paints
+ * it, with the joins at its waypoints, the curve of curved=1 and the heads,
+ * which taper to their tip and follow the direction of the first and last
+ * segment: a list of polygons (lists of points, closed from the last to the
+ * first) in the coordinates of the cell states, or null without the points
+ * of its path. Each path that the shape begins is one polygon; the pieces of
+ * a path that is not closed (the two sides of link) join into one, and a
+ * curve of a rounded join is replaced by points on it, within
+ * Graph.regionIntersectionTolerance of it (Graph.flattenCurve).
+ */
+Graph.prototype.getArrowOutline = function(shape)
+{
+	var result = null;
+	var points = shape.points;
+	var n = (points != null) ? points.length : 0;
+
+	for (var i = 0; i < n && points != null; i++)
+	{
+		if (points[i] == null)
+		{
+			points = null;
+		}
+	}
+
+	var pts = (points != null && n > 1) ? shape.getWaypoints() : null;
+
+	if (pts != null && pts.length > 1)
+	{
+		var s = shape.scale;
+		var polygon = null;
+		var move = null;
+		var x0 = 0;
+		var y0 = 0;
+		result = [];
+
+		var add = function(x, y)
+		{
+			if (polygon == null)
+			{
+				polygon = [];
+				result.push(polygon);
+			}
+
+			// A move adds its point once something is drawn from it
+			if (move != null)
+			{
+				polygon.push(move);
+				move = null;
+			}
+
+			polygon.push(new mxPoint(x * s, y * s));
+			x0 = x;
+			y0 = y;
+		};
+
+		// Records the path, the other functions of the canvas change nothing
+		// (also those that a subclass might call)
+		var c = new mxAbstractCanvas2D();
+		var nop = function() {};
+		c.fill = nop;
+		c.stroke = nop;
+		c.fillAndStroke = nop;
+		c.end = nop;
+		c.close = nop;
+		c.rect = nop;
+		c.roundrect = nop;
+		c.ellipse = nop;
+		c.image = nop;
+		c.text = nop;
+
+		c.begin = function()
+		{
+			polygon = null;
+			move = null;
+		};
+
+		c.moveTo = function(x, y)
+		{
+			move = new mxPoint(x * s, y * s);
+			x0 = x;
+			y0 = y;
+		};
+
+		c.lineTo = add;
+
+		// Adds the points of a curve from the last point (Graph.flattenCurve)
+		var addCurve = function(pts)
+		{
+			pts = Graph.flattenCurve(pts, s);
+
+			for (var j = 0; j < pts.length; j++)
+			{
+				add(pts[j].x, pts[j].y);
+			}
+		};
+
+		c.quadTo = function(x1, y1, x2, y2)
+		{
+			addCurve([new mxPoint(x0, y0), new mxPoint(x1, y1), new mxPoint(x2, y2)]);
+		};
+
+		c.curveTo = function(x1, y1, x2, y2, x3, y3)
+		{
+			addCurve([new mxPoint(x0, y0), new mxPoint(x1, y1),
+				new mxPoint(x2, y2), new mxPoint(x3, y3)]);
+		};
+
+		shape.paintEdgeShape(c, pts);
+	}
+
+	return result;
+};
+
+/**
+ * Returns true if the given rectangle intersects the area of the given
+ * polygon (a list of points, closed from the last to the first, inside by
+ * the nonzero rule of SVG) or comes within the given distance of one of its
+ * sides (half the width of the line that draws them): a side crosses the
+ * rectangle grown by the distance, without its corners, or passes within the
+ * distance of one of them, or the rectangle lies inside the polygon.
+ */
+Graph.isRectangleIntersectingPolygon = function(rect, pts, d)
+{
+	d = (d > 0) ? d : 0;
+	var n = pts.length;
+	var hx = new mxRectangle(rect.x - d, rect.y, rect.width + 2 * d, rect.height);
+	var hy = new mxRectangle(rect.x, rect.y - d, rect.width, rect.height + 2 * d);
+	var corners = [new mxPoint(rect.x, rect.y), new mxPoint(rect.x + rect.width, rect.y),
+		new mxPoint(rect.x + rect.width, rect.y + rect.height),
+		new mxPoint(rect.x, rect.y + rect.height)];
+	var p = corners[0];
+	var winding = 0;
+	var result = false;
+
+	for (var i = 0; i < n && !result; i++)
+	{
+		var a = pts[i];
+		var b = pts[(i + 1) % n];
+
+		result = mxUtils.rectangleIntersectsSegment(hx, a, b) ||
+			mxUtils.rectangleIntersectsSegment(hy, a, b);
+
+		for (var j = 0; j < corners.length && !result && d > 0; j++)
+		{
+			result = mxUtils.ptSegDistSq(a.x, a.y, b.x, b.y,
+				corners[j].x, corners[j].y) <= d * d;
+		}
+
+		// Winding number of the top left corner of the rectangle
+		var side = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y);
+
+		if (a.y <= p.y)
+		{
+			if (b.y > p.y && side > 0)
+			{
+				winding++;
+			}
+		}
+		else if (b.y <= p.y && side < 0)
+		{
+			winding--;
+		}
+	}
+
+	return result || winding != 0;
+};
+
+/**
+ * The largest distance in screen pixels between a curve or an ellipse as it is
+ * painted and the straight segments that replace it for the precise
+ * rubberband (Graph.flattenCurve for getArrowOutline and
+ * isRegionIntersectingLine): a rubberband that comes closer than this to the
+ * painted curve may miss it, one that stays this far beside it may hit it.
+ * Default is 0.25.
+ */
+Graph.regionIntersectionTolerance = 0.25;
+
+/**
+ * The largest number of straight segments that replace a curve or an ellipse
+ * (Graph.getFlatteningSteps), so that a huge curve at a large zoom takes no
+ * longer; such a curve may lie further than Graph.regionIntersectionTolerance
+ * from them. Default is 1024.
+ */
+Graph.maxCurveSegments = 1024;
+
+/**
+ * Returns the number of straight segments, each for the same part of the
+ * course of a curve, that lie within Graph.regionIntersectionTolerance of a
+ * curve whose second derivative (by the part of its course, from 0 to 1) is at
+ * most the given length in the unscaled coordinates of the given scale: a
+ * segment for the part h lies within h^2 / 8 times that length of the curve,
+ * so n segments need n^2 >= length * scale / (8 * tolerance). At least 1 and
+ * at most Graph.maxCurveSegments.
+ */
+Graph.getFlatteningSteps = function(m, scale)
+{
+	var n = Math.ceil(Math.sqrt(m * scale / (8 * Graph.regionIntersectionTolerance)));
+
+	return (n >= 1) ? Math.min(n, Graph.maxCurveSegments) : 1;
+};
+
+/**
+ * Returns the ends of the straight segments that replace the given quadratic
+ * (three points) or cubic (four points) curve, without its start, in the
+ * unscaled coordinates of the given scale, within
+ * Graph.regionIntersectionTolerance of the curve painted at that scale
+ * (Graph.getFlatteningSteps with the largest second derivative of the curve,
+ * 2 |p0 - 2 p1 + p2| for a quadratic curve and 6 times the larger of
+ * |p0 - 2 p1 + p2| and |p1 - 2 p2 + p3| for a cubic curve), not a fixed number
+ * of them, which left a gap of several pixels at a wide rounded corner
+ * (Codex's review of #1753).
+ */
+Graph.flattenCurve = function(pts, scale)
+{
+	var len = function(a, b, c)
+	{
+		var x = a.x - 2 * b.x + c.x;
+		var y = a.y - 2 * b.y + c.y;
+
+		return Math.sqrt(x * x + y * y);
+	};
+
+	var cubic = pts.length > 3;
+	var n = Graph.getFlatteningSteps((cubic) ? 6 * Math.max(len(pts[0], pts[1], pts[2]),
+		len(pts[1], pts[2], pts[3])) : 2 * len(pts[0], pts[1], pts[2]), scale);
+	var result = [];
+
+	for (var i = 1; i <= n; i++)
+	{
+		var t = i / n, u = 1 - t;
+
+		if (cubic)
+		{
+			var a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+
+			result.push(new mxPoint(a * pts[0].x + b * pts[1].x + c * pts[2].x + e * pts[3].x,
+				a * pts[0].y + b * pts[1].y + c * pts[2].y + e * pts[3].y));
+		}
+		else
+		{
+			result.push(new mxPoint(u * u * pts[0].x + 2 * u * t * pts[1].x + t * t * pts[2].x,
+				u * u * pts[0].y + 2 * u * t * pts[1].y + t * t * pts[2].y));
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the points of the path of the given connector whose line and
+ * markers isRegionIntersectingLine checks as its shape paints them, or null if
+ * its bounding box decides: a connector without the points of its path, or
+ * with a shape other than a line (a line is mxConnector, mxPolyline or a shape
+ * whose prototype has pathIsLine, such as wire and filledEdge, which draw it
+ * as wide as their stroke; pipe and taperedArrow draw a body around it, and an
+ * arrow of mxArrowConnector has its outline, see isRegionIntersectingArrow).
+ */
+Graph.prototype.getRegionIntersectionPath = function(state)
+{
+	var pts = state.absolutePoints;
+	var n = (pts != null) ? pts.length : 0;
+	var result = (n > 1 && state.shape != null &&
+		(state.shape.constructor == mxConnector ||
+		state.shape.constructor == mxPolyline ||
+		state.shape.pathIsLine == true)) ? pts : null;
+
+	for (var i = 0; result != null && i < n; i++)
+	{
+		if (pts[i] == null)
+		{
+			result = null;
+		}
+	}
+
+	return result;
+};
+
+/**
  * Enables activation of special handles on unselected cells.
  */
 Graph.prototype.immediateHandling = true;
@@ -8930,6 +13104,19 @@ Graph.parseMeasureScale = function(value)
 	}
 
 	return (typeof scale === 'number' && isFinite(scale) && scale > 0) ? scale : 1;
+};
+
+/**
+ * Returns the given page background, or null for an empty value and for a
+ * value nested deeper than mxGraph.maxColorDepth, which browsers take minutes
+ * to compute (see there). The value may be untrusted (eg. an attribute of a
+ * file or a remote change).
+ */
+Graph.parseBackground = function(value)
+{
+	return (typeof value === 'string' && value.length > 0 &&
+		!mxUtils.isNestedDeeper(value, mxGraph.prototype.maxColorDepth)) ?
+		value : null;
 };
 
 /**
@@ -15186,10 +19373,31 @@ Graph.elkOptionLimits = {
 	'elk.force.iterations': [0, 1000],
 	'elk.layered.thoroughness': [1, 100],
 	'elk.layered.nodePlacement.linearSegments.deflectionDampening': [0.01, 1],
+	'elk.stress.desiredEdgeLength': [0.001, 100000],
 	'elk.stress.epsilon': [0.001, 100000],
 	'elk.stress.iterationLimit': [1, 10000],
 	'elk.radial.compactionStepSize': [0.1, 100],
 	'elk.radial.radius': [0, 1000]
+};
+
+/**
+ * Allowed values of the ELK options that have values with which ELK loops
+ * (almost) forever, some only together with other options or for some
+ * graphs: STRETCH_WIDTH, BF_MODEL_ORDER and DF_MODEL_ORDER with groups,
+ * MIN_WIDTH with many connectors, NONE for the crossings, TWO_SIDED with
+ * INTERACTIVE, BFS for shapes with more than one parent and the radial
+ * compactors for shapes without a size. All other values are removed, also
+ * numbers and booleans, which ELK does not check for these options.
+ */
+Graph.elkOptionValues = {
+	'elk.layered.layering.strategy': ['NETWORK_SIMPLEX', 'LONGEST_PATH',
+		'LONGEST_PATH_SOURCE', 'COFFMAN_GRAHAM', 'INTERACTIVE'],
+	'elk.layered.crossingMinimization.strategy': ['LAYER_SWEEP',
+		'MEDIAN_LAYER_SWEEP', 'INTERACTIVE'],
+	'elk.layered.crossingMinimization.greedySwitchHierarchical.type': ['OFF',
+		'ONE_SIDED'],
+	'elk.mrtree.searchOrder': ['DFS'],
+	'elk.radial.compactor': ['NONE']
 };
 
 /**
@@ -15248,7 +19456,9 @@ Graph.elkRadialSpacingLimit = 500;
  * are in their range. Margins and paddings ('[top=10,left=10]', eg.
  * elk.padding and elk.spacing.portsSurrounding) keep their parts with the
  * numbers limited in the same way (see sanitizeElkSpacingValue).
- * elk.spacing.individual is removed, as ELK throws for it.
+ * elk.spacing.individual is removed, as ELK throws for it. The options in
+ * elkOptionValues keep only the values listed there, and stress always
+ * separates the components.
  */
 Graph.sanitizeElkLayoutOptions = function(layoutOptions, algorithm)
 {
@@ -15278,18 +19488,32 @@ Graph.sanitizeElkLayoutOptions = function(layoutOptions, algorithm)
 			value = layoutOptions[key];
 
 			// drawio-elk throws for elk.spacing.individual (hasProperty is not
-			// a function), also for numbers
+			// a function), also for numbers, linear segments loop forever with
+			// a number for the margin, and stress on components that it does
+			// not separate
 			if (!Object.prototype.hasOwnProperty.call(layoutOptions, key) ||
 				key.indexOf('elk.') !== 0 || key === 'elk.algorithm' ||
-				key === 'elk.spacing.individual')
+				key === 'elk.spacing.individual' ||
+				(key === 'elk.spacing.portsSurrounding' && typeof value === 'number') ||
+				(key === 'elk.separateConnectedComponents' &&
+				(algorithm == null || algorithm === 'stress')))
 			{
 				continue;
 			}
 
 			var spacing = key.indexOf('.spacing.') > 0;
 			var limit = Graph.elkOptionLimits[key];
+			var values = Graph.elkOptionValues[key];
 
-			if (typeof value === 'boolean')
+			if (values != null)
+			{
+				// indexOf of mxUtils finds ['DFS'] for 'DFS'
+				if (typeof value === 'string' && mxUtils.indexOf(values, value) >= 0)
+				{
+					result[key] = value;
+				}
+			}
+			else if (typeof value === 'boolean')
 			{
 				if (!spacing && limit == null)
 				{
@@ -25165,28 +29389,47 @@ HoverIcons.prototype.checkCollisions = true;
 HoverIcons.prototype.arrowFill = '#29b6f2';
 
 /**
+ * The size and the path of the arrows of the hover icons by direction (see
+ * HoverIcons.createTriangle).
+ */
+HoverIcons.triangles = {
+	up: [18, 28, 'm 6 26 L 12 26 L 12 12 L 18 12 L 9 1 L 1 12 L 6 12 z'],
+	right: [26, 18, 'm 1 6 L 14 6 L 14 1 L 26 9 L 14 18 L 14 12 L 1 12 z'],
+	down: [18, 26, 'm 6 1 L 6 14 L 1 14 L 9 26 L 18 14 L 12 14 L 12 1 z'],
+	left: [28, 18, 'm 1 9 L 12 1 L 12 6 L 26 6 L 26 12 L 12 12 L 12 18 z']
+};
+
+/**
+ * Returns the image of the arrow of the given direction (up, right, down
+ * or left) in the given fill and stroke colors.
+ */
+HoverIcons.createTriangle = function(direction, fill, stroke)
+{
+	var t = HoverIcons.triangles[direction];
+
+	return Graph.createSvgImage(t[0], t[1], '<path d="' + t[2] + '" stroke="' +
+		stroke + '" fill="' + fill + '"/>');
+};
+
+/**
  * Up arrow.
  */
-HoverIcons.prototype.triangleUp = Graph.createSvgImage(18, 28, '<path d="m 6 26 L 12 26 L 12 12 L 18 12 L 9 1 L 1 12 L 6 12 z" ' +
-	'stroke="#fff" fill="' + HoverIcons.prototype.arrowFill + '"/>');
+HoverIcons.prototype.triangleUp = HoverIcons.createTriangle('up', HoverIcons.prototype.arrowFill, '#fff');
 
 /**
  * Right arrow.
  */
-HoverIcons.prototype.triangleRight = Graph.createSvgImage(26, 18, '<path d="m 1 6 L 14 6 L 14 1 L 26 9 L 14 18 L 14 12 L 1 12 z" ' +
-	'stroke="#fff" fill="' + HoverIcons.prototype.arrowFill + '"/>');
+HoverIcons.prototype.triangleRight = HoverIcons.createTriangle('right', HoverIcons.prototype.arrowFill, '#fff');
 
 /**
  * Down arrow.
  */
-HoverIcons.prototype.triangleDown = Graph.createSvgImage(18, 26, '<path d="m 6 1 L 6 14 L 1 14 L 9 26 L 18 14 L 12 14 L 12 1 z" ' +
-	'stroke="#fff" fill="' + HoverIcons.prototype.arrowFill + '"/>');
+HoverIcons.prototype.triangleDown = HoverIcons.createTriangle('down', HoverIcons.prototype.arrowFill, '#fff');
 
 /**
  * Left arrow.
  */
-HoverIcons.prototype.triangleLeft = Graph.createSvgImage(28, 18, '<path d="m 1 9 L 12 1 L 12 6 L 26 6 L 26 12 L 12 12 L 12 18 z" ' +
-	'stroke="#fff" fill="' + HoverIcons.prototype.arrowFill + '"/>');
+HoverIcons.prototype.triangleLeft = HoverIcons.createTriangle('left', HoverIcons.prototype.arrowFill, '#fff');
 
 /**
  * Round target.
@@ -25203,6 +29446,433 @@ HoverIcons.prototype.refreshTarget = new mxImage('data:image/svg+xml;base64,PHN2
  * Tolerance for hover icon clicks.
  */
 HoverIcons.prototype.tolerance = (mxClient.IS_TOUCH) ? 6 : 0;
+
+/**
+ * The colors of the handles and of the feedback of the canvas in the accent
+ * of a theme (Graph.getCanvasPalette, the feature canvasAccent of the
+ * application): the selection borders over a casing, the handles, the
+ * feedback of connections and drops, the drop targets of the shapes, Replace,
+ * the rubber band and the guides. Each color is a pair of its light and its
+ * dark value: shapes get light-dark colors, images (which cannot use the
+ * color scheme of the page) are drawn in the values of the current mode. The
+ * orange handles (secondaryHandle, TABLE_HANDLE_COLOR) and the gray outline
+ * of the parents keep their colors.
+ */
+Graph.canvasPalettes = {
+	// The accent of Simple (--accent-text-color and --dark-accent-text-color
+	// of grapheditor.css) with its grays (--strong-border-color and
+	// --strong-text-color), its error color and the success of Fusion; its
+	// drop targets are its arrows in the accent, faded until the pointer is
+	// on one as before
+	simple: {name: 'simple', accent: ['#0B57D0', '#52A5F6'], surface: ['#FFFFFF', '#121212'],
+		borderStrong: ['#B9B9BE', '#5A5A5E'], text: ['#1D1D1F', '#E5E5E7'],
+		onAccent: ['#FFFFFF', '#121212'], success: ['#1E7F3E', '#5BC27A'],
+		danger: ['#B62623', '#FF7B72'], dropOpacity: 20},
+	// The tokens of Fusion (accent, surface, border-strong, text, on-accent,
+	// success and danger of styles/fusion.css). Its drop targets are the
+	// round buttons of its hover arrows (arrows, set by SimpleModern.js, which
+	// also styles the hover arrows) and neutral round drops, shown whole
+	fusion: {name: 'fusion', accent: ['#1F5FDB', '#6A9BFF'], surface: ['#FFFFFF', '#1C1F24'],
+		borderStrong: ['#C9CFD8', '#424852'], text: ['#1B1F24', '#E8EAED'],
+		onAccent: ['#FFFFFF', '#0B1630'], success: ['#1E7F3E', '#5BC27A'],
+		danger: ['#C9302C', '#FF7B72'], dropOpacity: 100, neutralDrops: true,
+		hoverArrows: false}
+};
+
+/**
+ * The glyph of Replace (24 x 24, an outline with a stroke of 1.8), also the
+ * icon replace of Fusion (SimpleUi.icons).
+ */
+HoverIcons.replaceGlyph = '<path d="M4 9h12.5M13 5.5L16.5 9 13 12.5M20 15H7.5M11 11.5L7.5 15l3.5 3.5"/>';
+
+/**
+ * Returns the palette of the colors of the canvas (Graph.canvasPalettes) or
+ * null for the colors of before. The application returns one where its
+ * feature canvasAccent is on (diagramly/Editor.js).
+ */
+Graph.getCanvasPalette = function()
+{
+	return null;
+};
+
+/**
+ * Returns true if the canvas of the given graph is dark: in dark mode, unless
+ * the adaptive colors of its diagram are none, which draw its page light
+ * (Graph.setAdaptiveColors), so that the images of the handles match the
+ * light-dark colors of the borders.
+ */
+Graph.isCanvasDark = function(graph)
+{
+	return Editor.isDarkMode() && (graph == null || graph.getAdaptiveColors == null ||
+		graph.getAdaptiveColors() != 'none');
+};
+
+/**
+ * Returns the name of the palette and the mode of the canvas of the given
+ * graph, or null without a palette. Handlers keep it, so that they are built
+ * again after a change (Graph.refreshCanvasHandles).
+ */
+Graph.getCanvasPaletteKey = function(graph)
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? palette.name + ((Graph.isCanvasDark(graph)) ? 'Dark' : '') : null;
+};
+
+/**
+ * Returns the given color of the given palette as a light-dark color for
+ * shapes and styles, optionally with the given alpha of its light and its
+ * dark value (0 to 1).
+ */
+Graph.getCanvasColor = function(palette, name, lightAlpha, darkAlpha)
+{
+	var c = palette[name];
+
+	return 'light-dark(' + ((lightAlpha != null) ? mxUtils.addAlphaToColor(c[0], lightAlpha) : c[0]) +
+		', ' + ((darkAlpha != null) ? mxUtils.addAlphaToColor(c[1], darkAlpha) : c[1]) + ')';
+};
+
+/**
+ * Returns the given color of the given palette in the mode of the canvas of
+ * the given graph (Graph.isCanvasDark), optionally with the given alpha of
+ * its light and its dark value, for the styles of HTML elements: a browser
+ * without light-dark drops such a value there, and the color scheme of the
+ * container is not the one of a page with the adaptive colors none.
+ */
+Graph.getCanvasCssColor = function(graph, palette, name, lightAlpha, darkAlpha)
+{
+	var dark = Graph.isCanvasDark(graph);
+	var c = palette[name][(dark) ? 1 : 0];
+	var alpha = (dark) ? darkAlpha : lightAlpha;
+
+	return (alpha != null) ? mxUtils.addAlphaToColor(c, alpha) : c;
+};
+
+/**
+ * Returns the images of the handles and drop targets of the given palette in
+ * the given mode, by the names of the images of HoverIcons (mainHandle,
+ * triangleUp, refreshTarget, ...), and the images of a drop target under the
+ * pointer for active. Cached in the palette.
+ */
+Graph.getCanvasImages = function(palette, dark, active)
+{
+	var key = ((dark) ? 'dark' : 'light') + ((active) ? 'Active' : '');
+	palette.images = palette.images || {};
+
+	if (palette.images[key] == null)
+	{
+		var i = (dark) ? 1 : 0;
+		var a = palette.accent[i];
+		var s = palette.surface[i];
+		var on = palette.onAccent[i];
+		var ok = palette.success[i];
+		var result = {};
+
+		// Resize and waypoint handles: the accent with a rim of the surface
+		result.mainHandle = Graph.createSvgImage(18, 18, '<circle cx="9" cy="9" r="5" ' +
+			'stroke="' + s + '" stroke-width="2" fill="' + a + '"/>');
+		result.endMainHandle = Graph.createSvgImage(18, 18, '<circle cx="9" cy="9" r="6" ' +
+			'stroke="' + s + '" stroke-width="2" fill="' + a + '"/>');
+
+		// Ends of connectors: connected with a ring, fixed points in the
+		// success color with a cross, as before
+		var end = function(r, fill, mark)
+		{
+			return Graph.createSvgImage(22, 22, '<circle cx="11" cy="11" r="' + r + '" stroke="' + s +
+				'" stroke-width="2" fill="' + fill + '"/>' + mark);
+		};
+
+		var ring = '<circle cx="11" cy="11" r="3" stroke="' + on + '" fill="none"/>';
+		var cross = '<path d="m 8 8 L 14 14M 8 14 L 14 8" stroke="' + on + '" stroke-width="1.5"/>';
+		result.terminalHandle = end(6, a, ring);
+		result.endTerminalHandle = end(7, a, ring);
+		result.fixedHandle = end(6, ok, cross);
+		result.endFixedHandle = end(7, ok, cross);
+
+		// Rotation: an outline glyph in the accent with a halo of the surface
+		var rotate = '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.2h-4.2" fill="none" ' +
+			'stroke-linecap="round" stroke-linejoin="round" ';
+		result.rotationHandle = Graph.createSvgImage(16, 16, rotate + 'stroke="' + s +
+			'" stroke-width="5"/>' + rotate + 'stroke="' + a + '" stroke-width="2.2"/>', 24, 24);
+		result.connectHandle = Graph.createSvgImage(16, 16, '<circle cx="12" cy="12" r="10" stroke="' +
+			s + '" fill="' + a + '"/><path transform="translate(5,5) scale(0.583)" ' +
+			'd="M6 18v-3h7.6L4 5.4 5.4 4 15 13.6V6h3v12z" fill="' + on + '"/>', 24, 24);
+
+		for (var name in HoverIcons.glyphHandlePaths)
+		{
+			result[name + 'Handle'] = HoverIcons.createGlyphHandle(HoverIcons.glyphHandlePaths[name], a);
+		}
+
+		// Moving the rows and columns of tables
+		result.rowHandle = Graph.createSvgImage(14, 12, '<rect x="2" y="2" width="10" height="3" ' +
+			'stroke="' + s + '" fill="' + a + '"/><rect x="2" y="7" width="10" height="3" ' +
+			'stroke="' + s + '" fill="' + a + '"/>');
+		result.columnHandle = Graph.createSvgImage(12, 14, '<rect x="2" y="2" width="3" height="10" ' +
+			'stroke="' + s + '" fill="' + a + '"/><rect x="7" y="2" width="3" height="10" ' +
+			'stroke="' + s + '" fill="' + a + '"/>');
+
+		// Connection points: a cross in the accent with a halo of the surface
+		result.pointImage = Graph.createSvgImage(5, 5, '<path d="m 0 0 L 5 5 M 0 5 L 5 0" ' +
+			'stroke-width="2.5" stroke="' + s + '"/><path d="m 0 0 L 5 5 M 0 5 L 5 0" stroke="' + a + '"/>');
+
+		// Drop targets: the arrows of the palette or the arrows of the hover
+		// icons in the accent
+		var arrows = (palette.arrows != null) ? palette.arrows(dark, active) : null;
+		var dirs = ['up', 'right', 'down', 'left'];
+
+		for (var j = 0; j < dirs.length; j++)
+		{
+			result['triangle' + dirs[j].charAt(0).toUpperCase() + dirs[j].substring(1)] =
+				(arrows != null) ? arrows[dirs[j]] : HoverIcons.createTriangle(dirs[j], a, s);
+		}
+
+		// Round drops on the ends of a connector: neutral buttons, filled under
+		// the pointer, or the accent
+		if (palette.neutralDrops)
+		{
+			var t = palette.text[i];
+			result.roundDrop = Graph.createSvgImage(26, 26, '<circle cx="13" cy="13" r="12" stroke="' +
+				((active) ? t : palette.borderStrong[i]) + '" fill="' + ((active) ? t : s) + '"/>' +
+				'<circle cx="13" cy="13" r="3.5" fill="' + ((active) ? s : t) + '"/>');
+		}
+		else
+		{
+			result.roundDrop = Graph.createSvgImage(26, 26, '<circle cx="13" cy="13" r="12" stroke="' +
+				s + '" fill="' + a + '"/>');
+		}
+
+		// Replace: a button of the surface with the glyph of Replace, in the
+		// accent under the pointer
+		result.refreshTarget = Graph.createSvgImage(38, 38, '<circle cx="19" cy="19" r="17.5" fill="' +
+			((active) ? a : s) + '" stroke="' + ((active) ? a : palette.borderStrong[i]) + '"/>' +
+			'<g transform="translate(9 9) scale(0.8333)" fill="none" stroke="' + ((active) ? on : palette.text[i]) +
+			'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + HoverIcons.replaceGlyph + '</g>');
+
+		palette.images[key] = result;
+	}
+
+	return palette.images[key];
+};
+
+/**
+ * Returns the image of the given name of HoverIcons (mainHandle,
+ * rotationHandle, lockHandle, ...) in the colors of the canvas of the given
+ * graph, or the image of HoverIcons without a palette.
+ */
+Graph.getHandleImage = function(name, graph)
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? Graph.getCanvasImages(palette, Graph.isCanvasDark(graph))[name] :
+		HoverIcons.prototype[name];
+};
+
+/**
+ * Gives the given handler the images of the given map (the name of its field
+ * to the name of the image in Graph.getCanvasImages) in the colors of the
+ * canvas, and keeps the key of the palette (see Graph.refreshCanvasHandles).
+ */
+Graph.setCanvasHandleImages = function(handler, map)
+{
+	var palette = Graph.getCanvasPalette();
+
+	// Called before the init of the handler, which sets its graph
+	var graph = (handler.graph != null) ? handler.graph :
+		((handler.state != null) ? handler.state.view.graph : null);
+	handler.canvasPaletteKey = Graph.getCanvasPaletteKey(graph);
+
+	if (palette != null)
+	{
+		var images = Graph.getCanvasImages(palette, Graph.isCanvasDark(graph));
+
+		for (var key in map)
+		{
+			handler[key] = images[map[key]];
+		}
+	}
+};
+
+/**
+ * Returns the given color of a selection border in the colors of the canvas:
+ * the accent for the selection colors, the danger color for locked cells,
+ * else the given color.
+ */
+Graph.getCanvasSelectionColor = function(color)
+{
+	var palette = Graph.getCanvasPalette();
+
+	if (palette != null)
+	{
+		if (color == mxConstants.LOCKED_HANDLE_FILLCOLOR)
+		{
+			color = Graph.getCanvasColor(palette, 'danger');
+		}
+		else if (color == mxConstants.VERTEX_SELECTION_COLOR ||
+			color == mxConstants.EDGE_SELECTION_COLOR)
+		{
+			color = Graph.getCanvasColor(palette, 'accent');
+		}
+	}
+
+	return color;
+};
+
+/**
+ * Paints the given rectangle of a selection border (mxRectangleShape) over a
+ * casing of 3 of the surface in the colors of the canvas, so that the border
+ * shows on shapes in the accent. Assigned to the shape as its
+ * paintVertexShape.
+ */
+Graph.paintCasedRectangle = function(c, x, y, w, h)
+{
+	var palette = Graph.getCanvasPalette();
+
+	if (palette != null)
+	{
+		c.save();
+		c.setDashed(false);
+		c.setStrokeWidth(3);
+		c.setStrokeColor(Graph.getCanvasColor(palette, 'surface'));
+		c.rect(x, y, w, h);
+		c.stroke();
+		c.restore();
+	}
+
+	mxRectangleShape.prototype.paintVertexShape.apply(this, arguments);
+};
+
+/**
+ * Returns the given color of the feedback of the canvas (a connection, a
+ * drop) in the colors of the canvas: the danger color for invalid targets,
+ * else the accent. Transparent stays transparent.
+ */
+Graph.getCanvasFeedbackColor = function(palette, color)
+{
+	var accent = Graph.getCanvasColor(palette, 'accent');
+	var danger = Graph.getCanvasColor(palette, 'danger');
+
+	if (color != null && color != accent && color != danger &&
+		color != mxConstants.NONE && String(color).toLowerCase() != 'transparent')
+	{
+		var c = String(color).toLowerCase();
+		color = (c == String(mxConstants.DEFAULT_INVALID_COLOR).toLowerCase() ||
+			c == String(mxConstants.INVALID_COLOR).toLowerCase() ||
+			c == String(mxConstants.INVALID_CONNECT_TARGET_COLOR).toLowerCase()) ?
+			danger : accent;
+	}
+
+	return color;
+};
+
+/**
+ * Returns the color of the guides of the edges of a vertex: the accent in
+ * the colors of the canvas, else mxConstants.GUIDE_COLOR.
+ */
+Graph.getCanvasGuideColor = function()
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? Graph.getCanvasColor(palette, 'accent') : mxConstants.GUIDE_COLOR;
+};
+
+/**
+ * Builds the handlers of the selection again where they were made in other
+ * colors of the canvas than the current ones (Graph.getCanvasPaletteKey),
+ * after a switch of the theme or of dark mode. While a handler of the
+ * selection is in a gesture (a resize, a rotation, the end of a connector
+ * that is dragged), which a change of the appearance of the system can meet
+ * (dark=auto), they are built again after the gesture
+ * (deferCanvasHandles), as a new handler would lose the gesture.
+ */
+Graph.prototype.refreshCanvasHandles = function()
+{
+	var cellsHandler = this.selectionCellsHandler;
+
+	if (cellsHandler != null && cellsHandler.handlers != null)
+	{
+		var key = Graph.getCanvasPaletteKey(this);
+		var stale = false;
+		var active = false;
+
+		var check = function(handler)
+		{
+			if (handler != null)
+			{
+				stale = stale || (handler.canvasPaletteKey !== undefined &&
+					handler.canvasPaletteKey != key);
+				active = active || cellsHandler.isHandlerActive(handler);
+			}
+		};
+
+		check(cellsHandler.multiSelectionHandler);
+
+		cellsHandler.handlers.visit(function(cell, handler)
+		{
+			check(handler);
+		});
+
+		if (stale && active)
+		{
+			this.deferCanvasHandles();
+		}
+		else if (stale)
+		{
+			var handlers = cellsHandler.handlers;
+			cellsHandler.handlers = new mxDictionary();
+
+			handlers.visit(function(cell, handler)
+			{
+				handler.destroy();
+			});
+
+			if (cellsHandler.multiSelectionHandler != null)
+			{
+				cellsHandler.multiSelectionHandler.destroy();
+				cellsHandler.multiSelectionHandler = null;
+			}
+
+			cellsHandler.refresh();
+		}
+	}
+};
+
+/**
+ * Builds the handlers of the selection again in the colors of the canvas
+ * once the mouse button of the current gesture goes up
+ * (refreshCanvasHandles). The listener runs after the handlers of the
+ * selection, which end the gesture in their mouseUp, and is removed after
+ * the loop over the mouse listeners of the graph, which removing it inside
+ * the loop would cut short.
+ */
+Graph.prototype.deferCanvasHandles = function()
+{
+	if (this.canvasHandlesListener == null)
+	{
+		var listener = {
+			mouseDown: function() {},
+			mouseMove: function() {},
+			mouseUp: mxUtils.bind(this, function()
+			{
+				window.setTimeout(mxUtils.bind(this, function()
+				{
+					if (this.canvasHandlesListener == listener)
+					{
+						this.removeMouseListener(listener);
+						this.canvasHandlesListener = null;
+
+						if (!this.destroyed)
+						{
+							this.refreshCanvasHandles();
+						}
+					}
+				}), 0);
+			})
+		};
+
+		this.canvasHandlesListener = listener;
+		this.addMouseListener(listener);
+	}
+};
 
 /**
  * 
@@ -25652,8 +30322,59 @@ HoverIcons.prototype.reset = function(clearTimeout)
 /**
  * 
  */
+/**
+ * Gives the arrows the colors of the canvas (Graph.getCanvasPalette) where
+ * the palette does not leave them to its theme (hoverArrows, Fusion styles
+ * its own in SimpleModern.js): the arrows of before in the accent. Only the
+ * images that it set are removed again, so a theme that sets its own keeps
+ * them.
+ */
+HoverIcons.prototype.updateCanvasArrows = function()
+{
+	var palette = Graph.getCanvasPalette();
+	var key = (this.arrowUp != null && palette != null && palette.hoverArrows !== false) ?
+		Graph.getCanvasPaletteKey(this.graph) : null;
+
+	if (this.arrowUp != null && key != this.canvasArrowKey)
+	{
+		var names = ['triangleUp', 'triangleRight', 'triangleDown', 'triangleLeft'];
+		var arrows = [this.arrowUp, this.arrowRight, this.arrowDown, this.arrowLeft];
+		var images = (key != null) ? Graph.getCanvasImages(palette, Graph.isCanvasDark(this.graph)) : null;
+		var own = this.canvasArrowImages;
+		var changed = false;
+
+		for (var i = 0; i < names.length; i++)
+		{
+			if (images != null)
+			{
+				this[names[i]] = images[names[i]];
+				changed = true;
+			}
+			else if (own != null && this[names[i]] == own[names[i]])
+			{
+				delete this[names[i]];
+				changed = true;
+			}
+		}
+
+		if (changed)
+		{
+			for (var i = 0; i < arrows.length; i++)
+			{
+				arrows[i].setAttribute('src', this[names[i]].src);
+				arrows[i].style.width = this[names[i]].width + 'px';
+				arrows[i].style.height = this[names[i]].height + 'px';
+			}
+		}
+
+		this.canvasArrowKey = key;
+		this.canvasArrowImages = images;
+	}
+};
+
 HoverIcons.prototype.repaint = function()
 {
+	this.updateCanvasArrows();
 	this.bbox = null;
 	
 	if (this.currentState != null)
@@ -35613,13 +40334,131 @@ if (typeof mxVertexHandler !== 'undefined')
 			return this.graph.isCloneEvent(evt) != mxConnectionHandlerCreateTarget.apply(this, arguments);
 		};
 
-		// Overrides highlight shape for connection points
+		// Overrides highlight shape for connection points: a ring of 2 in the
+		// accent in the colors of the canvas (Graph.getCanvasPalette)
 		mxConstraintHandler.prototype.createHighlightShape = function()
 		{
-			var hl = new mxEllipse(null, this.highlightColor, this.highlightColor, 0);
-			hl.opacity = mxConstants.HIGHLIGHT_OPACITY;
+			var palette = Graph.getCanvasPalette();
+			var hl = null;
+
+			if (palette != null)
+			{
+				hl = new mxEllipse(null, null, Graph.getCanvasColor(palette, 'accent'), 2);
+			}
+			else
+			{
+				hl = new mxEllipse(null, this.highlightColor, this.highlightColor, 0);
+				hl.opacity = mxConstants.HIGHLIGHT_OPACITY;
+			}
 			
 			return hl;
+		};
+
+		// The connection points in the colors of the canvas
+		var constraintHandlerGetImageForConstraint = mxConstraintHandler.prototype.getImageForConstraint;
+		mxConstraintHandler.prototype.getImageForConstraint = function(state, constraint, point)
+		{
+			var palette = Graph.getCanvasPalette();
+
+			return (palette != null) ? Graph.getCanvasImages(palette, Graph.isCanvasDark(this.graph)).pointImage :
+				constraintHandlerGetImageForConstraint.apply(this, arguments);
+		};
+
+		/**
+		 * The feedback of connections and drops (the targets of connections, of
+		 * moved cells and of shapes dropped on the diagram, canvasFeedback)
+		 * in the colors of the canvas: solid lines of 2 in the accent, or in the
+		 * danger color for invalid targets (Graph.getCanvasFeedbackColor),
+		 * instead of the green and blue of before at 50 %.
+		 */
+		mxCellHighlight.prototype.isCanvasFeedback = function()
+		{
+			return this.canvasFeedback == true || (this.graph != null &&
+				this.graph.graphHandler != null && this.graph.graphHandler.highlight == this);
+		};
+
+		var cellHighlightRepaint = mxCellHighlight.prototype.repaint;
+		mxCellHighlight.prototype.repaint = function()
+		{
+			var palette = (this.shape != null && this.isCanvasFeedback()) ?
+				Graph.getCanvasPalette() : null;
+
+			if (palette != null)
+			{
+				this.shape.stroke = Graph.getCanvasFeedbackColor(palette, this.shape.stroke);
+				this.shape.opacity = 100;
+			}
+
+			cellHighlightRepaint.apply(this, arguments);
+		};
+
+		var cellHighlightGetStrokeWidth = mxCellHighlight.prototype.getStrokeWidth;
+		mxCellHighlight.prototype.getStrokeWidth = function(state)
+		{
+			return (this.isCanvasFeedback() && Graph.getCanvasPalette() != null) ? 2 :
+				cellHighlightGetStrokeWidth.apply(this, arguments);
+		};
+
+		var edgeHandlerCreateMarkerCanvas = mxEdgeHandler.prototype.createMarker;
+		mxEdgeHandler.prototype.createMarker = function()
+		{
+			var marker = edgeHandlerCreateMarkerCanvas.apply(this, arguments);
+			marker.highlight.canvasFeedback = true;
+
+			return marker;
+		};
+
+		var dragSourceDragEnterCanvas = mxDragSource.prototype.dragEnter;
+		mxDragSource.prototype.dragEnter = function(graph, evt)
+		{
+			dragSourceDragEnterCanvas.apply(this, arguments);
+
+			if (this.currentHighlight != null)
+			{
+				this.currentHighlight.canvasFeedback = true;
+			}
+		};
+
+		/**
+		 * The rubber band in the colors of the canvas: a solid border of 1 in
+		 * the accent (or a border of the given style) over a fill of the
+		 * accent at 8 % (16 % in dark mode), whole instead of the whole band
+		 * at 30 %, or the look of before without a palette. Its colors are
+		 * resolved (Graph.getCanvasCssColor), as a browser without light-dark
+		 * would drop them and show the fill of the stylesheet whole. Called
+		 * where the band is created and after each move that restyles it
+		 * (mouseMove, the mode that inserts space and the end of the tie
+		 * gesture), as the fill of the stylesheet would else show whole.
+		 */
+		mxRubberband.prototype.updateCanvasStyle = function(div, borderStyle)
+		{
+			var palette = Graph.getCanvasPalette();
+
+			if (palette != null)
+			{
+				mxUtils.setOpacity(div, 100);
+				div.style.borderStyle = borderStyle || 'solid';
+				div.style.borderColor = Graph.getCanvasCssColor(this.graph, palette, 'accent');
+				div.style.backgroundColor = Graph.getCanvasCssColor(this.graph, palette, 'accent', 0.08, 0.16);
+				div.canvasPalette = true;
+			}
+			else if (div.canvasPalette)
+			{
+				mxUtils.setOpacity(div, this.defaultOpacity);
+				div.style.borderStyle = borderStyle || '';
+				div.style.borderColor = '';
+				div.style.backgroundColor = '';
+				delete div.canvasPalette;
+			}
+		};
+
+		var rubberbandCreateShape = mxRubberband.prototype.createShape;
+		mxRubberband.prototype.createShape = function()
+		{
+			var div = rubberbandCreateShape.apply(this, arguments);
+			this.updateCanvasStyle(div);
+
+			return div;
 		};
 		
 		// Overrides edge preview to use current edge shape and default style
@@ -35688,6 +40527,9 @@ if (typeof mxVertexHandler !== 'undefined')
 		mxConnectionHandler.prototype.createMarker = function()
 		{
 			var marker = mxConnectionHandlerCreateMarker.apply(this, arguments);
+
+			// Connections show their targets in the colors of the canvas
+			marker.highlight.canvasFeedback = true;
 		
 			var markerGetCell = marker.getCell;
 			marker.getCell = mxUtils.bind(this, function(me)
@@ -42512,11 +47354,15 @@ if (typeof mxVertexHandler !== 'undefined')
 
 		/**
 		 * Returns the SVG root node for the given cells, the selection or the
-		 * complete graph with the given background, scale and border.
+		 * complete graph with the given background, scale and border. If optimize
+		 * is true then the labels have no fallback text for viewers without
+		 * foreignObject and there is no warning about it, as Optimize of the SVG
+		 * export (browsers show the same), which then calls Graph.optimizeSvg
+		 * before it writes the SVG.
 		 */
 		Graph.prototype.getSvg = function(background, scale, border, nocrop, crisp,
 			ignoreSelection, showText, imgExport, linkTarget, hasShadow, incExtFonts,
-			theme, exportType, cells, noCssClass, disableLinks, grid)
+			theme, exportType, cells, noCssClass, disableLinks, grid, optimize)
 		{
 			var lookup = null;
 			
@@ -42692,6 +47538,13 @@ if (typeof mxVertexHandler !== 'undefined')
 				svgCanvas.translate(dx, dy);
 				svgCanvas.idPrefix = 'drawio-svg-' + Editor.guid();
 
+				// The origin of the diagram in the output, where the PNG export
+				// starts the tiles of its grid (see Editor.exportToCanvas): the
+				// page, the selection and the strokes move it away from the
+				// corner of the bounds of the graph. A property and not an
+				// attribute, so the SVG is unchanged [jgraph/drawio-desktop#2611]
+				root.diagramOrigin = new mxPoint((tr.x + dx) * scale, (tr.y + dy) * scale);
+
 				// Paints the grid as a pattern between the background color and the
 				// cells, aligned to the diagram origin. Model coordinates map to
 				// (value + translate + dx) * scale in the output as the shapes
@@ -42755,12 +47608,17 @@ if (typeof mxVertexHandler !== 'undefined')
 				var htmlConverter = document.createElement('div');
 				
 				// Adds simple text fallback for viewers with no support for foreignObjects
-				// (line wrapping and clipping is applied in createAlternateContent)
+				// (line wrapping and clipping is applied in createAlternateContent),
+				// none if optimized (no switch, see mxSvgCanvas2D.text)
 				var getAlternateText = svgCanvas.getAlternateText;
 				svgCanvas.getAlternateText = function(fo, x, y, w, h, str,
 					align, valign, wrap, format, overflow, clip, rotation)
 				{
-					if (str != null && this.state.fontSize > 0)
+					if (optimize)
+					{
+						return null;
+					}
+					else if (str != null && this.state.fontSize > 0)
 					{
 						try
 						{
@@ -42912,7 +47770,11 @@ if (typeof mxVertexHandler !== 'undefined')
 				var viewRoot = (this.view.currentRoot != null) ?
 					this.view.currentRoot : this.model.root;
 				imgExport.drawState(this.getView().getState(viewRoot), svgCanvas);
-				this.addForeignObjectWarning(svgCanvas, root);
+
+				if (!optimize)
+				{
+					this.addForeignObjectWarning(svgCanvas, root);
+				}
 
 				// Inlines image definitions that are referenced only once
 				Graph.inlineSingleUseImages(root);
@@ -43003,7 +47865,9 @@ if (typeof mxVertexHandler !== 'undefined')
 				
 				if (href != null)
 				{
+					var style = links[i].getAttribute('style');
 					links[i].style.pointerEvents = 'none';
+					mxUtils.checkWrittenStyle(links[i], style);
 					links[i].setAttribute('href', '');
 				}
 
@@ -48957,7 +53821,57 @@ if (typeof mxVertexHandler !== 'undefined')
 				return '#C0C0C0';
 			}
 
-			return vertexHandlerGetSelectionColor.apply(this, arguments);
+			return Graph.getCanvasSelectionColor(vertexHandlerGetSelectionColor.apply(this, arguments));
+		};
+
+		/**
+		 * The selection border of connectors in the colors of the canvas
+		 * (Graph.getCanvasSelectionColor).
+		 */
+		var edgeHandlerGetSelectionColor = mxEdgeHandler.prototype.getSelectionColor;
+		mxEdgeHandler.prototype.getSelectionColor = function()
+		{
+			return Graph.getCanvasSelectionColor(edgeHandlerGetSelectionColor.apply(this, arguments));
+		};
+
+		/**
+		 * The selection border of a vertex is drawn over a casing in the colors
+		 * of the canvas (Graph.paintCasedRectangle).
+		 */
+		var vertexHandlerCreateSelectionShape = mxVertexHandler.prototype.createSelectionShape;
+		mxVertexHandler.prototype.createSelectionShape = function(bounds)
+		{
+			var shape = vertexHandlerCreateSelectionShape.apply(this, arguments);
+
+			if (shape != null && shape.constructor == mxRectangleShape &&
+				Graph.getCanvasPalette() != null)
+			{
+				shape.paintVertexShape = Graph.paintCasedRectangle;
+			}
+
+			return shape;
+		};
+
+		/**
+		 * The handles of vertices and connectors in the colors of the canvas
+		 * (Graph.setCanvasHandleImages), set before the handles are created.
+		 */
+		var vertexHandlerInitCanvas = mxVertexHandler.prototype.init;
+		mxVertexHandler.prototype.init = function()
+		{
+			Graph.setCanvasHandleImages(this, {handleImage: 'mainHandle',
+				rowHandleImage: 'rowHandle', columnHandleImage: 'columnHandle'});
+			vertexHandlerInitCanvas.apply(this, arguments);
+		};
+
+		var edgeHandlerInitCanvas = mxEdgeHandler.prototype.init;
+		mxEdgeHandler.prototype.init = function()
+		{
+			Graph.setCanvasHandleImages(this, {handleImage: 'mainHandle',
+				endHandleImage: 'endMainHandle', terminalHandleImage: 'terminalHandle',
+				endTerminalHandleImage: 'endTerminalHandle', fixedHandleImage: 'fixedHandle',
+				endFixedHandleImage: 'endFixedHandle'});
+			edgeHandlerInitCanvas.apply(this, arguments);
 		};
 
 		/**
@@ -49591,8 +54505,7 @@ if (typeof mxVertexHandler !== 'undefined')
 				var isLocked = this.graph.isLockedGroup(cell);
 
 				var shape = new mxImageShape(new mxRectangle(0, 0, size, size),
-					(isLocked ? HoverIcons.prototype.lockHandle :
-						HoverIcons.prototype.unlockHandle).src);
+					Graph.getHandleImage(isLocked ? 'lockHandle' : 'unlockHandle', graph).src);
 				shape.preserveImageAspect = false;
 
 				var handle = new mxHandle(this.state, 'pointer', null, shape);
@@ -49675,7 +54588,7 @@ if (typeof mxVertexHandler !== 'undefined')
 				var size = 16;
 
 				var shape = new mxImageShape(new mxRectangle(0, 0, size, size),
-					HoverIcons.prototype.editHandle.src);
+					Graph.getHandleImage('editHandle', graph).src);
 				shape.preserveImageAspect = false;
 
 				var handle = new mxHandle(this.state, 'pointer', null, shape);
@@ -49732,7 +54645,7 @@ if (typeof mxVertexHandler !== 'undefined')
 				var size = 16;
 
 				var shape = new mxImageShape(new mxRectangle(0, 0, size, size),
-					HoverIcons.prototype.moveHandle.src);
+					Graph.getHandleImage('moveHandle', graph).src);
 				shape.preserveImageAspect = false;
 
 				var handle = new mxHandle(this.state, 'move', null, shape);
@@ -50923,22 +55836,34 @@ if (typeof mxVertexHandler !== 'undefined')
 			'<circle cx="12" cy="12" r="10" stroke="#fff" fill="' + HoverIcons.prototype.arrowFill + '"/>' +
 				'<path transform="translate(5,5) scale(0.583)" d="M6 18v-3h7.6L4 5.4 5.4 4 15 13.6V6h3v12z" fill="#fff"/>',
 				24, 24);
-		HoverIcons.prototype.lockHandle = Graph.createSvgImage(16, 16,
-			'<path stroke="' + HoverIcons.prototype.arrowFill + '" stroke-width="0.7" fill="' + HoverIcons.prototype.arrowFill +
-				'" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/>',
-				24, 24);
-		HoverIcons.prototype.unlockHandle = Graph.createSvgImage(16, 16,
-			'<path stroke="' + HoverIcons.prototype.arrowFill + '" stroke-width="0.7" fill="' + HoverIcons.prototype.arrowFill +
-				'" d="M18 8h-1V6c0-2.76-2.24-5-5-5-2.28 0-4.27 .54-4.84 2.75-.14.54.18 1.08.72 1.22.53.14 1.08-.18 1.22-.72C9.44 3.93 10.63 3 12 3c1.65 0 3 1.35 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/>',
-				24, 24);
-		HoverIcons.prototype.editHandle = Graph.createSvgImage(16, 16,
-			'<path stroke="' + HoverIcons.prototype.arrowFill + '" stroke-width="0.7" fill="' + HoverIcons.prototype.arrowFill +
-				'" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
-				24, 24);
-		HoverIcons.prototype.moveHandle = Graph.createSvgImage(16, 16,
-			'<path stroke="' + HoverIcons.prototype.arrowFill + '" stroke-width="0.7" fill="' + HoverIcons.prototype.arrowFill +
-				'" d="M12 2 L9 5 L11 5 L11 11 L5 11 L5 9 L2 12 L5 15 L5 13 L11 13 L11 19 L9 19 L12 22 L15 19 L13 19 L13 13 L19 13 L19 15 L22 12 L19 9 L19 11 L13 11 L13 5 L15 5 Z"/>',
-				24, 24);
+
+		// The paths of the glyphs of the lock, unlock, edit and move handles (24 x 24),
+		// which the colors of the canvas draw in their accent (Graph.getCanvasImages)
+		HoverIcons.glyphHandlePaths = {
+			lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z',
+			unlock: 'M18 8h-1V6c0-2.76-2.24-5-5-5-2.28 0-4.27 .54-4.84 2.75-.14.54.18 1.08.72 1.22.53.14 1.08-.18 1.22-.72C9.44 3.93 10.63 3 12 3c1.65 0 3 1.35 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z',
+			edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+			move: 'M12 2 L9 5 L11 5 L11 11 L5 11 L5 9 L2 12 L5 15 L5 13 L11 13 L11 19 L9 19 L12 22 L15 19 L13 19 L13 13 L19 13 L19 15 L22 12 L19 9 L19 11 L13 11 L13 5 L15 5 Z'
+		};
+
+		/**
+		 * Returns the image of 16 x 16 of the given path of a glyph handle in the
+		 * given color.
+		 */
+		HoverIcons.createGlyphHandle = function(d, color)
+		{
+			return Graph.createSvgImage(16, 16, '<path stroke="' + color + '" stroke-width="0.7" fill="' +
+				color + '" d="' + d + '"/>', 24, 24);
+		};
+
+		HoverIcons.prototype.lockHandle = HoverIcons.createGlyphHandle(HoverIcons.glyphHandlePaths.lock,
+			HoverIcons.prototype.arrowFill);
+		HoverIcons.prototype.unlockHandle = HoverIcons.createGlyphHandle(HoverIcons.glyphHandlePaths.unlock,
+			HoverIcons.prototype.arrowFill);
+		HoverIcons.prototype.editHandle = HoverIcons.createGlyphHandle(HoverIcons.glyphHandlePaths.edit,
+			HoverIcons.prototype.arrowFill);
+		HoverIcons.prototype.moveHandle = HoverIcons.createGlyphHandle(HoverIcons.glyphHandlePaths.move,
+			HoverIcons.prototype.arrowFill);
 	
 		mxConstraintHandler.prototype.pointImage = Graph.createSvgImage(5, 5,
 			'<path d="m 0 0 L 5 5 M 0 5 L 5 0" stroke-width="2" style="stroke-opacity:0.4" stroke="#ffffff"/>' +
@@ -51904,6 +56829,7 @@ if (typeof mxVertexHandler !== 'undefined')
 						
 						this.div.style.borderStyle = 'dashed';
 						this.div.style.backgroundColor = 'white';
+						this.updateCanvasStyle(this.div, 'dashed');
 						this.div.style.left = this.x + 'px';
 						this.div.style.top = this.y + 'px';
 						this.div.style.width = Math.max(0, this.width) + 'px';
@@ -51928,6 +56854,7 @@ if (typeof mxVertexHandler !== 'undefined')
 						this.div.style.backgroundColor = '';
 						this.div.style.borderWidth = '';
 						this.div.style.borderStyle = '';
+						this.updateCanvasStyle(this.div);
 						
 						if (this.secondDiv != null)
 						{
@@ -51998,6 +56925,7 @@ if (typeof mxVertexHandler !== 'undefined')
 					this.div.style.borderTop = '';
 					this.div.style.backgroundColor = '';
 					mxUtils.setOpacity(this.div, this.defaultOpacity);
+					this.updateCanvasStyle(this.div);
 					this.repaint();
 				}
 			}
@@ -52067,7 +56995,222 @@ if (typeof mxVertexHandler !== 'undefined')
 				mxRubberbandMouseUpTies.apply(this, arguments);
 			}
 		};
-		
+
+		/**
+		 * The state of a rubberband that updates the selection while it is
+		 * dragged (Graph.isInteractiveRubberband): the last event, whether it
+		 * makes space (isSpaceEvent), the cells whose handlers are shown (null
+		 * for the selection, see Graph.showLiveSelection), the listener of
+		 * the refreshes of the handlers by others, the pending frame and the
+		 * earliest time of the next update, or null. The selection keeps its
+		 * cells during the drag: a change of it by others (eg. undo or a
+		 * collaborator) is the selection of before of the release.
+		 */
+		mxRubberband.prototype.liveSelection = null;
+
+		/**
+		 * The pause after an update of the live selection as a multiple of the
+		 * time that the update took (default 2): an update of 10 ms on a large
+		 * diagram waits 20 ms, so that the updates take at most a third of the
+		 * time of the drag; updates that take less than a third of a frame run
+		 * in every frame.
+		 */
+		mxRubberband.prototype.liveSelectionPause = 2;
+
+		// Starts or updates the live selection after the rubberband moved,
+		// not for the tie gesture, which starts on a connector
+		var mxRubberbandMouseMoveLive = mxRubberband.prototype.mouseMove;
+		mxRubberband.prototype.mouseMove = function(sender, me)
+		{
+			var active = !me.isConsumed() && this.first != null;
+			mxRubberbandMouseMoveLive.apply(this, arguments);
+
+			if (active && this.first != null && this.div != null && !this.tieGesture &&
+				(this.liveSelection != null || (this.graph.isEnabled() &&
+				this.graph.isInteractiveRubberband())))
+			{
+				this.scheduleLiveSelection(me.getEvent(), this.isSpaceEvent(me));
+			}
+		};
+
+		// Updates the live selection after the rectangle moved with the view
+		// (eg. while the diagram scrolls during the drag, see mxEvent.PAN)
+		var mxRubberbandRepaintLive = mxRubberband.prototype.repaint;
+		mxRubberband.prototype.repaint = function()
+		{
+			mxRubberbandRepaintLive.apply(this, arguments);
+
+			if (this.liveSelection != null)
+			{
+				this.scheduleLiveSelection();
+			}
+		};
+
+		/**
+		 * Shows the handlers of the cells that a release with the given event
+		 * would select in the next frame (updateLiveSelection). Without an
+		 * event the last one is used. A drag that makes space (space) shows
+		 * the handlers of the selection, as its release does not select.
+		 */
+		mxRubberband.prototype.scheduleLiveSelection = function(evt, space)
+		{
+			var live = this.liveSelection;
+
+			if (live == null)
+			{
+				live = {shown: null, next: 0};
+
+				// The selection cells handler draws the handlers of the
+				// selection after a change of the selection, the model or the
+				// view (mxSelectionCellsHandler.refreshHandler), so they are
+				// drawn for the rubberband again in the next update
+				live.listener = mxUtils.bind(this, function()
+				{
+					live.shown = null;
+					this.scheduleLiveSelection();
+				});
+
+				live.sources = [[this.graph.getSelectionModel(), mxEvent.CHANGE],
+					[this.graph.getModel(), mxEvent.CHANGE], [this.graph.view, mxEvent.SCALE],
+					[this.graph.view, mxEvent.TRANSLATE], [this.graph.view, mxEvent.SCALE_AND_TRANSLATE],
+					[this.graph.view, mxEvent.DOWN], [this.graph.view, mxEvent.UP]];
+
+				for (var i = 0; i < live.sources.length; i++)
+				{
+					live.sources[i][0].addListener(live.sources[i][1], live.listener);
+				}
+
+				this.liveSelection = live;
+			}
+
+			if (evt != null)
+			{
+				live.evt = evt;
+				live.space = space;
+			}
+
+			if (live.frame == null)
+			{
+				live.frame = window.requestAnimationFrame(mxUtils.bind(this, function()
+				{
+					live.frame = null;
+
+					// Late frames of an ended drag do nothing
+					if (this.liveSelection == live)
+					{
+						this.updateLiveSelection(live);
+					}
+				}));
+			}
+		};
+
+		/**
+		 * Shows the handlers of the cells that a release would select for the
+		 * given live selection (Graph.showLiveSelection) unless the pause after
+		 * the last update (liveSelectionPause) is not over, then in a later
+		 * frame.
+		 */
+		mxRubberband.prototype.updateLiveSelection = function(live)
+		{
+			var t0 = Date.now();
+
+			if (t0 < live.next)
+			{
+				this.scheduleLiveSelection();
+			}
+			else if (this.first != null && this.div != null)
+			{
+				live.shown = this.graph.showLiveSelection((live.space) ? null :
+					new mxRectangle(this.x, this.y, this.width, this.height),
+					live.evt, live.shown);
+				var t1 = Date.now();
+				live.next = t1 + (t1 - t0) * this.liveSelectionPause;
+			}
+		};
+
+		/**
+		 * Ends the live selection and shows the handlers of the selection
+		 * unless keep is true. Returns the live selection, or null if there is
+		 * none.
+		 */
+		mxRubberband.prototype.endLiveSelection = function(keep)
+		{
+			var live = this.liveSelection;
+
+			if (live != null)
+			{
+				this.liveSelection = null;
+
+				for (var i = 0; i < live.sources.length; i++)
+				{
+					live.sources[i][0].removeListener(live.listener);
+				}
+
+				if (live.frame != null)
+				{
+					window.cancelAnimationFrame(live.frame);
+					live.frame = null;
+				}
+
+				if (live.shown != null && !keep)
+				{
+					live.shown = this.graph.showLiveSelection(null, null, live.shown);
+				}
+			}
+
+			return live;
+		};
+
+		// A rubberband that ends without a release (Escape, a gesture of two
+		// fingers, a click on a locked cell) shows the selection again
+		var mxRubberbandResetLive = mxRubberband.prototype.reset;
+		mxRubberband.prototype.reset = function()
+		{
+			this.endLiveSelection();
+			mxRubberbandResetLive.apply(this, arguments);
+		};
+
+		// The release selects as before (selectRegion, the tie gesture or the
+		// space); a change of the selection refreshes the handlers, which
+		// keeps those of the cells that stay, else the handlers of the
+		// selection are shown again
+		var mxRubberbandMouseUpLive = mxRubberband.prototype.mouseUp;
+		mxRubberband.prototype.mouseUp = function(sender, me)
+		{
+			var live = this.endLiveSelection(true);
+
+			if (live == null || live.shown == null)
+			{
+				mxRubberbandMouseUpLive.apply(this, arguments);
+			}
+			else
+			{
+				var sm = this.graph.getSelectionModel();
+				var changed = false;
+
+				var listener = function()
+				{
+					changed = true;
+				};
+
+				sm.addListener(mxEvent.CHANGE, listener);
+
+				try
+				{
+					mxRubberbandMouseUpLive.apply(this, arguments);
+				}
+				finally
+				{
+					sm.removeListener(listener);
+
+					if (!changed)
+					{
+						this.graph.showLiveSelection(null, null, live.shown);
+					}
+				}
+			}
+		};
+
 	    // Timer-based activation of outline connect in connection handler
 	    var startTime = new Date().getTime();
 	    var timeOnTarget = 0;
@@ -52218,8 +57361,8 @@ if (typeof mxVertexHandler !== 'undefined')
 		var vertexHandlerCreateSizerShape = mxVertexHandler.prototype.createSizerShape;
 		mxVertexHandler.prototype.createSizerShape = function(bounds, index, fillColor, image)
 		{
-			image = (index == mxEvent.ROTATION_HANDLE) ? HoverIcons.prototype.rotationHandle :
-				(index == mxEvent.CONNECT_HANDLE) ? HoverIcons.prototype.connectHandle :
+			image = (index == mxEvent.ROTATION_HANDLE) ? Graph.getHandleImage('rotationHandle', this.graph) :
+				(index == mxEvent.CONNECT_HANDLE) ? Graph.getHandleImage('connectHandle', this.graph) :
 				(index == mxEvent.LABEL_HANDLE) ? this.secondaryHandleImage : image;
 
 			return vertexHandlerCreateSizerShape.apply(this, arguments);
@@ -53264,7 +58407,7 @@ if (typeof mxVertexHandler !== 'undefined')
 
 			if (shape == null)
 			{
-				shape = new mxPolyline(points, mxConstants.GUIDE_COLOR,
+				shape = new mxPolyline(points, Graph.getCanvasGuideColor(),
 					mxConstants.GUIDE_STROKEWIDTH);
 				shape.dialect = mxConstants.DIALECT_SVG;
 				shape.pointerEvents = false;
@@ -53315,7 +58458,7 @@ if (typeof mxVertexHandler !== 'undefined')
 
 			if (shape == null)
 			{
-				shape = new mxPolyline(points, mxConstants.GUIDE_COLOR,
+				shape = new mxPolyline(points, Graph.getCanvasGuideColor(),
 					mxConstants.GUIDE_STROKEWIDTH);
 				shape.dialect = mxConstants.DIALECT_SVG;
 				shape.pointerEvents = false;
@@ -54989,10 +60132,18 @@ if (typeof mxVertexHandler !== 'undefined')
 		 */
 		MultiSelectionHandler.prototype.init = function()
 		{
+			this.canvasPaletteKey = Graph.getCanvasPaletteKey(this.graph);
 			this.border = new mxRectangleShape(new mxRectangle(), null,
-				mxConstants.VERTEX_SELECTION_COLOR);
+				Graph.getCanvasSelectionColor(mxConstants.VERTEX_SELECTION_COLOR));
 			this.border.strokewidth = mxConstants.VERTEX_SELECTION_STROKEWIDTH;
 			this.border.isDashed = true;
+
+			// Over a casing in the colors of the canvas
+			if (this.canvasPaletteKey != null)
+			{
+				this.border.paintVertexShape = Graph.paintCasedRectangle;
+			}
+
 			this.border.dialect = mxConstants.DIALECT_SVG;
 			this.border.svgStrokeTolerance = 0;
 			this.border.pointerEvents = false;
@@ -55020,8 +60171,10 @@ if (typeof mxVertexHandler !== 'undefined')
 		MultiSelectionHandler.prototype.createSizer = function(cursor, index)
 		{
 			var rotation = index == mxEvent.ROTATION_HANDLE;
-			var image = (rotation) ? HoverIcons.prototype.rotationHandle :
-				mxVertexHandler.prototype.handleImage;
+			var palette = Graph.getCanvasPalette();
+			var image = (rotation) ? Graph.getHandleImage('rotationHandle', this.graph) :
+				((palette != null) ? Graph.getHandleImage('mainHandle', this.graph) :
+				mxVertexHandler.prototype.handleImage);
 			var shape = null;
 
 			if (image != null)
@@ -55154,7 +60307,7 @@ if (typeof mxVertexHandler !== 'undefined')
 			var box = this.getBox(bounds);
 			this.border.bounds = box;
 			this.border.rotation = alpha;
-			this.border.stroke = mxConstants.VERTEX_SELECTION_COLOR;
+			this.border.stroke = Graph.getCanvasSelectionColor(mxConstants.VERTEX_SELECTION_COLOR);
 			this.border.redraw();
 
 			var rad = mxUtils.toRadians(alpha);

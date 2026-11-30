@@ -14,6 +14,36 @@
 		'exportOptionsDisabled']);
 
 	/**
+	 * Contexts of the actions of draw.io that no menu of the theme shows (see
+	 * Omnibox.actionContexts).
+	 */
+	Omnibox.actionContexts = Omnibox.actionContexts.concat([
+		{path: ['edit'], actions: ['copyStyle', 'pasteStyle', 'copyTextStyle', 'pasteTextStyle',
+			'copyAsImage', 'copyAsSvg', 'editGeometry', 'editPolygon', 'editConnectionPoints',
+			'editShape', 'extractText', 'addToScratchpad']},
+		{path: ['edit', 'select'], actions: ['selectChildren', 'selectDescendants', 'selectParent',
+			'selectSiblings']},
+		{path: ['arrange', 'layout'], actions: ['runLastLayout', 'layoutSettings', 'tidyUp']},
+		{path: ['format', 'style'], actions: ['animateFlow', 'styleRules']},
+		{path: ['format', 'diagram'], actions: ['mathematicalTypesetting', 'shadowVisible',
+			'adaptiveColors']},
+		{path: ['format', 'diagram', 'adaptiveColors'], actions: ['defaultAdaptiveColors',
+			'automaticAdaptiveColors', 'simpleAdaptiveColors', 'noAdaptiveColors']},
+		{path: ['view'], actions: ['exploreMode', 'presentationMode', 'comments', 'animation']},
+		{path: ['view', 'appearance'], actions: ['lightMode', 'darkMode', 'autoMode']},
+		{path: ['insert'], actions: ['insertTemplate', 'insertText', 'insertRectangle',
+			'insertEllipse', 'insertRhombus', 'insertEdge', 'shapes', 'showShapePicker']},
+		{path: ['pages'], actions: ['insertPage', 'insertPageGroup', 'removePage', 'renamePage',
+			'duplicatePage', 'sortPages', 'pageGroups', 'previousPage', 'nextPage']},
+		{path: ['file'], actions: ['myDiagrams', 'revisionHistory', 'createRevision', 'synchronize',
+			'organizationAdmin', 'accounts', 'openFolder', 'openFile', 'moveToFolder', 'dataSources']},
+		{path: ['file', 'export'], actions: ['exportVsdx']},
+		{path: ['share'], actions: ['shareCursor', 'showRemoteCursors', 'bringEveryoneToMe',
+			'presentToEveryone']},
+		{path: ['help'], actions: ['support', 'quickStart', 'searchHelp']}
+	]);
+
+	/**
 	 * Returns the menus of the toolbars in the simple, sketch and minimal
 	 * themes.
 	 */
@@ -533,33 +563,59 @@
 	};
 
 	/**
-	 * Read-only is not offered where the Hand tool replaces it (Simple, its
-	 * View menu and top bar, EditorUi.isHandToolEnabled), as in Fusion, whose
-	 * menus have no Read-only: a search for read-only finds the Hand tool
-	 * (handToolKeywords). While the diagram is read-only (eg. after a switch
-	 * from Classic) it is offered to end that, like the eye in the status.
+	 * The search offers Read-only in every theme, as View does, and the Hand
+	 * tool only where it is a tool of its own: in Simple, next to Read-only
+	 * (handToolKeywords and readOnlyKeywords find both; the driver, 25 November
+	 * 2026), with Select (V) next to it (selectTool). Fusion's Hand is
+	 * Read-only of the window (EditorUi.isHandReadOnly), so its search has
+	 * Read-only only (the review of #1587), and Classic, Sketch and Minimal
+	 * have no Hand tool and no Select.
 	 */
-	var omniboxAddReadOnlyEntries = Omnibox.prototype.addActionEntries;
+	var omniboxAddHandEntries = Omnibox.prototype.addActionEntries;
 
 	Omnibox.prototype.addActionEntries = function(entries, paths, hidden, enabled)
 	{
 		var ui = this.editorUi;
 
-		if (Editor.currentTheme == 'simple' && !ui.readOnly && ui.isHandToolEnabled() &&
-			(hidden == null || hidden.readOnly != true))
+		if ((!ui.isHandToolEnabled() || ui.isHandReadOnly()) &&
+			(hidden == null || hidden.handTool != true || hidden.selectTool != true))
 		{
 			var result = Object.create(null);
 
-			for (var key in hidden)
+			for (var name in hidden)
 			{
-				result[key] = hidden[key];
+				result[name] = hidden[name];
 			}
 
-			result.readOnly = true;
+			result.handTool = true;
+			result.selectTool = true;
 			hidden = result;
 		}
 
-		omniboxAddReadOnlyEntries.call(this, entries, paths, hidden, enabled);
+		omniboxAddHandEntries.call(this, entries, paths, hidden, enabled);
+	};
+
+	/**
+	 * Interact, the name of the Hand (Kym and the driver, 25 November 2026),
+	 * finds Read-only only where the tool is offered (isHandToolEnabled): in
+	 * Fusion, whose Interact is Read-only of the window, and in Simple, next
+	 * to its tool. Classic, Sketch, Minimal and Atlas have no Interact, so it
+	 * is no word of readOnlyKeywords (the review of #1597): the entry has the
+	 * name in the language and in English as aliases.
+	 */
+	var omniboxCreateHandActionEntry = Omnibox.prototype.createActionEntry;
+
+	Omnibox.prototype.createActionEntry = function(key, action, title, labelKey)
+	{
+		var entry = omniboxCreateHandActionEntry.apply(this, arguments);
+
+		if (key == 'readOnly' && entry != null && this.editorUi.isHandToolEnabled())
+		{
+			entry.aliases = ((entry.aliases != null) ? entry.aliases : []).concat(
+				[mxResources.get('handTool'), this.getEnglish('handTool')]);
+		}
+
+		return entry;
 	};
 
 	/**

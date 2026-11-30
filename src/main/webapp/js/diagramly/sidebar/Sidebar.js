@@ -475,6 +475,130 @@
 	};
 	
 	/**
+	 * Returns true if the footer of the shapes shows Libraries instead of More
+	 * Shapes (updateMoreShapes): the feature librariesButton of
+	 * Editor.featureDefaults, on in Simple online first, off in Classic,
+	 * Sketch, Minimal and Atlas. Fusion has the button in the footer of its
+	 * Shapes card (createSimpleLibraries in SimpleShapeLibraries.js), which
+	 * hides More Shapes, so the footer of the other themes is left as it is
+	 * there.
+	 */
+	Sidebar.prototype.isLibrariesButtonShown = function()
+	{
+		return Editor.getFeatureTheme() != 'fusion' && Editor.isFeatureEnabled('librariesButton');
+	};
+
+	/**
+	 * Returns the button Libraries at the bottom of the shapes, the button of
+	 * Fusion in the look of the given skin: the glyph of the libraries, the
+	 * label Libraries and a chevron (Editor.glyphs), which calls the given
+	 * function when it is clicked. The skin has the class names of the button
+	 * (className), of its label (labelClassName) and of its chevron
+	 * (chevronClassName), and createIcon(image, className), which returns the
+	 * element of an icon of the given data URI. Simple shows it instead of
+	 * More Shapes (updateMoreShapes), Fusion in the footer of its Shapes card
+	 * (createSimpleLibraries in SimpleShapeLibraries.js).
+	 */
+	Sidebar.prototype.createLibrariesButton = function(skin, funct)
+	{
+		var btn = document.createElement('button');
+		btn.setAttribute('type', 'button');
+		btn.className = skin.className;
+		btn.appendChild(skin.createIcon(Editor.createGlyphImage(Editor.glyphs.library)));
+
+		var label = document.createElement('span');
+		label.className = skin.labelClassName;
+		mxUtils.write(label, mxResources.get('libraries'));
+		btn.appendChild(label);
+
+		btn.appendChild(skin.createIcon(Editor.createGlyphImage(
+			Editor.glyphs.chevronRight), skin.chevronClassName));
+
+		mxEvent.addListener(btn, 'click', function(evt)
+		{
+			funct(evt);
+			mxEvent.consume(evt);
+		});
+
+		return btn;
+	};
+
+	/**
+	 * Keeps the footer of the shapes to update it (updateMoreShapes).
+	 */
+	var sidebarCreateMoreShapes = Sidebar.prototype.createMoreShapes;
+
+	Sidebar.prototype.createMoreShapes = function()
+	{
+		var div = sidebarCreateMoreShapes.apply(this, arguments);
+		this.moreShapesFooter = div;
+		this.updateMoreShapes();
+
+		return div;
+	};
+
+	/**
+	 * Shows Libraries or More Shapes in the footer of the shapes
+	 * (isLibrariesButtonShown), at the start and after a change of the theme
+	 * without a restart (the listener of currentThemeChanged in EditorUi.init).
+	 * Libraries is created when it is first shown, in the look of the theme:
+	 * a button across the panel below a line (.geLibrariesFooter in
+	 * grapheditor.css) whose glyphs are masks in the color of its text
+	 * (Menus.createShareMenuGlyph). It does what More Shapes does (the action
+	 * shapes): Simple has no list of the libraries in the panel, which
+	 * Libraries shows in Fusion, so it opens the dialog More Shapes.
+	 */
+	Sidebar.prototype.updateMoreShapes = function()
+	{
+		var footer = this.moreShapesFooter;
+		var ui = this.editorUi;
+
+		if (footer != null)
+		{
+			var shown = this.isLibrariesButtonShown();
+
+			if (shown && this.librariesButton == null && ui.menus != null)
+			{
+				this.librariesButton = this.createLibrariesButton({className: 'geBtn geLibrariesBtn',
+					labelClassName: 'geLibrariesBtnLabel', chevronClassName: 'geLibrariesBtnChevron',
+					createIcon: function(image, className)
+					{
+						var glyph = ui.menus.createShareMenuGlyph(image);
+
+						if (className != null)
+						{
+							glyph.classList.add(className);
+						}
+
+						return glyph;
+					}}, function()
+				{
+					var action = ui.actions.get('shapes');
+
+					if (action != null)
+					{
+						action.funct();
+					}
+				});
+
+				// The label follows a change of the language, as More Shapes
+				var label = this.librariesButton.querySelector('.geLibrariesBtnLabel');
+
+				ui.addListener('languageChanged', function()
+				{
+					label.textContent = '';
+					mxUtils.write(label, mxResources.get('libraries'));
+				});
+
+				mxEvent.preventDefault(this.librariesButton);
+				footer.appendChild(this.librariesButton);
+			}
+
+			footer.classList.toggle('geLibrariesFooter', shown && this.librariesButton != null);
+		}
+	};
+
+	/**
 	 * Overrides the sidebar init.
 	 */
 	Sidebar.prototype.init = function()

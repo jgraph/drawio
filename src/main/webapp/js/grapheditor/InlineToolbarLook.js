@@ -506,10 +506,10 @@
 	 * both (the driver, 10 November 2026: the toolbar said Stack,
 	 * in German Stapel, and Flow for Multiple and Flow animation of the
 	 * panel). Rounded is not an effect: it is Corners in the Line section of
-	 * the panel. Connectors in Fusion also have Orthogonal ends, Follow
-	 * terminals and Auto label placement as in the panel (the driver, 17
-	 * November 2026: "die Effekte für die Kante noch ausbauen", see getOptions
-	 * in SimpleSuggestions.js); the other themes have no such options.
+	 * the panel. Connectors also have Orthogonal ends, Follow terminals and
+	 * Auto label placement as in the panel (the driver, 17 November 2026: "die
+	 * Effekte für die Kante noch ausbauen", in Fusion; since 25 November 2026
+	 * in every theme, see InlineToolbar.addEdgeEffectOptions).
 	 */
 	InlineToolbar.simpleEffects = [['sketch', 'sketch'], ['shadow', 'shadow'],
 		['flowAnimation', 'flowAnimation'], ['glass', 'glass'], ['multiple', 'multiple'],
@@ -1463,6 +1463,13 @@
 			var section = this.createSimpleSection(body, mxResources.get('effects'));
 			section.appendChild(effects);
 
+			// The tiles follow the options after a change while More is open,
+			// eg. an undo of the routing (see updateSimpleEffects)
+			this.addPopoverUpdate(mxUtils.bind(this, function()
+			{
+				this.updateSimpleEffects(effects);
+			}));
+
 			// The flow rows under the effects of animated connectors (Fusion)
 			if (this.findSimpleEffect(options, 'flowAnimation') != null)
 			{
@@ -1494,6 +1501,83 @@
 	};
 
 	/**
+	 * Updates the given tiles of the effects of More for the options of the
+	 * current cells (Codex's review of #1679): a tile whose option is gone is
+	 * hidden and one that is disabled now is disabled with its reason (see
+	 * createSimpleEffect), so More never writes an effect that the panel no
+	 * longer offers, eg. Orthogonal ends after an undo that restores an
+	 * orthogonal routing (StyleFormatPanel.addEdgeRoutingEffects). A tile
+	 * that the options have now but did not have when More opened comes
+	 * with the next More. The reason of a shown tile follows its option
+	 * also where the tile was hidden or disabled before (Claude's review of
+	 * #1723: a hidden tile that came back disabled had no reason), and the
+	 * focus of a tile that is hidden or disabled now goes to the first tile
+	 * that is shown and enabled, so the keyboard stays in More (a disabled
+	 * button loses the focus).
+	 */
+	InlineToolbar.prototype.updateSimpleEffects = function(tiles)
+	{
+		var options = this.getOptions();
+		var items = tiles.querySelectorAll('.geSmToolbarEffect');
+		var focus = null;
+
+		for (var i = 0; i < items.length; i++)
+		{
+			var btn = items[i];
+			var option = this.findSimpleEffect(options, btn.smStyleKey);
+			var disabled = option == null || option.disabled == true;
+
+			if (disabled && document.activeElement == btn)
+			{
+				focus = btn;
+			}
+
+			btn.style.display = (option != null) ? '' : 'none';
+
+			if (option != null)
+			{
+				var reason = (disabled && option.disabledReason != null) ?
+					mxResources.get(option.disabledReason) : null;
+
+				if (disabled != btn.disabled || reason != btn.getAttribute('aria-description'))
+				{
+					var tooltip = (btn.hasAttribute('data-tooltip')) ?
+						btn.getAttribute('data-tooltip') : btn.getAttribute('title');
+					btn.disabled = disabled;
+
+					if (reason != null)
+					{
+						this.editorUi.setDisabledReason(btn, {kind: option.disabledReason,
+							text: reason}, tooltip, true);
+					}
+					else
+					{
+						this.editorUi.clearDisabledReason(btn, tooltip);
+					}
+				}
+			}
+			else
+			{
+				btn.disabled = true;
+			}
+		}
+
+		// The focus of a hidden or disabled tile goes to the first tile that
+		// is shown and enabled
+		if (focus != null)
+		{
+			for (var i = 0; i < items.length; i++)
+			{
+				if (!items[i].disabled && items[i].style.display != 'none')
+				{
+					items[i].focus();
+					break;
+				}
+			}
+		}
+	};
+
+	/**
 	 * Returns the effect of the given options with the given style key or null.
 	 */
 	InlineToolbar.prototype.findSimpleEffect = function(options, key)
@@ -1512,12 +1596,155 @@
 	/**
 	 * Adds the fine-tuning rows of the flow animation of the selected
 	 * connectors to the given section of More, under their effects, and
-	 * returns them or null (a hook of Fusion, which has the flow rows of its
-	 * Format panel, see SimpleSuggestions.js).
+	 * returns them or null: the type (Off, Dashes, Dots and Rings), Speed
+	 * (Slow to Fast), Direction and for dots and rings Repeat, their count
+	 * and Size, with the values and the edits of the flow rows of the Format
+	 * panel (EditorUi.createFlowAnimationModel; the driver, 25 November 2026:
+	 * "diese optionen fehlen im simple UI. die müssen in allen themes
+	 * sichtbar sein."). They are shown while all connectors have the
+	 * animation, so Off hides them and the tile Flow animation shows them
+	 * again. Fusion has the rows of its own Format panel (see
+	 * SimpleSuggestions.js).
 	 */
 	InlineToolbar.prototype.addSimpleFlowRows = function(section)
 	{
-		return null;
+		var ui = this.editorUi;
+		var graph = this.graph;
+		var cells = this.getTargetCells('edge');
+
+		// Only for a selection of connectors that can be changed (see the panel)
+		if (cells.length == 0 || cells.length != this.currentCells.length ||
+			graph.getEditableCells(cells).length != cells.length)
+		{
+			return null;
+		}
+
+		var model = ui.createFlowAnimationModel(cells);
+		var elt = document.createElement('div');
+		elt.className = 'geSmToolbarFlowRows';
+
+		var types = InlineToolbar.createToggleGroup([
+			{value: 'off', label: this.getSimpleLabel(mxResources.get('off'))},
+			{value: 'dash', label: this.getSimpleLabel(mxResources.get('dashes'))},
+			{value: 'dot', label: this.getSimpleLabel(mxResources.get('dots'))},
+			{value: 'ring', label: this.getSimpleLabel(mxResources.get('rings'))}],
+			null, function(value)
+			{
+				model.setType(value);
+			}, this.getSimpleLabel(mxResources.get('flowAnimation')));
+		types.classList.add('geSmToolbarFlowTypes');
+		elt.appendChild(types);
+
+		var speed = document.createElement('span');
+		speed.className = 'geSmToolbarSliderGroup';
+		var slow = document.createElement('span');
+		slow.className = 'geSmToolbarValue';
+		mxUtils.write(slow, mxResources.get('slow'));
+		speed.appendChild(slow);
+		var speedSlider = InlineToolbar.createSlider(graph, mxResources.get('speed'), -2, 2, 0.25,
+			model.getSpeed, model.setSpeed);
+		speed.appendChild(speedSlider);
+		var fast = document.createElement('span');
+		fast.className = 'geSmToolbarValue';
+		mxUtils.write(fast, mxResources.get('fast'));
+		speed.appendChild(fast);
+		elt.appendChild(InlineToolbar.createControlRow(mxResources.get('speed'), speed));
+
+		// Arrows with their names (Forward, Reverse, Both ways)
+		var directions = [{value: 'normal', label: '→', title: mxResources.get('forward')},
+			{value: 'reverse', label: '←', title: mxResources.get('reverse')},
+			{value: 'alternate', label: '↔', title: mxResources.get('bothWays')}];
+		var direction = InlineToolbar.createToggleGroup(directions, null,
+			model.setDirection, mxResources.get('direction'));
+
+		for (var i = 0; i < direction.buttons.length; i++)
+		{
+			direction.buttons[i].setAttribute('aria-label', directions[i].title);
+		}
+
+		elt.appendChild(InlineToolbar.createControlRow(mxResources.get('direction'), direction));
+
+		// The options of dots and rings
+		var loop = InlineToolbar.createToggleGroup([{value: '1', label: mxResources.get('loop')},
+			{value: '0', label: mxResources.get('once')}], null, model.setLoop,
+			mxResources.get('repeat'));
+		var loopRow = InlineToolbar.createControlRow(mxResources.get('repeat'), loop);
+		elt.appendChild(loopRow);
+
+		var count = InlineToolbar.createToggleGroup([{value: '1', label: '1'}, {value: '2', label: '2'},
+			{value: '3', label: '3'}, {value: '5', label: '5'}], null, function(value)
+			{
+				model.setCount(parseInt(value));
+			}, mxResources.get('count'));
+		var countRow = InlineToolbar.createControlRow(mxResources.get('count'), count);
+		elt.appendChild(countRow);
+
+		var size = InlineToolbar.createValueSlider(graph, mxResources.get('size'), 2, 40, 1,
+			model.getSize, model.setSize, function(value)
+		{
+			return Math.round(value) + ' pt';
+		});
+		var sizeRow = InlineToolbar.createControlRow(mxResources.get('size'), size);
+		elt.appendChild(sizeRow);
+
+		section.appendChild(elt);
+
+		// The tile Flow animation of the section, which shows the rows again
+		var getTile = function()
+		{
+			var tiles = section.querySelectorAll('.geSmToolbarEffect');
+
+			for (var i = 0; i < tiles.length; i++)
+			{
+				if (tiles[i].smStyleKey == 'flowAnimation')
+				{
+					return tiles[i];
+				}
+			}
+
+			return null;
+		};
+
+		var update = function()
+		{
+			var flow = ui.isFlowAnimationCells(cells);
+
+			// Off (or the arrow keys onto it) hides the focused type with the
+			// rows: the focus goes to the tile instead of the document
+			if (!flow && elt.style.display != 'none' && elt.contains(document.activeElement))
+			{
+				var tile = getTile();
+
+				if (tile != null)
+				{
+					tile.focus();
+				}
+			}
+
+			elt.style.display = (flow) ? '' : 'none';
+
+			if (flow)
+			{
+				var type = model.getType();
+				var rings = type == 'dot' || type == 'ring';
+				types.setValue(type);
+				speedSlider.update();
+				direction.setValue(model.getDirection());
+				loop.setValue(model.getLoop());
+				count.setValue(model.getCount());
+				size.update();
+				loopRow.style.display = (rings) ? '' : 'none';
+				countRow.style.display = (rings) ? '' : 'none';
+				sizeRow.style.display = (rings) ? '' : 'none';
+				countRow.labelElement.textContent = (type == 'dot') ? mxResources.get('dots') :
+					((type == 'ring') ? mxResources.get('rings') : mxResources.get('count'));
+			}
+		};
+
+		update();
+		this.addPopoverUpdate(update);
+
+		return {elt: elt, update: update};
 	};
 
 	/**
@@ -1721,10 +1948,10 @@
 	 * given label, on (--sm-accent-soft) if the effect is on for the style of
 	 * the cells, disabled where the Format panel disables it (Orthogonal ends
 	 * of connectors with fixed ends), with the reason of the panel (the
-	 * resource key in option.disabledReason, see addSimpleCellOption of
-	 * Fusion) in its tooltip and description. Unlike the controls of the
-	 * panel (addFormatDisabledReason) it does not depend on the helper
-	 * disabledReasons, which is off in Fusion, as only Fusion gives reasons.
+	 * resource key in option.disabledReason, see addSimpleCellOption in
+	 * InlineToolbar.js) in its tooltip and description. Unlike the controls
+	 * of the panel (addFormatDisabledReason) it does not depend on the helper
+	 * disabledReasons, which is off in Fusion.
 	 */
 	InlineToolbar.prototype.createSimpleEffect = function(option, label, fn)
 	{

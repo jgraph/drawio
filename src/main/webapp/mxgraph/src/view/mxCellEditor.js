@@ -621,7 +621,10 @@ mxCellEditor.prototype.resize = function()
 					if (state.style[mxConstants.STYLE_OVERFLOW] == 'block' ||
 						state.style[mxConstants.STYLE_OVERFLOW] == 'width')
 					{
-						if (m.y == -0.5 || state.style[mxConstants.STYLE_OVERFLOW] == 'width')
+						// Taller text is top aligned in a middle aligned block unless
+						// it overflows both sides (see mxConstants.STYLE_BLOCK_OVERFLOW)
+						if ((m.y == -0.5 && state.style[mxConstants.STYLE_BLOCK_OVERFLOW] != 'both') ||
+							state.style[mxConstants.STYLE_OVERFLOW] == 'width')
 						{
 							this.textarea.style.maxHeight = Math.round(this.bounds.height / scale) + 'px';
 						}

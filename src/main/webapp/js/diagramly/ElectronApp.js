@@ -472,6 +472,14 @@ mxStencilRegistry.allowEval = false;
 		var editorUi = this;
 		var graph = this.editor.graph;
 		
+		// A save that ends while the PDF of a later one is exported resets the
+		// modified state, so that closing the window would lose the later one
+		const isUnsaved = (file) =>
+		{
+			return file.isModified() || (file.pdfSaves != null &&
+				file.pdfSaves.some((save) => save.modified));
+		};
+
 		electron.registerMsgListener('isModified', (uniqueId) =>
 		{
 			const currentFile = editorUi.getCurrentFile();
@@ -484,7 +492,7 @@ mxStencilRegistry.allowEval = false;
 					editorUi.editor.graph.stopEditing();
 				}
 
-				reply.isModified = currentFile.isModified();
+				reply.isModified = isUnsaved(currentFile);
 				reply.draftPath = EditorUi.enableDrafts && currentFile.fileObject? currentFile.fileObject.draftFileName : null;
 			}
 
@@ -513,7 +521,7 @@ mxStencilRegistry.allowEval = false;
 				}
 			};
 
-			if (currentFile == null || !currentFile.isModified())
+			if (currentFile == null || !isUnsaved(currentFile))
 			{
 				sendResult(true);
 			}
@@ -618,7 +626,9 @@ mxStencilRegistry.allowEval = false;
 										if (svgs.length > 0)
 										{
 											var svgRoot = svgs[0];
-											var cont = svgRoot.getAttribute('content');
+
+											// The content attribute of editable SVGs, else the XML of augmented SVGs
+											var cont = Graph.getSvgFileXml(svgRoot);
 
 											if (cont != null && cont.charAt(0) != '<' && cont.charAt(0) != '%')
 											{
@@ -630,7 +640,10 @@ mxStencilRegistry.allowEval = false;
 												cont = decodeURIComponent(cont);
 											}
 
+											// An mxfile without attributes is written with the configuration compact
 											if (cont != null && (cont.substring(0, 8) === '<mxfile ' ||
+												cont.substring(0, 8) === '<mxfile>' ||
+												cont.substring(0, 14) === '<mxGraphModel>' ||
 												cont.substring(0, 14) === '<mxGraphModel '))
 											{
 												asImage = false;
@@ -925,6 +938,11 @@ mxStencilRegistry.allowEval = false;
 			// ignore
 		});
 
+		if (urlParams['appMenu'] == '1' && mxClient.IS_MAC)
+		{
+			this.installAppMenu();
+		}
+
 		//We do some async stuff during app loading so we need to know exactly when loading is finished (it is not when onload is finished)
 		electron.sendMessage('app-load-finished', null);
 
@@ -932,6 +950,314 @@ mxStencilRegistry.allowEval = false;
 		mxResources.parse('notInOffline=' + mxResources.get('notInDesktop'));
 	}
 	
+	/**
+	 * Delay for updating the menus in the macOS menu bar after input.
+	 */
+	App.prototype.appMenuDelay = 200;
+
+	/**
+	 * Shows the menus of the editor in the macOS menu bar as well
+	 * [jgraph/drawio-desktop#2551]. The menus are sent to the main process
+	 * when they change, which runs an item with its ID.
+	 */
+	App.prototype.installAppMenu = function()
+	{
+		var graph = this.editor.graph;
+
+		var schedule = mxUtils.bind(this, function()
+		{
+			this.scheduleAppMenuUpdate();
+		});
+
+		electron.registerMsgListener('appMenuItem', mxUtils.bind(this, function(item)
+		{
+			this.runAppMenuItem(item.id, item.command);
+		}));
+
+		graph.getSelectionModel().addListener(mxEvent.CHANGE, schedule);
+		graph.getModel().addListener(mxEvent.CHANGE, schedule);
+		this.editor.addListener('fileLoaded', schedule);
+
+		// States that have no event change with input in the window
+		window.addEventListener('pointerup', schedule, true);
+		window.addEventListener('keyup', schedule, true);
+		window.addEventListener('resize', schedule);
+
+		// Up to date when the pointer moves to the menu bar and in the window
+		// that gets the focus
+		var update = mxUtils.bind(this, function()
+		{
+			this.updateAppMenu();
+		});
+
+		document.documentElement.addEventListener('mouseleave', update);
+		window.addEventListener('focus', update);
+
+		schedule();
+	};
+
+	/**
+	 * Updates the menus in the macOS menu bar when there was no input for the
+	 * delay, eg. not while typing.
+	 */
+	App.prototype.scheduleAppMenuUpdate = function()
+	{
+		window.clearTimeout(this.appMenuThread);
+
+		this.appMenuThread = window.setTimeout(mxUtils.bind(this, function()
+		{
+			this.updateAppMenu();
+		}), this.appMenuDelay);
+	};
+
+	/**
+	 * Sends the menus to the main process if they have changed.
+	 */
+	App.prototype.updateAppMenu = function()
+	{
+		window.clearTimeout(this.appMenuThread);
+
+		var blocked = this.isAppMenuBlocked();
+
+		if (this.appMenus == null || !blocked)
+		{
+			this.appMenus = this.menus.createAppMenus(Object.create(null));
+		}
+
+		var data = {menus: this.appMenus, blocked: blocked};
+		var json = JSON.stringify(data);
+
+		if (this.lastAppMenu != json)
+		{
+			this.lastAppMenu = json;
+			electron.sendMessage('appMenu', data);
+		}
+
+		// Dialogs and the spinner can close without input
+		if (blocked)
+		{
+			this.scheduleAppMenuUpdate();
+		}
+	};
+
+	/**
+	 * Returns true if the menus in the window cannot be used, eg. while a
+	 * dialog, the presentation mode or the spinner is shown.
+	 */
+	App.prototype.isAppMenuBlocked = function()
+	{
+		return (this.dialogs != null && this.dialogs.length > 0) ||
+			(this.spinner != null && this.spinner.active) ||
+			this.isBehindModal(this.editor.graph.container);
+	};
+
+	/**
+	 * Returns true if the focus is in a text field or a label. The elements that
+	 * have the focus for the diagram are no text fields.
+	 */
+	App.prototype.isAppMenuTextField = function()
+	{
+		var elt = document.activeElement;
+
+		return elt != null && elt != this.clipboardElt && elt != this.typingShim &&
+			this.isTextInputElement(elt);
+	};
+
+	/**
+	 * Runs the item with the given ID of the macOS menu bar. The command is
+	 * set for undo, redo, cut, copy, paste and selectAll, which are for the
+	 * text fields and the text in dialogs as well.
+	 */
+	App.prototype.runAppMenuItem = function(id, command)
+	{
+		var blocked = this.isAppMenuBlocked();
+
+		if (command != null && (blocked || this.isAppMenuTextField()))
+		{
+			electron.sendMessage('appMenuEdit', command);
+		}
+		else if (!blocked)
+		{
+			this.hideCurrentMenu();
+			this.editor.graph.popupMenuHandler.hideMenu();
+
+			// The menu bar can be older than the state of the diagram
+			var rows = Object.create(null);
+			this.menus.createAppMenus(rows);
+			var row = rows[id];
+
+			if (row != null && row.activate != null)
+			{
+				row.activate(new MouseEvent('click'));
+			}
+		}
+
+		this.scheduleAppMenuUpdate();
+	};
+
+	/**
+	 * Adds the name of the action for the macOS menu bar.
+	 */
+	var menusAddMenuItem = Menus.prototype.addMenuItem;
+
+	Menus.prototype.addMenuItem = function(menu, key)
+	{
+		var item = menusAddMenuItem.apply(this, arguments);
+
+		if (item != null)
+		{
+			item.appMenuKey = key;
+			item.appMenuToggle = this.editorUi.actions.get(key).toggleAction;
+		}
+
+		return item;
+	};
+
+	/**
+	 * Adds the name of the submenu for the macOS menu bar.
+	 */
+	var menusAddSubmenu = Menus.prototype.addSubmenu;
+
+	Menus.prototype.addSubmenu = function(name)
+	{
+		var item = menusAddSubmenu.apply(this, arguments);
+
+		if (item != null)
+		{
+			item.appMenuKey = name;
+		}
+
+		return item;
+	};
+
+	/**
+	 * Returns the menus of the menubar for the macOS menu bar and adds the rows
+	 * of the enabled items to the given object with their IDs. The menus are
+	 * created as for the window (see createMenubar) but not shown.
+	 */
+	Menus.prototype.createAppMenus = function(rows)
+	{
+		var result = [];
+
+		for (var i = 0; i < this.defaultMenuItems.length; i++)
+		{
+			var name = this.defaultMenuItems[i];
+			var menu = this.get(name);
+
+			if (menu != null)
+			{
+				var popup = new mxPopupMenu(mxUtils.bind(this, function(popupMenu, parent)
+				{
+					menu.funct.call(this, popupMenu, parent);
+					this.appendPluginMenuItems(name, popupMenu, parent);
+				}));
+
+				popup.smartSeparators = true;
+				popup.showDisabled = true;
+
+				try
+				{
+					popup.factoryMethod(popup);
+				}
+				catch (e)
+				{
+					// ignore
+				}
+
+				result.push({id: name, key: name, label: mxResources.get(name),
+					items: this.createAppMenuItems(popup.tbody, name,
+						menu.isEnabled(), rows)});
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the items in the given element of a popup menu, which are disabled
+	 * if the menu is. Rows with other content, such as the search field in Help,
+	 * are left out.
+	 */
+	Menus.prototype.createAppMenuItems = function(tbody, path, menuEnabled, rows)
+	{
+		var result = [];
+
+		for (var row = tbody.firstChild; row != null; row = row.nextSibling)
+		{
+			if (row.getAttribute('role') == 'separator')
+			{
+				result.push({separator: true});
+			}
+			else if (row.cells.length > 1)
+			{
+				var label = this.getAppMenuLabel(row.cells[1]);
+				var rowEnabled = row.getAttribute('aria-disabled') != 'true';
+				var enabled = menuEnabled && rowEnabled;
+
+				// Same IDs for the same items as long as they exist
+				var id = path + '/' + (row.appMenuKey || label);
+
+				while (rows[id] !== undefined)
+				{
+					id += '+';
+				}
+
+				var item = {id: id, label: label, enabled: enabled};
+
+				if (row.appMenuKey != null)
+				{
+					item.key = row.appMenuKey;
+				}
+
+				if (row.tbody != null)
+				{
+					item.items = this.createAppMenuItems(row.tbody, id, enabled, rows);
+				}
+				else
+				{
+					var shortcut = row.querySelector('.geMenuShortcut');
+
+					if (shortcut != null)
+					{
+						item.shortcut = shortcut.textContent;
+					}
+
+					item.checked = row.getAttribute('aria-checked') == 'true';
+					item.toggle = row.appMenuToggle == true;
+				}
+
+				if (label.length > 0 && ((item.items != null) ? item.items.length > 0 :
+					(row.activate != null || !rowEnabled)))
+				{
+					rows[id] = (enabled) ? row : null;
+					result.push(item);
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the text in the given cell of a popup menu without its controls,
+	 * eg. the link to the help.
+	 */
+	Menus.prototype.getAppMenuLabel = function(cell)
+	{
+		if (cell.firstElementChild != null)
+		{
+			cell = cell.cloneNode(true);
+			var elts = cell.querySelectorAll('a,button,input,select,textarea');
+
+			for (var i = 0; i < elts.length; i++)
+			{
+				elts[i].parentNode.removeChild(elts[i]);
+			}
+		}
+
+		return mxUtils.trim(cell.textContent);
+	};
+
 	App.prototype.loadArgs = function(argsObj)
 	{
 		var paths = argsObj.args;
@@ -1364,6 +1690,13 @@ mxStencilRegistry.allowEval = false;
 	{
 		var file = this.getCurrentFile();
 		var basename = (file != null && file.getTitle() != null) ? file.getTitle() : this.defaultFilename;
+
+		// The extension of augmented SVGs as a whole, as that of editable SVGs
+		if (Graph.isAugmentedSvgFilename(basename))
+		{
+			basename = basename.substring(0, basename.length -
+				Graph.augmentedSvgExtension.length) + '.drawio.svg';
+		}
 
 		if (/(\.xml)$/i.test(basename) || /(\.html)$/i.test(basename) ||
 			/(\.svg)$/i.test(basename) || /(\.png)$/i.test(basename) ||
@@ -2026,7 +2359,12 @@ mxStencilRegistry.allowEval = false;
 				}
 
 				autoSaveEnabled = false;
-				success.apply(this, arguments);
+
+				// The save of a close has no success handler
+				if (success != null)
+				{
+					success.apply(this, arguments);
+				}
 			}), error, unloading, overwrite, cancel);
 		}), error, unloading, overwrite]);
 	};
@@ -2049,23 +2387,80 @@ mxStencilRegistry.allowEval = false;
 			return;
 		}
 		
-		if (!this.savingFile)
+		// A PDF is exported from the diagram in the editor, which is that of
+		// another file after this one is closed, so that the PDF of a close is
+		// exported now and written after the save in progress (see exportEnded)
+		if (!this.savingFile || (this.ui.getCurrentFile() != this &&
+			!(this instanceof LocalLibrary) && this.isPdfFile()))
 		{
 			var fn = mxUtils.bind(this, function(fileSavedFn)
 			{
+				var savedData = this.data;
+				var modified = this.isModified();
+				var path = this.fileObject.path;
+				var pdfSave = null;
+
+				// Makes sure no changes get lost while the file is saved, also
+				// while the image or the PDF is exported: an edit that is made
+				// then is not in the PDF or in the image
+				this.setShadowModified(false);
+
+				// Drops this save if the file was saved under another name during
+				// the export, as it would be written into the new file
+				var isDropped = mxUtils.bind(this, function()
+				{
+					if (this.fileObject.path != path)
+					{
+						if (cancel != null)
+						{
+							cancel();
+						}
+
+						return true;
+					}
+
+					return false;
+				});
+
+				var pdfError = mxUtils.bind(this, function(e)
+				{
+					var index = mxUtils.indexOf(this.pdfSaves, pdfSave);
+					mxUtils.remove(pdfSave, this.pdfSaves);
+
+					// An earlier save does not have the changes, also if it ended meanwhile
+					if (pdfSave.modified)
+					{
+						var edited = this.getShadowModified();
+						this.setModified(true);
+
+						// The file is saved when the only other save is written if it
+						// is a later one, which has the changes
+						if (index <= 0 && this.pdfSaves != null && this.pdfSaves.length == 1)
+						{
+							this.pdfSaves[0].modified = true;
+							this.setShadowModified(edited);
+						}
+					}
+
+					if (error != null)
+					{
+						error(e);
+					}
+				});
+
 				var doSave = mxUtils.bind(this, function(data, enc)
 				{
-					var savedData = this.data;
-					
-					// Makes sure no changes get lost while the file is saved
-					this.setShadowModified(false);
 					this.savingFile = true;
 					
 					var errorWrapper = mxUtils.bind(this, function(e)
 					{
 						this.savingFile = false;
 						
-						if (error != null)
+						if (pdfSave != null)
+						{
+							pdfError(e);
+						}
+						else if (error != null)
 						{
 	        				error(e);
 						}
@@ -2082,6 +2477,12 @@ mxStencilRegistry.allowEval = false;
 						overwrite: overwrite
 					}, mxUtils.bind(this, function(stat)
 					{
+						// The PDF has the changes of the earlier saves
+						if (pdfSave != null && this.pdfSaves != null)
+						{
+							this.pdfSaves.splice(0, mxUtils.indexOf(this.pdfSaves, pdfSave) + 1);
+						}
+
 						//No changes during the saving process?
 						this.setModified(this.getShadowModified());
 						this.savingFile = false;
@@ -2140,11 +2541,55 @@ mxStencilRegistry.allowEval = false;
 				else if (this.isPdfFile())
 				{
 					var p = this.ui.getPdfFileProperties(this.ui.fileNode);
+					pdfSave = {modified: modified};
+
+					// The saves that are not in the file yet, in the order of their start
+					this.pdfSaves = (this.pdfSaves != null) ? this.pdfSaves : [];
+					this.pdfSaves.push(pdfSave);
+
+					// The exports of the file can overlap and end in any order, also
+					// during the write of another save
+					var exportEnded = mxUtils.bind(this, function(fn)
+					{
+						if (this.savingFile)
+						{
+							this.afterSave(function()
+							{
+								exportEnded(fn);
+							});
+						}
+						else if (!isDropped())
+						{
+							if (mxUtils.indexOf(this.pdfSaves, pdfSave) >= 0)
+							{
+								fn();
+							}
+							else
+							{
+								// A later save has written the changes of this one
+								if (fileSavedFn != null)
+								{
+									fileSavedFn();
+								}
+
+								success();
+							}
+						}
+					});
 
 					this.ui.getEmbeddedPdf(function(data)
 					{
-						doSave(data, 'binary');
-					}, error, p.notes);
+						exportEnded(function()
+						{
+							doSave(data, 'binary');
+						});
+					}, function(e)
+					{
+						exportEnded(function()
+						{
+							pdfError(e);
+						});
+					}, p.notes);
 				}
 				else if (!/(\.png)$/i.test(this.fileObject.name))
 				{
@@ -2152,12 +2597,43 @@ mxStencilRegistry.allowEval = false;
 				}
 				else
 				{
-					var p = this.ui.getPngFileProperties(this.ui.fileNode);
-
-					this.ui.getEmbeddedPng(function(data)
+					// The XML in the image is that of the editor when the export
+					// is done. The editor has the diagram of another file, or
+					// none, if this file is closed, so that it is exported from
+					// its data then, and again if it was closed meanwhile, or
+					// opened again, as its data is older than the editor then,
+					// or if its data was updated (eg. opened and closed again).
+					var exportPng = mxUtils.bind(this, function()
 					{
-						doSave(atob(data), 'binary');
-					}, error, null, p.scale, p.border);
+						var open = this.ui.getCurrentFile() == this;
+						savedData = this.data;
+
+						var p = this.ui.getPngFileProperties((open) ? this.ui.fileNode :
+							this.ui.editor.extractGraphModel(mxUtils.parseXml(
+								savedData).documentElement, true));
+
+						this.ui.getEmbeddedPng(mxUtils.bind(this, function(data)
+						{
+							if (open != (this.ui.getCurrentFile() == this) ||
+								(!open && savedData != this.data))
+							{
+								exportPng();
+							}
+							else if (!isDropped())
+							{
+								// Another save can have updated the data of the
+								// file that is open during the export
+								if (open)
+								{
+									savedData = this.data;
+								}
+
+								doSave(atob(data), 'binary');
+							}
+						}), error, (open) ? null : savedData, p.scale, p.border);
+					});
+
+					exportPng();
 				}
 			});
 			
@@ -2234,6 +2710,18 @@ mxStencilRegistry.allowEval = false;
 			//Another save is already in progress (eg. autosave), this save request is dropped
 			cancel();
 		}
+		else if (this.ui.getCurrentFile() != this && !(this instanceof LocalLibrary))
+		{
+			// Nothing saves a closed file again (see handleFileSuccess), so the
+			// changes that the current save does not have are saved after it
+			this.afterSave(mxUtils.bind(this, function()
+			{
+				if (this.isModified() && this.ui.getCurrentFile() != this)
+				{
+					this.saveFile(revision, success, error, unloading, overwrite);
+				}
+			}));
+		}
 	};
 
 
@@ -2297,6 +2785,19 @@ mxStencilRegistry.allowEval = false;
 			if (path != null)
 			{
 				localStorage.setItem('.lastSaveDir', await requestSync({action: 'dirname', path: path}));
+
+				// The saves whose PDF is exported are those of the original file
+				// and their changes are in no file until this save has ended
+				if (this.pdfSaves != null && this.fileObject.path != path)
+				{
+					if (this.pdfSaves.some((save) => save.modified))
+					{
+						this.setModified(true);
+					}
+
+					this.pdfSaves = null;
+				}
+
 				this.fileObject = new Object();
 				this.fileObject.path = path;
 				this.fileObject.name = path.replace(/^.*[\\\/]/, '');
@@ -2337,6 +2838,10 @@ mxStencilRegistry.allowEval = false;
 	{
 		// Save draft only if file is not saved (prevents creating draft file after actual file is saved)
 		if (!this.isModified()) return;
+
+		// The diagram in the editor is that of another file, or none, if this
+		// file was closed (its timer for the draft runs on)
+		if (data == null && this.ui.getCurrentFile() != this) return;
 
 		if (this.fileObject == null)
 		{
@@ -2762,21 +3267,53 @@ mxStencilRegistry.allowEval = false;
 	
 	mxElectronRequest.prototype.send = function(callback, error)
 	{
-		electron.sendMessage(this.reqType, this.reqObj);
-		
-		electron.listenOnce(this.reqType + '-success', (data) => 
+		var onSuccess = (data) =>
 		{
 			this.response = data;
 			callback();
-			electron.sendMessage(this.reqType + '-finalize');
-		})
+		};
 
-		electron.listenOnce(this.reqType + '-error', (err) => 
+		var onError = (err) =>
 		{
 			this.hasError = true;
-			error(err);
-			electron.sendMessage(this.reqType + '-finalize');
-		})
+
+			// The save of a close has no error handler
+			if (error != null)
+			{
+				error(err);
+			}
+		};
+
+		if (typeof electron.exportDiagram === 'function')
+		{
+			// The answer is that of this request, also if exports overlap
+			electron.exportDiagram(this.reqObj, onSuccess, onError);
+		}
+		else
+		{
+			// Older versions of the main process do not say which export they
+			// answer, so that the first answer is that of all exports that wait.
+			// The listener that is left after an answer must ignore the answer
+			// of a later export.
+			var answered = false;
+
+			var listen = (type, fn) =>
+			{
+				electron.listenOnce(this.reqType + type, (data) =>
+				{
+					if (!answered)
+					{
+						answered = true;
+						fn(data);
+						electron.sendMessage(this.reqType + '-finalize');
+					}
+				});
+			};
+
+			electron.sendMessage(this.reqType, this.reqObj);
+			listen('-success', onSuccess);
+			listen('-error', onError);
+		}
 	};
 	
 	mxElectronRequest.prototype.getStatus = function()

@@ -641,6 +641,7 @@ Toolbar.prototype.addItem = function(sprite, key, container, noListeners)
 	{
 		elt = this.editorUi.addButton(sprite, '', action.funct,
 			(container != null) ? container : this.container);
+		elt.omniboxAction = key;
 
 		// Disabled buttons say why in their tooltip (see getDisabledReason)
 		var updateTitle = mxUtils.bind(this, function()

@@ -6,10 +6,16 @@
  * Shows the OneDrive file picker in the given container. If isMobile is true,
  * a tap on a folder opens it (double clicks do not work on touch devices). If
  * flowLayout is true, the parts of the picker are laid out in the flow of the
- * page (Teams configuration page) instead of absolutely in the container.
+ * page (Teams configuration page) instead of absolutely in the container. If
+ * showSites is false, there is no list of the SharePoint sites. If sitesAccessFn
+ * is not null, it is called before the list of the SharePoint sites is requested,
+ * with a success, an error and a prompt function. The latter is called with true
+ * before the user is asked, which has no timeout and needs an open picker (it
+ * returns false if there is none), and with false after it.
  */
 function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRecentList, addToRecent, pickedFileCallback,
-	errorFn, foldersOnly, backFn, withSubmitBtn, withThumbnail, initFolderPath, acceptAllFiles, isMobile, flowLayout)
+	errorFn, foldersOnly, backFn, withSubmitBtn, withThumbnail, initFolderPath, acceptAllFiles, isMobile, flowLayout,
+	showSites, sitesAccessFn)
 {
 	var previewHtml = '';
 	
@@ -87,7 +93,8 @@ function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRece
 				'<div id="odFiles" class="odCatListTitle odCatSelected">' + mxUtils.htmlEntities(mxResources.get('files')) + '</div>' +
 				'<div id="odRecent" class="odCatListTitle">' + mxUtils.htmlEntities(mxResources.get('recent')) + '</div>' +
 				'<div id="odShared" class="odCatListTitle">' + mxUtils.htmlEntities(mxResources.get('shared')) + '</div>' +
-				'<div id="odSharepoint" class="odCatListTitle">' + mxUtils.htmlEntities(mxResources.get('sharepoint')) + '</div>' +
+				((showSites === false) ? '' : '<div id="odSharepoint" class="odCatListTitle">' +
+					mxUtils.htmlEntities(mxResources.get('sharepoint')) + '</div>') +
 			'</div>' +
 			'<div class="odFilesSec">' +
 				'<div class="searchBar" style="display:none"><input type="search" id="odSearchBox" placeholder="' + mxUtils.htmlEntities(mxResources.get('search')) + '"></div>' +
@@ -258,6 +265,14 @@ function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRece
 		'	margin: 10px 0 3px 5px;' + 
 		'	width: 100%;' + 
 		'    text-align: center;' + 
+		'}' + 
+		'.odListMessage {' + 
+		'	box-sizing: border-box;' + 
+		'	height: auto;' + 
+		'	padding: 0 10px;' + 
+		'	margin-left: 0;' + 
+		'	font-weight: normal;' + 
+		'	overflow-wrap: anywhere;' + 
 		'}' + 
 		'.odBCFolder {' + 
 		'	cursor: pointer;' + 
@@ -714,7 +729,11 @@ function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRece
 				})(item, row);
 			}
 			
-			if (count == 0)
+			if (count > 0)
+			{
+				filesList.appendChild(grid);
+			}
+			else if (driveId != 'shared')
 			{
 				var emptyMsg = document.createElement('div');
 				emptyMsg.className = 'odEmptyFolder';
@@ -723,22 +742,64 @@ function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRece
 					mxResources.get('folderEmpty'));
 				filesList.appendChild(emptyMsg);
 			}
-			else
-			{
-				filesList.appendChild(grid);
-			}
 
+			addSharedHint();
 			renderBreadcrumb();
 			requestInProgress = false;
 		};
-		
-		var timeoutThread = setTimeout(function()
+
+		function addListMessage(msg)
 		{
-			acceptRequest = false;
-			requestInProgress = false;
+			var div = document.createElement('div');
+			div.className = 'odEmptyFolder odListMessage';
+			mxUtils.write(div, msg);
+			filesList.appendChild(div);
+		};
+
+		// Microsoft Graph is ending sharedWithMe with no replacement for all accounts,
+		// but shortcuts to shared folders are in the files of the user
+		function addSharedHint()
+		{
+			if (driveId == 'shared')
+			{
+				addListMessage(mxResources.get('oneDriveSharedHint'));
+			}
+		};
+
+		// Keeps the message in the list, which is empty after the error is closed
+		function showListError(msg)
+		{
 			spinner.stop();
-			errorFn(mxResources.get('timeout'));
-		}, 20000); //20 sec timeout
+			filesList.innerText = '';
+			addListMessage(msg);
+			addSharedHint();
+			renderBreadcrumb();
+			requestInProgress = false;
+			errorFn(msg);
+		};
+
+		function handleListError(err)
+		{
+			clearTimeout(timeoutThread);
+
+			// The client returns the parsed answer, whose error has the message
+			var details = (err != null && err.error != null) ? err.error : err;
+			var errMsg = (details != null && typeof details.message == 'string') ? details.message : null;
+
+			showListError(mxResources.get('errorFetchingFolder') +
+				(errMsg != null? ' (' + errMsg + ')' : ''));
+		};
+		
+		function startTimeout()
+		{
+			return setTimeout(function()
+			{
+				acceptRequest = false;
+				showListError(mxResources.get('timeout'));
+			}, 20000); //20 sec timeout
+		};
+
+		var timeoutThread = startTimeout();
 		
 		var filesList = _$('.odFilesList');
         filesList.innerText = '';
@@ -810,8 +871,17 @@ function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRece
 			getODFilesList(nextUrl? nextUrl : url, function(resp) 
 			{
 				if (!acceptRequest) return;
+
+				// Status 404 is no error for the client (see OneDriveClient.executeRequest)
+				// and must not be shown as an empty folder, like an answer with no list
+				if (resp == null || !Array.isArray(resp.value))
+				{
+					handleListError(resp);
+
+					return;
+				}
 				
-				var list = resp.value || [];
+				var list = resp.value;
 
 				if (acceptAllFiles || isSharepointSites)
 				{
@@ -893,25 +963,42 @@ function mxODPicker(container, previewFn, getODFilesList, getODFileInfo, getRece
 			function(err)
 			{
 				if (!acceptRequest) return;
-				clearTimeout(timeoutThread);
-				
-				var errMsg = null;
-				
-				try
-				{
-					errMsg = JSON.parse(err.responseText).error.message;
-				}
-				catch(e){} //ignore errors
-				
-				errorFn(mxResources.get('errorFetchingFolder') +
-					(errMsg != null? ' (' + errMsg + ')' : ''));
 
-				requestInProgress = false;
-				spinner.stop();
+				handleListError(err);
 			}, nextUrl != null);
 		};
 
-		getChunk();
+		if (driveId == 'sharepoint' && sitesAccessFn != null)
+		{
+			sitesAccessFn(function()
+			{
+				if (acceptRequest)
+				{
+					getChunk();
+				}
+			}, function(err)
+			{
+				if (acceptRequest)
+				{
+					handleListError(err);
+				}
+			}, function(asking)
+			{
+				acceptRequest = acceptRequest && document.body.contains(container);
+				clearTimeout(timeoutThread);
+
+				if (!asking && acceptRequest)
+				{
+					timeoutThread = startTimeout();
+				}
+
+				return acceptRequest;
+			});
+		}
+		else
+		{
+			getChunk();
+		}
 	};
 	
 	this.getSelectedItem = function()

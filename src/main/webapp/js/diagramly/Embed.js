@@ -522,7 +522,10 @@
 							    		
 							    		if (newDocument != null && newDocument.documentElement.nodeName == 'svg')
 							    		{
-							    			var tmp = newDocument.documentElement.getAttribute('content');
+							    			// The content attribute of editable SVGs, else the XML of augmented SVGs
+							    			var tmp = (typeof Graph.getSvgFileXml === 'function') ?
+							    				Graph.getSvgFileXml(newDocument.documentElement) :
+							    				newDocument.documentElement.getAttribute('content');
 							    			
 							    			if (tmp != null && tmp.charAt(0) != '<' && tmp.charAt(0) != '%')
 							    			{

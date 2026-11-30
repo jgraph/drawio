@@ -353,6 +353,53 @@ mxSvgCanvas2D.prototype.fontMetricsPadding = 10;
 mxSvgCanvas2D.prototype.foreignObjectPadding = 2;
 
 /**
+ * Variable: maxWrappedCssLength
+ *
+ * Wrapped SVG text gives each word all CSS that it inherits, and the style
+ * that is written for each distinct CSS is checked (see <wrapSvgTextElement>).
+ * Text whose distinct CSS is longer than <maxWrappedCssFactor> times the CSS of
+ * its elements is wrapped only while the distinct CSS that is checked for all
+ * such blocks of a label that are wrapped (also until one stops at
+ * <maxWrappedStyleLength>) is at most this number of characters, as the checks
+ * would take time with the number of words times the length of the CSS that
+ * they inherit, eg. for a long style around many words with styles of their
+ * own. Elements with the same declarations that inherit the same CSS share
+ * it. The lengths are counted as the browser writes the declarations. An
+ * element around line breaks has a clone for each of its lines, which are
+ * blocks (see <mxUtils.splitAtBr>): its CSS counts once as CSS of the
+ * elements of the label, and not as distinct CSS once it was checked for a
+ * line, as its lines share the check, so that lines with styles of their own
+ * in a long style are wrapped within this number of characters, too. Default
+ * is 1000000.
+ */
+mxSvgCanvas2D.prototype.maxWrappedCssLength = 1000000;
+
+/**
+ * Variable: maxWrappedCssFactor
+ *
+ * See <maxWrappedCssLength>. The distinct CSS of text with at most this number
+ * of nested elements with styles is never longer than this number times the CSS
+ * of its elements. Default is 10.
+ */
+mxSvgCanvas2D.prototype.maxWrappedCssFactor = 10;
+
+/**
+ * Variable: maxWrappedStyleLength
+ *
+ * Wrapped SVG text writes all CSS that its words inherit for each line of
+ * each element with text, which the browser parses each time (see
+ * <wrapSvgTextElement>), eg. for each of many words with elements of their
+ * own in a long style, or for each line of a long text in a long style. Text
+ * whose words write more styles than <maxWrappedCssFactor> times the style
+ * attributes of its elements is wrapped only while the styles of all such
+ * blocks of a label are at most this number of characters, counted as the
+ * lengths of the style attributes that are written (1,000,000 take about 3 to
+ * 12 ms in Chrome).
+ * Default is 1000000.
+ */
+mxSvgCanvas2D.prototype.maxWrappedStyleLength = 1000000;
+
+/**
  * Variable: allowConvertHtmlToSvg
  * 
  * Specifies if convertHtmlToSvg should be allowed. Default is false.
@@ -2149,8 +2196,12 @@ mxSvgCanvas2D.prototype.updateText = function(x, y, w, h, align, valign, wrap, o
 			}
 			else
 			{
+				// Inline text with a content width (see plainText)
+				var storedWidth = innerG.getAttribute('data-htmlContentWidth');
+				var hcw = (storedWidth != null) ? parseFloat(storedWidth) : null;
+
 				this.plainText(x, y, w, h, '', align, valign, wrap, overflow, clip, rotation, dir,
-					null, innerG);
+					null, innerG, null, (hcw != null && !isNaN(hcw)) ? hcw : null);
 			}
 		}
 	}
@@ -2342,13 +2393,15 @@ mxSvgCanvas2D.prototype.updateTextNodes = function(x, y, w, h, align, valign, wr
 		{
 			g.removeAttribute('opacity');
 		}
-	}), this.state.fontBorderWidth);
+	}), this.state.fontBorderWidth, this.state.blockOverflow);
 };
 
 /**
- * Updates existing DOM nodes for text rendering.
+ * Updates existing DOM nodes for text rendering. blockOverflow 'both' keeps
+ * a label with overflow block and a middle vertical alignment centered if it
+ * is taller than h (see <mxConstants.STYLE_BLOCK_OVERFLOW>).
  */
-mxSvgCanvas2D.createCss = function(w, h, align, valign, wrap, overflow, clip, dir, bg, border, padding, flex, block, s, callback, borderWidth)
+mxSvgCanvas2D.createCss = function(w, h, align, valign, wrap, overflow, clip, dir, bg, border, padding, flex, block, s, callback, borderWidth, blockOverflow)
 {
 	var vertical = dir != null && dir.substring(0, 9) == 'vertical-';
 	var item = 'box-sizing: border-box; font-size: 0; ';
@@ -2406,7 +2459,8 @@ mxSvgCanvas2D.createCss = function(w, h, align, valign, wrap, overflow, clip, di
 		// Use value in px not 100% for NO_FO to work
 		item += fw;
 		
-		if (valign == 'middle')
+		// Limits the box to the height so that taller text is top aligned
+		if (valign == 'middle' && blockOverflow != 'both')
 		{
 			item += 'max-height: ' + Math.round(h) + 'px; ';
 		}
@@ -2583,10 +2637,22 @@ mxSvgCanvas2D.prototype.convertHtmlToSvg = function(elt, text, offset, fontScale
  * Wraps a single SVG <text> element (with tspan children) into multiple
  * <text> elements if the content exceeds maxWidth. Handles nested tspan
  * trees by flattening into leaf segments with accumulated styling.
- * Returns null if no wrapping is needed, otherwise returns
- * {elements, totalHeight}.
+ * Returns null if there is no text, {elements: null, totalHeight: 0,
+ * maxLineWidth} with the width of the single line if no wrapping is needed or
+ * if the CSS of the leaves, the styles of the words or the styles that were
+ * checked are too long (see <maxWrappedCssLength>, <maxWrappedStyleLength>
+ * and <mxUtils.maxCheckedStyleLength>, then with limited: true), otherwise
+ * {elements, totalHeight, maxLineWidth}. The optional budget is an object
+ * whose length is the number of characters of distinct CSS that may still be
+ * checked above <maxWrappedCssFactor>, which only the CSS that is checked for
+ * wrapped text spends, whose styles is the number of characters of styles that
+ * may still be written above <maxWrappedCssFactor> and whose checkedLength is
+ * the number of characters of the styles that were checked (at most
+ * <mxUtils.maxCheckedStyleLength> and one style), shared by the blocks of a
+ * label. Default is a new budget of <maxWrappedCssLength> and
+ * <maxWrappedStyleLength>.
  */
-mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
+mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth, budget)
 {
 	var s = this.state;
 	var fontSize = s.fontSize;
@@ -2595,10 +2661,35 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 	var self = this;
 
 	// Step 1: Flatten the tspan tree into leaf segments with accumulated styling.
-	// Each leaf has: text, all inherited SVG attributes and CSS, and the
-	// absolute dy offset (for superscript/subscript positioning).
+	// Each leaf has: text, all inherited SVG attributes, the record of the CSS
+	// it inherits and the absolute dy offset (for superscript/subscript
+	// positioning). A record has the declarations of an element that changes
+	// the CSS and the record that the element inherits (parent). Leaves share
+	// the records of the elements that they inherit them from, and elements
+	// with the same declarations in the same record share one record, so that
+	// the style that is written for each record is checked once (style) and not
+	// for each leaf with all CSS it inherits (eg. a long style around many words
+	// took the number of words times the length of the style). The CSS of a
+	// record is copied from its parent only for text that is wrapped, after its
+	// length was checked (see getCss), as each word with a style of its own
+	// copied all CSS that it inherits (words times inherited declarations).
 	var segments = [];
 	var runningDy = 0;
+
+	// Characters of the CSS of the elements and of the distinct CSS of the
+	// leaves, whose styles are written and checked (see maxWrappedCssLength).
+	// Counts each declaration as the browser writes it (key: value !important;
+	// with a space after it), the browser may write the values in another form.
+	var cssLength = 0;
+	var leafCssLength = 0;
+
+	// Properties of the CSS that measure the words (see getFont)
+	var fontKeys = ['font-weight', 'font-style', 'font-family', 'font-size'];
+
+	// Characters of the style attributes of the elements, which the words may
+	// write maxWrappedCssFactor times (see maxWrappedStyleLength). Not the CSS
+	// of the elements, as shorthands list their longhands (eg. the 19 of font).
+	var styleAttrLength = 0;
 
 	function collectLeaves(parent, inherited)
 	{
@@ -2610,10 +2701,23 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 			{
 				if (child.nodeValue.length > 0)
 				{
+					if (!inherited.record.used)
+					{
+						inherited.record.used = true;
+						var line = mxUtils.getSharedStyle(inherited.record.source);
+
+						// Not the CSS whose check the lines of an element share,
+						// once it was checked for a line
+						if (line == null || !line.wrapped)
+						{
+							leafCssLength += inherited.record.length;
+						}
+					}
+
 					segments.push({
 						text: child.nodeValue,
-						attrs: copyObj(inherited.attrs),
-						css: copyObj(inherited.css),
+						attrs: inherited.attrs,
+						record: inherited.record,
 						absoluteDy: runningDy
 					});
 				}
@@ -2622,7 +2726,7 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 			{
 				var newInherited = {
 					attrs: copyObj(inherited.attrs),
-					css: copyObj(inherited.css)
+					record: inherited.record
 				};
 
 				// Merge SVG attributes from this element
@@ -2638,36 +2742,63 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 					}
 				}
 
+				// The clones of an element for its lines (see mxUtils.splitAtBr)
+				// are one element of the label, whose CSS is counted once
+				var shared = mxUtils.getSharedStyle(child);
+				var counted = shared != null && shared.counted;
+
 				// Merge CSS styles from this element
 				if (child.style != null)
 				{
-					if (child.style.cssText != '')
+					// Declarations as they are applied: key, value, priority
+					// (null keeps the priority) and if the value is moved after
+					// the values that are inherited
+					var decls = [];
+
+					styleAttrLength += (child.getAttribute('style') || '').length;
+
+					// Not cssText, as values may contain semicolons and colons
+					var keys = Array.prototype.slice.call(child.style);
+
+					// Properties of shorthands with var() have no values
+					keys.push('font', 'text-decoration');
+
+					for (var p = 0; p < keys.length; p++)
 					{
-						// Parse individual CSS properties from cssText
-						var props = child.style.cssText.split(';');
+						var val = child.style.getPropertyValue(keys[p]);
 
-						for (var p = 0; p < props.length; p++)
+						if (val.length > 0 && (p < child.style.length ||
+							val.indexOf('var(') >= 0))
 						{
-							var parts = props[p].split(':');
-
-							if (parts.length == 2)
-							{
-								var key = parts[0].trim();
-								var val = parts[1].trim();
-
-								if (key.length > 0 && val.length > 0)
-								{
-									newInherited.css[key] = val;
-								}
-							}
+							var priority = child.style.getPropertyPriority(keys[p]);
+							decls.push([keys[p], val, priority, true]);
+							cssLength += (counted) ? 0 : getCssLength(keys[p], val, priority);
 						}
 					}
 
-					// CSS fill overrides color for SVG
+					// CSS fill overrides color for SVG (counted above)
 					if (child.style.fill)
 					{
-						newInherited.css['fill'] = child.style.fill;
+						decls.push(['fill', child.style.fill, null, false]);
 					}
+
+					if (decls.length > 0)
+					{
+						newInherited.record = getRecord(inherited.record, decls);
+
+						// The lines of an element share the check of the style
+						// that is written for its record (see
+						// mxUtils.checkSharedStyle)
+						if (newInherited.record.source == null)
+						{
+							newInherited.record.source = child;
+						}
+					}
+				}
+
+				if (shared != null)
+				{
+					shared.counted = true;
 				}
 
 				// Track dy for superscript/subscript
@@ -2681,6 +2812,168 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 				collectLeaves(child, newInherited);
 			}
 		}
+	}
+
+	// Returns the record of the given declarations in the given record, which
+	// elements with the same declarations in that record share, with the
+	// length of its CSS and the values that measure the words (fonts). Copies
+	// no CSS, the values that are inherited are looked up in the parents.
+	function getRecord(parent, decls)
+	{
+		// Same declarations in the same order (unambiguous for any values)
+		var id = JSON.stringify(decls);
+
+		if (parent.children == null)
+		{
+			parent.children = {};
+		}
+		else if (parent.children.hasOwnProperty(id))
+		{
+			return parent.children[id];
+		}
+
+		// Has all its properties, so that none is inherited (a style that it
+		// inherits would be written without a check)
+		var record = {parent: parent, decls: decls, own: {}, fonts: {},
+			fontIds: [], fontRecords: null, fontOwner: null, length: parent.length,
+			used: false, css: null, priorities: null, children: null,
+			source: null, style: undefined};
+
+		for (var i = 0; i < decls.length; i++)
+		{
+			var key = decls[i][0];
+			var prev = getValue(record, key);
+			var priority = (decls[i][2] != null) ? decls[i][2] :
+				((prev != null) ? prev[1] : null);
+
+			if (prev != null)
+			{
+				record.length -= getCssLength(key, prev[0], prev[1]);
+			}
+
+			record.own[key] = [decls[i][1], priority];
+			record.length += getCssLength(key, decls[i][1], priority);
+		}
+
+		var ownsFont = false;
+
+		for (var i = 0; i < fontKeys.length; i++)
+		{
+			if (record.own.hasOwnProperty(fontKeys[i]))
+			{
+				var value = record.own[fontKeys[i]][0];
+				var valueId = JSON.stringify([i, value]);
+
+				if (!fontValueIds.hasOwnProperty(valueId))
+				{
+					fontValueIds[valueId] = ++fontValueCount;
+				}
+
+				record.fonts[fontKeys[i]] = value;
+				record.fontIds.push(fontValueIds[valueId]);
+				ownsFont = true;
+			}
+			else
+			{
+				record.fonts[fontKeys[i]] = parent.fonts[fontKeys[i]];
+				record.fontIds.push(parent.fontIds[i]);
+			}
+		}
+
+		// A record without values that measure the words has the fonts of the
+		// record that it inherits them from, which measures its words (see
+		// getFontRecord), eg. for many words with colors of their own. The
+		// records that declare values of the fonts share the fonts of the
+		// first record with the same values, eg. for many words with the same
+		// font-weight and colors of their own in a long font-family (the font
+		// with all the font-family was built and parsed for each word). The
+		// values are compared by their ids, which only the declared values
+		// take characters to find, not the values that a record inherits.
+		if (ownsFont)
+		{
+			var fontId = record.fontIds.join(',');
+
+			if (!fontOwners.hasOwnProperty(fontId))
+			{
+				fontOwners[fontId] = record;
+			}
+
+			record.fontOwner = fontOwners[fontId];
+		}
+		else
+		{
+			record.fontOwner = parent.fontOwner;
+		}
+
+		parent.children[id] = record;
+
+		return record;
+	}
+
+	// Returns the value and priority of the given key in the CSS of the given
+	// record or null if it has no such key. Takes at most the number of nested
+	// elements with styles of the record, without copies.
+	function getValue(record, key)
+	{
+		for (var r = record; r != null; r = r.parent)
+		{
+			if (r.own.hasOwnProperty(key))
+			{
+				return r.own[key];
+			}
+		}
+
+		return null;
+	}
+
+	// Copies the CSS of the given record and of the parents that have none
+	// from their parents, applies their declarations and returns the record.
+	// A value is moved after the values that are inherited if last is true and
+	// its priority is kept if it is null.
+	function getCss(record)
+	{
+		var records = [];
+
+		for (var r = record; r.css == null; r = r.parent)
+		{
+			records.push(r);
+		}
+
+		for (var i = records.length - 1; i >= 0; i--)
+		{
+			var r = records[i];
+			var css = copyObj(r.parent.css);
+			var priorities = copyObj(r.parent.priorities);
+
+			for (var j = 0; j < r.decls.length; j++)
+			{
+				var key = r.decls[j][0];
+
+				if (r.decls[j][3] && css.hasOwnProperty(key))
+				{
+					delete css[key];
+				}
+
+				css[key] = r.decls[j][1];
+
+				if (r.decls[j][2] != null)
+				{
+					priorities[key] = r.decls[j][2];
+				}
+			}
+
+			r.css = css;
+			r.priorities = priorities;
+		}
+
+		return record;
+	}
+
+	// Returns the length of the given declaration as the browser writes it
+	function getCssLength(key, val, priority)
+	{
+		// key: val; or key: val !important;
+		return key.length + val.length + ((priority) ? 15 : 4);
 	}
 
 	function copyObj(obj)
@@ -2698,11 +2991,40 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 		return result;
 	}
 
-	collectLeaves(textEl, {attrs: {}, css: {}});
+	// Ids of the values of the CSS that measure the words, by the index of
+	// their key in fontKeys and the value, and the records that measure the
+	// words with the same values, by the ids of their values (see getRecord).
+	// The root has no values (id 0).
+	var fontValueIds = {};
+	var fontValueCount = 0;
+	var fontOwners = {};
+
+	var root = {parent: null, decls: [], own: {}, fonts: {},
+		fontIds: fontKeys.map(function() { return 0; }), fontRecords: null,
+		fontOwner: null, length: 0, used: false, css: {}, priorities: {},
+		children: null, source: null, style: undefined};
+	root.fontOwner = root;
+	collectLeaves(textEl, {attrs: {}, record: root});
+
+	// Text whose leaves inherit much more CSS than its elements have (eg. a
+	// long style around many words with styles of their own) is wrapped only
+	// within the budget, which the blocks of a label share, so that a label
+	// checks at most maxWrappedCssLength characters of such CSS in all blocks.
+	// Only the CSS that is checked for text that is wrapped spends the budget
+	// (see Step 5).
+	var charge = 0;
 
 	if (segments.length == 0)
 	{
 		return null;
+	}
+
+	budget = (budget != null) ? budget : {length: this.maxWrappedCssLength,
+		styles: this.maxWrappedStyleLength, checkedLength: 0};
+
+	if (leafCssLength > this.maxWrappedCssFactor * cssLength)
+	{
+		charge = leafCssLength;
 	}
 
 	// Step 2: Split segments into word tokens
@@ -2725,9 +3047,16 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 		}
 	}
 
-	// Step 3: Measure words using canvas
+	// Step 3: Measure words using canvas. The segments with the same CSS and
+	// font attributes share a font (see getFontRecord), which is built once,
+	// and the words are measured font by font, so that the canvas parses each
+	// font once (it parsed the font of each word with all the font-family it
+	// inherits: a long font-family around many words took the number of words
+	// times the length of the font-family, also for words that change the
+	// font in turn, eg. bold and normal words).
 	var canvas = document.createElement('canvas');
 	var ctx = canvas.getContext('2d');
+	var fontCheck = null;
 
 	function getFont(segIdx)
 	{
@@ -2738,24 +3067,24 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 		var fz = fontSize;
 
 		// CSS properties override attributes
-		if (seg.css['font-weight'])
+		if (seg.record.fonts['font-weight'])
 		{
-			fw = seg.css['font-weight'];
+			fw = seg.record.fonts['font-weight'];
 		}
 
-		if (seg.css['font-style'])
+		if (seg.record.fonts['font-style'])
 		{
-			fs = seg.css['font-style'];
+			fs = seg.record.fonts['font-style'];
 		}
 
-		if (seg.css['font-family'])
+		if (seg.record.fonts['font-family'])
 		{
-			ff = seg.css['font-family'];
+			ff = seg.record.fonts['font-family'];
 		}
 
-		if (seg.css['font-size'])
+		if (seg.record.fonts['font-size'])
 		{
-			var sz = seg.css['font-size'];
+			var sz = seg.record.fonts['font-size'];
 
 			if (sz == 'smaller')
 			{
@@ -2787,10 +3116,15 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 
 	function getFontSize(segIdx)
 	{
+		return getFontRecord(segIdx).size;
+	}
+
+	function computeFontSize(segIdx)
+	{
 		var seg = segments[segIdx];
 		var fz = fontSize;
 
-		var sz = seg.css['font-size'];
+		var sz = seg.record.fonts['font-size'];
 
 		if (sz != null)
 		{
@@ -2811,11 +3145,147 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 		return fz;
 	}
 
-	function measureWord(token)
+	// Returns the font and the font size of the given segment, which the
+	// segments with the same values of the CSS that measure the words (the
+	// fontOwner of their record, see getRecord) and the same font attributes
+	// share (fontRecords of that record, not its fonts, which are the values
+	// of the CSS). The converted elements have a few font attributes (bold,
+	// italic).
+	function getFontRecord(segIdx)
 	{
-		ctx.font = getFont(token.segIdx);
+		var seg = segments[segIdx];
+		var fw = seg.attrs['font-weight'];
+		var fs = seg.attrs['font-style'];
+		var owner = seg.record.fontOwner;
+		var fonts = owner.fontRecords;
 
-		return ctx.measureText(token.text).width;
+		if (fonts == null)
+		{
+			fonts = [];
+			owner.fontRecords = fonts;
+		}
+
+		for (var i = 0; i < fonts.length; i++)
+		{
+			if (fonts[i].fw === fw && fonts[i].fs === fs)
+			{
+				return fonts[i];
+			}
+		}
+
+		var rec = {fw: fw, fs: fs, font: getFont(segIdx),
+			size: computeFontSize(segIdx), parsed: null, tokens: null};
+		fonts.push(rec);
+
+		return rec;
+	}
+
+	// Returns true if the canvas parses the given font. It ignores a font that
+	// it cannot parse (eg. a font-weight of inherit or a font-family with var())
+	// and keeps the font before, which is checked with two fonts before, as the
+	// given font may be the same as one of them.
+	function isParsedFont(font)
+	{
+		if (fontCheck == null)
+		{
+			fontCheck = document.createElement('canvas').getContext('2d');
+		}
+
+		for (var i = 0; i < 2; i++)
+		{
+			fontCheck.font = (i == 0) ? '1px serif' : '2px monospace';
+			var before = fontCheck.font;
+			fontCheck.font = font;
+
+			if (fontCheck.font != before)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// Measures the words font by font, in the order of the first word of each
+	// font. The words of a font that the canvas does not parse are measured
+	// with the last font before them that it parses, or the font of a new
+	// canvas, as when each word set its font in order.
+	var initialFont = {font: null, tokens: []};
+	var measuredFonts = [initialFont];
+	var currentFont = initialFont;
+
+	for (var i = 0; i < tokens.length; i++)
+	{
+		var rec = getFontRecord(tokens[i].segIdx);
+
+		if (rec.parsed == null)
+		{
+			rec.parsed = isParsedFont(rec.font);
+		}
+
+		if (rec.parsed)
+		{
+			if (rec.tokens == null)
+			{
+				rec.tokens = [];
+				measuredFonts.push(rec);
+			}
+
+			currentFont = rec;
+		}
+
+		currentFont.tokens.push(tokens[i]);
+	}
+
+	for (var i = 0; i < measuredFonts.length; i++)
+	{
+		if (measuredFonts[i].font != null)
+		{
+			ctx.font = measuredFonts[i].font;
+		}
+
+		for (var j = 0; j < measuredFonts[i].tokens.length; j++)
+		{
+			var token = measuredFonts[i].tokens[j];
+			token.width = ctx.measureText(token.text).width;
+		}
+	}
+
+	// Text above a limit is not wrapped and keeps its single line, whose
+	// width is the content width for the overflow anchoring of clipped text
+	// (see adjustBlockTextOverflow), as for text that fits on one line below.
+	// Returns the result of such text, with the widths of its words, and
+	// limited, as inline text uses that width only for such text (see text).
+	function getSingleLine()
+	{
+		var singleLineWidth = 0;
+		var spaceWidth = 0;
+
+		for (var i = 0; i < tokens.length; i++)
+		{
+			var w = tokens[i].width;
+
+			if (!tokens[i].isSpace)
+			{
+				singleLineWidth += spaceWidth + w;
+				spaceWidth = 0;
+			}
+			else if (singleLineWidth > 0)
+			{
+				spaceWidth += w;
+			}
+		}
+
+		return {elements: null, totalHeight: 0, maxLineWidth: singleLineWidth,
+			limited: true};
+	}
+
+	// A block is not wrapped once the styles that were checked for the blocks
+	// of its label have more than mxUtils.maxCheckedStyleLength characters
+	if ((charge > 0 && charge > budget.length) ||
+		budget.checkedLength > mxUtils.maxCheckedStyleLength)
+	{
+		return getSingleLine();
 	}
 
 	// Step 4: Layout tokens into lines. With a text flow (shapeInside) the
@@ -2859,11 +3329,6 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 			for (var i = 0; i < tokens.length; i++)
 			{
 				var token = tokens[i];
-
-				if (token.width == null)
-				{
-					token.width = measureWord(token);
-				}
 
 				if (token.isSpace)
 				{
@@ -2947,8 +3412,7 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 	for (var i = 0; i < tokens.length; i++)
 	{
 		var token = tokens[i];
-		var w = measureWord(token);
-		token.width = w;
+		var w = token.width;
 
 		if (token.isSpace)
 		{
@@ -3031,6 +3495,11 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 	var result = [];
 	var cursorY = 0;
 
+	// Characters of the styles that the words write, which the browser parses
+	// for each tspan (see maxWrappedStyleLength)
+	var styleLength = 0;
+	var maxStyleLength = Math.max(this.maxWrappedCssFactor * styleAttrLength, budget.styles);
+
 	for (var i = 0; i < lines.length; i++)
 	{
 		var line = lines[i];
@@ -3091,10 +3560,19 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 				j++;
 			}
 
-			// Trim trailing whitespace from last group on the line
+			// Trim trailing whitespace from last group on the line. Scans
+			// backwards over the characters of \s, as \s+$ takes quadratic
+			// time on a long run of whitespace inside the group.
 			if (j == line.length)
 			{
-				combined = combined.replace(/\s+$/, '');
+				var end = combined.length;
+
+				while (end > 0 && /\s/.test(combined.charAt(end - 1)))
+				{
+					end--;
+				}
+
+				combined = combined.substring(0, end);
 			}
 
 			if (combined.length > 0)
@@ -3111,27 +3589,79 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 					}
 				}
 
-				// Apply CSS properties
-				var cssText = '';
+				// Applies the CSS and checks the style that the browser writes
+				// for it once per record of the leaves (see collectLeaves). The
+				// other tspans with that record get the style that was checked,
+				// or none if it was not allowed.
+				var record = seg.record;
 
-				for (var key in seg.css)
+				if (record.style === undefined)
 				{
-					if (seg.css.hasOwnProperty(key) && key != 'color' &&
-						key != 'fill')
+					// Spends the budget for the CSS that is checked, which text
+					// that is not wrapped does not check, so that text that
+					// stops at the limit of the styles below spends only what
+					// it checked. The lines of an element share the check, so
+					// they spend it once (see collectLeaves).
+					var shared = mxUtils.getSharedStyle(record.source);
+
+					if (charge > 0 && (shared == null || !shared.wrapped))
 					{
-						cssText += key + ': ' + seg.css[key] + '; ';
+						budget.length -= record.length;
+					}
+
+					var css = getCss(record).css;
+
+					// Apply CSS properties
+					for (var key in css)
+					{
+						if (css.hasOwnProperty(key) && key != 'color' &&
+							key != 'fill')
+						{
+							tspan.style.setProperty(key, css[key],
+								record.priorities[key]);
+						}
+					}
+
+					// Apply CSS fill separately (mapped from color)
+					if (css['fill'])
+					{
+						tspan.style.fill = css['fill'];
+					}
+
+					// Stops at the first style above the limit of the checks
+					if (!mxUtils.checkSharedStyle(tspan, record.source, budget))
+					{
+						return getSingleLine();
+					}
+
+					record.style = tspan.getAttribute('style');
+
+					if (shared != null)
+					{
+						shared.wrapped = true;
 					}
 				}
-
-				if (cssText.length > 0)
+				else if (record.style != null)
 				{
-					tspan.style.cssText = cssText;
+					tspan.setAttribute('style', record.style);
 				}
 
-				// Apply CSS fill separately (mapped from color)
-				if (seg.css['fill'])
+				// Text is wrapped while its styles are within the limit. Stops at
+				// the first style above it, so the browser parses at most one
+				// style more than the limit, which is used up for the other
+				// blocks of the label (above the limit of its elements). The
+				// text keeps its single line, whose width is the content width
+				// of clipped text (see getSingleLine).
+				if (record.style != null)
 				{
-					tspan.style.fill = seg.css['fill'];
+					styleLength += record.style.length;
+
+					if (styleLength > maxStyleLength)
+					{
+						budget.styles -= styleLength;
+
+						return getSingleLine();
+					}
 				}
 
 				// Handle dy for superscript/subscript within this line
@@ -3197,6 +3727,11 @@ mxSvgCanvas2D.prototype.wrapSvgTextElement = function(textEl, maxWidth)
 		cursorY += lineDescender;
 	}
 
+	if (styleLength > this.maxWrappedCssFactor * styleAttrLength)
+	{
+		budget.styles -= styleLength;
+	}
+
 	return {
 		elements: result,
 		totalHeight: cursorY,
@@ -3229,11 +3764,17 @@ mxSvgCanvas2D.prototype.wrapSvgBlockElements = function(group, maxWidth, offset)
 	var heightDelta = 0;
 	var maxLineWidth = 0;
 
+	// Characters of CSS and styles that the blocks share (see
+	// maxWrappedCssLength and maxWrappedStyleLength) and of the styles
+	// that were checked for them (see mxUtils.maxCheckedStyleLength)
+	var budget = {length: this.maxWrappedCssLength,
+		styles: this.maxWrappedStyleLength, checkedLength: 0};
+
 	for (var i = 0; i < children.length; i++)
 	{
 		var textEl = children[i];
 		var blockFontSize = parseFloat(textEl.getAttribute('font-size')) || fontSize;
-		var wrapped = this.wrapSvgTextElement(textEl, maxWidth);
+		var wrapped = this.wrapSvgTextElement(textEl, maxWidth, budget);
 
 		// Tracks the widest line across all blocks (set whether or not the
 		// block itself wrapped) for the overflow anchoring in plainText.
@@ -3417,6 +3958,14 @@ mxSvgCanvas2D.prototype.text = function(x, y, w, h, str, align, valign, wrap, fo
 							}
 						}
 
+						// Text that is not wrapped for the limits keeps its single
+						// line, which starts at the left edge of a clipped cell that
+						// it is wider than, as in HTML with overflow hidden and as
+						// for blocks (see wrapSvgBlockElements). Other text that is
+						// not wrapped keeps its anchor.
+						var contentWidth = (wrap && w > 0 && wrapped != null &&
+							wrapped.limited) ? wrapped.maxLineWidth : null;
+
 						if (offset.y < 0 && valign == mxConstants.ALIGN_TOP)
 						{
 							text.style.transform = 'translateY(' + (-offset.y) + 'em)';
@@ -3431,7 +3980,8 @@ mxSvgCanvas2D.prototype.text = function(x, y, w, h, str, align, valign, wrap, fo
 						}
 
 						this.plainText(x + this.state.dx, y + this.state.dy, w, h, '',
-							align, valign, wrap, overflow, clip, rotation, dir, text);
+							align, valign, wrap, overflow, clip, rotation, dir, text,
+							null, null, contentWidth);
 					}
 				}
 				else
@@ -3905,6 +4455,19 @@ mxSvgCanvas2D.prototype.plainText = function(x, y, w, h, str, align, valign, wra
 			this.root.appendChild(node);
 
 			node.setAttribute('font-size', size + 'px');
+
+			// The single line of inline text with the given content width (see
+			// text) starts at the left edge of a clipped cell that it is wider
+			// than, as for block text. The width is stored for updateText.
+			if (htmlContentWidth != null)
+			{
+				node.setAttribute('data-htmlContentWidth', htmlContentWidth);
+
+				if (clip && (anchor == 'middle' || anchor == 'end'))
+				{
+					this.adjustBlockTextOverflow(inlineGroup, x, cy, w, s.scale, htmlContentWidth, align);
+				}
+			}
 		}
 	}
 	else if (node.parentNode != null)
@@ -3950,6 +4513,14 @@ mxSvgCanvas2D.prototype.plainText = function(x, y, w, h, str, align, valign, wra
 			var tx = this.format(x * s.scale) + this.textOffset;
 			var ty = this.format(cy * s.scale) + this.textOffset;
 			textChild.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + s.scale + ')');
+
+			// Adjusts position to match HTML overflow:hidden behavior for the
+			// single line of inline text with a stored content width
+			if (htmlContentWidth != null && clip && (align == mxConstants.ALIGN_CENTER ||
+				align == mxConstants.ALIGN_RIGHT))
+			{
+				this.adjustBlockTextOverflow(textChild, x, cy, w, s.scale, htmlContentWidth, align);
+			}
 
 			node.setAttribute('font-size', size + 'px');
 		}

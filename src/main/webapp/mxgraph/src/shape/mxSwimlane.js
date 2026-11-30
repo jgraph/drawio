@@ -59,6 +59,16 @@ mxSwimlane.prototype.imageSize = 16;
 mxSwimlane.prototype.fixedHeaderDefault = true;
 
 /**
+ * Variable: minArcTitleSize
+ *
+ * Smallest title size in px that relative arc sizes are measured on with
+ * <isSwimlaneCorners> (see <getSwimlaneCornerSize>), so that the rounded
+ * corners of a smaller title bar, or of none, keep the arc of a title bar of
+ * this size. Default is 20.
+ */
+mxSwimlane.prototype.minArcTitleSize = 20;
+
+/**
  * Function: apply
  * 
  * Extends mxShape to update the swimlane styles.
@@ -224,6 +234,74 @@ mxSwimlane.prototype.getSwimlaneArcSize = function(w, h, start)
 };
 
 /**
+ * Function: isSwimlaneCorners
+ *
+ * Returns true if the rounded corners keep their radius for every title size
+ * (<mxConstants.STYLE_SWIMLANE_CORNERS> is 1, see <getSwimlaneCornerSize>).
+ * Default is false, so swimlanes without the style paint as before.
+ */
+mxSwimlane.prototype.isSwimlaneCorners = function()
+{
+	return mxUtils.getValue(this.style, mxConstants.STYLE_SWIMLANE_CORNERS, '0') == '1';
+};
+
+/**
+ * Function: getSwimlaneCornerSize
+ *
+ * Returns the radius of the rounded corners for the given size and title
+ * size. Without <isSwimlaneCorners>, this is the arc of the title size
+ * within the title and the body, as before. With it, the title does not
+ * limit the radius: where the radius is larger, the corners cross the
+ * divider (see <paintRoundedSwimlane>). Relative arc sizes are then measured
+ * on the title size, but on at least <minArcTitleSize> or a third of the
+ * shorter side, whichever is smaller (the arc of a rounded rectangle of that
+ * size), so that small title bars and none keep their corners, and the
+ * radius is at most half the size along the title axis and the size of the
+ * body. This returns the radius of before wherever the title did not limit
+ * it (absolute arc sizes up to twice the title size, relative ones up to
+ * 33.3) and, for relative arc sizes, the title is at least <minArcTitleSize>
+ * (or a third of the shorter side). Elsewhere the radius is larger where the
+ * body allows it, eg. 34.5 instead of 23 for startSize=23 and arcSize=50, or
+ * 9 instead of 4.5 for startSize=10 and the default arcSize.
+ */
+mxSwimlane.prototype.getSwimlaneCornerSize = function(w, h, start)
+{
+	var size = (this.isHorizontal()) ? h : w;
+
+	if (!this.isSwimlaneCorners())
+	{
+		return Math.min(size - start, Math.min(start,
+			this.getSwimlaneArcSize(w, h, start)));
+	}
+
+	var base = start;
+
+	if (mxUtils.getValue(this.style, mxConstants.STYLE_ABSOLUTE_ARCSIZE, 0) != '1')
+	{
+		base = Math.max(start, Math.min(this.minArcTitleSize, Math.min(w, h) / 3));
+	}
+
+	return Math.max(0, Math.min(size / 2, size - start,
+		this.getSwimlaneArcSize(w, h, base)));
+};
+
+/**
+ * Function: getCornerInset
+ *
+ * Returns the distance from the side of the rounded corner with the given
+ * radius r along the title axis and rr across it to the point where the
+ * corner crosses the line at the given distance d from the outer edge, for
+ * d < r. The corner is the quadratic curve of <paintRoundedSwimlane>, which
+ * crosses the line at t = 1 - sqrt(d / r) with the inset rr * t * t.
+ */
+mxSwimlane.prototype.getCornerInset = function(d, r, rr)
+{
+	var t = 1 - Math.sqrt(Math.max(0, d) / r);
+
+	return rr * t * t;
+};
+
+/**
  * Function: isHorizontal
  *
  * Paints the swimlane vertex shape.
@@ -270,15 +348,14 @@ mxSwimlane.prototype.paintVertexShape = function(c, x, y, w, h)
 		}
 		else
 		{
-			r = this.getSwimlaneArcSize(w, h, start);
-			r = Math.min(((this.isHorizontal()) ? h : w) - start, Math.min(start, r));
+			r = this.getSwimlaneCornerSize(w, h, start);
 			this.paintRoundedSwimlane(c, x, y, w, h, start, r);
 		}
 
 		this.paintFooter(c, x, y, w, h, start, r);
 
 		var sep = mxUtils.getValue(this.style, mxConstants.STYLE_SEPARATORCOLOR, mxConstants.NONE);
-		this.paintSeparator(c, x, y, w, h, start, sep);
+		this.paintSeparator(c, x, y, w, h, start, sep, r);
 
 		if (this.image != null)
 		{
@@ -290,18 +367,64 @@ mxSwimlane.prototype.paintVertexShape = function(c, x, y, w, h)
 		
 		if (this.glass)
 		{
+			// Corners that cross the divider (see paintRoundedSwimlane) or are
+			// larger than the arc of the title (relative arcs of small titles,
+			// see getSwimlaneCornerSize) need a glass that follows them within
+			// the title, others keep the glass of before
+			var glass = (start < r || r > this.getSwimlaneArcSize(w, h, start)) ?
+				this.paintSplitGlassEffect : null;
 			c.setShadow(false);
 
 			if (this.isHorizontal())
 			{
-				this.paintGlassEffect(c, 0, 0, w, start, r);
+				(glass || this.paintGlassEffect).call(this, c, 0, 0, w, start, r);
 			}
 			else
 			{
 				this.paintTitleGlassEffect(c, 0, 0, start, h, r,
-					mxConstants.DIRECTION_WEST);
+					mxConstants.DIRECTION_WEST, glass);
 			}
 		}
+	}
+};
+
+/**
+ * Function: paintSplitGlassEffect
+ *
+ * Paints the glass effect for a title at the top of the given bounds with
+ * rounded corners whose radius arc may be larger than its lower end at 0.4
+ * of the height (see <paintRoundedSwimlane>). The glass follows the corners
+ * down to that end, with the same outset of half the stroke width and the
+ * same corners as <paintGlassEffect>, which paints the glass where the
+ * corners end above it and traces the corners back up otherwise, outside
+ * the outline.
+ */
+mxSwimlane.prototype.paintSplitGlassEffect = function(c, x, y, w, h, arc)
+{
+	var sw = Math.ceil(this.strokewidth / 2);
+	var g = h * 0.4;
+	var a = arc + 2 * sw;
+
+	if (g + sw >= a)
+	{
+		this.paintGlassEffect(c, x, y, w, h, arc);
+	}
+	else if (g > 0)
+	{
+		// Corners of paintGlassEffect, split where they cross y + g
+		var rr = Math.min(w / 2 + sw, a);
+		var t = 1 - Math.sqrt((g + sw) / a);
+		var px = this.getCornerInset(g + sw, a, rr) - sw;
+
+		c.setGradient('#ffffff', '#ffffff', x, y, w, h * 0.6, 'south', 0.9, 0.1);
+		c.begin();
+		c.moveTo(x + px, y + g);
+		c.quadTo(x - sw + rr * t, y - sw, x - sw + rr, y - sw);
+		c.lineTo(x + w + sw - rr, y - sw);
+		c.quadTo(x + w + sw - rr * t, y - sw, x + w - px, y + g);
+		c.quadTo(x + w * 0.5, y + h * 0.7, x + px, y + g);
+		c.close();
+		c.fill();
 	}
 };
 
@@ -317,10 +440,14 @@ mxSwimlane.prototype.paintVertexShape = function(c, x, y, w, h)
  * The glass effect is painted in a frame along the title (u along the title,
  * v inward from its outer side) and every point is mapped to the given side
  * instead of rotating the canvas, since some canvases (eg. <mxVsdxCanvas2D>)
- * can only rotate the whole shape.
+ * can only rotate the whole shape. The optional paint is the function that
+ * paints the glass in that frame with the arguments of <paintGlassEffect>,
+ * which is the default.
  */
-mxSwimlane.prototype.paintTitleGlassEffect = function(c, x, y, w, h, arc, side)
+mxSwimlane.prototype.paintTitleGlassEffect = function(c, x, y, w, h, arc, side, paint)
 {
+	paint = (paint != null) ? paint : this.paintGlassEffect;
+
 	var turns = (side == mxConstants.DIRECTION_EAST) ? 1 :
 		((side == mxConstants.DIRECTION_SOUTH) ? 2 :
 		((side == mxConstants.DIRECTION_WEST) ? 3 : 0));
@@ -329,7 +456,7 @@ mxSwimlane.prototype.paintTitleGlassEffect = function(c, x, y, w, h, arc, side)
 
 	if (turns == 0)
 	{
-		this.paintGlassEffect(c, x, y, w, h, arc);
+		paint.call(this, c, x, y, w, h, arc);
 	}
 	else
 	{
@@ -395,7 +522,7 @@ mxSwimlane.prototype.paintTitleGlassEffect = function(c, x, y, w, h, arc, side)
 			}
 		};
 
-		this.paintGlassEffect(mc, 0, 0, tw, th, arc);
+		paint.call(this, mc, 0, 0, tw, th, arc);
 	}
 
 	c.restore();
@@ -559,7 +686,11 @@ mxSwimlane.prototype.paintSwimlane = function(c, x, y, w, h, start)
 /**
  * Function: paintRoundedSwimlane
  *
- * Paints the swimlane vertex shape.
+ * Paints the swimlane vertex shape with rounded corners of radius r. For a
+ * title that is smaller than r, the corners at the title cross the divider:
+ * they are split where they cross it, the part on the side of the title goes
+ * into the title and the rest into the body, so that the outline is the same
+ * rounded rectangle as for a title that is not smaller than r.
  */
 mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
 {
@@ -577,15 +708,45 @@ mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
 		body = mxUtils.getValue(this.style, mxConstants.STYLE_SWIMLANE_BODY, 1) == 1;
 	}
 
-	if (this.isHorizontal())
+	// Corners that cross the divider are split at t (see getCornerInset):
+	// the point on the divider is inset by ins across the title axis, the
+	// control point of the part in the title by ctl across the title axis
+	// and the control point of the part in the body by cb along it. rr is
+	// the size of the corners across the title axis.
+	var horizontal = this.isHorizontal();
+	var rr = Math.min(((horizontal) ? w : h) / 2, r);
+	var split = start < r;
+	var ins = 0;
+	var ctl = 0;
+	var cb = 0;
+
+	if (split)
+	{
+		ins = this.getCornerInset(start, r, rr);
+		ctl = rr * (1 - Math.sqrt(start / r));
+		cb = Math.sqrt(start * r);
+	}
+
+	if (horizontal)
 	{
 		c.begin();
-		c.moveTo(w, start);
-		c.lineTo(w, r);
-		c.quadTo(w, 0, w - Math.min(w / 2, r), 0);
-		c.lineTo(Math.min(w / 2, r), 0);
-		c.quadTo(0, 0, 0, r);
-		c.lineTo(0, start);
+
+		if (split)
+		{
+			c.moveTo(w - ins, start);
+			c.quadTo(w - ctl, 0, w - rr, 0);
+			c.lineTo(rr, 0);
+			c.quadTo(ctl, 0, ins, start);
+		}
+		else
+		{
+			c.moveTo(w, start);
+			c.lineTo(w, r);
+			c.quadTo(w, 0, w - Math.min(w / 2, r), 0);
+			c.lineTo(Math.min(w / 2, r), 0);
+			c.quadTo(0, 0, 0, r);
+			c.lineTo(0, start);
+		}
 
 		if (head)
 		{
@@ -609,12 +770,31 @@ mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
 			}
 			
 			c.begin();
-			c.moveTo(0, start);
+
+			if (split)
+			{
+				c.moveTo(ins, start);
+				c.quadTo(0, cb, 0, r);
+			}
+			else
+			{
+				c.moveTo(0, start);
+			}
+
 			c.lineTo(0, h - r);
 			c.quadTo(0, h, Math.min(w / 2, r), h);
 			c.lineTo(w - Math.min(w / 2, r), h);
 			c.quadTo(w, h, w, h - r);
-			c.lineTo(w, start);
+
+			if (split)
+			{
+				c.lineTo(w, r);
+				c.quadTo(w, cb, w - ins, start);
+			}
+			else
+			{
+				c.lineTo(w, start);
+			}
 			
 			if (body)
 			{
@@ -636,12 +816,23 @@ mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
 	else
 	{
 		c.begin();
-		c.moveTo(start, 0);
-		c.lineTo(r, 0);
-		c.quadTo(0, 0, 0, Math.min(h / 2, r));
-		c.lineTo(0, h - Math.min(h / 2, r));
-		c.quadTo(0, h, r, h);
-		c.lineTo(start, h);
+
+		if (split)
+		{
+			c.moveTo(start, ins);
+			c.quadTo(0, ctl, 0, rr);
+			c.lineTo(0, h - rr);
+			c.quadTo(0, h - ctl, start, h - ins);
+		}
+		else
+		{
+			c.moveTo(start, 0);
+			c.lineTo(r, 0);
+			c.quadTo(0, 0, 0, Math.min(h / 2, r));
+			c.lineTo(0, h - Math.min(h / 2, r));
+			c.quadTo(0, h, r, h);
+			c.lineTo(start, h);
+		}
 
 		if (head)
 		{
@@ -665,12 +856,31 @@ mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
 			}
 			
 			c.begin();
-			c.moveTo(start, h);
+
+			if (split)
+			{
+				c.moveTo(start, h - ins);
+				c.quadTo(cb, h, r, h);
+			}
+			else
+			{
+				c.moveTo(start, h);
+			}
+
 			c.lineTo(w - r, h);
 			c.quadTo(w, h, w, h - Math.min(h / 2, r));
 			c.lineTo(w, Math.min(h / 2, r));
 			c.quadTo(w, 0, w - r, 0);
-			c.lineTo(start, 0);
+
+			if (split)
+			{
+				c.lineTo(r, 0);
+				c.quadTo(cb, 0, start, ins);
+			}
+			else
+			{
+				c.lineTo(start, 0);
+			}
 
 			if (body)
 			{
@@ -692,7 +902,7 @@ mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
 
 	if (line)
 	{
-		this.paintDivider(c, x, y, w, h, start, fill == mxConstants.NONE);
+		this.paintDivider(c, x, y, w, h, start, fill == mxConstants.NONE, r);
 	}
 };
 
@@ -702,7 +912,9 @@ mxSwimlane.prototype.paintRoundedSwimlane = function(c, x, y, w, h, start, r)
  * Paints the footer, a filled and bordered region at the end of the swimlane
  * opposite the title. The footer follows the rounded corners of the swimlane
  * when rounded (passing r = 0 for the non-rounded case), tracing the lane wall
- * exactly even when the footer is shorter than the arc radius. Supports both
+ * exactly even when the footer is shorter than the arc radius, or reaches
+ * into the corners at the title, which cross the divider of a title that is
+ * smaller than the radius (see <paintRoundedSwimlane>). Supports both
  * horizontal and vertical orientations.
  */
 mxSwimlane.prototype.paintFooter = function(c, x, y, w, h, start, r)
@@ -735,7 +947,23 @@ mxSwimlane.prototype.paintFooter = function(c, x, y, w, h, start, r)
 	{
 		var rr = Math.min(w / 2, r);
 
-		if (footer >= r)
+		if (h - footer < r)
+		{
+			// Divider falls inside the corners at the title: trace the lane
+			// wall from where they cross y = h - footer around the bottom
+			var yf = h - footer;
+			var px = this.getCornerInset(yf, r, rr);
+			var by = Math.sqrt(yf * r);
+			c.moveTo(px, yf);
+			c.quadTo(0, by, 0, r);
+			c.lineTo(0, h - r);
+			c.quadTo(0, h, rr, h);
+			c.lineTo(w - rr, h);
+			c.quadTo(w, h, w, h - r);
+			c.lineTo(w, r);
+			c.quadTo(w, by, w - px, yf);
+		}
+		else if (footer >= r)
 		{
 			// Divider clears the corners: straight sides plus the full rounding
 			c.moveTo(0, h - footer);
@@ -762,7 +990,21 @@ mxSwimlane.prototype.paintFooter = function(c, x, y, w, h, start, r)
 	{
 		var rr = Math.min(h / 2, r);
 
-		if (footer >= r)
+		if (w - footer < r)
+		{
+			var xf = w - footer;
+			var py = this.getCornerInset(xf, r, rr);
+			var bx = Math.sqrt(xf * r);
+			c.moveTo(xf, py);
+			c.quadTo(bx, 0, r, 0);
+			c.lineTo(w - r, 0);
+			c.quadTo(w, 0, w, rr);
+			c.lineTo(w, h - rr);
+			c.quadTo(w, h, w - r, h);
+			c.lineTo(r, h);
+			c.quadTo(bx, h, xf, h - py);
+		}
+		else if (footer >= r)
 		{
 			c.moveTo(w - footer, 0);
 			c.lineTo(w - r, 0);
@@ -798,12 +1040,18 @@ mxSwimlane.prototype.paintFooter = function(c, x, y, w, h, start, r)
 /**
  * Function: paintDivider
  *
- * Paints the divider between swimlane title and content area.
+ * Paints the divider between swimlane title and content area. The optional
+ * radius r of rounded corners ends the divider on the corners that cross it
+ * (see <paintRoundedSwimlane>).
  */
-mxSwimlane.prototype.paintDivider = function(c, x, y, w, h, start, shadow)
+mxSwimlane.prototype.paintDivider = function(c, x, y, w, h, start, shadow, r)
 {
 	if (start != 0)
 	{
+		var horizontal = this.isHorizontal();
+		var ins = (r != null && start < r) ? this.getCornerInset(start, r,
+			Math.min(((horizontal) ? w : h) / 2, r)) : 0;
+
 		if (!shadow)
 		{
 			c.setShadow(false);
@@ -811,15 +1059,15 @@ mxSwimlane.prototype.paintDivider = function(c, x, y, w, h, start, shadow)
 
 		c.begin();
 		
-		if (this.isHorizontal())
+		if (horizontal)
 		{
-			c.moveTo(0, start);
-			c.lineTo(w, start);
+			c.moveTo(ins, start);
+			c.lineTo(w - ins, start);
 		}
 		else
 		{
-			c.moveTo(start, 0);
-			c.lineTo(start, h);
+			c.moveTo(start, ins);
+			c.lineTo(start, h - ins);
 		}
 
 		c.stroke();
@@ -829,24 +1077,51 @@ mxSwimlane.prototype.paintDivider = function(c, x, y, w, h, start, shadow)
 /**
  * Function: paintSeparator
  *
- * Paints the vertical or horizontal separator line between swimlanes.
+ * Paints the vertical or horizontal separator line between swimlanes. The
+ * optional radius r of rounded corners starts the line at the end of the
+ * divider on the corner that crosses it and follows that corner (see
+ * <paintRoundedSwimlane>).
  */
-mxSwimlane.prototype.paintSeparator = function(c, x, y, w, h, start, color)
+mxSwimlane.prototype.paintSeparator = function(c, x, y, w, h, start, color, r)
 {
 	if (color != mxConstants.NONE)
 	{
+		var horizontal = this.isHorizontal();
+		var split = r != null && start < r;
+		var rr = (split) ? Math.min(((horizontal) ? w : h) / 2, r) : 0;
+		var ins = (split) ? this.getCornerInset(start, r, rr) : 0;
+		var cb = (split) ? Math.sqrt(start * r) : 0;
+
 		c.setStrokeColor(color);
 		c.setDashed(true);
 		c.begin();
 		
-		if (this.isHorizontal())
+		if (horizontal)
 		{
-			c.moveTo(w, start);
+			if (split)
+			{
+				c.moveTo(w - ins, start);
+				c.quadTo(w, cb, w, r);
+			}
+			else
+			{
+				c.moveTo(w, start);
+			}
+
 			c.lineTo(w, h);
 		}
 		else
 		{
-			c.moveTo(start, 0);
+			if (split)
+			{
+				c.moveTo(start, ins);
+				c.quadTo(cb, 0, r, 0);
+			}
+			else
+			{
+				c.moveTo(start, 0);
+			}
+
 			c.lineTo(w, 0);
 		}
 		

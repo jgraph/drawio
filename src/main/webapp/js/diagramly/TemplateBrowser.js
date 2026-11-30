@@ -100,7 +100,8 @@ TemplateBrowser.glyphs = {
  * The glyphs of the categories of templates (names of the glyphs); custom
  * categories have a folder, unknown ones a page.
  */
-TemplateBrowser.categoryGlyphs = {basic: 'shapes', fromText: 'text', business: 'briefcase', charts: 'chart',
+TemplateBrowser.categoryGlyphs = {basic: 'shapes', fromText: 'text', fromMermaid: 'mermaid', fromSheet: 'sheet',
+	business: 'briefcase', charts: 'chart',
 	cloud: 'cloud', engineering: 'cpu', flowcharts: 'flow', maps: 'map', network: 'network', other: 'grid',
 	software: 'code', tables: 'sheet', uml: 'layers', venn: 'venn', wireframes: 'window', layout: 'layout'};
 
@@ -110,20 +111,448 @@ TemplateBrowser.categoryGlyphs = {basic: 'shapes', fromText: 'text', business: '
  * row of chips (the names of the concept: Blank, From text, From Mermaid,
  * From a sheet, Generate; the title of the entry if none), in the order of
  * the row. Entries of From Text that are not here (SQL, PlantUML) stay
- * in the category From Text, with their own names.
+ * in the category From Text, with their own names. The tiles of entries of
+ * From Text show the category of their tiles below the row (category, else
+ * From Text): From Mermaid its own category with the examples of Mermaid
+ * (see mermaidTiles) and From a sheet its own category with CSV and Google
+ * Sheets (see getNewDialogSheetEntries), whose entries are then no tiles
+ * of From Text.
  */
 TemplateBrowser.startTemplates = [
 	{title: 'blankDiagram', icon: 'plus'},
 	{title: 'text', name: 'fromText', icon: 'list'},
-	{title: 'mermaid', name: 'fromMermaid', icon: 'mermaid'},
-	{title: 'csv', name: 'fromSheet', icon: 'sheet'},
+	{title: 'mermaid', name: 'fromMermaid', icon: 'mermaid', category: 'fromMermaid'},
+	{title: 'csv', name: 'fromSheet', icon: 'sheet', category: 'fromSheet'},
 	{title: 'generate', icon: 'sparkle'}];
 
 /**
- * The glyphs of the templates without a picture (the entries of From Text).
+ * The glyphs of the templates without a picture (the entries of From Text
+ * and Google Sheets of From a sheet).
  */
 TemplateBrowser.textTemplateGlyphs = {text: 'list', mermaid: 'mermaid', formatSql: 'database',
-	csv: 'sheet', plantUml: 'code', blankDiagram: 'plus', generate: 'sparkle'};
+	csv: 'sheet', googleSheets: 'drive', plantUml: 'code', blankDiagram: 'plus', generate: 'sparkle'};
+
+/**
+ * The types of the dialog of From Text (the list of its types, see
+ * ParseDialog) that the category From Text of the browser offers as tiles
+ * of their own, in the order of the dialog, in the place of its entry Text
+ * (the driver, 25 November 2026: "bei aus text fehlen diverse optionen
+ * (table, outline etc)"): the resource key of the name of the tile (the
+ * name of the type in the dialog) and the glyph that the tile shows where
+ * the dialog offers no examples (see textExampleFeatures). A tile opens
+ * the dialog with its type and the example of that type (CodeExamples.sets,
+ * see EditorUi.setFromTextDialogInput); the outline types of the dialog
+ * (EditorUi.OUTLINE_TYPES) follow the others.
+ */
+TemplateBrowser.textTypes = [
+	{type: 'list', name: 'list', icon: 'list'},
+	{type: 'csvTable', name: 'table', icon: 'sheet'},
+	{type: 'diagram', name: 'diagram', icon: 'network'},
+	{type: 'circle', name: 'circle', icon: 'venn'},
+	{type: 'horizontalFlow', name: 'horizontalFlow', icon: 'flow'},
+	{type: 'verticalFlow', name: 'verticalFlow', icon: 'flow'},
+	{type: 'verticalTree', name: 'verticalTree', icon: 'branch'},
+	{type: 'horizontalTree', name: 'horizontalTree', icon: 'branch'},
+	{type: 'radialTree', name: 'radialTree', icon: 'network'},
+	{type: 'balloonTree', name: 'balloonTree', icon: 'network'},
+	{type: 'mindmap', name: 'mindmap', icon: 'branch'}];
+
+/**
+ * The pictures of the examples of the types of From Text (see textTypes and
+ * textExampleImages) by their type: List is the example of the entry Text.
+ */
+TemplateBrowser.textTypeImages = {list: 'text.svg', csvTable: 'text-table.svg',
+	diagram: 'text-diagram.svg', circle: 'text-circle.svg', horizontalFlow: 'text-horizontal-flow.svg',
+	verticalFlow: 'text-vertical-flow.svg', verticalTree: 'text-vertical-tree.svg',
+	horizontalTree: 'text-horizontal-tree.svg', radialTree: 'text-radial-tree.svg',
+	balloonTree: 'text-balloon-tree.svg', mindmap: 'text-mindmap.svg'};
+
+/**
+ * Returns the entries of the category From Text of the browser for the
+ * given entry Text of the New dialog ({title, action}): one for each type
+ * of textTypes, with the type and the text of its example as the input of
+ * its dialog ({title, action, fromTextInput: {type, text}}, see NewDialog).
+ */
+TemplateBrowser.getTextTypeEntries = function(entry)
+{
+	var result = [];
+	var examples = (typeof CodeExamples !== 'undefined') ? CodeExamples.get(entry.action) : [];
+
+	for (var i = 0; i < TemplateBrowser.textTypes.length; i++)
+	{
+		var def = TemplateBrowser.textTypes[i];
+		var text = null;
+
+		for (var j = 0; j < examples.length && text == null; j++)
+		{
+			if (examples[j].type == def.type)
+			{
+				text = CodeExamples.getText(examples[j]);
+			}
+		}
+
+		result.push({title: def.name, action: entry.action,
+			fromTextInput: {type: def.type, text: text}});
+	}
+
+	return result;
+};
+
+/**
+ * The tiles of the category From Mermaid of the browser (the driver, 25
+ * November 2026: "bei aus text können wir mermaid weglassen und dafür bei
+ * aus mermaid eine gute auswahl an beispielen für kacheln"): the examples
+ * of the dialog of Mermaid (CodeExamples.sets) by the resource key of their
+ * label, in the order of the tiles, with the picture of what each makes
+ * (images/text-examples, made by make-text-examples.js; Flowchart, the
+ * first example of the dialog, is the picture of the entry Mermaid). A tile
+ * opens the dialog of Mermaid with its example (fromTextInput: {example,
+ * text}, see EditorUi.setFromTextDialogInput).
+ */
+TemplateBrowser.mermaidTiles = [
+	{label: 'flowchart', image: 'mermaid.svg'},
+	{label: 'exampleSequence', image: 'mermaid-sequence.svg'},
+	{label: 'exampleClass', image: 'mermaid-class.svg'},
+	{label: 'exampleState', image: 'mermaid-state.svg'},
+	{label: 'entityRelation', image: 'mermaid-er.svg'},
+	{label: 'exampleArchitecture', image: 'mermaid-architecture.svg'},
+	{label: 'exampleGantt', image: 'mermaid-gantt.svg'},
+	{label: 'exampleTimeline', image: 'mermaid-timeline.svg'},
+	{label: 'exampleJourney', image: 'mermaid-journey.svg'},
+	{label: 'exampleKanban', image: 'mermaid-kanban.svg'},
+	{label: 'mindmap', image: 'mermaid-mindmap.svg'},
+	{label: 'examplePie', image: 'mermaid-pie.svg'}];
+
+/**
+ * Returns the entries of the category From Mermaid of the browser for the
+ * given entry Mermaid of the New dialog ({title, action}): one for each
+ * example of mermaidTiles that the dialog has, named as the example, with
+ * its label and text as the input of the dialog ({title, action,
+ * fromTextInput: {example, text}}, see NewDialog). Empty where the
+ * examples are not loaded.
+ */
+TemplateBrowser.getMermaidEntries = function(entry)
+{
+	var result = [];
+	var examples = (typeof CodeExamples !== 'undefined') ? CodeExamples.get(entry.action) : [];
+
+	for (var i = 0; i < TemplateBrowser.mermaidTiles.length; i++)
+	{
+		var label = TemplateBrowser.mermaidTiles[i].label;
+
+		for (var j = 0; j < examples.length; j++)
+		{
+			if (examples[j].label == label)
+			{
+				result.push({title: label, action: entry.action,
+					fromTextInput: {example: label, text: CodeExamples.getText(examples[j])}});
+
+				break;
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * The pictures of the examples of the entries of From Text (Kym's F7, 20
+ * November 2026: "actual 1-3 line text examples or side-by-side simple text
+ * and layout container shape examples rather than single icons"; the
+ * driver, 25 November 2026) by the action of the entry (the kinds of
+ * CodeExamples.sets): the tile shows the first lines of the first example of
+ * its dialog (Text: the List example, Kanban) on the left and what that
+ * example makes on the right, the live preview of the dialog saved as an
+ * image in images/text-examples (made by make-text-examples.js of
+ * test/classic-simple, which also checks that the texts still match).
+ */
+TemplateBrowser.textExampleImages = {mermaid: 'mermaid.svg', formatSql: 'sql.svg', csv: 'csv.svg',
+	plantUml: 'plantuml.svg', fromText: 'text.svg'};
+
+/**
+ * The rows of Editor.featureDefaults of the dialogs that the entries of From
+ * Text open, by the action of the entry: showParseDialog (the rows of
+ * CodeDialogs.parseFeatures) and showImportCsvDialog (csvDialog). Only these
+ * dialogs offer the examples (CodeExamples.js); where a row is off (the
+ * desktop app and the embed mode by default, which have the browser of New
+ * but the code dialogs of before) the tile keeps its glyph, so it never
+ * shows an example that its dialog does not offer (Claude's review of
+ * #1602). Fusion always has them.
+ */
+TemplateBrowser.textExampleFeatures = {mermaid: 'mermaidDialog', formatSql: 'sqlDialog',
+	csv: 'csvDialog', plantUml: 'plantUmlDialog', fromText: 'fromTextDialog'};
+
+/**
+ * The number of lines of an example that its tile shows.
+ */
+TemplateBrowser.textExampleLines = 3;
+
+/**
+ * Returns the first lines of the given text that are neither empty nor
+ * comments (# of CSV, %% of Mermaid, ' of PlantUML, -- of SQL and ; of From
+ * Text), at most the given number, without spaces at their end and with tabs
+ * as two spaces (the indentation of trees stays).
+ */
+TemplateBrowser.getTextExampleLines = function(text, max)
+{
+	var lines = String((text != null) ? text : '').split(/\r?\n/);
+	var result = [];
+
+	for (var i = 0; i < lines.length && result.length < max; i++)
+	{
+		var line = lines[i].replace(/\t/g, '  ').replace(/\s+$/, '');
+		var trimmed = line.replace(/^\s+/, '');
+
+		if (trimmed.length > 0 && !/^(#|%%|'|--|;)/.test(trimmed))
+		{
+			result.push(line);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the name of the picture of the example of the entry of From Text
+ * with the given action (see textExampleImages), of the given type of From
+ * Text (see textTypeImages) or of the example of Mermaid with the given
+ * label (see mermaidTiles), or null if it has none.
+ */
+TemplateBrowser.getTextExampleImage = function(action, type, label)
+{
+	var result = null;
+
+	if (label != null)
+	{
+		for (var i = 0; i < TemplateBrowser.mermaidTiles.length && action == 'mermaid'; i++)
+		{
+			if (TemplateBrowser.mermaidTiles[i].label == label)
+			{
+				result = TemplateBrowser.mermaidTiles[i].image;
+			}
+		}
+	}
+	else
+	{
+		var images = (type != null) ? TemplateBrowser.textTypeImages : TemplateBrowser.textExampleImages;
+		var key = (type != null) ? type : action;
+
+		if (key != null && Object.prototype.hasOwnProperty.call(images, key))
+		{
+			result = images[key];
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the example of the entry of From Text with the given action as
+ * {lines, image} (see textExampleImages), or with the given type of From
+ * Text the example of that type (see textTypes and textTypeImages), or with
+ * the given label the example of the dialog with that label (the tiles of
+ * From Mermaid, see mermaidTiles), or null for other entries, where the
+ * examples are not loaded and where the dialog of the entry does not offer
+ * them (see textExampleFeatures).
+ */
+TemplateBrowser.getTextExample = function(action, type, label)
+{
+	var result = null;
+	var image = TemplateBrowser.getTextExampleImage(action, type, label);
+
+	if (action != null && image != null && typeof CodeExamples !== 'undefined' &&
+		Object.prototype.hasOwnProperty.call(TemplateBrowser.textExampleFeatures, action) &&
+		Editor.isFeatureEnabled(TemplateBrowser.textExampleFeatures[action]))
+	{
+		// The example of the type (see textTypes) or with the label (see
+		// mermaidTiles), else the first one
+		var example = CodeExamples.get(action).filter(function(e)
+		{
+			return (type == null || e.type == type) && (label == null || e.label == label);
+		})[0];
+
+		if (example != null)
+		{
+			var lines = TemplateBrowser.getTextExampleLines(CodeExamples.getText(example),
+				TemplateBrowser.textExampleLines);
+
+			if (lines.length > 0)
+			{
+				result = {lines: lines, image: IMAGE_PATH + '/text-examples/' + image};
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the picture of the given example of From Text (see
+ * getTextExample) with the classes of the given skin: its lines as code on
+ * the left and the image of what it makes on its paper on the right, which
+ * dark mode inverts with its paper as the pictures of the templates
+ * (geAdaptiveAsset). The picture is hidden from screen readers, so the name
+ * of the tile stays its name; its code has an id, so the tile can name it
+ * as its description (aria-describedby, see decorateTiles of
+ * createTemplateBrowser; Codex's review of #1602).
+ */
+TemplateBrowser.createTextExample = function(example, cls)
+{
+	var picture = document.createElement('div');
+	picture.className = cls.example;
+	picture.setAttribute('aria-hidden', 'true');
+
+	var code = document.createElement('code');
+	code.className = cls.exampleCode;
+	code.setAttribute('id', PreviewDialog.createId('geBrowserExampleCode'));
+	mxUtils.write(code, example.lines.join('\n'));
+	picture.appendChild(code);
+
+	var img = document.createElement('img');
+	img.className = cls.exampleImage + ' geAdaptiveAsset';
+	img.setAttribute('src', example.image);
+	img.setAttribute('alt', '');
+	img.setAttribute('loading', 'lazy');
+	img.setAttribute('draggable', 'false');
+	picture.appendChild(img);
+
+	return picture;
+};
+
+/**
+ * The number of rows (the header first) and of columns of the sheet that
+ * the tile Google Sheets of From a sheet shows (see getSheetExample; the
+ * CSS of the skins has two columns).
+ */
+TemplateBrowser.sheetExampleRows = 3;
+TemplateBrowser.sheetExampleColumns = 2;
+
+/**
+ * Returns the values of the given line of CSV: a value in double quotes
+ * may have commas, and two double quotes in it are one.
+ */
+TemplateBrowser.splitCsvLine = function(line)
+{
+	var result = [];
+	var value = '';
+	var quoted = false;
+
+	for (var i = 0; i < line.length; i++)
+	{
+		var ch = line.charAt(i);
+
+		if (quoted && ch == '"' && line.charAt(i + 1) == '"')
+		{
+			value += '"';
+			i++;
+		}
+		else if (ch == '"')
+		{
+			quoted = !quoted;
+		}
+		else if (ch == ',' && !quoted)
+		{
+			result.push(value);
+			value = '';
+		}
+		else
+		{
+			value += ch;
+		}
+	}
+
+	result.push(value);
+
+	return result;
+};
+
+/**
+ * Returns the example of the tile Google Sheets of From a sheet (the
+ * driver, 25 November 2026: "Aus einer Tabelle" with tiles of its own, CSV
+ * and Google Sheets) as {rows, image}: the lines of the example of the tile
+ * CSV (see getTextExample) as the cells of a sheet, the first rows and
+ * columns (sheetExampleRows, sheetExampleColumns), and the picture of what
+ * they make, or null where the tile CSV has no example.
+ */
+TemplateBrowser.getSheetExample = function()
+{
+	var result = null;
+	var example = TemplateBrowser.getTextExample('csv');
+
+	if (example != null)
+	{
+		var rows = [];
+
+		for (var i = 0; i < example.lines.length && rows.length < TemplateBrowser.sheetExampleRows; i++)
+		{
+			rows.push(TemplateBrowser.splitCsvLine(mxUtils.trim(example.lines[i])).
+				slice(0, TemplateBrowser.sheetExampleColumns));
+		}
+
+		result = {rows: rows, image: example.image};
+	}
+
+	return result;
+};
+
+/**
+ * Returns the picture of the given example of the tile Google Sheets (see
+ * getSheetExample) with the classes of the given skin: on the left its rows
+ * as a small sheet (the header in th, the rows in td, each cell with an
+ * ellipsis), where the tile CSV shows the same lines as code, and on the
+ * right the image of what they make on its paper, which dark mode inverts
+ * (geAdaptiveAsset). The picture is hidden from screen readers; the cells
+ * are also lines of text, a value and a comma between cells, in a hidden
+ * element with an id, so the tile can name them as its description, as
+ * the code of createTextExample.
+ */
+TemplateBrowser.createSheetExample = function(example, cls)
+{
+	var picture = document.createElement('div');
+	picture.className = cls.example;
+	picture.setAttribute('aria-hidden', 'true');
+
+	var sheet = document.createElement('div');
+	sheet.className = cls.exampleSheet;
+	var table = document.createElement('table');
+	var body = document.createElement('tbody');
+	var lines = [];
+
+	for (var i = 0; i < example.rows.length; i++)
+	{
+		var tr = document.createElement('tr');
+
+		for (var j = 0; j < example.rows[i].length; j++)
+		{
+			var cell = document.createElement((i == 0) ? 'th' : 'td');
+			mxUtils.write(cell, example.rows[i][j]);
+			tr.appendChild(cell);
+		}
+
+		body.appendChild(tr);
+		lines.push(example.rows[i].join(', '));
+	}
+
+	table.appendChild(body);
+	sheet.appendChild(table);
+
+	var text = document.createElement('span');
+	text.setAttribute('id', PreviewDialog.createId('geBrowserExampleSheet'));
+	text.setAttribute('hidden', 'hidden');
+	mxUtils.write(text, lines.join('\n'));
+	sheet.appendChild(text);
+	picture.appendChild(sheet);
+
+	var img = document.createElement('img');
+	img.className = cls.exampleImage + ' geAdaptiveAsset';
+	img.setAttribute('src', example.image);
+	img.setAttribute('alt', '');
+	img.setAttribute('loading', 'lazy');
+	img.setAttribute('draggable', 'false');
+	picture.appendChild(img);
+
+	return picture;
+};
 
 /**
  * From a template in Start from (the driver, 20 November 2026, sketch yeag):
@@ -150,9 +579,64 @@ TemplateBrowser.getGlyphImage = function(name)
 };
 
 /**
+ * Returns the text of the CSV dialog for the rows of the Google Sheet with
+ * the given name and the given CSV (From a sheet, see
+ * pickNewDialogSheet): a comment with the name of the sheet, which
+ * the import ignores, and the rows, the first of them the header, so the
+ * names of the columns are the names of the data (the first column is the
+ * label, as for any CSV without directives). A header that starts with #,
+ * which the import would read as a directive, gets its first name quoted.
+ * The line breaks of a cell (quoted in the export) are a space, as the
+ * import of the CSV dialog reads each line as a row (EditorUi.doImportCsv).
+ */
+TemplateBrowser.getSheetCsvText = function(name, csv)
+{
+	var records = EditorUi.splitCsvRecords(String(csv).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
+
+	// Line breaks in a record are in its quoted values
+	for (var i = 0; i < records.length; i++)
+	{
+		records[i] = records[i].replace(/\n+/g, ' ');
+	}
+
+	var text = records.join('\n');
+
+	if (text.charAt(0) == '#')
+	{
+		var end = text.search(/[,\n]/);
+		end = (end < 0) ? text.length : end;
+		text = '"' + text.substring(0, end).replace(/"/g, '""') + '"' + text.substring(end);
+	}
+
+	return '## ' + mxResources.get('googleSheets') + ': ' +
+		String(name).replace(/[\r\n]+/g, ' ') + '\n' + text;
+};
+
+/**
+ * Removes the given hideDialog listener of the editor of the given UI once
+ * the event that calls it has ended, if the optional condition still
+ * returns true then: a listener that is removed while an event is fired
+ * makes mxEventSource.fireEvent skip the listener after it, so the From a
+ * template place of a closed New dialog stopped the end of the load of a
+ * sheet (pickNewDialogSheet) and left its spinner turning.
+ */
+TemplateBrowser.removeHideDialogListener = function(ui, listener, condition)
+{
+	window.setTimeout(function()
+	{
+		if (condition == null || condition())
+		{
+			ui.editor.removeListener(listener);
+		}
+	}, 0);
+};
+
+/**
  * The skins of the browser. A skin has the classes of the parts (footer is
- * optional) and the
- * builders of its parts: createIcon (null for an unknown glyph),
+ * optional; without example the entries of From Text show their glyph,
+ * without exampleSheet the tile Google Sheets of From a sheet, see
+ * createSheetExample) and the builders of its
+ * parts: createIcon (null for an unknown glyph),
  * createSectionHead, createClearButton, nameWithDetail, createPlaceIcon and
  * getSubtitle (see TemplateBrowser.skins.classic), and optionally
  * addMenuIcon (the glyph of an item of the menu of From a template; the
@@ -180,12 +664,14 @@ TemplateBrowser.skins.classic = {
 		startMenu: 'geBrowserStartMenu', startFile: 'geBrowserStartFile',
 		startFileName: 'geBrowserStartFileName', startRemove: 'geBrowserStartRemove',
 		generate: 'geBrowserGenerate', gridHead: 'geBrowserGridHead',
-		grid: 'geBrowserGrid', picture: 'geBrowserIcon', file: 'geBrowserFile',
+		grid: 'geBrowserGrid', picture: 'geBrowserIcon', example: 'geBrowserExample',
+		exampleCode: 'geBrowserExampleCode', exampleImage: 'geBrowserExampleImage',
+		exampleSheet: 'geBrowserExampleSheet', exampleTile: 'geBrowserExampleTile',
+		exampleGrid: 'geBrowserExampleGrid', file: 'geBrowserFile',
 		name: 'geBrowserName', type: 'geBrowserType', place: 'geBrowserPlace',
 		placeName: 'geBrowserPlaceName', placePick: 'geBrowserPlacePick',
 		placeSelect: 'geBrowserPlaceSelect',
-		linkBtn: 'geBrowserLinkBtn', replaced: 'geBrowserReplaced',
-		footer: 'geBrowserFooter'},
+		linkBtn: 'geBrowserLinkBtn', replaced: 'geBrowserReplaced', footer: 'geBrowserFooter'},
 	/**
 	 * Returns a new glyph of the given name: a mask in the color of the
 	 * text, so that it follows dark mode, or null if there is no such glyph.
@@ -334,11 +820,83 @@ EditorUi.prototype.getNewDialogSize = function(dlg, width, height)
 		var wh = window.innerHeight || document.documentElement.clientHeight;
 		var margin = 48 + ((ww < 640) ? 0 : TemplateBrowser.windowMargin);
 
-		width = Math.max(Math.min(TemplateBrowser.size.width, ww - margin), 240);
-		height = Math.max(Math.min(TemplateBrowser.size.height, wh - margin), 240);
+		// The size that the user gave the dialog in this session (see
+		// addNewDialogResize), not on phones
+		var size = (ww < 640) ? null : this.getNewDialogFrameSize();
+
+		width = Math.max(Math.min((size != null) ? size.width - 48 : TemplateBrowser.size.width, ww - margin), 240);
+		height = Math.max(Math.min((size != null) ? size.height - 48 : TemplateBrowser.size.height, wh - margin), 240);
 	}
 
 	return {width: width, height: height};
+};
+
+/**
+ * The smallest size of the frame of the browser that the user can give it
+ * (see addNewDialogResize): the categories, two columns of tiles, one row
+ * of them below Start from and the footer in one row (Fusion: Cancel and
+ * Create side by side).
+ */
+TemplateBrowser.minFrameSize = {width: 860, height: 600};
+
+/**
+ * Returns the size of the frame of the New dialog on the Browser template
+ * that the user gave it in this session ({width, height}, see
+ * addNewDialogResize), or null.
+ */
+EditorUi.prototype.getNewDialogFrameSize = function()
+{
+	return (this.newDialogFrameSize != null) ? {width: this.newDialogFrameSize.width,
+		height: this.newDialogFrameSize.height} : null;
+};
+
+/**
+ * Makes the frame of the given New dialog on the Browser template, the
+ * dialog that is shown, resizable by the user (the driver, 25 November 2026:
+ * "den new dialog resizable machen"), as the other resizable dialogs are:
+ * the handle in the corner and the edges (Dialog.addResizeHandler), at
+ * least TemplateBrowser.minFrameSize, at most the visible area as every
+ * frame (Dialog.fitFrame). The tiles and the categories follow the size.
+ * The size is kept for the session: the New dialog and Insert › Template
+ * open with it again (getNewDialogSize, Fusion: createSimpleBrowserLayout).
+ * The sheets of phones have no handles (CSS). Returns true if the dialog
+ * is resizable.
+ */
+EditorUi.prototype.addNewDialogResize = function(dlg)
+{
+	var frame = this.dialog;
+
+	if (dlg != null && dlg.templateBrowser != null && frame != null && frame.container != null &&
+		frame.container.firstChild == dlg.container && typeof frame.addResizeHandler === 'function')
+	{
+		var ui = this;
+		var div = frame.container;
+
+		// Never larger than the frame as it opens (smaller windows)
+		frame.addResizeHandler(new mxRectangle(0, 0,
+			Math.min(TemplateBrowser.minFrameSize.width, div.offsetWidth),
+			Math.min(TemplateBrowser.minFrameSize.height, div.offsetHeight)));
+		div.classList.add('geBrowserFrame');
+
+		// The size that is shown: a frame that was dragged beyond the
+		// visible area is as large as the area (Dialog.fitFrame), so the
+		// next drag changes it at once
+		frame.onResize = function(w, h)
+		{
+			if (!isNaN(w) && !isNaN(h) && div.offsetWidth > 0 && div.offsetHeight > 0)
+			{
+				w = Math.min(w, div.offsetWidth);
+				h = Math.min(h, div.offsetHeight);
+				div.style.width = w + 'px';
+				div.style.height = h + 'px';
+				ui.newDialogFrameSize = {width: w, height: h};
+			}
+		};
+
+		return true;
+	}
+
+	return false;
 };
 
 /**
@@ -451,6 +1009,11 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 	var searched = '';
 	var searchThread = null;
 
+	// A tile of From Text chosen before the index of the templates is
+	// loaded (the list has no categories yet) waits for them (see
+	// showTextCategory and updateRows); a search typed after it wins
+	var pendingText = null;
+
 	var doSearch = function(value)
 	{
 		window.clearTimeout(searchThread);
@@ -479,6 +1042,7 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 
 	mxEvent.addListener(c.search, 'input', function()
 	{
+		pendingText = null;
 		window.clearTimeout(searchThread);
 		searchThread = window.setTimeout(function()
 		{
@@ -534,10 +1098,70 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 		}
 	}
 
+	// The types of From Text as tiles of their own in the place of its entry
+	// Text (textTypes), which stays the entry of Aus Text in Start from. The
+	// category is changed in place, as the list of the dialog may have it
+	for (var i = 0; i < textEntries.length; i++)
+	{
+		if (textEntries[i].title == 'text' && textEntries[i].action == 'fromText')
+		{
+			var types = TemplateBrowser.getTextTypeEntries(textEntries[i]);
+			textEntries.splice.apply(textEntries, [i, 1].concat(types));
+			break;
+		}
+	}
+
+	// From Mermaid of Start from shows a category of its own with the
+	// examples of Mermaid (mermaidTiles), so Mermaid is no tile of From Text
+	// (the driver, 25 November 2026: "bei aus text können wir mermaid
+	// weglassen und dafür bei aus mermaid eine gute auswahl an beispielen
+	// für kacheln"), and PlantUML is the last tile of From Text ("dafür bei
+	// aus text am ende noch eine kachel für plantuml"). Without the examples
+	// From Mermaid shows From Text with its entry as before. From a sheet
+	// shows a category of its own too, CSV and Google Sheets
+	// (getNewDialogSheetEntries), so CSV is no tile of From Text either (the
+	// driver, 25 November 2026: "Aus einer Tabelle" with its own tiles, as
+	// Mermaid was taken out of From Text)
+	for (var i = 0; i < starts.length; i++)
+	{
+		var cat = starts[i].def.category;
+
+		if ((cat == 'fromMermaid' || cat == 'fromSheet') && categories[cat] == null)
+		{
+			var catTiles = (cat == 'fromMermaid') ? TemplateBrowser.getMermaidEntries(starts[i].tmp) :
+				this.getNewDialogSheetEntries(dlg, starts[i].tmp);
+
+			if (catTiles.length > 0)
+			{
+				categories[cat] = catTiles;
+
+				for (var j = 0; j < textEntries.length; j++)
+				{
+					if (textEntries[j].action == starts[i].tmp.action)
+					{
+						textEntries.splice(j, 1);
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	for (var i = 0; i < textEntries.length - 1; i++)
+	{
+		if (textEntries[i].title == 'plantUml' && textEntries[i].action == 'plantUml')
+		{
+			textEntries.push(textEntries.splice(i, 1)[0]);
+			break;
+		}
+	}
+
 	var startHead = null;
 	var startRow = null;
+	var textStarts = [];
 	var generateTile = null;
 	var generatePanel = null;
+	var blankTile = null;
 	var templateFile = null;
 
 	if (starts.length > 0)
@@ -577,6 +1201,18 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 			if (starts[i].tmp.type == 'generative')
 			{
 				generateTile = tile;
+			}
+			else if (starts[i].tmp.action != null)
+			{
+				// The category that the tile shows (see showTextCategory)
+				var cat = starts[i].def.category;
+				tile.browserCategory = (cat != null && categories[cat] != null) ? cat : 'fromText';
+				textStarts.push(tile);
+			}
+
+			if (starts[i].def.title == 'blankDiagram')
+			{
+				blankTile = tile;
 			}
 		}
 
@@ -650,9 +1286,10 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 	grid.setAttribute('role', 'tabpanel');
 	main.appendChild(grid);
 
-	// Templates without a picture (From Text) get the glyph of their entry
-	// in the place of the picture, templates with an image (embeds) their
-	// name
+	// Templates without a picture get the glyph of their entry in the place
+	// of the picture, the entries of From Text their example (the text on the
+	// left and what it makes on the right, two columns wide where the grid
+	// has two), templates with an image (embeds) their name
 	var decorateTiles = function()
 	{
 		for (var i = 0; i < grid.children.length; i++)
@@ -662,24 +1299,74 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 			if (t.classList.contains('geTemplate') && !t.browserDecorated)
 			{
 				t.browserDecorated = true;
+				var textType = (t.fromTextAction != null && t.fromTextInput != null) ? t.fromTextInput.type : null;
+				var exampleLabel = (t.fromTextAction != null && t.fromTextInput != null) ?
+					t.fromTextInput.example : null;
+				// Google Sheets of From a sheet shows a sheet (createSheetExample)
+				var sheet = t.fromTextAction != null && t.fromTextInput != null &&
+					t.fromTextInput.source == 'googleSheets';
+				var example = (cls.example != null && t.querySelector('.geTemplatePreview') == null &&
+					t.querySelector('img:not(.geButton)') == null) ? ((sheet) ? ((cls.exampleSheet != null) ?
+					TemplateBrowser.getSheetExample() : null) :
+					TemplateBrowser.getTextExample(t.fromTextAction, textType, exampleLabel)) : null;
 
-				if (t.querySelector('.geTemplatePreview') == null &&
+				if (example != null)
+				{
+					t.classList.add(cls.exampleTile);
+					var tileName = t.querySelector('span');
+					var exampleElt = (sheet) ? TemplateBrowser.createSheetExample(example, cls) :
+						TemplateBrowser.createTextExample(example, cls);
+					t.insertBefore(exampleElt, t.firstChild);
+
+					// Screen readers hear the name of the tile and then the
+					// lines of its example as its description (the picture is
+					// hidden from them, a description may name hidden text).
+					// Chrome adds hidden text that a description names to the
+					// name that a button takes from its content, so the tile
+					// has its name as its label.
+					var control = (t.templateControl != null) ? t.templateControl : t;
+					var ids = mxUtils.trim(control.getAttribute('aria-describedby') || '');
+					control.setAttribute('aria-describedby', ((ids.length > 0) ? ids + ' ' : '') +
+						exampleElt.querySelector('[id]').getAttribute('id'));
+
+					if (tileName != null && control.getAttribute('aria-label') == null)
+					{
+						control.setAttribute('aria-label', tileName.textContent);
+					}
+				}
+				else if (t.querySelector('.geTemplatePreview') == null &&
 					t.querySelector('img:not(.geButton)') == null)
 				{
 					var name = t.querySelector('span');
-					var key = null;
+					var icon = null;
+
+					// The glyph of the type of From Text, of the entry of an
+					// example (From Mermaid), else of the name
+					for (var k = 0; k < TemplateBrowser.textTypes.length && textType != null; k++)
+					{
+						if (TemplateBrowser.textTypes[k].type == textType)
+						{
+							icon = TemplateBrowser.textTypes[k].icon;
+						}
+					}
+
+					if (icon == null && exampleLabel != null && Object.prototype.hasOwnProperty.call(
+						TemplateBrowser.textTemplateGlyphs, t.fromTextAction))
+					{
+						icon = TemplateBrowser.textTemplateGlyphs[t.fromTextAction];
+					}
 
 					for (var k in TemplateBrowser.textTemplateGlyphs)
 					{
-						if (name != null && name.textContent == mxResources.get(k, null, k))
+						if (icon == null && name != null && name.textContent == mxResources.get(k, null, k))
 						{
-							key = k;
+							icon = TemplateBrowser.textTemplateGlyphs[k];
 						}
 					}
 
 					var picture = document.createElement('span');
 					picture.className = cls.picture;
-					var glyph = createIcon((key != null) ? TemplateBrowser.textTemplateGlyphs[key] : 'page', 'page');
+					var glyph = createIcon((icon != null) ? icon : 'page', 'page');
 
 					if (glyph != null)
 					{
@@ -694,6 +1381,41 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 					mxUtils.write(label, t.getAttribute('title'));
 					t.appendChild(label);
 				}
+			}
+		}
+
+		// A grid of tiles with examples alone (From Text, From Mermaid, From
+		// a sheet) has columns of their own, as wide as a tile, three at the
+		// default size of the dialog (the driver, 25 November 2026: "für die
+		// default dialoggrösse ist die grösse der kacheln suboptimal,
+		// entweder grösser oder 3 pro zeile"): a tile two columns wide of the
+		// columns of the templates left a column empty. A grid with other
+		// tiles too (a search) keeps the columns of the templates
+		if (cls.exampleGrid != null)
+		{
+			var tiles = 0;
+			var examples = 0;
+
+			for (var i = 0; i < grid.children.length; i++)
+			{
+				if (grid.children[i].classList.contains('geTemplate'))
+				{
+					tiles++;
+
+					if (grid.children[i].classList.contains(cls.exampleTile))
+					{
+						examples++;
+					}
+				}
+			}
+
+			if (examples > 0 && examples == tiles)
+			{
+				grid.classList.add(cls.exampleGrid);
+			}
+			else
+			{
+				grid.classList.remove(cls.exampleGrid);
 			}
 		}
 	};
@@ -726,11 +1448,146 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 			dlg.searchTemplates('');
 		}
 
+		// After the search: the category of before it is shown again (From
+		// Text chooses its first tile then, which must not stay chosen below
+		// the other category, Codex's review of #1654)
+		var leaving = isTextEntry(c.getCurrentEntry()) && !isTextEntry(entry);
+
 		if (c.getCurrentEntry() != entry)
 		{
 			entry.click();
 		}
+
+		// A row on the left ends From Text (isTextEntry): a tile of Start
+		// from of From Text, or a tile of the category, that stays chosen
+		// below another category would be what Create makes, so Blank
+		// Diagram is chosen, as when the dialog opens, unless the category
+		// chose its first template (templates with a file are chosen by
+		// the user)
+		if (leaving && blankTile != null && !isTextEntry(c.getCurrentEntry()))
+		{
+			var chosen = dlg.container.querySelector('.geTemplateSelected');
+
+			if (chosen == null || chosen.fromTextAction != null)
+			{
+				blankTile.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+			}
+		}
 	};
+
+	// The tiles of Start from that are entries of From Text (From Text, From
+	// Mermaid, From a sheet) show the category of their tiles below the row
+	// (browserCategory: From Mermaid its examples, From a sheet CSV and
+	// Google Sheets, From Text the others),
+	// with the examples of its entries (#1602; the driver, 25 November 2026:
+	// the start button From Text showed Basic below it, not the tiles of From
+	// Text): a click, Space and Enter (a click of the keyboard, Enter then
+	// creates) choose the category, ending a search first. The tile stays
+	// chosen, so Create still opens its dialog: the dialog chooses the first
+	// template of a category it shows, so the tile is clicked again (a new
+	// event, as click() does nothing during a click() of the same element).
+	// Before the index of the templates is loaded the tile waits for the
+	// categories (pendingText)
+	var showTextCategory = function(tile)
+	{
+		pendingText = null;
+		var entry = null;
+		var nodes = c.list.querySelectorAll('*');
+
+		for (var i = 0; i < nodes.length && entry == null; i++)
+		{
+			var info = nodes[i].templateEntry;
+
+			if (info != null && info.category == tile.browserCategory && !info.subCategory && !info.custom)
+			{
+				entry = nodes[i];
+			}
+		}
+
+		if (entry == null)
+		{
+			pendingText = tile;
+		}
+		else if (c.getCurrentEntry() != entry || c.search.value != '' || searched != '')
+		{
+			selectEntry(entry);
+
+			if (!tile.classList.contains('geTemplateSelected'))
+			{
+				tile.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+			}
+		}
+	};
+
+	textStarts.forEach(function(tile)
+	{
+		mxEvent.addListener(tile, 'click', function()
+		{
+			showTextCategory(tile);
+		});
+	});
+
+	// From Text is offered in one place only (the driver, 25 November 2026:
+	// "sollte whs keine eigene kategorie sein links wenns oben als chip
+	// angeboten wird"): where Start from has tiles of From Text, the category
+	// has no row on the left, the tiles show it (showTextCategory) and its
+	// tiles are below the row as long as a tile of Start from of From Text or
+	// one of its tiles is chosen. What else is chosen (Blank Diagram,
+	// Generate, a file of From a template) shows the category that was shown
+	// before it again (lastCategory, the first one if none), with its row on
+	// the left, so what is chosen and what is shown always agree, and no
+	// tiles of From Text stay below another tile of Start from (the driver:
+	// "das die kacheln bleiben bei ändern ist irgendwie verwirrend"); a row on
+	// the left or a search ends it as before. The same for From Mermaid and
+	// From a sheet, whose tiles show their own categories (isTextCategory)
+	var isTextCategory = function(cat)
+	{
+		return textStarts.some(function(tile)
+		{
+			return tile.browserCategory == cat;
+		});
+	};
+
+	var isTextEntry = function(entry)
+	{
+		var info = (entry != null) ? entry.templateEntry : null;
+
+		return info != null && !info.subCategory && !info.custom && isTextCategory(info.category);
+	};
+
+	var lastCategory = null;
+
+	var leaveTextCategory = function()
+	{
+		var chosen = getChosenStart();
+
+		if (chosen != null && textStarts.indexOf(chosen) < 0 && isTextEntry(c.getCurrentEntry()) &&
+			c.search.value == '' && searched == '')
+		{
+			var entry = (lastCategory != null && c.list.contains(lastCategory)) ? lastCategory :
+				((rows.length > 0) ? rows[0].browserEntry : null);
+
+			if (entry != null)
+			{
+				// The click on the category chooses its first template, so the
+				// tile is chosen again (a file of From a template with its own
+				// handler: its name is its control)
+				entry.click();
+				var control = (chosen.templateControl != null) ? chosen.templateControl : chosen;
+
+				if (!chosen.classList.contains('geTemplateSelected'))
+				{
+					control.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+				}
+			}
+		}
+	};
+
+	if (startRow != null && textStarts.length > 0 && window.MutationObserver != null)
+	{
+		new MutationObserver(leaveTextCategory).observe(startRow, {subtree: true,
+			attributes: true, attributeFilter: ['class']});
+	}
 
 	var moveFocus = function(row, delta)
 	{
@@ -846,12 +1703,14 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 					cats.appendChild(skin.createSectionHead(entries[i].textContent));
 				}
 				// Categories without templates have no row (Basic without
-				// its blank diagram)
-				else if (info.templates == null || info.templates.length > 0)
+				// its blank diagram), nor has From Text where Start from offers
+				// it (isTextEntry)
+				else if ((info.templates == null || info.templates.length > 0) && !isTextEntry(entries[i]))
 				{
 					addRow(entries[i], info);
 
-					if (info.templates != null && !info.subCategory && info.category != 'fromText')
+					if (info.templates != null && !info.subCategory && info.category != 'fromText' &&
+						info.category != 'fromMermaid' && info.category != 'fromSheet')
 					{
 						total += info.templates.length;
 					}
@@ -873,6 +1732,20 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 		}
 
 		update();
+
+		// The tile of From Text chosen before the categories came (the
+		// dialog then showed its first category, Basic): From Text now, if
+		// it is still the chosen tile
+		if (pendingText != null)
+		{
+			var tile = pendingText;
+			pendingText = null;
+
+			if (getChosenStart() == tile)
+			{
+				showTextCategory(tile);
+			}
+		}
 	};
 
 	// Follows the chosen category or the search
@@ -935,22 +1808,30 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 			}
 		}
 
-		// One tab stop if no category is chosen (search)
+		// One tab stop if no category is chosen (search, From Text)
 		if (curRow == null && rows.length > 0)
 		{
 			rows[0].setAttribute('tabindex', '0');
 		}
 
-		// The caption of the tiles: the category and its number of templates
-		// (a search shows its result in the grid)
-		gridHead.textContent = '';
-
+		// The category that From Text shows again when it ends
 		if (curRow != null)
 		{
+			lastCategory = cur;
+		}
+
+		// The caption of the tiles: the category and its number of templates
+		// (a search shows its result in the grid), also From Text without its row
+		gridHead.textContent = '';
+		var textName = (curRow == null && isTextEntry(cur)) ? ui.getTemplateCategoryName(curInfo.category) : null;
+
+		if (curRow != null || textName != null)
+		{
+			var catName = (curRow != null) ? curRow.browserName : textName;
 			mxUtils.write(gridHead, (curInfo.templates != null) ?
-				skin.nameWithDetail(curRow.browserName, curInfo.templates.length) : curRow.browserName);
+				skin.nameWithDetail(catName, curInfo.templates.length) : catName);
 			gridHead.style.display = '';
-			grid.setAttribute('aria-label', curRow.browserName);
+			grid.setAttribute('aria-label', catName);
 		}
 		else
 		{
@@ -1012,6 +1893,46 @@ EditorUi.prototype.createTemplateBrowser = function(dlg, callback, skin)
 			grid.dispatchEvent(new Event('scroll'));
 		}
 	});
+
+	// A grid whose tiles fit without a scroll bar (a large frame, see
+	// addNewDialogResize, also as the dialog opens with that size again)
+	// in a sheet that does not scroll either gets the next tiles at once, as
+	// nothing could be scrolled to the end for them (Codex's review of
+	// #1654): after the tiles were added and after the grid changed its size,
+	// once the layout is done. Where all tiles are there, the dialog adds none.
+	// Also after the sheet changed its size: on phones the grid has the height
+	// of its tiles (the sheet scrolls), so a sheet that grows in height only
+	// (a taller window, the on-screen keyboard closes) leaves the size of the
+	// grid as it was (Codex's review of #1664)
+	var fillThread = null;
+
+	var fillGrid = function()
+	{
+		window.clearTimeout(fillThread);
+
+		fillThread = window.setTimeout(function()
+		{
+			fillThread = null;
+
+			if (grid.offsetHeight > 0 && grid.scrollHeight <= grid.clientHeight + 1 &&
+				elt.scrollHeight <= elt.clientHeight + 1)
+			{
+				grid.dispatchEvent(new Event('scroll'));
+			}
+		}, 0);
+	};
+
+	if (window.MutationObserver != null)
+	{
+		new MutationObserver(fillGrid).observe(grid, {childList: true});
+	}
+
+	if (typeof ResizeObserver !== 'undefined')
+	{
+		var fillObserver = new ResizeObserver(fillGrid);
+		fillObserver.observe(grid);
+		fillObserver.observe(elt);
+	}
 
 	// The footer: the name with the format and the place of the new file,
 	// Import (and From Template URL without Start from) on the left, Cancel
@@ -1237,7 +2158,7 @@ EditorUi.prototype.createNewDialogPlace = function(dlg, skin)
 		if (!document.body.contains(place))
 		{
 			this.removeListener(clientLoaded);
-			this.editor.removeListener(hidden);
+			TemplateBrowser.removeHideDialogListener(this, hidden);
 		}
 	});
 
@@ -1646,15 +2567,32 @@ EditorUi.prototype.createNewDialogTemplateFile = function(dlg, skin, row, blank)
 
 	// While a file loads (the last pick wins) the spinner turns and nothing
 	// creates (setLoading); closing the dialog ends the load, so its result
-	// or error is dropped and the spinner stops with the dialog
-	var endLoad = function()
+	// or error is dropped and the spinner stops with the dialog. closed is
+	// true in hideDialog, which removes its listener after the event
+	// (removeHideDialogListener)
+	var endLoad = function(closed)
 	{
 		if (loading != null)
 		{
 			loading = null;
-			ui.editor.removeListener(closeListener);
-			ui.spinner.stop();
-			c.templateFile.setLoading(false);
+
+			if (closed)
+			{
+				TemplateBrowser.removeHideDialogListener(ui, closeListener, function()
+				{
+					return loading == null;
+				});
+			}
+			else
+			{
+				ui.editor.removeListener(closeListener);
+			}
+
+			// The spinner turns on while a sheet of From a sheet loads
+			if (!c.templateFile.setLoading(false))
+			{
+				ui.spinner.stop();
+			}
 		}
 	};
 
@@ -1664,7 +2602,7 @@ EditorUi.prototype.createNewDialogTemplateFile = function(dlg, skin, row, blank)
 
 		if (dlg != null && dlg.container != null && mxUtils.isAncestorNode(dlg.container, row))
 		{
-			endLoad();
+			endLoad(true);
 		}
 	};
 
@@ -1963,4 +2901,201 @@ EditorUi.prototype.createNewDialogTemplateFile = function(dlg, skin, row, blank)
 	{
 		return fileChip;
 	}};
+};
+
+/**
+ * Returns true if From a sheet of New offers a Google Sheet as the source of
+ * its rows next to CSV (getNewDialogSheetEntries): online with the client
+ * of Google Drive, so not in the desktop app, in Confluence and Jira,
+ * offline or where Google Drive is off (eg. gapi=0, drive=0, stealth=1).
+ */
+EditorUi.prototype.isGoogleSheetSourceEnabled = function()
+{
+	return this.drive != null && typeof this.drive.pickSheet === 'function' &&
+		typeof this.drive.getSheetCsv === 'function' && !EditorUi.isElectronApp &&
+		!mxClient.IS_CHROMEAPP && urlParams['atlas'] != '1' &&
+		(typeof this.isOffline !== 'function' || !this.isOffline());
+};
+
+/**
+ * Returns the tiles of the category From a sheet of the browser for the
+ * given entry CSV of the New dialog ({title, action}; the driver, 25
+ * November 2026: "Aus einer Tabelle" with tiles of its own, CSV and Google
+ * Sheets, each opening the CSV dialog with its source, in the place of the
+ * row of sources below Start from of #1613): CSV, which opens the CSV
+ * dialog as before, and where a Google Sheet can be the source
+ * (isGoogleSheetSourceEnabled) Google Sheets, whose input loads first
+ * (fromTextInput: {source: 'googleSheets', load}, see create of
+ * NewDialog): Create, a double click or Enter on it show the Google Picker
+ * for Google Sheets and open the CSV dialog with the rows of the picked
+ * sheet (pickNewDialogSheet). The load returns the function that drops
+ * it (another entry chosen in the dialog meanwhile).
+ */
+EditorUi.prototype.getNewDialogSheetEntries = function(dlg, entry)
+{
+	var ui = this;
+	var result = [{title: entry.title, action: entry.action}];
+	var c = dlg.controls;
+
+	if (this.isGoogleSheetSourceEnabled() && c != null && typeof c.setLoading === 'function')
+	{
+		result.push({title: 'googleSheets', action: entry.action, fromTextInput: {source: 'googleSheets',
+			load: function(fn)
+			{
+				return ui.pickNewDialogSheet(dlg, fn);
+			}}});
+	}
+
+	return result;
+};
+
+/**
+ * Shows the Google Picker for Google Sheets (DriveClient.pickSheet) for the
+ * tile Google Sheets of From a sheet in the given New dialog, loads the
+ * first tab of the picked sheet as CSV (DriveClient.getSheetCsv) and passes
+ * the input of the CSV dialog with its rows (getSheetCsvText; {text, values,
+ * checked}, see setFromTextDialogInput) to fn, which opens the dialog. A
+ * cancelled pick does nothing. While the sheet loads the spinner turns and
+ * nothing creates (NewDialog.controls.setLoading); closing the dialog drops
+ * the load, an empty sheet and an error of the load show their message,
+ * and nothing opens then. Returns the function that drops the pick and the
+ * load (another entry chosen in the dialog meanwhile, see create of
+ * NewDialog): the spinner stops, and the result, an error and Try again of
+ * a timeout of the load do nothing then (Codex's review of #1692).
+ */
+EditorUi.prototype.pickNewDialogSheet = function(dlg, fn)
+{
+	var ui = this;
+	var c = dlg.controls;
+	var loading = null;
+	var dropped = false;
+
+	// Not for a dialog that was closed meanwhile
+	var isOpen = function()
+	{
+		return dlg.container != null && mxUtils.isAncestorNode(document.body, dlg.container);
+	};
+
+	// While a sheet loads (the last pick wins) the spinner turns and nothing
+	// creates; closing the dialog ends the load, so its result or error is
+	// dropped and the spinner stops with the dialog. Returns true while
+	// another load of the dialog is still pending (a file of From a
+	// template), whose end stops the spinner. closed is true in hideDialog,
+	// which removes its listener after the event (removeHideDialogListener)
+	var endLoad = function(closed)
+	{
+		var pending = false;
+
+		if (loading != null)
+		{
+			loading = null;
+
+			if (closed)
+			{
+				TemplateBrowser.removeHideDialogListener(ui, closeListener, function()
+				{
+					return loading == null;
+				});
+			}
+			else
+			{
+				ui.editor.removeListener(closeListener);
+			}
+
+			pending = c.setLoading(false);
+
+			if (!pending)
+			{
+				ui.spinner.stop();
+			}
+		}
+
+		return pending;
+	};
+
+	var closeListener = function(sender, evt)
+	{
+		var d = evt.getProperty('dialog');
+
+		if (d != null && d.container != null && dlg.container != null &&
+			mxUtils.isAncestorNode(d.container, dlg.container))
+		{
+			endLoad(true);
+		}
+	};
+
+	var startLoad = function()
+	{
+		if (loading == null)
+		{
+			c.setLoading(true);
+			ui.spinner.spin(document.body, mxResources.get('loading'));
+			ui.editor.addListener('hideDialog', closeListener);
+		}
+
+		loading = {};
+
+		return loading;
+	};
+
+	var loadSheet = function(picked)
+	{
+		if (dropped || !isOpen())
+		{
+			return;
+		}
+
+		var load = startLoad();
+
+		ui.drive.getSheetCsv(picked.id, function(text)
+		{
+			if (load == loading)
+			{
+				var pending = endLoad();
+
+				// An empty export or a page (eg. of a network filter) has no rows
+				if (text == null || mxUtils.trim(String(text)).length == 0 ||
+					/^\s*<(!doctype|html)/i.test(text))
+				{
+					ui.handleError({message: mxResources.get('invalidOrMissingFile')});
+				}
+				else if (!pending && isOpen())
+				{
+					var name = (picked.name != null && picked.name.length > 0) ?
+						picked.name : mxResources.get('googleSheets');
+					fn({text: TemplateBrowser.getSheetCsvText(name, String(text)),
+						values: [], checked: []});
+				}
+			}
+		}, function(e)
+		{
+			if (load == loading)
+			{
+				endLoad();
+
+				// Try again (of a timeout, see Editor.loadUrl) loads the sheet
+				// again, as the retry of the request answers a load that has ended
+				if (e != null && e.retry != null)
+				{
+					e.retry = function()
+					{
+						loadSheet(picked);
+					};
+				}
+
+				// A message for a sheet that is not found, where handleError would
+				// offer the access to the open diagram of Google Drive (its hash)
+				ui.handleError(e, mxResources.get('errorLoadingFile'), null, null,
+					mxUtils.htmlEntities(mxResources.get('fileNotFoundOrDenied'), false));
+			}
+		});
+	};
+
+	ui.drive.pickSheet(loadSheet, null);
+
+	return function()
+	{
+		dropped = true;
+		endLoad();
+	};
 };

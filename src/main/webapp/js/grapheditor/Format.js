@@ -1290,6 +1290,7 @@ BaseFormatPanel.prototype.addAction = function(div, name)
 		btn.setAttribute('title', action.getTitle() + short);
 		btn.style.marginBottom = '2px';
 		btn.className = 'geFullWidthElement';
+		btn.omniboxAction = name;
 		div.appendChild(btn);
 	}
 
@@ -3214,21 +3215,31 @@ ArrangePanel.prototype.addAlign = function(div)
 	{
 		var stylePanel = document.createElement('div');
 		stylePanel.className = 'geToolbarContainer';
-		ui.addButton(Editor.alignHorizontalLeftImage, mxResources.get('left'),
-			function() { graph.alignCells(mxConstants.ALIGN_LEFT); }, stylePanel).
-			style.marginLeft = '6px';
-		ui.addButton(Editor.alignHorizontalCenterImage, mxResources.get('center'),
-			function() { graph.alignCells(mxConstants.ALIGN_CENTER); }, stylePanel);
-		ui.addButton(Editor.alignHorizontalRightImage, mxResources.get('right'),
-			function() { graph.alignCells(mxConstants.ALIGN_RIGHT); }, stylePanel);
+
+		// The omnibox offers the action of a button once, as the action
+		// (see Menus.setItemAction)
+		var addAlign = function(image, key, align, action)
+		{
+			var elt = ui.addButton(image, mxResources.get(key),
+				function() { graph.alignCells(align); }, stylePanel);
+			elt.omniboxAction = action;
+
+			return elt;
+		};
+
+		addAlign(Editor.alignHorizontalLeftImage, 'left', mxConstants.ALIGN_LEFT,
+			'alignCellsLeft').style.marginLeft = '6px';
+		addAlign(Editor.alignHorizontalCenterImage, 'center', mxConstants.ALIGN_CENTER,
+			'alignCellsCenter');
+		addAlign(Editor.alignHorizontalRightImage, 'right', mxConstants.ALIGN_RIGHT,
+			'alignCellsRight');
 		
-		ui.addButton(Editor.alignVerticalTopImage, mxResources.get('top'),
-			function() { graph.alignCells(mxConstants.ALIGN_TOP); }, stylePanel).
-			style.marginLeft = '12px';
-		ui.addButton(Editor.alignVerticalMiddleImage, mxResources.get('middle'),
-			function() { graph.alignCells(mxConstants.ALIGN_MIDDLE); }, stylePanel);
-		ui.addButton(Editor.alignVerticalBottomImage, mxResources.get('bottom'),
-			function() { graph.alignCells(mxConstants.ALIGN_BOTTOM); }, stylePanel);
+		addAlign(Editor.alignVerticalTopImage, 'top', mxConstants.ALIGN_TOP,
+			'alignCellsTop').style.marginLeft = '12px';
+		addAlign(Editor.alignVerticalMiddleImage, 'middle', mxConstants.ALIGN_MIDDLE,
+			'alignCellsMiddle');
+		addAlign(Editor.alignVerticalBottomImage, 'bottom', mxConstants.ALIGN_BOTTOM,
+			'alignCellsBottom');
 		div.appendChild(stylePanel);
 	}
 
@@ -8119,6 +8130,61 @@ StyleFormatPanel.prototype.isLineEndLabels = function()
 };
 
 /**
+ * Returns true if the tooltips of the menus Connection and Waypoints of
+ * addStroke name the value of the connectors that they show (Line, Arrow,
+ * ...; Orthogonal, Straight, ...), as their images alone do not say it,
+ * instead of the names of the menus: the feature formatHints of
+ * Editor.featureDefaults.
+ */
+StyleFormatPanel.prototype.isEdgeMenuValueTitle = function()
+{
+	return Editor.isFeatureEnabled('formatHints');
+};
+
+/**
+ * Sets the tooltip of the given menu of addStroke to the name of the value
+ * of the selected connectors that getValue returns for a style, with the
+ * name of the menu and the value for screen readers and the name for the
+ * search of the panel (Omnibox.getFormatControl). The value is read from
+ * the style of each connector, as the style of the selection drops the keys
+ * that differ (which named them by the default): connectors with different
+ * values keep the name of the menu, as Multiple values of Fusion
+ * (addSimpleImageMenus in SimpleFillLine.js).
+ */
+StyleFormatPanel.prototype.setEdgeMenuValueTitle = function(menu, name, getValue)
+{
+	var graph = this.editorUi.editor.graph;
+	var ss = this.editorUi.getSelectionState();
+	var value = (ss.edges.length > 0) ? null : getValue(ss.style);
+
+	for (var i = 0; i < ss.edges.length; i++)
+	{
+		var edgeValue = getValue(graph.getCurrentCellStyle(ss.edges[i]));
+
+		if (i > 0 && edgeValue != value)
+		{
+			value = null;
+			break;
+		}
+
+		value = edgeValue;
+	}
+
+	if (value != null)
+	{
+		menu.setAttribute('title', value);
+		menu.setAttribute('aria-label', name + ', ' + value);
+		menu.setAttribute('data-control-name', name);
+	}
+	else
+	{
+		menu.setAttribute('title', name);
+		menu.removeAttribute('aria-label');
+		menu.removeAttribute('data-control-name');
+	}
+};
+
+/**
  * Adds the label menu items to the given menu and parent.
  */
 StyleFormatPanel.prototype.addStroke = function(container)
@@ -8677,7 +8743,21 @@ StyleFormatPanel.prototype.addStroke = function(container)
 		{
 			edgeShapeDiv.style.backgroundImage = 'url(' + ui.getImageForEdgeShape(ss.style) + ')';
 		}
-		
+
+		// The tooltips name the values of the images (Kym, 25 November 2026:
+		// "Tooltip on Line (Connector style) says Connection"; the driver:
+		// "Waypoints-Tooltip wie die Linienart behandeln"), see
+		// isEdgeMenuValueTitle; the names of the menus stay Connection and
+		// Waypoints (with the value) for screen readers and the search of the
+		// panel (Omnibox.getFormatControl)
+		if (this.isEdgeMenuValueTitle())
+		{
+			this.setEdgeMenuValueTitle(edgeShape, mxResources.get('connection'),
+				mxUtils.bind(ui, ui.getNameForEdgeShape));
+			this.setEdgeMenuValueTitle(edgeStyle, mxResources.get('waypoints'),
+				mxUtils.bind(ui, ui.getNameForEdgeStyle));
+		}
+
 		if (ss.edges.length == ss.cells.length)
 		{
 			altStylePanel.style.display = '';
@@ -9112,8 +9192,283 @@ StyleFormatPanel.prototype.addEffects = function(div)
 	this.listeners.push({destroy: function() { graph.getModel().removeListener(listener); }});
 	listener();
 
+	this.addFlowAnimationRows(div);
+
 	return div;
 }
+
+/**
+ * Adds the fine-tuning rows of the flow animation of the selected connectors
+ * under the effects in the given panel and returns them, or null if the
+ * selection has none: Type (Off, Dashes, Dots and Rings), Speed (Slow to
+ * Fast), Direction and for dots and rings Repeat, their count and Size, with
+ * the style keys and the rules of the flow rows of Fusion
+ * (EditorUi.createFlowAnimationModel; the driver, 25 November 2026: "diese
+ * optionen fehlen im simple UI. die müssen in allen themes sichtbar sein.").
+ * The rows have the controls of this panel (lists, a slider and a field
+ * with a stepper) and show while all selected cells are connectors with the
+ * animation (EditorUi.isFlowAnimationCells), so Off and the option Flow
+ * Animation hide them. Fusion has the rows of its own look.
+ */
+StyleFormatPanel.prototype.addFlowAnimationRows = function(div)
+{
+	var ui = this.editorUi;
+	var graph = ui.editor.graph;
+	var cells = ui.getSelectionState().cells;
+
+	if (!ui.isFlowAnimationCells(cells) || graph.isEditing() || !graph.isEnabled())
+	{
+		return null;
+	}
+
+	var model = ui.createFlowAnimationModel(cells);
+	var elt = document.createElement('div');
+	elt.className = 'geFlowAnimationRows';
+	elt.style.display = 'grid';
+	elt.style.gridTemplateColumns = 'fit-content(50%) minmax(0, 1fr)';
+	elt.style.gridAutoRows = 'minmax(28px, auto)';
+	elt.style.alignItems = 'center';
+	elt.style.columnGap = '8px';
+	elt.style.paddingTop = '4px';
+	elt.style.maxWidth = '210px';
+	div.appendChild(elt);
+
+	// A row of the label (cut with its text as the tooltip) and the control
+	var addRow = function(label, control)
+	{
+		var text = document.createElement('div');
+		text.style.overflow = 'hidden';
+		text.style.textOverflow = 'ellipsis';
+		text.setAttribute('title', label);
+		mxUtils.write(text, label);
+		elt.appendChild(text);
+		elt.appendChild(control);
+		var display = control.style.display;
+
+		return {label: text, control: control, setVisible: function(visible)
+		{
+			text.style.display = (visible) ? '' : 'none';
+			control.style.display = (visible) ? display : 'none';
+		}};
+	};
+
+	var createSelect = function(label, items, fn)
+	{
+		var select = document.createElement('select');
+		select.setAttribute('title', label);
+		select.style.position = 'relative';
+		select.style.width = '100%';
+		select.style.font = 'inherit';
+
+		for (var i = 0; i < items.length; i++)
+		{
+			var option = document.createElement('option');
+			option.setAttribute('value', items[i].value);
+			mxUtils.write(option, items[i].label);
+			select.appendChild(option);
+		}
+
+		mxEvent.addListener(select, 'change', function(evt)
+		{
+			fn(select.value);
+			mxEvent.consume(evt);
+		});
+
+		// Stops events from bubbling to the handlers of the panel
+		mxEvent.addListener(select, 'click', function(evt)
+		{
+			mxEvent.consume(evt);
+		});
+
+		return select;
+	};
+
+	// A value that is not in the list (connectors with different values or
+	// a value of Edit Style) selects nothing
+	var setSelectValue = function(select, value)
+	{
+		select.value = (value != null) ? value : '';
+
+		if (value == null || select.value != value)
+		{
+			select.selectedIndex = -1;
+		}
+	};
+
+	var typeSelect = createSelect(mxResources.get('type'), [
+		{value: 'off', label: mxResources.get('off')},
+		{value: 'dash', label: mxResources.get('dashes')},
+		{value: 'dot', label: mxResources.get('dots')},
+		{value: 'ring', label: mxResources.get('rings')}], model.setType);
+	addRow(mxResources.get('type'), typeSelect);
+
+	// Speed of the first connector with Slow and Fast under the slider; a
+	// change sets the duration of each connector from the default of its type
+	var speed = document.createElement('div');
+	speed.style.display = 'flex';
+	speed.style.flexDirection = 'column';
+	speed.style.minWidth = '0';
+	var range = document.createElement('input');
+	range.setAttribute('type', 'range');
+	range.setAttribute('min', '-2');
+	range.setAttribute('max', '2');
+	range.setAttribute('step', '0.25');
+	range.setAttribute('title', mxResources.get('speed'));
+	range.setAttribute('aria-label', mxResources.get('speed'));
+	range.style.width = '100%';
+	range.style.height = '16px';
+	range.style.margin = '0';
+	range.style.padding = '0';
+	range.style.border = 'none';
+	range.style.background = 'transparent';
+	speed.appendChild(range);
+
+	mxEvent.addListener(range, 'change', function()
+	{
+		model.setSpeed(parseFloat(range.value));
+	});
+
+	var ends = document.createElement('div');
+	ends.style.display = 'flex';
+	ends.style.justifyContent = 'space-between';
+	ends.style.gap = '4px';
+	ends.style.fontSize = '10px';
+	ends.style.opacity = '0.7';
+	var slow = document.createElement('span');
+	mxUtils.write(slow, mxResources.get('slow'));
+	ends.appendChild(slow);
+	var fast = document.createElement('span');
+	mxUtils.write(fast, mxResources.get('fast'));
+	ends.appendChild(fast);
+	speed.appendChild(ends);
+	addRow(mxResources.get('speed'), speed);
+
+	var directionSelect = createSelect(mxResources.get('direction'), [
+		{value: 'normal', label: mxResources.get('forward')},
+		{value: 'reverse', label: mxResources.get('reverse')},
+		{value: 'alternate', label: mxResources.get('bothWays')}], model.setDirection);
+	addRow(mxResources.get('direction'), directionSelect);
+
+	// The options of dots and rings
+	var loopSelect = createSelect(mxResources.get('repeat'), [
+		{value: '1', label: mxResources.get('loop')},
+		{value: '0', label: mxResources.get('once')}], model.setLoop);
+	var loopRow = addRow(mxResources.get('repeat'), loopSelect);
+
+	// The counts of Fusion and the count of the connectors if it differs
+	var counts = ['1', '2', '3', '5'];
+	var countSelect = createSelect(mxResources.get('count'), [], function(value)
+	{
+		model.setCount(parseInt(value));
+	});
+	var countRow = addRow(mxResources.get('count'), countSelect);
+
+	var sizeField = document.createElement('div');
+	sizeField.style.display = 'flex';
+	sizeField.style.alignItems = 'center';
+	sizeField.style.gap = '2px';
+	var sizeInput = document.createElement('input');
+	sizeInput.setAttribute('title', mxResources.get('size'));
+	sizeInput.style.width = '52px';
+	sizeField.appendChild(sizeInput);
+
+	var showSize = mxUtils.bind(this, function()
+	{
+		var value = model.getSize();
+		sizeInput.value = (value != null) ? this.inUnit(Math.round(value * 100) / 100) +
+			' ' + this.getUnit() : '';
+	});
+
+	var applySize = mxUtils.bind(this, function(evt)
+	{
+		var value = this.fromUnit(parseFloat(sizeInput.value));
+
+		// The size shown is that of the first connector, so a value that it
+		// already has still applies to the others
+		if (isFinite(value) && !model.hasSize(value))
+		{
+			model.setSize(value);
+		}
+
+		showSize();
+
+		if (evt != null)
+		{
+			mxEvent.consume(evt);
+		}
+	});
+
+	var stepper = this.createStepper(sizeInput, applySize, this.getUnitStep(),
+		null, null, this.isFloatUnit());
+	stepper.style.position = 'relative';
+	stepper.style.left = '0';
+	sizeField.appendChild(stepper);
+	mxEvent.addListener(sizeInput, 'change', applySize);
+	var sizeRow = addRow(mxResources.get('size'), sizeField);
+
+	var update = mxUtils.bind(this, function(sender, evt, force)
+	{
+		if (!ui.isFlowAnimationCells(cells))
+		{
+			elt.style.display = 'none';
+		}
+		else
+		{
+			var type = model.getType();
+			var rings = type == 'dot' || type == 'ring';
+			elt.style.display = 'grid';
+			setSelectValue(typeSelect, type);
+
+			if (document.activeElement != range)
+			{
+				range.value = Math.max(-2, Math.min(2, model.getSpeed()));
+			}
+
+			setSelectValue(directionSelect, model.getDirection());
+			setSelectValue(loopSelect, model.getLoop());
+
+			var count = model.getCount();
+			var items = (count != null && mxUtils.indexOf(counts, count) < 0 &&
+				!isNaN(parseInt(count))) ? counts.concat([count]).sort(function(a, b)
+				{
+					return parseInt(a) - parseInt(b);
+				}) : counts;
+			countSelect.innerText = '';
+
+			for (var i = 0; i < items.length; i++)
+			{
+				var option = document.createElement('option');
+				option.setAttribute('value', items[i]);
+				mxUtils.write(option, items[i]);
+				countSelect.appendChild(option);
+			}
+
+			setSelectValue(countSelect, count);
+
+			if (force || document.activeElement != sizeInput)
+			{
+				showSize();
+			}
+
+			loopRow.setVisible(rings);
+			countRow.setVisible(rings);
+			sizeRow.setVisible(rings);
+
+			var countLabel = (type == 'dot') ? mxResources.get('dots') :
+				((type == 'ring') ? mxResources.get('rings') : mxResources.get('count'));
+			countRow.label.textContent = countLabel;
+			countRow.label.setAttribute('title', countLabel);
+			countSelect.setAttribute('title', countLabel);
+		}
+	});
+
+	this.addKeyHandler(sizeInput, update);
+	graph.getModel().addListener(mxEvent.CHANGE, update);
+	this.listeners.push({destroy: function() { graph.getModel().removeListener(update); }});
+	update();
+
+	return elt;
+};
 
 /**
  * Adds Orthogonal ends and Follow terminals for the given edges with the given

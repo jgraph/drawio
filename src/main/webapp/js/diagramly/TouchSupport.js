@@ -759,10 +759,13 @@
 	};
 
 	/**
-	 * Shows the sheet of the panels at full height or at half height.
+	 * Shows the sheet of the panels at full height or at half height. The
+	 * undo toast follows the top of the sheet (placeUndoToast in
+	 * UndoToast.js), at once and after the transition of the height.
 	 */
 	EditorUi.prototype.setSidePanelFull = function(panel, full)
 	{
+		var ui = this;
 		panel.full = full;
 		panel.container.classList.toggle('geSidePanelFull', full);
 
@@ -772,6 +775,24 @@
 			panel.grabber.setAttribute('title', mxResources.get((full) ? 'collapse' : 'expand'));
 			panel.grabber.setAttribute('aria-expanded', (full) ? 'true' : 'false');
 		}
+
+		if (typeof this.placeUndoToast === 'function')
+		{
+			if (panel.placeToast == null)
+			{
+				panel.placeToast = function(evt)
+				{
+					if (evt.target == panel.container && evt.propertyName == 'height')
+					{
+						ui.placeUndoToast();
+					}
+				};
+
+				panel.container.addEventListener('transitionend', panel.placeToast);
+			}
+
+			this.placeUndoToast();
+		}
 	};
 
 	/**
@@ -780,8 +801,18 @@
 	 */
 	EditorUi.prototype.updateSidePanelGrabber = function()
 	{
-		var panel = this.sidePanel;
+		this.updateSheetGrabber(this.sidePanel);
+	};
 
+	/**
+	 * Adds the grabber and the drag of the sheet to the given panel while it
+	 * is a sheet and touch is on, and removes them otherwise: the open panel
+	 * of PanelHost.js or the tool panel (EditorUi.ToolPanel in
+	 * LayoutPicker.js, Arrange my diagram and Style my diagram as a sheet on
+	 * phones in Simple, as Generate).
+	 */
+	EditorUi.prototype.updateSheetGrabber = function(panel)
+	{
 		if (panel != null)
 		{
 			var on = Editor.isTouchSupportOn() &&
@@ -848,7 +879,9 @@
 	 * snap. Taps on the grabber and the buttons of the head keep their
 	 * function; the click after a drag is stopped in the capture phase. The
 	 * listeners go with the container of the panel (mxEvent.release and
-	 * dragClick in removeSidePanel) and are added once per panel.
+	 * dragClick in removeSidePanel, ToolPanel.detach for a tool panel) and are
+	 * added once per panel. The panel is the open panel of PanelHost.js or
+	 * the tool panel (see updateSheetGrabber), which closes as with Close.
 	 */
 	EditorUi.prototype.installSidePanelDrag = function(panel)
 	{
@@ -856,6 +889,11 @@
 		var container = panel.container;
 		var drag = null;
 		var lastDrag = 0;
+
+		var isOpen = function()
+		{
+			return ui.sidePanel == panel || ui.toolPanel == panel;
+		};
 
 		// The heights of the sheet at half and full height (grapheditor.css)
 		var measure = function()
@@ -875,12 +913,19 @@
 
 		var close = function()
 		{
-			var back = panel.back;
-			ui.hideSidePanel(true);
-
-			if (back)
+			if (ui.toolPanel == panel)
 			{
-				ui.toggleFormatPanel(false);
+				panel.close();
+			}
+			else
+			{
+				var back = panel.back;
+				ui.hideSidePanel(true);
+
+				if (back)
+				{
+					ui.toggleFormatPanel(false);
+				}
 			}
 		};
 
@@ -897,7 +942,7 @@
 
 				if (snap.height <= 0)
 				{
-					if (ui.sidePanel == panel)
+					if (isOpen())
 					{
 						close();
 					}
@@ -941,7 +986,7 @@
 
 		var isSheet = function()
 		{
-			return ui.sidePanel == panel && Editor.isTouchSupportOn() &&
+			return isOpen() && Editor.isTouchSupportOn() &&
 				container.classList.contains('geSidePanelSheet');
 		};
 
@@ -1003,7 +1048,7 @@
 		mxEvent.addListener(container, 'pointerdown', function(evt)
 		{
 			var handle = (evt.target != null && evt.target.closest != null) ?
-				evt.target.closest('.geSidePanelGrabber, .geSidePanelHeader') : null;
+				evt.target.closest('.geSidePanelGrabber, .geSidePanelHeader, .geToolPanelHeader') : null;
 
 			// A press that did not start a drag (eg. of the mouse, released
 			// outside of the sheet) gives way to the next one
@@ -1140,6 +1185,25 @@
 	}
 
 	/**
+	 * Ends the snap of the sheet of the given panel and removes the listener
+	 * of the click after a drag (the others go with the container).
+	 */
+	var removeSheetDrag = function(panel)
+	{
+		if (panel != null && panel.snap != null)
+		{
+			window.clearTimeout(panel.snap.timer);
+			panel.snap = null;
+		}
+
+		if (panel != null && panel.dragClick != null)
+		{
+			panel.container.removeEventListener('click', panel.dragClick, true);
+			panel.dragClick = null;
+		}
+	};
+
+	/**
 	 * A panel that is removed ends the snap of its sheet and loses the
 	 * listener of the click after a drag (the others go with mxEvent.release).
 	 */
@@ -1149,21 +1213,43 @@
 	{
 		EditorUi.prototype.removeSidePanel = function()
 		{
-			var panel = this.sidePanel;
-
-			if (panel != null && panel.snap != null)
-			{
-				window.clearTimeout(panel.snap.timer);
-				panel.snap = null;
-			}
-
-			if (panel != null && panel.dragClick != null)
-			{
-				panel.container.removeEventListener('click', panel.dragClick, true);
-				panel.dragClick = null;
-			}
+			removeSheetDrag(this.sidePanel);
 
 			return editorUiRemoveSidePanel.apply(this, arguments);
+		};
+	}
+
+	/**
+	 * The tool panel (EditorUi.ToolPanel in LayoutPicker.js) gets the grabber
+	 * and the drag of the sheet when it becomes a sheet, as the open panel,
+	 * and ends its snap and loses the listener of the click after a drag when
+	 * it is removed. The panel is not used again after that (Arrange my
+	 * diagram and Style my diagram make a new one each time they open).
+	 */
+	if (EditorUi.ToolPanel != null)
+	{
+		var toolPanelUpdateSheet = EditorUi.ToolPanel.prototype.updateSheet;
+
+		EditorUi.ToolPanel.prototype.updateSheet = function()
+		{
+			var result = toolPanelUpdateSheet.apply(this, arguments);
+			this.editorUi.updateSheetGrabber(this);
+
+			return result;
+		};
+
+		var toolPanelDetach = EditorUi.ToolPanel.prototype.detach;
+
+		EditorUi.ToolPanel.prototype.detach = function()
+		{
+			if (this.cancelDrag != null)
+			{
+				this.cancelDrag();
+			}
+
+			removeSheetDrag(this);
+
+			return toolPanelDetach.apply(this, arguments);
 		};
 	}
 
@@ -1187,6 +1273,8 @@
 			{
 				this.updateSidePanelGrabber();
 			}
+
+			this.updateSheetGrabber(this.toolPanel);
 		}
 	};
 

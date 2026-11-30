@@ -111,7 +111,7 @@ CodeExamples.sets = {
 		{label: 'exampleSequence', text: 'sequenceDiagram\n  participant C as Customer\n' +
 			'  participant S as Shop\n  participant P as Payment\n  C->>S: Place order\n' +
 			'  S->>P: Charge card\n  P-->>S: Payment confirmed\n  S-->>C: Order confirmation'},
-		{label: 'exampleClass', text: 'classDiagram\n  class Customer {\n    +String name\n' +
+		{label: 'exampleClass', text: 'classDiagram\n  direction LR\n  class Customer {\n    +String name\n' +
 			'    +String email\n  }\n  class Order {\n    +int id\n    +Date date\n    +total() float\n' +
 			'  }\n  class Product {\n    +String name\n    +float price\n  }\n' +
 			'  Customer "1" --> "*" Order : places\n  Order "*" --> "*" Product : contains'},
@@ -128,7 +128,21 @@ CodeExamples.sets = {
 		{label: 'examplePie', text: 'pie title Website traffic\n  "Search" : 45\n  "Social" : 25\n' +
 			'  "Direct" : 20\n  "Email" : 10'},
 		{label: 'mindmap', text: 'mindmap\n  root((Product launch))\n    Marketing\n      Blog post\n' +
-			'      Newsletter\n    Sales\n      Pricing\n      Demo\n    Support\n      FAQ\n      Training'}],
+			'      Newsletter\n    Sales\n      Pricing\n      Demo\n    Support\n      FAQ\n      Training'},
+		// The types that the tiles of From Mermaid in New show too (the
+		// driver, 25 November 2026: "bei aus mermaid eine gute auswahl an
+		// beispielen für kacheln", see TemplateBrowser.mermaidTiles)
+		{label: 'exampleTimeline', text: 'timeline\n  title Product history\n  2023 : Idea : First prototype\n' +
+			'  2024 : Beta : User testing\n  2025 : Launch : Version 1.0\n  2026 : Growth : Version 2.0'},
+		{label: 'exampleKanban', text: 'kanban\n  todo[To Do]\n    t1[Write release notes]\n' +
+			'    t2[Update screenshots]\n  doing[In Progress]\n    t3[Fix login timeout]\n  done[Done]\n' +
+			'    t4[Publish version 2.4]'},
+		{label: 'exampleArchitecture', text: 'architecture-beta\n  group shop(cloud)[Online shop]\n' +
+			'  service web(internet)[Web app] in shop\n  service api(server)[API] in shop\n' +
+			'  service db(database)[Database] in shop\n  web:R --> L:api\n  api:R --> L:db'},
+		{label: 'exampleJourney', text: 'journey\n  title Online order\n  section Browse\n' +
+			'    Find product: 4: Customer\n    Read reviews: 3: Customer\n  section Buy\n' +
+			'    Checkout: 2: Customer, Shop\n    Pay: 3: Customer\n  section Receive\n    Delivery: 5: Customer'}],
 	plantUml: [
 		{label: 'exampleSequence', text: '@startuml\nactor User\nparticipant "Web app" as App\n' +
 			'participant "Auth service" as Auth\nUser -> App: Log in\nApp -> Auth: Check password\n' +

@@ -165,7 +165,8 @@ EmbedLayout.skins.classic = {
 		resultForm: 'geEmbedResultForm', head: 'gePreviewHead geEmbedHead',
 		subtitle: 'geDialogHint gePreviewSubtitle', field: 'geEmbedField',
 		status: 'geEmbedStatus', statusOn: 'geEmbedStatusOn', replaced: 'geEmbedReplaced',
-		tertiary: 'geEmbedTertiary'},
+		tertiary: 'geEmbedTertiary', warning: 'geEmbedWarning', warningText: 'geDialogFieldError',
+		warningActions: 'geEmbedWarningActions'},
 	/**
 	 * Replaces the content of the given CustomDialog container with a form
 	 * with the given headline and subtitle in the scrolling part of the
@@ -456,9 +457,9 @@ EditorUi.prototype.addEmbedThemeRow = function(form, theme)
  * Replaces the layout of the given content of Publish › Link, Embed › IFrame
  * and Embed › Notion (showPublishLinkDialog) with the form in the given skin:
  * what the link opens, then the options (the size of the frame, the links,
- * the pages, the lightbox), then More options (appearance, edit, layers,
- * tags, icons). Returns the form or null if the dialog has changed and keeps
- * its layout.
+ * Open of Publish › Link, the pages, the lightbox of IFrame), then More
+ * options (appearance, edit, layers, tags, icons). Returns the form or null
+ * if the dialog has changed and keeps its layout.
  */
 EditorUi.prototype.createPublishLinkLayout = function(elt, c, skin)
 {
@@ -501,6 +502,15 @@ EditorUi.prototype.createPublishLinkLayout = function(elt, c, skin)
 
 	skin.addLinkRows(this, form, c.linkSection);
 
+	// Open of Publish › Link (the editor, the new Lightbox or the Lightbox of
+	// before) right under the links, as wide as their select
+	if (c.lightbox.nodeName == 'SELECT')
+	{
+		c.lightbox.className = 'geOpenSelect';
+		c.lightbox.style.cssText = '';
+		form.row(mxResources.get('open'), c.lightbox);
+	}
+
 	if (c.transparent != null && c.transparent.checkRow != null)
 	{
 		form.add(skin.createCheckRow(this, c.transparent));
@@ -528,8 +538,10 @@ EditorUi.prototype.createPublishLinkLayout = function(elt, c, skin)
 		form.row(mxResources.get('initialPage'), c.initialPage);
 	}
 
-	// Frames have no lightbox (the dialog hides it)
-	if (c.lightbox.checkRow != null && c.lightbox.checkRow.style.display != 'none')
+	// The lightbox checkbox of Embed › IFrame (Notion hides it, frames have no
+	// lightbox)
+	if (c.lightbox.nodeName != 'SELECT' && c.lightbox.checkRow != null &&
+		c.lightbox.checkRow.style.display != 'none')
 	{
 		form.add(skin.createCheckRow(this, c.lightbox));
 	}
@@ -808,6 +820,58 @@ EditorUi.prototype.createEmbedResultLayout = function(dlg, filename, skin)
 	EmbedLayout.addClasses(status, classes.status);
 	status.setAttribute('role', 'status');
 	field.appendChild(status);
+
+	// The warning of a link that the address bar can cut stays under the
+	// field (EmbedDialog.createLongLinkWarning), in the classes of the skin
+	var warning = c.warning;
+
+	if (warning != null && warning.container.parentNode == elt)
+	{
+		warning.container.removeAttribute('style');
+		warning.text.style.marginTop = '';
+		warning.row.removeAttribute('style');
+		EmbedLayout.addClasses(warning.container, classes.warning);
+
+		if (classes.warningText != null)
+		{
+			warning.text.className = classes.warningText;
+		}
+
+		EmbedLayout.addClasses(warning.row, classes.warningActions);
+
+		for (var i = 0; i < warning.buttons.length; i++)
+		{
+			warning.buttons[i].style.marginLeft = '';
+			warning.buttons[i].style.marginRight = '';
+			EmbedLayout.addClasses(warning.buttons[i], classes.linkBtn);
+		}
+
+		// The field keeps its height: the dialog of the Classic skin, which
+		// has the height of its caller, grows by the warning once it is shown,
+		// as far as the window has room (Dialog.setFrameHeight), and the
+		// field keeps three lines (min-height of .geEmbedField in
+		// grapheditor.css) where the dialog then scrolls (Codex 2 of #1660:
+		// in a narrow dialog the field shrank to its border). Fusion fits
+		// its content (prepareResult).
+		if (skin == EmbedLayout.skins.classic && typeof dlg.init === 'function')
+		{
+			var warningInit = dlg.init;
+
+			dlg.init = function()
+			{
+				warningInit.apply(this, arguments);
+				var frame = elt.closest('.geDialog');
+
+				if (frame != null && warning.container.offsetHeight > 0)
+				{
+					var style = window.getComputedStyle(warning.container);
+					var extra = warning.container.offsetHeight + (parseFloat(style.marginTop) || 0);
+					Dialog.setFrameHeight(frame, (parseFloat(frame.style.height) ||
+						frame.offsetHeight) + extra);
+				}
+			};
+		}
+	}
 
 	// Preview, Export and Email on the left
 	var tertiary = [[c.preview, 'eye'], [c.download, 'download'], [c.email, 'mail']];

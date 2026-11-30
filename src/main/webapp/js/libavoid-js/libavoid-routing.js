@@ -351,7 +351,9 @@
 	 * stencilFlipH/stencilFlipV when the shape is a stencil (stencil = true),
 	 * and anchorPointDirection=0, which keeps the connection points still
 	 * under a direction. Returns null for an untransformed shape. Set it as a
-	 * vertex's `frame` (computeRoutes, obstacleBounds, shapePin).
+	 * vertex's `frame` (computeRoutes, obstacleBounds, shapePin). A rotation
+	 * that is not a finite number is none, as in the renderer: Infinity % 360
+	 * is NaN, and a pin turned by NaN aborts libavoid.
 	 */
 	AvoidRouting.shapeFrame = function(style, stencil)
 	{
@@ -361,7 +363,7 @@
 		}
 
 		var rotation = parseFloat(style.rotation);
-		rotation = isNaN(rotation) ? 0 : ((rotation % 360) + 360) % 360;
+		rotation = isFinite(rotation) ? ((rotation % 360) + 360) % 360 : 0;
 		var direction = (style.direction == 'north' || style.direction == 'south' ||
 			style.direction == 'west') ? style.direction : null;
 		var flipH = style.flipH == 1 || (stencil == true && style.stencilFlipH == 1);
@@ -379,10 +381,12 @@
 	};
 
 	// {cos, sin} of a clockwise turn in degrees, EXACT for multiples of 90
-	// (the common case) so mapped pins land exactly on the box's sides.
+	// (the common case) so mapped pins land exactly on the box's sides. A
+	// turn that is not finite is none, as in shapeFrame (a frame may come
+	// from elsewhere).
 	function turn(degrees)
 	{
-		var r = ((degrees % 360) + 360) % 360;
+		var r = isFinite(degrees) ? ((degrees % 360) + 360) % 360 : 0;
 
 		return (r == 0) ? {cos: 1, sin: 0} : ((r == 90) ? {cos: 0, sin: 1} :
 			((r == 180) ? {cos: -1, sin: 0} : ((r == 270) ? {cos: 0, sin: -1} :
@@ -910,6 +914,111 @@
 	AvoidRouting.maxShapeBufferDistance = 999;
 
 	/**
+	 * Largest number of connectors that a solve centers in the free space
+	 * before it nudges them apart (libavoid's
+	 * performUnifyingNudgingPreprocessingStep). The time of that step grows
+	 * with about the fourth power of the connectors that compete for the same
+	 * channels: 99 connectors of one shape or 10 x 10 shapes that are all
+	 * connected took minutes, without it about a second. Above this number,
+	 * routes have the same bends and are nudged apart, but run closer to the
+	 * shapes than in the middle of the free space.
+	 */
+	AvoidRouting.maxUnifyingEdges = 50;
+
+	/**
+	 * Largest absolute value in px of the coordinates and sizes of the shapes
+	 * and free ends that computeRoutes uses. Numbers that are not finite or so
+	 * large that they are no longer exact (eg. -1e308) can keep libavoid busy
+	 * forever or abort the module.
+	 */
+	AvoidRouting.maxCoordinate = 1e9;
+
+	/**
+	 * Returns true if the given box ({x, y, w, h}) or point ({x, y}) can be
+	 * routed (see maxCoordinate).
+	 */
+	AvoidRouting.isInRange = function(b)
+	{
+		var max = AvoidRouting.maxCoordinate;
+
+		return Math.abs(b.x) <= max && Math.abs(b.y) <= max &&
+			(b.w == null || Math.abs(b.w) <= max) &&
+			(b.h == null || Math.abs(b.h) <= max);
+	};
+
+	/**
+	 * Returns true if the given pin ({x, y}) has finite coordinates. A fixed
+	 * connection point or snap anchor at NaN keeps libavoid busy forever,
+	 * and one turned by a rotation that is not finite aborts the module.
+	 */
+	AvoidRouting.isFinitePin = function(p)
+	{
+		return p != null && isFinite(p.x) && isFinite(p.y);
+	};
+
+	/**
+	 * The edges without their fixed connection points and snap anchors that
+	 * are not finite (isFinitePin): an end without a finite fixed point
+	 * floats, and a snap set keeps its finite anchors. Returns edges if all
+	 * pins are finite, else a new array with copies of the changed edges.
+	 */
+	AvoidRouting.withFinitePins = function(edges)
+	{
+		var out = null;
+
+		function finite(pts)
+		{
+			return (pts == null) ? pts : pts.filter(function(p)
+			{
+				return AvoidRouting.isFinitePin(p);
+			});
+		}
+
+		for (var i = 0; i < edges.length; i++)
+		{
+			var e = edges[i];
+			var c = e;
+
+			if (e != null)
+			{
+				var sc = AvoidRouting.isFinitePin(e.sourceConstraint) ? e.sourceConstraint : null;
+				var tc = AvoidRouting.isFinitePin(e.targetConstraint) ? e.targetConstraint : null;
+				var sp = finite(e.sourcePoints);
+				var tp = finite(e.targetPoints);
+
+				if (sc != e.sourceConstraint || tc != e.targetConstraint ||
+					(sp != null && sp.length != e.sourcePoints.length) ||
+					(tp != null && tp.length != e.targetPoints.length))
+				{
+					c = {};
+
+					for (var k in e)
+					{
+						c[k] = e[k];
+					}
+
+					c.sourceConstraint = sc;
+					c.targetConstraint = tc;
+					c.sourcePoints = sp;
+					c.targetPoints = tp;
+				}
+			}
+
+			if (c != e && out == null)
+			{
+				out = edges.slice(0, i);
+			}
+
+			if (out != null)
+			{
+				out.push(c);
+			}
+		}
+
+		return (out != null) ? out : edges;
+	};
+
+	/**
 	 * The given region ({x, y, x2, y2}, null for none) extended by the box
 	 * b ({x, y, w, h}) or the point b ({x, y}). Returns region when b is null.
 	 */
@@ -1075,6 +1184,18 @@
 			buffer = AvoidRouting.maxShapeBufferDistance;
 		}
 
+		// Shapes out of range are no obstacles, and edges that end at them or
+		// at a free point out of range have no route (see solveWith)
+		vertices = vertices.filter(function(v)
+		{
+			return v == null || AvoidRouting.isInRange(v);
+		});
+		edges = edges.filter(function(e)
+		{
+			return e == null || ((e.sourcePoint == null || AvoidRouting.isInRange(e.sourcePoint)) &&
+				(e.targetPoint == null || AvoidRouting.isInRange(e.targetPoint)));
+		});
+
 		// Outside labels: route around the shape and its label, and end on the
 		// label side at the label's far edge.
 		var labels = AvoidRouting.withOutsideLabels(vertices, edges);
@@ -1090,7 +1211,7 @@
 		// drawn in, from the connection points where they are drawn.
 		var world = AvoidRouting.toWorldFrame(vertices, edges);
 		vertices = world.vertices;
-		edges = world.edges;
+		edges = AvoidRouting.withFinitePins(world.edges);
 
 		// Containers the terminals live in are not obstacles (also feeds the
 		// jettyStub checks below, so stubs inside a container are preserved).
@@ -1254,6 +1375,11 @@
 
 			try { router.setRoutingParameter(Avoid.RoutingParameter.shapeBufferDistance, clearance); } catch (e) {}
 			try { router.setRoutingParameter(Avoid.RoutingParameter.idealNudgingDistance, nudge); } catch (e) {}
+
+			if (routable.length > AvoidRouting.maxUnifyingEdges)
+			{
+				try { router.setRoutingOption(Avoid.RoutingOption.performUnifyingNudgingPreprocessingStep, false); } catch (e) {}
+			}
 
 			if (nudgeShapeSegments)
 			{

@@ -117,7 +117,7 @@ DrawioFile.prototype.isSaving = function()
  */
 DrawioFile.prototype.afterSave = function(fn)
 {
-	if (this.savingFile)
+	if (this.isSaving())
 	{
 		if (this.afterSaveCallbacks == null)
 		{
@@ -150,7 +150,7 @@ DrawioFile.prototype.saveCompleted = function()
 		{
 			for (var i = 0; i < callbacks.length; i++)
 			{
-				if (this.savingFile)
+				if (this.isSaving())
 				{
 					this.afterSave(callbacks[i]);
 				}
@@ -1958,7 +1958,26 @@ DrawioFile.prototype.save = function(revision, success, error, unloading, overwr
 			}
 			else
 			{
-				this.loadFonts(doSave);
+				var open = this.ui.getCurrentFile() == this;
+
+				this.loadFonts(mxUtils.bind(this, function()
+				{
+					// If the file was closed meanwhile, the editor has the
+					// diagram of another file or none, and the save wrote
+					// that. Realtime files have their own pages. Closing the
+					// file has saved it with autosave (browser-tab-close-fonts).
+					if (open && this.ui.getCurrentFile() != this && !this.isRealtime())
+					{
+						if (error != null)
+						{
+							error();
+						}
+					}
+					else
+					{
+						doSave();
+					}
+				}));
 			}
 		}
 	}

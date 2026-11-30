@@ -446,29 +446,336 @@
 
 	/**
 	 * Places the toast at the bottom of the canvas, in the middle, and inside
-	 * the editor if the canvas is narrow (phones).
+	 * the editor if the canvas is narrow (phones). A sheet at the bottom of
+	 * the editor (the panels and the tool panels of Simple on phones, see
+	 * getUndoToastSheet) has the toast above it, so that its Undo stays in
+	 * view (Codex's review of #1690: the sheet of Arrange my diagram covered
+	 * it). Where the canvas above the sheet is lower than the toast, the
+	 * toast is over the sheet where it leaves the bar above the canvas, the
+	 * grabber, the title and Close to the taps (getTopOverSheet; Codex's
+	 * review of #1723: it was over the buttons of the bar of Simple), and
+	 * hidden (geToastNoRoom) while the editor has no such place. The undo
+	 * toast is above the card of Draw a tie while both are open, and places
+	 * the card too (getToastBelow, getToastAbove): the card at its place
+	 * alone, and the undo toast above it where it has room (isRoomAbove),
+	 * else hidden.
 	 */
 	UndoToast.prototype.place = function()
 	{
+		var above = this.getToastAbove();
+
+		// The toast above places the stack
+		if (above != null)
+		{
+			above.place();
+
+			return;
+		}
+
 		var ui = this.ui;
 		var dc = ui.diagramContainer;
-		var elt = this.container;
+		var below = this.getToastBelow();
+
+		// The stack from the bottom to the top
+		var elts = (below != null) ? [below.container, this.container] : [this.container];
+
+		// Measured at their full size
+		for (var i = 0; i < elts.length; i++)
+		{
+			elts[i].classList.remove('geToastNoRoom');
+		}
 
 		if (dc != null && dc.offsetParent != null)
 		{
-			var outer = elt.offsetParent || ui.container;
+			var outer = this.container.offsetParent || ui.container;
 			var db = dc.getBoundingClientRect();
 			var ob = outer.getBoundingClientRect();
 			var cw = outer.clientWidth;
 
 			// Above the horizontal scrollbar of the canvas
 			var sb = Math.max(0, dc.offsetHeight - dc.clientHeight);
-			elt.style.maxWidth = Math.max(Math.min(280, cw - 16), dc.clientWidth - 32) + 'px';
-			elt.style.bottom = Math.round(ob.bottom - db.bottom + sb + 24) + 'px';
+			var bottom = ob.bottom - db.bottom + sb + 24;
+			var sheet = ui.getUndoToastSheet();
+			var heights = [];
 
-			var w = elt.offsetWidth / 2;
-			var x = db.left - ob.left + dc.clientWidth / 2;
-			elt.style.left = Math.round(Math.max(w + 8, Math.min(cw - w - 8, x))) + 'px';
+			for (var i = 0; i < elts.length; i++)
+			{
+				elts[i].style.maxWidth = Math.max(Math.min(280, cw - 16), dc.clientWidth - 32) + 'px';
+				elts[i].classList.toggle('geToastAboveSheet', sheet != null);
+			}
+
+			for (var i = 0; i < elts.length; i++)
+			{
+				heights.push(elts[i].offsetHeight);
+			}
+
+			// The number of toasts of the stack that are shown
+			var shown = elts.length;
+			var ct = Math.max(db.top, ob.top);
+
+			// The toast at the bottom of the stack at its place alone
+			if (sheet != null)
+			{
+				var top = this.getTopAboveSheet(sheet, ct, ob.bottom, bottom, heights[0]);
+
+				if (top != null)
+				{
+					bottom = ob.bottom - top - heights[0];
+				}
+				else
+				{
+					shown = 0;
+				}
+			}
+
+			// The toasts above the card keep it at its place alone and are
+			// shown only where they have room above it (Codex's review of
+			// #1755: the stack went over the sheet, and Done with it, until
+			// Undo expired, and in a low editor the undo toast was over the
+			// bar; Codex's review of #1756: the stack placed as one moved
+			// Done down where it had just room, and below the head of a sheet
+			// by the height of the undo toast)
+			var cardTop = ob.bottom - bottom - heights[0];
+
+			while (shown > 1 && !this.isRoomAbove(sheet, ct, cardTop + heights[0] -
+				this.getStackHeight(heights, shown), cardTop))
+			{
+				shown--;
+			}
+
+			for (var i = 0; i < elts.length; i++)
+			{
+				var elt = elts[i];
+
+				if (i >= shown)
+				{
+					// The focus leaves the buttons that are hidden
+					if (elt.contains(document.activeElement) && ui.editor.graph.container != null)
+					{
+						ui.editor.graph.container.focus();
+					}
+
+					elt.classList.add('geToastNoRoom');
+				}
+
+				elt.style.bottom = Math.round(bottom) + 'px';
+
+				var w = elt.offsetWidth / 2;
+				var x = db.left - ob.left + dc.clientWidth / 2;
+				elt.style.left = Math.round(Math.max(w + 8, Math.min(cw - w - 8, x))) + 'px';
+
+				if (i < shown)
+				{
+					bottom += heights[i] + this.stackGap;
+				}
+			}
+		}
+	};
+
+	/**
+	 * Space between the toasts of a stack (see place).
+	 */
+	UndoToast.prototype.stackGap = 8;
+
+	/**
+	 * Returns the height of the first count toasts of a stack with the given
+	 * heights, with the space between them (see place).
+	 */
+	UndoToast.prototype.getStackHeight = function(heights, count)
+	{
+		var h = 0;
+
+		for (var i = 0; i < count; i++)
+		{
+			h += heights[i] + ((i > 0) ? this.stackGap : 0);
+		}
+
+		return h;
+	};
+
+	/**
+	 * Returns true if the toast is shown with its text (see show: a new
+	 * toast opens after liveDelay).
+	 */
+	UndoToast.prototype.isOpen = function()
+	{
+		return this.visible && this.container.classList.contains(this.openClass);
+	};
+
+	/**
+	 * Returns the open toast that this toast is above or null: the card of
+	 * Draw a tie (showTieToolHint) below the undo toast, which a change shows
+	 * that keeps the tool drawing (Bundle of the menus, a layout of Arrange
+	 * my diagram, a page deleted; a deletion of cells stops the tool
+	 * with graph.escape). Codex's review of #1735: both were at the same
+	 * place, one over the other. The card keeps its place at the bottom.
+	 */
+	UndoToast.prototype.getToastBelow = function()
+	{
+		var below = this.ui.tieToolToast;
+
+		return (this == this.ui.undoToast && below != null && below != this &&
+			below.isOpen()) ? below : null;
+	};
+
+	/**
+	 * Returns the open toast that is above this toast or null: the undo
+	 * toast above the card of Draw a tie (see getToastBelow).
+	 */
+	UndoToast.prototype.getToastAbove = function()
+	{
+		var above = this.ui.undoToast;
+
+		return (this == this.ui.tieToolToast && above != null && above != this &&
+			above.isOpen()) ? above : null;
+	};
+
+	/**
+	 * Returns the top of the toast of the given height above the given sheet
+	 * at the bottom of the editor or null if the editor has no room for it
+	 * (see place): in the canvas above the sheet (ct is the top of the
+	 * canvas, eb the bottom of the editor, bottom the distance of the toast
+	 * to it without the sheet), with smaller gaps in a low canvas, else over
+	 * the sheet (getTopOverSheet).
+	 */
+	UndoToast.prototype.getTopAboveSheet = function(sheet, ct, eb, bottom, h)
+	{
+		var st = sheet.getBoundingClientRect().top;
+
+		if (st - ct >= h)
+		{
+			return Math.max(Math.min(eb - bottom, st - 12) - h, ct + Math.min(8, (st - ct - h) / 2));
+		}
+
+		return this.getTopOverSheet(sheet, ct, eb, h);
+	};
+
+	/**
+	 * Returns true if the toasts above the toast at the bottom of a stack
+	 * have room from the given top to the given bottom (see place): below the
+	 * top of the canvas (ct) and over none of the grabber and the heads of
+	 * the given sheet, which drag, expand and close it (see getTopOverSheet).
+	 */
+	UndoToast.prototype.isRoomAbove = function(sheet, ct, top, bottom)
+	{
+		if (top < ct)
+		{
+			return false;
+		}
+
+		if (sheet != null)
+		{
+			var handles = sheet.querySelectorAll('.geSidePanelGrabber, .geToolPanelHeader, .geSidePanelHeader');
+
+			for (var i = 0; i < handles.length; i++)
+			{
+				if (handles[i].offsetHeight > 0)
+				{
+					var r = handles[i].getBoundingClientRect();
+
+					if (r.bottom > top && r.top < bottom)
+					{
+						return false;
+					}
+				}
+			}
+		}
+
+		return true;
+	};
+
+	/**
+	 * Returns the top of the toast of the given height over the given sheet,
+	 * where the canvas above the sheet is lower than the toast (ct is the top
+	 * of the canvas, eb the bottom of the editor), or null if the editor has
+	 * no room for it: below the head of the sheet, else above the grabber
+	 * (above the head without the grabber) over the canvas and the edge of
+	 * the sheet, with smaller gaps where it is low. The toast never covers
+	 * the bar above the canvas, the grabber or the head, which drag, expand
+	 * and close the sheet (Codex's review of #1728: in a short touch editor
+	 * the toast was over the grabber, which no longer took the drag).
+	 */
+	UndoToast.prototype.getTopOverSheet = function(sheet, ct, eb, h)
+	{
+		// The grabber (TouchSupport.js) and the head of the sheet
+		var handles = sheet.querySelectorAll('.geSidePanelGrabber, .geToolPanelHeader, .geSidePanelHeader');
+		var top = sheet.getBoundingClientRect().top;
+		var bottom = top;
+		var found = false;
+
+		for (var i = 0; i < handles.length; i++)
+		{
+			if (handles[i].offsetHeight > 0)
+			{
+				var r = handles[i].getBoundingClientRect();
+				top = (found) ? Math.min(top, r.top) : r.top;
+				bottom = Math.max(bottom, r.bottom);
+				found = true;
+
+				// The first head that is shown
+				if (!handles[i].classList.contains('geSidePanelGrabber'))
+				{
+					break;
+				}
+			}
+		}
+
+		var below = eb - Math.max(ct, bottom);
+		var above = top - ct;
+
+		if (below >= h)
+		{
+			return Math.max(ct, bottom) + Math.min(8, (below - h) / 2);
+		}
+		else if (above >= h)
+		{
+			return Math.max(ct + Math.min(8, (above - h) / 2), top - 8 - h);
+		}
+
+		return null;
+	};
+
+	/**
+	 * Returns the sheet at the bottom of the editor that the toast must be
+	 * above or null: the tool panel or the panel of the host while it is a
+	 * sheet (geSidePanelSheet, see ToolPanel.updateSheet in LayoutPicker.js
+	 * and updateSidePanelSheet in PanelHost.js).
+	 */
+	EditorUi.prototype.getUndoToastSheet = function()
+	{
+		var panels = [this.toolPanel, this.sidePanel];
+
+		for (var i = 0; i < panels.length; i++)
+		{
+			var c = (panels[i] != null) ? panels[i].container : null;
+
+			if (c != null && c.parentNode == this.container && c.classList.contains('geSidePanelSheet'))
+			{
+				return c;
+			}
+		}
+
+		return null;
+	};
+
+	/**
+	 * Places the shown toasts again (see UndoToast.place), eg. after a sheet
+	 * at the bottom of the editor changed its height or closed or the editor
+	 * was resized: the undo toast and the card of Draw a tie, a toast of its
+	 * own (showTieToolHint; Claude's review of #1728: a phone that rotated or
+	 * an editor that got lower with a sheet left the card at its place of
+	 * before, off the middle or above the editor).
+	 */
+	EditorUi.prototype.placeUndoToast = function()
+	{
+		var toasts = [this.undoToast, this.tieToolToast];
+
+		for (var i = 0; i < toasts.length; i++)
+		{
+			if (toasts[i] != null && toasts[i].visible)
+			{
+				toasts[i].place();
+			}
 		}
 	};
 
@@ -719,13 +1026,23 @@
 			}
 		}
 
+		var open = elt.classList.contains(this.openClass);
+
 		// The copy keeps the text and the buttons while the toast is emptied
-		if (!immediate && elt.classList.contains(this.openClass))
+		if (!immediate && open)
 		{
 			this.fadeOut(elt);
 		}
 
 		elt.classList.remove(this.openClass);
+
+		// The other toast of the stack takes its place alone (see place)
+		var other = (open) ? (this.getToastBelow() || this.getToastAbove()) : null;
+
+		if (other != null)
+		{
+			other.place();
+		}
 		this.text.textContent = '';
 		this.text.removeAttribute('title');
 		this.undoButton.style.display = 'none';

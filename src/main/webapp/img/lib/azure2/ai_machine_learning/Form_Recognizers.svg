@@ -1,13 +1,12 @@
-<svg viewBox="0 0 16.772 18.001"
-	xmlns="http://www.w3.org/2000/svg" width="16.772" height="18.001">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16.772 18.001" width="16.772" height="18.001">
 	<defs>
-		<linearGradient id="A" x1="7.207" y1="17.653" x2="7.207" gradientUnits="userSpaceOnUse" y2="0">
+		<linearGradient id="he0ug1" x1="7.207" y1="17.653" x2="7.207" gradientUnits="userSpaceOnUse" y2="0">
 			<stop offset="0" stop-color="#0078d4"/>
 			<stop offset=".817" stop-color="#5ea0ef"/>
 		</linearGradient>
 	</defs>
 	<path d="M8.209.132H.696a.594.594 0 0 0-.593.594v16.2a.594.594 0 0 0 .593.594h13.021a.594.594 0 0 0 .593-.594V6.205a.594.594 0 0 0-.593-.594H9.395a.594.594 0 0 1-.593-.594V.726a.593.593 0 0 0-.593-.594z" fill="#83b9f9"/>
-	<path d="M7.935.89v4.07a1.494 1.494 0 0 0 1.491 1.493h4.1v10.31H.885V.89h7.05M8.222 0H.6a.6.6 0 0 0-.6.6v16.45a.6.6 0 0 0 .6.6h13.213a.6.6 0 0 0 .6-.6V6.165a.6.6 0 0 0-.6-.6H9.426a.6.6 0 0 1-.6-.6V.6a.6.6 0 0 0-.6-.6z" fill="url(#A)"/>
+	<path d="M7.935.89v4.07a1.494 1.494 0 0 0 1.491 1.493h4.1v10.31H.885V.89h7.05M8.222 0H.6a.6.6 0 0 0-.6.6v16.45a.6.6 0 0 0 .6.6h13.213a.6.6 0 0 0 .6-.6V6.165a.6.6 0 0 0-.6-.6H9.426a.6.6 0 0 1-.6-.6V.6a.6.6 0 0 0-.6-.6z" fill="url(#he0ug1)"/>
 	<path d="M14.185 5.683L8.617.132v4.523a1.022 1.022 0 0 0 1.015 1.028z" fill="#0078d4"/>
 	<g fill="#fff">
 		<rect x="2.071" y="8.329" width="9.713" height="1.36" rx=".567"/>

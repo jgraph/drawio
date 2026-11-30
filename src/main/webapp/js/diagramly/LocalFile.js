@@ -79,6 +79,50 @@ LocalFile.prototype.setEditable = function(editable)
 };
 
 /**
+ * Specifies if a save in progress has yet to update the data (see saveFile).
+ * Default is false.
+ */
+LocalFile.prototype.dataPending = false;
+
+/**
+ * Specifies if the file was closed. Default is false.
+ */
+LocalFile.prototype.closed = false;
+
+/**
+ * Returns true if the file was closed and is not open again, so that the
+ * editor has the diagram of another file or none. False for a file that was
+ * never opened, eg. the file of a download of the current diagram.
+ */
+LocalFile.prototype.isClosed = function()
+{
+	return this.closed && this.ui.getCurrentFile() != this;
+};
+
+/**
+ * Overridden to update the data if a save in progress has yet to do so: the
+ * editor has the diagram of this file for the last time, and a save that
+ * continues after the file was closed uses the data (see saveFile).
+ */
+LocalFile.prototype.close = function(unloading)
+{
+	if (this.dataPending)
+	{
+		try
+		{
+			this.updateFileData();
+		}
+		catch (e)
+		{
+			// ignore
+		}
+	}
+
+	this.closed = true;
+	DrawioFile.prototype.close.apply(this, arguments);
+};
+
+/**
  * Saves the file under its current title if it can be saved (see
  * DrawioFile.getSaveError). The data is updated in saveFile, after the
  * writable of the file handle was requested.
@@ -152,7 +196,9 @@ LocalFile.prototype.getLatestVersion = function(success, error)
  * Saves the file with the given title. If the file has a file handle, the
  * data is written to the local file unless it was changed on disk and
  * overwrite is false. Otherwise the file is downloaded. A new title drops
- * the file handle.
+ * the file handle. If the file is closed before the data is updated, the data
+ * is that of the close (see close), as the editor has the diagram of another
+ * file then, or none: that was written to the file (local-close-*).
  */
 LocalFile.prototype.saveFile = function(title, revision, success, error, useCurrentData, unloading, overwrite)
 {
@@ -177,15 +223,34 @@ LocalFile.prototype.saveFile = function(title, revision, success, error, useCurr
 			this.setShadowModified(false);
 			var savedData = this.getData();
 
-			if (binary)
+			var exportPng = mxUtils.bind(this, function()
 			{
-				var p = this.ui.getPngFileProperties(this.ui.fileNode);
+				var closed = this.isClosed();
+				var p = this.ui.getPngFileProperties((!closed) ? this.ui.fileNode :
+					this.ui.editor.extractGraphModel(mxUtils.parseXml(
+						savedData).documentElement, true));
 
 				this.ui.getEmbeddedPng(mxUtils.bind(this, function(imageData)
 				{
-					fn(imageData, savedData, binary);
+					// The XML in the image, and the image if it waits for the
+					// outlines of images, are those of the editor when the
+					// export is done, so a file that was closed meanwhile is
+					// exported again from its data
+					if (!closed && this.isClosed())
+					{
+						exportPng();
+					}
+					else
+					{
+						fn(imageData, savedData, binary);
+					}
 				}), fail, (this.ui.getCurrentFile() != this) ?
 					savedData : null, p.scale, p.border);
+			});
+
+			if (binary)
+			{
+				exportPng();
 			}
 			else
 			{
@@ -193,22 +258,29 @@ LocalFile.prototype.saveFile = function(title, revision, success, error, useCurr
 			}
 		});
 
-		if (!useCurrentData && !unloading)
+		var update = mxUtils.bind(this, function()
 		{
-			this.loadFonts(mxUtils.bind(this, function()
-			{
-				this.updateFileData();
-				doGenerate();
-			}));
-		}
-		else
-		{
-			if (!useCurrentData)
+			this.dataPending = false;
+
+			if (!this.isClosed())
 			{
 				this.updateFileData();
 			}
 
 			doGenerate();
+		});
+
+		if (useCurrentData)
+		{
+			doGenerate();
+		}
+		else if (unloading)
+		{
+			update();
+		}
+		else
+		{
+			this.loadFonts(update);
 		}
 	});
 
@@ -230,9 +302,11 @@ LocalFile.prototype.saveFile = function(title, revision, success, error, useCurr
 		{
 			this.savingFileTime = new Date();
 			this.savingFile = true;
+			this.dataPending = !useCurrentData;
 
 			var errorWrapper = mxUtils.bind(this, function(e, writable)
 			{
+				this.dataPending = false;
 				this.savingFile = false;
 
 				// Discards the swap file for the aborted save
@@ -314,6 +388,19 @@ LocalFile.prototype.saveFile = function(title, revision, success, error, useCurr
 				}));
 			}), errorWrapper);
 		}
+		else if (this.isClosed())
+		{
+			// Nothing saves a closed file again (see handleFileSuccess), so
+			// the changes that the current save operation does not have are
+			// saved after it
+			this.afterSave(mxUtils.bind(this, function()
+			{
+				if (this.isModified())
+				{
+					this.saveFile(this.title, revision, success, error);
+				}
+			}));
+		}
 		else if (error != null)
 		{
 			// The file is saved again when the current save operation
@@ -323,6 +410,8 @@ LocalFile.prototype.saveFile = function(title, revision, success, error, useCurr
 	}
 	else
 	{
+		this.dataPending = !useCurrentData;
+
 		generateData(mxUtils.bind(this, function(data, savedData, binary)
 		{
 			if (this.ui.isOfflineApp() || this.ui.isLocalFileSave())

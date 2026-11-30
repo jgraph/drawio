@@ -10,6 +10,8 @@
 // Access tokens per client, the personal OneDrive and the Microsoft 365
 // client must not share a token
 var _tokens = new WeakMap();
+// Access tokens that were requested with the scope of the SharePoint sites
+var _sitesTokens = new WeakMap();
 var _pickerToken = null;
 let _editorUi = null;
 let _filePickedCallback = null;
@@ -86,9 +88,18 @@ OneDriveClient.prototype.clientId = window.location.hostname == 'app.diagrams.ne
 OneDriveClient.prototype.clientId = window.location.hostname == 'viewer.diagrams.net' ?
 		'417a451a-a343-4788-b6c1-901e63182565' : OneDriveClient.prototype.clientId;
 /**
- * OAuth 2.0 scopes for installing Drive Apps.
+ * OAuth 2.0 scope for the list of the SharePoint sites in the inline picker,
+ * which is requested when the list is opened (see requestSitesAccess).
  */
-OneDriveClient.prototype.scopes = 'user.read files.readwrite.all sites.read.all';
+OneDriveClient.prototype.sitesScope = 'sites.read.all';
+
+/**
+ * OAuth 2.0 scopes for installing Drive Apps. Deployments with their own Entra
+ * application request the scope of the sites in the sign-in, as their server
+ * ignores the scopes of a refresh request.
+ */
+OneDriveClient.prototype.scopes = 'user.read files.readwrite.all' +
+	(window.DRAWIO_MSGRAPH_CLIENT_ID ? ' ' + OneDriveClient.prototype.sitesScope : '');
 OneDriveClient.prototype.scopesSP = 'https://microsoft.sharepoint.com/AllSites.Write https://microsoft.sharepoint.com/MyFiles.Write';
 
 /**
@@ -123,6 +134,11 @@ OneDriveClient.prototype.authUrl = 'https://login.microsoftonline.com/' + (windo
 OneDriveClient.prototype.PICKER_SDK_VERSION = "8.0";
 OneDriveClient.prototype.FILE_EXTENSIONS = [".drawio", ".xml", ".svg", ".png", ".pdf", ".vsdx"];
 OneDriveClient.prototype.sharepointMode = false;
+
+/**
+ * True if the current sign-in is remembered.
+ */
+OneDriveClient.prototype.remembered = false;
 
 /**
  * Empty function used when no callback is needed
@@ -263,14 +279,115 @@ OneDriveClient.prototype.resetTokenRefresh = function(expires_in)
 };
 
 /**
- * Authorizes the client, gets the userId and calls <open>.
+ * Returns the function of the host for an external sign-in.
  */
-OneDriveClient.prototype.authenticate = function(success, error, failOnAuth, isSP, forceUserUpdate)
+OneDriveClient.prototype.getExtAuth = function()
+{
+	return window.oneDriveAuth? window.oneDriveAuth : window.parent.oneDriveAuth;
+};
+
+/**
+ * Returns true if the inline picker has the list of the SharePoint sites, for
+ * which the host of an external sign-in can have no scope (see connect/teamsV2).
+ */
+OneDriveClient.prototype.isSitesListEnabled = function()
+{
+	var extAuth = (this.isExtAuth) ? this.getExtAuth() : null;
+
+	return extAuth == null || !extAuth.noSites;
+};
+
+/**
+ * Asks for the access to the list of the SharePoint sites if the current token
+ * was not requested with it. Users that have granted it before are not asked
+ * again, others in a dialog, for which the optional promptFn is called with
+ * true before it is shown, where false shows none, and with false after it is
+ * closed. The session stays as it is if the access is not granted.
+ */
+OneDriveClient.prototype.requestSitesAccess = function(success, error, promptFn)
+{
+	var token = getAccessToken(this);
+
+	// The host defines the scopes of an external sign-in
+	if (this.isExtAuth || this.scopes.indexOf(this.sitesScope) >= 0 ||
+		(token != null && _sitesTokens.get(this) === token))
+	{
+		success();
+	}
+	else
+	{
+		// Loads the user again, as the refresh token is the one of the last
+		// sign-in in any tab and the dialog can end with another account
+		var request = mxUtils.bind(this, function()
+		{
+			this.authenticate(mxUtils.bind(this, function()
+			{
+				this.updateUser(success, mxUtils.bind(this, function(err)
+				{
+					// Not the one of the token, the next request loads it
+					this.setUser(null);
+					error(err);
+				}), true);
+			}), error, null, false, false, (promptFn != null) ? promptFn : this.emptyFn);
+		});
+
+		this.executeRequest(this.baseUrl + '/me/drive?select=driveType', mxUtils.bind(this, function(req)
+		{
+			var driveType = null;
+
+			try
+			{
+				driveType = JSON.parse(req.getText()).driveType;
+			}
+			catch (e)
+			{
+				// Asks for the access
+			}
+
+			// Personal accounts have no sites and cannot grant the access
+			if (driveType == 'personal')
+			{
+				success();
+			}
+			else
+			{
+				request();
+			}
+		}), mxUtils.bind(this, function(err)
+		{
+			// The sites do not need the drive of the user, but the sign-in
+			if (getAccessToken(this) != null && this.getPersistentToken(true) != null)
+			{
+				request();
+			}
+			else
+			{
+				error(err);
+			}
+		}));
+	}
+};
+
+/**
+ * Returns the OAuth 2.0 scopes for a token of SharePoint if isSP is true, or
+ * of Microsoft Graph, with the scope of the SharePoint sites if withSites is
+ * true.
+ */
+OneDriveClient.prototype.getScopes = function(isSP, withSites)
+{
+	return (isSP) ? this.scopesSP : this.scopes + ((withSites) ? ' ' + this.sitesScope : '');
+};
+
+/**
+ * Authorizes the client, gets the userId and calls <open>. If sitesPromptFn is
+ * not null then the token is requested with the scope of the SharePoint sites,
+ * if consent is true then the user is asked for it (see requestSitesAccess).
+ */
+OneDriveClient.prototype.authenticate = function(success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, consent)
 {
 	if (this.isExtAuth)
 	{
-		var oneDriveAuth = window.oneDriveAuth? window.oneDriveAuth : window.parent.oneDriveAuth;
-		oneDriveAuth(mxUtils.bind(this, function(newAuthInfo)
+		this.getExtAuth()(mxUtils.bind(this, function(newAuthInfo)
 		{
 			this.updateAuthInfo(newAuthInfo, true, this.endpointHint == null, success, error);
 		}), error, window.urlParams != null && urlParams['odAuthCancellable'] == '1');
@@ -283,7 +400,7 @@ OneDriveClient.prototype.authenticate = function(success, error, failOnAuth, isS
 	{
 		if (req.getStatus() >= 200 && req.getStatus() <= 299)
 		{
-			this.authenticateStep2(req.getText(), success, error, failOnAuth, isSP, forceUserUpdate);
+			this.authenticateStep2(req.getText(), success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, consent);
 		}
 		else if (error != null)
 		{
@@ -316,6 +433,7 @@ OneDriveClient.prototype.updateAuthInfo = function(newAuthInfo, remember, forceU
 	this.tokenExpiresOn = newAuthInfo.expiresOn;
 
 	newAuthInfo.remember = remember;
+	this.remembered = remember === true;
 	this.setPersistentToken(JSON.stringify(newAuthInfo), !remember);
 	this.resetTokenRefresh(newAuthInfo.expires_in);
 
@@ -334,24 +452,65 @@ OneDriveClient.prototype.updateAuthInfo = function(newAuthInfo, remember, forceU
 };
 
 /**
+ * Returns the features of the sign-in window, which is centered over the app.
+ */
+OneDriveClient.prototype.getAuthWindowFeatures = function()
+{
+	var width = 525,
+		height = 525,
+		screenX = window.screenX,
+		screenY = window.screenY,
+		outerWidth = window.outerWidth,
+		outerHeight = window.outerHeight;
+	
+	var left = screenX + Math.max(outerWidth - width, 0) / 2;
+	var top = screenY + Math.max(outerHeight - height, 0) / 2;
+	
+	return ['width=' + width, 'height=' + height,
+	        'top=' + top, 'left=' + left,
+	        'status=no', 'resizable=yes',
+	        'toolbar=no', 'menubar=no',
+	        'scrollbars=yes'].join(',');
+};
+
+/**
  * Authorizes the client, gets the userId and calls <open>.
  */
-OneDriveClient.prototype.authenticateStep2 = function(state, success, error, failOnAuth, isSP, forceUserUpdate)
+OneDriveClient.prototype.authenticateStep2 = function(state, success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, consent)
 {
 	if (window.onOneDriveCallback == null)
 	{
+		var withSites = sitesPromptFn != null;
+
+		var authSucceeded = mxUtils.bind(this, function()
+		{
+			if (withSites)
+			{
+				_sitesTokens.set(this, getAccessToken(this));
+			}
+
+			success();
+		});
+
+		// The auth server takes every state once, so another try needs a new one
 		var auth = mxUtils.bind(this, function()
 		{
+			this.authenticate(success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, consent);
+		});
+
+		var signIn = mxUtils.bind(this, function()
+		{
 			var acceptAuthResponse = true;
+			var popup = null;
 			
 			//Retry request with refreshed token
 			var authInfo = JSON.parse(this.getPersistentToken(true));
 			
-			if (authInfo != null)
+			if (authInfo != null && !consent)
 			{
 				var req = new mxXmlRequest(this.redirectUri + '?state=' + encodeURIComponent('cId=' + this.clientId +
 					'&domain=' + window.location.host + '&token=' + state + this.getRedirectPathState()) +
-					'&scopes=' + encodeURIComponent(isSP? this.scopesSP : this.scopes), null, 'GET'); // To identify which app/domain is used
+					'&scopes=' + encodeURIComponent(this.getScopes(isSP, withSites)), null, 'GET'); // To identify which app/domain is used
 				
 				req.send(mxUtils.bind(this, function(req)
 				{
@@ -367,7 +526,7 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 								}
 								else
 								{
-									success();
+									authSucceeded();
 								}
 							}), error, isSP);
 						}
@@ -376,14 +535,30 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 							error({message: mxResources.get('authFailed'), retry: auth});
 						}
 					}
+					else if (withSites)
+					{
+						// The access was not granted yet or there is no refresh token,
+						// which keeps the session. Needs a new state as the request
+						// has used this one.
+						if (req.getStatus() == 401 || req.getStatus() == 400)
+						{
+							this.authenticate(success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, true);
+						}
+						else
+						{
+							error({message: mxResources.get('accessDenied')});
+						}
+					}
 					else 
 					{
 						this.clearPersistentToken();
 						this.setUser(null);
 						setAccessToken(this, null);
 
- 						// (Unauthorized) [e.g, invalid refresh token] or bad request
-						if ((req.getStatus() == 401 || req.getStatus() == 400) && !failOnAuth)
+ 						// (Unauthorized) [e.g, invalid refresh token] or bad request,
+						// which is not repeated if the token was not cleared
+						if ((req.getStatus() == 401 || req.getStatus() == 400) && !failOnAuth &&
+							this.getPersistentToken(true) == null)
 						{
 							auth();
 						}
@@ -396,30 +571,31 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 			}
 			else
 			{
-				this.ui.showAuthDialog(this, true, mxUtils.bind(this, function(remember, authSuccess)
+				if (withSites && sitesPromptFn(true) === false)
 				{
+					error({message: mxResources.get('accessDenied')});
+
+					return;
+				}
+
+				this.ui.showAuthDialog(this, !consent, this.createAuthorizeFn(state, 'odauth', this.getAuthWindowFeatures, function()
+				{
+					return acceptAuthResponse;
+				}, mxUtils.bind(this, function(state, remember, authSuccess)
+				{
+					// Keeps the choice of the sign-in
+					if (consent)
+					{
+						remember = this.remembered;
+					}
+
 					var url = this.authUrl + '/oauth2/v2.0/authorize' +
 						'?client_id=' + this.clientId + '&response_type=code&prompt=select_account' +
 						'&redirect_uri=' + encodeURIComponent(this.redirectUri) +
-						'&scope=' + encodeURIComponent((isSP? this.scopesSP : this.scopes) + (remember? ' offline_access' : '')) +
+						'&scope=' + encodeURIComponent(this.getScopes(isSP, withSites) + (remember? ' offline_access' : '')) +
 						'&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host + '&token=' + state + '&relay=1' + this.getRedirectPathState()); //To identify which app/domain is used
 	
-					var width = 525,
-						height = 525,
-						screenX = window.screenX,
-						screenY = window.screenY,
-						outerWidth = window.outerWidth,
-						outerHeight = window.outerHeight;
-					
-					var left = screenX + Math.max(outerWidth - width, 0) / 2;
-					var top = screenY + Math.max(outerHeight - height, 0) / 2;
-					
-					var features = ['width=' + width, 'height=' + height,
-					                'top=' + top, 'left=' + left,
-					                'status=no', 'resizable=yes',
-					                'toolbar=no', 'menubar=no',
-					                'scrollbars=yes'];
-					var popup = window.open(url, 'odauth', features.join(','));
+					popup = window.open(url, 'odauth', this.getAuthWindowFeatures());
 					
 					if (popup != null)
 					{
@@ -432,18 +608,25 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 								
 								try
 								{
+									// Closes the dialog, also after a failed sign-in
+									if (authSuccess != null)
+									{
+										authSuccess();
+									}
+									
 									if (authInfo == null)
 									{
 										error({message: mxResources.get('accessDenied'), retry: auth});
 									}
 									else
 									{
-										if (authSuccess != null)
+										// Can be another account, the caller loads the user
+										if (consent)
 										{
-											authSuccess();
+											this.setUser(null);
 										}
 										
-										this.updateAuthInfo(authInfo, remember, !isSP, mxUtils.bind(this, function()
+										this.updateAuthInfo(authInfo, remember, !isSP && !consent, mxUtils.bind(this, function()
 										{
 											if (isSP)
 											{
@@ -451,7 +634,7 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 											}
 											else
 											{
-												success();
+												authSucceeded();
 											}
 										}), error, isSP);
 									}
@@ -468,27 +651,51 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 									}
 								}
 							}
-							else if (authWindow != null)
+							else
 							{
-								authWindow.close();
+								// The refresh token can be the one of another account,
+								// the next request loads the token and the user
+								if (consent && remember && authInfo != null)
+								{
+									setAccessToken(this, null);
+									this.setUser(null);
+								}
+
+								if (authWindow != null)
+								{
+									authWindow.close();
+								}
 							}
 						}));
 					
 						popup.focus();
 					}
-				}), mxUtils.bind(this, function()
+				})), mxUtils.bind(this, function()
 				{
+					if (withSites)
+					{
+						sitesPromptFn(false);
+					}
+
 					if (acceptAuthResponse)
 					{
 						window.onOneDriveCallback = null;
 						acceptAuthResponse = false;
+
+						// A sign-in that goes on in the window could change the
+						// account of the session
+						if (popup != null)
+						{
+							popup.close();
+						}
+
 						error({message: mxResources.get('accessDenied'), retry: auth});
 					}
-				}));
+				}), (consent) ? mxResources.get('sharepoint') : null);
 			}
 		});
 		
-		auth();
+		signIn();
 	}
 	else
 	{
@@ -1454,7 +1661,18 @@ OneDriveClient.prototype.createInlinePicker = function(fn, foldersOnly, acceptAl
 		{
 			this.executeRequest(isAbsUrl? url : this.baseUrl + url, function(req)
 			{
-				success(JSON.parse(req.getText()));
+				var resp = null;
+
+				try
+				{
+					resp = JSON.parse(req.getText());
+				}
+				catch (e)
+				{
+					// The picker shows no answer as an error
+				}
+
+				success(resp);
 			}, error);
 		}), mxUtils.bind(this, function(id, driveId, success, error)
 		{
@@ -1477,8 +1695,10 @@ OneDriveClient.prototype.createInlinePicker = function(fn, foldersOnly, acceptAl
 		},
 		mxUtils.bind(this, function(err)
 		{
-			this.ui.showError(mxResources.get('error'), err);
-		}), foldersOnly, null, null, null, null, acceptAllFiles); 
+			// Has the message of the server and the dialog shows HTML
+			this.ui.showError(mxResources.get('error'), mxUtils.htmlEntities(err));
+		}), foldersOnly, null, null, null, null, acceptAllFiles, null, null,
+			this.isSitesListEnabled(), mxUtils.bind(this, this.requestSitesAccess));
 	});
 };
 

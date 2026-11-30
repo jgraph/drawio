@@ -161,6 +161,7 @@ mxAbstractCanvas2D.prototype.createState = function()
 		fontBorderColor: null,
 		fontBorderWidth: 1,
 		labelPadding: null,
+		blockOverflow: null,
 		fontSize: mxConstants.DEFAULT_FONTSIZE,
 		fontFamily: mxConstants.DEFAULT_FONTFAMILY,
 		fontStyle: 0,
@@ -505,6 +506,19 @@ mxAbstractCanvas2D.prototype.setFontBackgroundColor = function(value)
 mxAbstractCanvas2D.prototype.setLabelPadding = function(value)
 {
 	this.state.labelPadding = mxUtils.parseCssSpacing(value);
+};
+
+/**
+ * Function: setBlockOverflow
+ *
+ * Sets where text with overflow block and a middle vertical alignment that
+ * is larger than its box overflows the box (see
+ * <mxConstants.STYLE_BLOCK_OVERFLOW>). Values other than 'both' are the
+ * default, 'bottom'.
+ */
+mxAbstractCanvas2D.prototype.setBlockOverflow = function(value)
+{
+	this.state.blockOverflow = (value == 'both') ? value : null;
 };
 
 /**
