@@ -566,7 +566,9 @@ TidyWindow.prototype.init = function()
 		this.addSegments(footer, mxResources.get('spacing'), 'spacing',
 			[['compact', mxResources.get('compact')], ['normal', mxResources.get('normal')],
 			['airy', mxResources.get('airy')]]);
-		this.addToggle(footer, mxResources.get('keepMyArrangement'), 'keep');
+		// Says that it tries no new layout, as Keep position on the drawing
+		// canvas of Layout Settings keeps another thing (Kym, 27 November 2026)
+		this.addToggle(footer, mxResources.get('keepMyArrangement'), 'keep', 'keepMyArrangementInfo');
 	}
 
 	var buttons = document.createElement('div');
@@ -760,9 +762,10 @@ TidyWindow.prototype.addSegments = function(parent, label, key, values)
 };
 
 /**
- * Adds a switch for the given option.
+ * Adds a switch for the given option, with an info button for the resource
+ * key of its explanation if info is given.
  */
-TidyWindow.prototype.addToggle = function(parent, label, key)
+TidyWindow.prototype.addToggle = function(parent, label, key, info)
 {
 	var wrapper = document.createElement('label');
 	wrapper.className = 'geTidyToggle';
@@ -783,7 +786,23 @@ TidyWindow.prototype.addToggle = function(parent, label, key)
 		this.rerun();
 	}));
 
-	parent.appendChild(wrapper);
+	// The info button after the switch (addOptionInfos of PreviewDialog.js in
+	// app.min.js, which may be older than this file in extensions.min.js)
+	if (info != null && typeof this.ui.addOptionInfos === 'function')
+	{
+		var row = document.createElement('div');
+		row.className = 'geTidyToggleRow';
+		row.appendChild(wrapper);
+		parent.appendChild(row);
+		input.setAttribute('data-info', info);
+		this.ui.addOptionInfos(row, null, (typeof Editor.isSimpleModern === 'function' &&
+			Editor.isSimpleModern()) ?
+			{button: 'geSmOptionInfo', tip: 'geSmOptionInfoTip'} : null);
+	}
+	else
+	{
+		parent.appendChild(wrapper);
+	}
 };
 
 /**
@@ -1102,8 +1121,8 @@ TidyWindow.prototype.getBestIndex = function()
 };
 
 /**
- * Keeps the geometries of the cells that the results change before the
- * first result is applied, for the hover previews.
+ * Keeps the geometries and the styles of the cells that the results change
+ * before the first result is applied, for the hover previews.
  */
 TidyWindow.prototype.saveBase = function()
 {
@@ -1111,6 +1130,7 @@ TidyWindow.prototype.saveBase = function()
 	var model = graph.model;
 	var results = this.analysis.results;
 	this.base = null;
+	this.baseStyles = null;
 	this.styleBase = null;
 
 	if (this.mode == 'style')
@@ -1139,6 +1159,7 @@ TidyWindow.prototype.saveBase = function()
 	else
 	{
 		var base = Object.create(null);
+		var styles = Object.create(null);
 		var count = 0;
 
 		for (var i = 0; i < results.length; i++)
@@ -1155,10 +1176,21 @@ TidyWindow.prototype.saveBase = function()
 					base[change.id] = (geo != null) ? geo.clone() : null;
 					count++;
 				}
+
+				if (change.style !== undefined && change.parent == null &&
+					cell != null && !(change.id in styles))
+				{
+					styles[change.id] = model.getStyle(cell);
+					count++;
+				}
 			}
 		}
 
-		this.base = (count <= this.maxPreviewCells) ? base : null;
+		if (count <= this.maxPreviewCells)
+		{
+			this.base = base;
+			this.baseStyles = styles;
+		}
 	}
 };
 
@@ -1319,14 +1351,26 @@ TidyWindow.prototype.preview = function(index)
 		return;
 	}
 
+	// The canvas shows the geometries and the styles of the result, eg. the
+	// connectors of a layout with their new corners and connection points,
+	// as the picture of the tile and Apply do
 	var geometries = Object.create(null);
+	var styles = Object.create(null);
 	var changes = results[index].changes;
 
 	for (var i = 0; i < changes.length; i++)
 	{
-		if (changes[i].geometry !== undefined && changes[i].parent == null)
+		if (changes[i].parent == null)
 		{
-			geometries[changes[i].id] = changes[i].geometry;
+			if (changes[i].geometry !== undefined)
+			{
+				geometries[changes[i].id] = changes[i].geometry;
+			}
+
+			if (changes[i].style !== undefined)
+			{
+				styles[changes[i].id] = changes[i].style;
+			}
 		}
 	}
 
@@ -1345,10 +1389,37 @@ TidyWindow.prototype.preview = function(index)
 		}
 	}
 
+	// The cells that any result changes get the style of this result or the
+	// style they had before the first result
+	var entries = [];
+
+	for (var id in this.baseStyles)
+	{
+		var cell = model.getCell(id);
+		var style = (id in styles) ? styles[id] : this.baseStyles[id];
+
+		if (cell != null && style != model.getStyle(cell))
+		{
+			entries.push({cell: cell, style: style});
+
+			if (dict.get(cell) == null)
+			{
+				cells.push(cell);
+			}
+		}
+	}
+
 	if (cells.length > 0)
 	{
 		this.previewCells = cells;
-		this.repaint(cells, dict);
+		this.previewStyled = [];
+
+		for (var i = 0; i < entries.length; i++)
+		{
+			this.previewStyled.push(entries[i].cell);
+		}
+
+		this.repaint(cells, dict, entries);
 	}
 
 	this.showPreviewBar(index);
@@ -1419,8 +1490,10 @@ TidyWindow.prototype.clearPreview = function()
 	if (this.previewCells != null)
 	{
 		var cells = this.previewCells;
+		var styled = this.previewStyled;
 		this.previewCells = null;
-		this.repaint(cells, null);
+		this.previewStyled = null;
+		this.repaint(cells, null, null, styled);
 	}
 
 	if (this.previewStyleCells != null)
@@ -1612,16 +1685,38 @@ TidyWindow.prototype.repaintStyles = function(cells, entries, rules)
 
 /**
  * Validates the given cells with the given preview geometries or with the
- * geometries of the model if null.
+ * geometries of the model if null, and with the given optional styles
+ * ({cell, style}, see repaintStyles), which are those of the model again
+ * after the validation. The styles of the cells in the given optional array
+ * of cells that had preview styles are computed again.
  */
-TidyWindow.prototype.repaint = function(cells, dict)
+TidyWindow.prototype.repaint = function(cells, dict, entries, restyled)
 {
 	var graph = this.ui.editor.graph;
 	var view = graph.view;
 	var previous = graph.previewGeometries;
+	var styled = (restyled != null) ? restyled.slice() : [];
+	var saved = [];
 
 	try
 	{
+		for (var i = 0; entries != null && i < entries.length; i++)
+		{
+			saved.push(entries[i].cell.style);
+			entries[i].cell.style = entries[i].style;
+			styled.push(entries[i].cell);
+		}
+
+		for (var i = 0; i < styled.length; i++)
+		{
+			var state = view.getState(styled[i]);
+
+			if (state != null)
+			{
+				state.invalidStyle = true;
+			}
+		}
+
 		for (var i = 0; i < cells.length; i++)
 		{
 			if (graph.model.contains(cells[i]))
@@ -1639,6 +1734,11 @@ TidyWindow.prototype.repaint = function(cells, dict)
 	}
 	finally
 	{
+		for (var i = 0; i < saved.length; i++)
+		{
+			entries[i].cell.style = saved[i];
+		}
+
 		graph.previewGeometries = previous;
 	}
 };

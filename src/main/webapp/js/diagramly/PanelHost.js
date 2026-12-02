@@ -27,8 +27,13 @@
  * textOutlinePanel, generatePanel; panelResize for the width), on in Simple
  * in the web app and off in Classic, Sketch, Minimal and Atlas unless the URL
  * or the configuration switches them on (Sketch and Minimal have the Format
- * panel in a window and keep the windows). Fusion has its own panels
- * (SimplePanels.js, SimpleGenerate.js, fixed in the rows) and is not changed.
+ * panel in a window and keep the windows). Generate is the panel in every
+ * theme on every platform (the driver, 30 November 2026: "in classic, switch
+ * to the generate panel instead of the generate dialog, so that means no
+ * theme should now use the generate dialog"), in Sketch and Minimal in the
+ * empty last column of the editor (isSidePanelColumnFree). Fusion has its own
+ * panels (SimplePanels.js, SimpleGenerate.js, fixed in the rows) and is not
+ * changed.
  */
 (function()
 {
@@ -109,8 +114,10 @@
 	/**
 	 * Returns true if the given panel of EditorUi.sidePanels opens in the
 	 * host: its feature is on, the editor has the Format panel as its last
-	 * column (not the window of Sketch and Minimal, not the viewer) and the
-	 * theme is not Fusion, which has its own panels.
+	 * column (not the viewer) or, for a tool panel (Generate), leaves that
+	 * column empty (isSidePanelColumnFree: Sketch and Minimal, whose Format
+	 * panel is a window), and the theme is not Fusion, which has its own
+	 * panels.
 	 */
 	EditorUi.prototype.isSidePanelEnabled = function(id)
 	{
@@ -120,8 +127,110 @@
 		return cfg != null && Editor.getFeatureTheme() != 'fusion' &&
 			this.editor != null && !this.editor.isChromelessView() &&
 			this.formatContainer != null && this.container != null &&
-			this.formatContainer.parentNode == this.container &&
+			(this.formatContainer.parentNode == this.container ||
+			(cfg.tool && this.isSidePanelColumnFree())) &&
 			Editor.isFeatureEnabled(cfg.feature);
+	};
+
+	/**
+	 * Returns true if the last column of the editor is empty, as the Format
+	 * panel is a window (Sketch and Minimal, EditorUi.initMinimalTheme), so
+	 * that Generate takes that column as in Classic (the driver, 30 November
+	 * 2026: "no theme should now use the generate dialog"). With windows=0
+	 * the Format panel of Minimal is that column (formatElt) and is hidden
+	 * under the panel like the window (see hideSidePanelFormat).
+	 */
+	EditorUi.prototype.isSidePanelColumnFree = function()
+	{
+		return (Editor.currentTheme == 'sketch' || Editor.currentTheme == 'min') &&
+			this.container != null && this.diagramContainer != null &&
+			this.diagramContainer.parentNode == this.container &&
+			this.formatContainer.parentNode != this.container;
+	};
+
+	/**
+	 * Returns true if the open panel is in the free last column of Sketch and
+	 * Minimal (showSidePanel), where it takes the place of their Format window.
+	 */
+	EditorUi.prototype.isSidePanelInColumn = function()
+	{
+		return this.sidePanel != null && this.sidePanel.container != null &&
+			this.sidePanel.container.classList.contains('geSidePanelColumn');
+	};
+
+	/**
+	 * Hides the Format window of Sketch and Minimal (or their formatElt with
+	 * windows=0) under the given panel in the last column of the editor, which
+	 * it would cover, and keeps what it hid in the panel, so that
+	 * showSidePanelFormat shows it again. The Format window and the panel are
+	 * never shown together: whatever shows the window while the panel is open
+	 * (Minimal's toggle of Format, setGraphEnabled of a file opened again)
+	 * closes the panel, with one listener of the window for all panels.
+	 */
+	EditorUi.prototype.hideSidePanelFormat = function(panel)
+	{
+		if (this.formatWindow != null && this.formatWindow.window != null &&
+			!this.formatWindow.window.sidePanelListener)
+		{
+			this.formatWindow.window.sidePanelListener = true;
+
+			this.formatWindow.window.addListener(mxEvent.SHOW, mxUtils.bind(this, function()
+			{
+				if (this.isSidePanelInColumn())
+				{
+					this.hideSidePanel();
+				}
+			}));
+		}
+
+		if (this.formatWindow != null && this.formatWindow.window != null &&
+			this.formatWindow.window.isVisible())
+		{
+			panel.formatWindow = this.formatWindow.window;
+			panel.formatWindow.setVisible(false);
+		}
+		else if (this.formatElt != null && this.formatElt.parentNode == this.container &&
+			this.formatElt.style.display != 'none')
+		{
+			panel.formatElt = this.formatElt;
+			panel.formatElt.style.display = 'none';
+		}
+	};
+
+	/**
+	 * Shows the Format window or formatElt again that hideSidePanelFormat hid
+	 * under the given panel, unless it is shown already (showing it while the
+	 * panel is open closes the panel, see hideSidePanelFormat).
+	 */
+	EditorUi.prototype.showSidePanelFormat = function(panel)
+	{
+		if (panel.formatWindow != null)
+		{
+			if (this.formatWindow != null && this.formatWindow.window == panel.formatWindow &&
+				!panel.formatWindow.isVisible())
+			{
+				panel.formatWindow.setVisible(true);
+			}
+
+			panel.formatWindow = null;
+		}
+
+		if (panel.formatElt != null)
+		{
+			if (panel.formatElt.style.display == 'none')
+			{
+				panel.formatElt.style.display = '';
+
+				// Format skips its refreshes while it is hidden (immediateRefresh),
+				// so a selection changed under the panel is shown now
+				if (this.formatEltFormat != null && this.formatEltFormat.container == panel.formatElt)
+				{
+					this.formatEltFormat.refresh();
+				}
+			}
+
+			panel.formatElt = null;
+		}
 	};
 
 	/**
@@ -464,7 +573,20 @@
 		body.appendChild(win.div);
 		win.div.style.display = '';
 		this.formatContainer.style.display = 'none';
-		this.container.insertBefore(container, this.formatContainer.nextSibling);
+
+		// After the Format panel, or in the empty last column of Sketch and
+		// Minimal, whose Format window it hides (isSidePanelColumnFree)
+		if (this.formatContainer.parentNode == this.container)
+		{
+			this.container.insertBefore(container, this.formatContainer.nextSibling);
+		}
+		else
+		{
+			container.classList.add('geSidePanelColumn');
+			this.hideSidePanelFormat(panel);
+			this.container.appendChild(container);
+		}
+
 		this.updateSidePanelSheet();
 		graph.sizeDidChange();
 
@@ -1006,6 +1128,7 @@
 			}
 
 			this.formatContainer.style.display = panel.formatDisplay || '';
+			this.showSidePanelFormat(panel);
 			graph.sizeDidChange();
 			this.updatePanelResizer();
 
@@ -1118,9 +1241,15 @@
 			}
 			else
 			{
+				// In the free column of Sketch and Minimal the panel is in the
+				// place of their Format window: the toggle closes the panel
+				// (which shows the window again if it hid it) and shows the
+				// window if it was closed before (formatWidth is the column of
+				// the other themes, not this window)
+				var column = this.isSidePanelInColumn();
 				this.hideSidePanel();
 
-				if (visible == null && this.formatWidth > 0)
+				if (visible == null && (column ? this.isFormatPanelVisible() : this.formatWidth > 0))
 				{
 					return;
 				}

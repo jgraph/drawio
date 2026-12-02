@@ -61,9 +61,11 @@
 	Editor.thinShareImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTExLjkgNDVxLTEuMiAwLTIuMDUtLjg1UTkgNDMuMyA5IDQyLjFWMTguOHEwLTEuMTUuODUtMiAuODUtLjg1IDIuMDUtLjg1aDYuOXYyLjI1aC02LjlxLS4yNSAwLS40NS4ydC0uMi40djIzLjNxMCAuMjUuMi40NXQuNDUuMmgyNC4ycS4yNSAwIC40NS0uMnQuMi0uNDVWMTguOHEwLS4yLS4yLS40dC0uNDUtLjJoLTYuOTV2LTIuMjVoNi45NXExLjIgMCAyLjA1Ljg1Ljg1Ljg1Ljg1IDJ2MjMuM3EwIDEuMi0uODUgMi4wNS0uODUuODUtMi4wNS44NVptMTAuOTUtMTQuNVY4LjFsLTQuNiA0LjU1LTEuNjUtMS42IDcuMzUtNy4zNSA3LjM1IDcuMzUtMS42IDEuNi00LjYtNC41NXYyMi40WiIvPjwvc3ZnPg==';
 	Editor.thinTextImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTMuNCA0NC42di05LjI1aDMuNTV2LTIyLjdIMy40VjMuNGg5LjI1djMuNTVoMjIuN1YzLjRoOS4yNXY5LjI1aC0zLjU1djIyLjdoMy41NXY5LjI1aC05LjI1di0zLjU1aC0yMi43djMuNTVabTkuMjUtNS44NWgyMi43di0zLjRoMy40di0yMi43aC0zLjR2LTMuNGgtMjIuN3YzLjRoLTMuNHYyMi43aDMuNFptMy4xNS02LjI1IDcuMzUtMTkuMTVoMS42NWw3LjQ1IDE5LjE1aC0yLjFMMjggMjdoLTcuODVsLTIuMSA1LjVabTQuOTUtNy4zNWg2LjVMMjQuMSAxNi44aC0uM1ptLTE1LjEtMTQuOGg0Ljd2LTQuN2gtNC43Wm0zMiAwaDQuN3YtNC43aC00LjdabTAgMzJoNC43di00LjdoLTQuN1ptLTMyIDBoNC43di00LjdoLTQuN1ptMzItMzJabTAgMjcuM1ptLTI3LjMgMFptMC0yNy4zWiIvPjwvc3ZnPg==';
 	Editor.thinRectangleImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTUgMzlWOWgzOHYzMFptMi4yNS0yLjI1aDMzLjV2LTI1LjVINy4yNVptMCAwdi0yNS41IDI1LjVaIi8+PC9zdmc+';
-	// The sparkle of Generate (Editor.thinSparklesImage of grapheditor) in the box
-	// and the weight of the thin icons: the Layout menu of the top bar of Simple
-	Editor.thinSparklesToolbarImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iLTQ3IC00NyA2MDYgNjA2IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTI1OS45MiwyNjIuOTEsMjE2LjQsMTQ5Ljc3YTksOSwwLDAsMC0xNi44LDBMMTU2LjA4LDI2Mi45MWE5LDksMCwwLDEtNS4xNyw1LjE3TDM3Ljc3LDMxMS42YTksOSwwLDAsMCwwLDE2LjhsMTEzLjE0LDQzLjUyYTksOSwwLDAsMSw1LjE3LDUuMTdMMTk5LjYsNDkwLjIzYTksOSwwLDAsMCwxNi44LDBsNDMuNTItMTEzLjE0YTksOSwwLDAsMSw1LjE3LTUuMTdMMzc4LjIzLDMyOC40YTksOSwwLDAsMCwwLTE2LjhMMjY1LjA5LDI2OC4wOEE5LDksMCwwLDEsMjU5LjkyLDI2Mi45MVoiLz48cG9seWdvbiBwb2ludHM9IjEwOCA2OCA4OCAxNiA2OCA2OCAxNiA4OCA2OCAxMDggODggMTYwIDEwOCAxMDggMTYwIDg4IDEwOCA2OCIvPjxwb2x5Z29uIHBvaW50cz0iNDI2LjY3IDExNy4zMyA0MDAgNDggMzczLjMzIDExNy4zMyAzMDQgMTQ0IDM3My4zMyAxNzAuNjcgNDAwIDI0MCA0MjYuNjcgMTcwLjY3IDQ5NiAxNDQgNDI2LjY3IDExNy4zMyIvPjwvc3ZnPg==';
+	// The icon of the Layout menu of Classic (Editor.layoutImage of grapheditor),
+	// its three boxes and their connectors, in the box and the weight of the thin
+	// icons (lines of 1.125 px from 2.5 to 21.5 px of the 24 px button): the Layout
+	// menu of the top bar of Simple (simpleLayoutElt in SimpleClassic.js)
+	Editor.thinLayoutImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS4xMjUiPjxyZWN0IHg9IjMuMDUiIHk9IjkuNyIgd2lkdGg9IjUuNTUiIGhlaWdodD0iNC42Ii8+PHJlY3QgeD0iMTUuNCIgeT0iNC45NSIgd2lkdGg9IjUuNTUiIGhlaWdodD0iNC42Ii8+PHJlY3QgeD0iMTUuNCIgeT0iMTQuNDUiIHdpZHRoPSI1LjU1IiBoZWlnaHQ9IjQuNiIvPjxwYXRoIGQ9Ik04LjYgMTJIMTJNMTUuNCA3LjI1SDEyVjE2Ljc1SDE1LjQiLz48L3N2Zz4=';
 	Editor.thinDataImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI4Ljg1IDM5LjF2LTIuMjVIMzRxMS4yIDAgMi4wMjUtLjgyNVQzNi44NSAzNHYtNC45cTAtMS43NSAxLjA3NS0zLjEyNXQyLjcyNS0xLjgyNXYtLjNxLTEuNjUtLjQ1LTIuNzI1LTEuODI1UTM2Ljg1IDIwLjY1IDM2Ljg1IDE4LjlWMTRxMC0xLjItLjgyNS0yLjAyNVQzNCAxMS4xNWgtNS4xNVY4LjlIMzRxMi4xNSAwIDMuNjI1IDEuNVQzOS4xIDE0djQuOXEwIDEuMjUuODUgMi4wNzUuODUuODI1IDIuMS44MjVoLjg1djQuNGgtLjg1cS0xLjI1IDAtMi4xLjgyNS0uODUuODI1LS44NSAyLjA3NVYzNHEwIDIuMS0xLjUgMy42VDM0IDM5LjFaTTE0IDM5LjFxLTIuMTUgMC0zLjYyNS0xLjVUOC45IDM0di00LjlxMC0xLjI1LS44NS0yLjA3NS0uODUtLjgyNS0yLjEtLjgyNUg1LjF2LTQuNGguODVxMS4yNSAwIDIuMS0uODI1Ljg1LS44MjUuODUtMi4wNzVWMTRxMC0yLjEgMS41LTMuNlQxNCA4LjloNS4xNXYyLjI1SDE0cS0xLjIgMC0yLjAyNS44MjVUMTEuMTUgMTR2NC45cTAgMS43NS0xLjA3NSAzLjEyNVQ3LjM1IDIzLjg1di4zcTEuNjUuNDUgMi43MjUgMS44MjVRMTEuMTUgMjcuMzUgMTEuMTUgMjkuMVYzNHEwIDEuMi44MjUgMi4wMjVUMTQgMzYuODVoNS4xNXYyLjI1WiIvPjwvc3ZnPg==';
 	Editor.thinExpandImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI0IDMwLjEgMTIuNyAxOC43NWwxLjYtMS42IDkuNyA5LjcgOS43LTkuNyAxLjYgMS42NVoiLz48L3N2Zz4=';
 	Editor.thinGridImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iNDgiPjxwYXRoIGQ9Ik0yMjMuMjkxLTE1NC41cS0yOS4xMTcgMC00OC45NTQtMTkuODM3VDE1NC41LTIyMy4yOTFxMC0yOS4xMTggMTkuODM3LTQ4LjkxM1ExOTQuMTc0LTI5MiAyMjMuMjkxLTI5MnEyOS4xMTggMCA0OC45MTMgMTkuNzk2UTI5Mi0yNTIuNDA5IDI5Mi0yMjMuMjkxcTAgMjkuMTE3LTE5Ljc5NiA0OC45NTQtMTkuNzk1IDE5LjgzNy00OC45MTMgMTkuODM3Wm0yNTYuOCAwcS0yOS4wNDggMC00OC44ODUtMTkuODM3LTE5LjgzNi0xOS44MzctMTkuODM2LTQ4Ljk1NCAwLTI5LjExOCAxOS43NDUtNDguOTEzUTQ1MC44NjEtMjkyIDQ3OS45MDktMjkydDQ4Ljg4NSAxOS43OTZxMTkuODM2IDE5Ljc5NSAxOS44MzYgNDguOTEzIDAgMjkuMTE3LTE5Ljc0NSA0OC45NTQtMTkuNzQ2IDE5LjgzNy00OC43OTQgMTkuODM3Wm0yNTYuNjE4IDBxLTI5LjExOCAwLTQ4LjkxMy0xOS44MzdRNjY4LTE5NC4xNzQgNjY4LTIyMy4yOTFxMC0yOS4xMTggMTkuNzk2LTQ4LjkxM1E3MDcuNTkxLTI5MiA3MzYuNzA5LTI5MnEyOS4xMTcgMCA0OC45NTQgMTkuNzk2IDE5LjgzNyAxOS43OTUgMTkuODM3IDQ4LjkxMyAwIDI5LjExNy0xOS44MzcgNDguOTU0VDczNi43MDktMTU0LjVaTTIyMy4yOTEtNDExLjM3cS0yOS4xMTcgMC00OC45NTQtMTkuNzQ1LTE5LjgzNy0xOS43NDYtMTkuODM3LTQ4Ljc5NHQxOS44MzctNDguODg1cTE5LjgzNy0xOS44MzYgNDguOTU0LTE5LjgzNiAyOS4xMTggMCA0OC45MTMgMTkuNzQ1UTI5Mi01MDkuMTM5IDI5Mi00ODAuMDkxdC0xOS43OTYgNDguODg1cS0xOS43OTUgMTkuODM2LTQ4LjkxMyAxOS44MzZabTI1Ni44IDBxLTI5LjA0OCAwLTQ4Ljg4NS0xOS43NDUtMTkuODM2LTE5Ljc0Ni0xOS44MzYtNDguNzk0dDE5Ljc0NS00OC44ODVxMTkuNzQ2LTE5LjgzNiA0OC43OTQtMTkuODM2dDQ4Ljg4NSAxOS43NDVxMTkuODM2IDE5Ljc0NiAxOS44MzYgNDguNzk0dC0xOS43NDUgNDguODg1cS0xOS43NDYgMTkuODM2LTQ4Ljc5NCAxOS44MzZabTI1Ni42MTggMHEtMjkuMTE4IDAtNDguOTEzLTE5Ljc0NVE2NjgtNDUwLjg2MSA2NjgtNDc5LjkwOXQxOS43OTYtNDguODg1cTE5Ljc5NS0xOS44MzYgNDguOTEzLTE5LjgzNiAyOS4xMTcgMCA0OC45NTQgMTkuNzQ1IDE5LjgzNyAxOS43NDYgMTkuODM3IDQ4Ljc5NHQtMTkuODM3IDQ4Ljg4NXEtMTkuODM3IDE5LjgzNi00OC45NTQgMTkuODM2Wk0yMjMuMjkxLTY2OHEtMjkuMTE3IDAtNDguOTU0LTE5Ljc5Ni0xOS44MzctMTkuNzk1LTE5LjgzNy00OC45MTMgMC0yOS4xMTcgMTkuODM3LTQ4Ljk1NHQ0OC45NTQtMTkuODM3cTI5LjExOCAwIDQ4LjkxMyAxOS44MzdRMjkyLTc2NS44MjYgMjkyLTczNi43MDlxMCAyOS4xMTgtMTkuNzk2IDQ4LjkxM1EyNTIuNDA5LTY2OCAyMjMuMjkxLTY2OFptMjU2LjggMHEtMjkuMDQ4IDAtNDguODg1LTE5Ljc5Ni0xOS44MzYtMTkuNzk1LTE5LjgzNi00OC45MTMgMC0yOS4xMTcgMTkuNzQ1LTQ4Ljk1NCAxOS43NDYtMTkuODM3IDQ4Ljc5NC0xOS44Mzd0NDguODg1IDE5LjgzN3ExOS44MzYgMTkuODM3IDE5LjgzNiA0OC45NTQgMCAyOS4xMTgtMTkuNzQ1IDQ4LjkxM1E1MDkuMTM5LTY2OCA0ODAuMDkxLTY2OFptMjU2LjYxOCAwcS0yOS4xMTggMC00OC45MTMtMTkuNzk2UTY2OC03MDcuNTkxIDY2OC03MzYuNzA5cTAtMjkuMTE3IDE5Ljc5Ni00OC45NTQgMTkuNzk1LTE5LjgzNyA0OC45MTMtMTkuODM3IDI5LjExNyAwIDQ4Ljk1NCAxOS44Mzd0MTkuODM3IDQ4Ljk1NHEwIDI5LjExOC0xOS44MzcgNDguOTEzUTc2NS44MjYtNjY4IDczNi43MDktNjY4WiIvPjwvc3ZnPg==';
@@ -955,8 +957,9 @@
 		// DataSourceDialog; DataSourcesLayout.js, SimpleRules.js)
 		dataSourcesDialog: {url: 'dataSourcesDialog', config: 'dataSourcesDialog',
 			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
-		// Layout Settings of the layout menus (showLayoutSettings in
-		// LayoutPicker.js; LayoutForms.js, SimpleLayouts.js)
+		// The dialog Layout Settings of the layout menus (the skin of the
+		// dialog; showLayoutSettingsDialog in LayoutPicker.js; LayoutForms.js,
+		// SimpleLayouts.js)
 		layoutSettingsDialog: {url: 'layoutSettingsDialog', config: 'layoutSettingsDialog',
 			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
 		// The options of the layouts: the ELK layouts, Org Chart, Balloon Tree,
@@ -1174,10 +1177,16 @@
 		// as a menu in a bar above the conversation (decorateSidePanelChat in
 		// PanelHost.js), as Fusion shows it in its right panel (the driver, 25
 		// November 2026: "im simple den generate dialog mit dem panel
-		// ersetzen") in Simple, online first; Classic, Sketch, Minimal and
-		// Atlas keep the window; Fusion has its own host (SimpleGenerate.js)
+		// ersetzen"), in every theme on every platform since the driver's "in
+		// classic, switch to the generate panel instead of the generate
+		// dialog, so that means no theme should now use the generate dialog"
+		// of 30 November 2026: Sketch and Minimal have it in the last column
+		// of the editor, which their Format window leaves empty; Fusion has
+		// its own host (SimpleGenerate.js). generatePanel=0 or the key false
+		// bring back the floating window
 		generatePanel: {url: 'generatePanel', config: 'generatePanel',
-			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+			kennedy: true, simple: true, fusion: false, fixed: ['fusion'],
+			sketch: true, min: true, atlas: true},
 		// The width of the right panel (the Format panel and the panels of
 		// PanelHost.js) can be dragged on its left edge and is kept in the
 		// settings of the browser (EditorUi.updatePanelResizer, H33 of batch
@@ -1265,7 +1274,20 @@
 		// whatever the switch says
 		augmentedSvg: {url: 'augmentedSvg', config: 'enableAugmentedSvg',
 			kennedy: false, simple: false, fusion: false, sketch: false, min: false,
-			atlas: false, publicBuild: 'optIn'}
+			atlas: false, publicBuild: 'optIn'},
+		// About draw.io as the version at the end of the Help menu, one dialog
+		// for every theme with the line of the update of the online app
+		// (EditorUi.showAboutDialog in MessageTemplate.js; the driver, 1
+		// December 2026: "in den anderen themes, ebenfalls nur in der online
+		// app, auch den about dialog verwenden (mit dem neuen update
+		// feature)"): online in Classic, Simple, Sketch, Minimal and Atlas,
+		// where the version switched the debug output only; the desktop app,
+		// embeds, Confluence and Jira and the public build (copies that others
+		// host) keep that. Fusion always has its About draw.io, which checks
+		// for an update only online (App.prototype.isUpdateCheckEnabled)
+		aboutDialog: {url: 'aboutDialog', config: 'aboutDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline}
 	};
 
 	/**
@@ -1693,6 +1715,16 @@
 	 * Available AI configurations.
 	 */
 	Editor.aiActions = ['createPublic', 'create', 'update', 'assist'];
+
+	/**
+	 * Specifies if the backend Clipboard of Generate is offered (the key
+	 * enableAiClipboard of the configuration; EditorUi.getGenerateBackends):
+	 * it copies the request for an AI outside of draw.io and pastes its
+	 * answer back. Default is false (the driver, 30 November 2026: "make the
+	 * clipboard option in the generate dialog optional in the config and
+	 * make it default to false").
+	 */
+	Editor.enableAiClipboard = false;
 
 	/**
 	 * Specifies the ChatGPT API key. Default is null. The API keys and the
@@ -5672,6 +5704,11 @@
 				Editor.aiActions = config.aiActions;
 			}
 
+			if (config.enableAiClipboard != null)
+			{
+				Editor.enableAiClipboard = config.enableAiClipboard === true;
+			}
+
 			if (config.aiGlobals != null)
 			{
 				Editor.aiGlobals = config.aiGlobals;
@@ -6989,7 +7026,7 @@
 
 				// Clears MathJax state attached by previous typeset
 				DrawioMathJax.typesetClear([measureDiv]);
-				measureDiv.innerHTML = Graph.sanitizeHtml(text);
+				measureDiv.innerHTML = Graph.scopeHtmlStyles(Graph.sanitizeHtml(text));
 
 				try
 				{
@@ -7001,6 +7038,23 @@
 				{
 					// Falls back to text measurement if typesetting fails
 					return origGetSizeForString.apply(this, arguments);
+				}
+				finally
+				{
+					// Removes the label after measuring, as the element stays in
+					// the page, where an element of the label with a fixed
+					// position and visibility:visible would cover the page (see
+					// mxUtils.getSizeForString)
+					try
+					{
+						DrawioMathJax.typesetClear([measureDiv]);
+					}
+					catch (e)
+					{
+						// ignore
+					}
+
+					measureDiv.innerHTML = '';
 				}
 			};
 
@@ -7344,8 +7398,9 @@
 			this.corsRegExp = new RegExp(decodeURIComponent(urlParams['cors']));
 		}
 		
-		// No access-control-allow-origin for some Iconfinder images, add this when fixed:
-		// /^https?:\/\/[^\/]*\.iconfinder.com\//.test(url) ||
+		// Iconfinder images have CORS headers (only its 404s lack them), but the
+		// CSP does not allow Iconfinder: its image URLs are loaded from the icon
+		// cache (Editor.getIconfinderCacheUrl) or through the proxy
 		return (this.corsRegExp != null && this.corsRegExp.test(url)) ||
 			url.substring(0, 34) === 'https://raw.githubusercontent.com/' ||
 			url.substring(0, 27) === 'https://icons.diagrams.net/' ||
@@ -9344,8 +9399,24 @@
 				bg = Editor.getDefaultPageBackgroundColor();
 			}
 
+			// Takes the crisp offset of strokes of Size: Page at the scale of the
+			// image, as the SVG is drawn at scale 1 and enlarged, so that strokes
+			// are where the page and its grid have them [jgraph/drawio-desktop#2614].
+			// The crop of the page is on whole units at its corner. The crop of the
+			// diagram and the selection is on whole units of their bounds, which the
+			// offset at scale 1 extends, so those sizes keep it: with the offset at
+			// the scale of the image, they cut the top and left strokes (B1 of the
+			// release check of 32.7.11, jgraph/drawio-dev#1949), and crops on pixels
+			// cut them at other zooms or did not match the size of the export
+			// dialogs (reviews of jgraph/drawio-dev#1961). With a width, the scale
+			// is not known before the SVG exists and the offset is taken at scale 1;
+			// a scale lowered by getMaxCanvasScale keeps it below half a pixel.
+			var imgExport = graph.createSvgImageExport();
+			imgExport.rasterScale = (width == null && scale != null &&
+				exportType == 'page') ? scale : 1;
+
 			this.convertImages(graph.getSvg(null, null, border, noCrop, null, ignoreSelection,
-				null, null, null, addShadow, null, theme, exportType, cells),
+				null, imgExport, null, addShadow, null, theme, exportType, cells),
 				mxUtils.bind(this, function(svgRoot)
 			{
 				try
@@ -13205,11 +13276,14 @@
 			result.getElementsByTagName('defs')[0].appendChild(style);
 		}
 
-		// Converts background pages to subtrees
+		// Converts background pages to subtrees. This inlines every SVG image
+		// of the page before the export does, so the images rename their tags
+		// and layers here if the export writes those of the diagram (Tags and
+		// Layers, see createSvgImageExport; Claude on jgraph/drawio-dev#1962)
 		if (Editor.replaceSvgDataUris && this.backgroundImage != null &&
 			this.backgroundImage.originalSrc != null)
 		{
-			EditorUi.embedSvgImages(result);
+			EditorUi.embedSvgImages(result, imgExport != null && imgExport.addTags == true);
 			this.updateFileBaseLinks(result);
 		}
 

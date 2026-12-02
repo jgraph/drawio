@@ -1,3 +1,150 @@
+01-DEC-2026: 32.8.0
+
+- Template pictures in Safari follow draw.io's appearance, not the system's (Kym's feedback) (#1862)
+- Arrange my diagram, Layout Settings and Simple's top bar: Kym's feedback (24–27 Nov) (#1863)
+- Arrange my diagram and Tidy up: Kym's feedback (one connector style, room for arrows, kept direction, facing connection points, hover as applied, no suggestion for sequence diagrams) (#1864)
+- Classic's toolbar: the sparkle menu of Simple; no second icon in Classic and Simple (#1867)
+- Export of some layers keeps the bounds of all layers (allLayersBounds), embed export leaves the layers of the diagram [hediet/vscode-drawio#559] (#1866)
+- Classic's layout menu gets Layout Settings... of Simple on top, every entry of before stays (#1874)
+- SVG export: Tag views, a view per tag that shows only its cells (diagram.svg#Page-1--tag-Draft), behind svgTagViews (#1872)
+- Test classic-simple: layout-dialog and tidy-tile on the phone look for More options... in the dialog of Arrange my diagram (#1863) (#1875)
+- Google Drive: token renewal that holds across tabs, no sign-out on a transient error [jgraph/drawio#5515] (#1873)
+- Test layout-picker: --list [--filter <name>] prints the names of the tests without Chrome, so test-select's map-only can check the entry menus- of Menus.js (#1876)
+- Auth worker and servlet: a state cookie for each pending state, so that concurrent renewals in several tabs each validate their own state [jgraph/drawio#5515] (#1878)
+- Auth worker and servlet: a token cookie for each Google account, so overlapping sign-ins keep both refresh tokens (builds on #1878) (#1879)
+- Auth worker and servlet: a Google logout leaves the other accounts of the old token cookie their tokens (review of #1871) [jgraph/drawio#5515] (#1880)
+- Auth worker and servlet: only the app's own logout of its last Google account deletes the cookie of before, with a header instead of lastAccount=1 in the URL [jgraph/drawio#5515] (#1881)
+- Drive and auth worker: the last-account logout counts the viewer's accounts too, and goes through for an entry a logout marked (Codex on #1881) [jgraph/drawio#5515] (#1882)
+- client-log-notify: redacts URLs before e-mail addresses, so an address in a URL's path or query no longer keeps its query out of the mask (Claude on #1885)
+- client-log-notify: a run's groups hold at most 96 MB, and a cut emoji no longer fails the link (Claude on #1885)
+- client-log-notify: the triage and the digest get no half of an emoji either, as the post of a run since #1885
+- client-log-notify: the heap cap counts a group's hours and first time, and its flood test runs over the triage's fullest state
+- client-log-notify: dev-ga's flood and emoji-triage tests meet #1889's smaller groups
+- storage-files: --list, so that test-select's map-only names #1882's tests (Merge-Test btgz of #1871 red) (#1899)
+- client-log-notify: the byte cap of a run's groups counts the key that a group keeps since dev's #1895
+- client-log-notify: the figures of the byte cap name the version they hold for, and the emoji test that its cut version leaves (review of the merge)
+- client-log-notify: the key redacts the word at a cut with the rest of the message's word, and keeps what that redaction starts with (Codex on #1901)
+- client-log-notify: a kept label is asked again once its group has twice the reports or a new version (Codex on #1901)
+- client-log-notify: kept labels that a run does not use stay for their day (Codex on #1901)
+- client-log-notify: the groups that the next digest lists come first among the stats kept for a day (Codex on #1901)
+- client-log-notify: setup.sh verify exits with 1 when a check failed (Codex on #1901)
+- client-log-notify: keyOf as David's #1902 has it on dev, with the whole word up to the next space of the message, and no stray < of a mask
+- client-log-notify: the README row of the key test names its check of a stray <
+- client-log-notify: only the labelled groups that the next digest lists come first among the stats kept for a day (review of #1871) (#1904)
+- SVG export: data-tags and data-layer for CSS filters, replacing the tag views of #1872 and the layer views of #1846 (#1906)
+- client-log-notify: a label set in the view counts for the groups that the next digest lists first among the stats kept for a day (merge of dev into dev-ga)
+- Arrange my diagram: Layout Settings is the section Settings of the panel (#1911)
+- Classic's toolbar: the Layout icon again, the sparkle only for Generate (#1915)
+- Generate: the panel in every theme, Clipboard only with enableAiClipboard, no list of one backend (#1916)
+- Fusion for new users on app.diagrams.net, the offer to Classic and Simple, the easy way back (… ▸ Switch to Classic UI), no Don't show again, no Beta (#1918)
+- test-map: generate-everywhere-panel runs for a change of the translations (#1919)
+- Fusion for new installs of the desktop app, with the same hints and the way back, where the app ships all of the theme (#1920)
+- Turns the logging of the monday.com app back on, its own reports without user data
+- Runs the monday tests for a change to EditorUi.js that names monday
+- Layout settings: Keep position on the drawing canvas, the tile descriptions end alike (Kym, 30 November) (#1922)
+- Fusion on the branch previews: new users, the offer and the way back as on app.diagrams.net, and fusionReset=new|classic|simple for tests (#1929)
+- Arrange my diagram: more room in Tree and Org Chart, Reset connection points for Circle (Kym, 30 November) (#1930)
+- Arrange my diagram: Help opens Layouts of the manual (was 404), no hint above the tiles, Tidy up explains itself in an info button (#1931)
+- Arrange my diagram: Org Chart routes every connector between its shapes (the driver's test diagram, 30 November) (#1933)
+- arrange-host: shapes in different containers expect the line of the page above the tiles (arrangePageNote), as #1931 shows it since Codex's review (#1935)
+- Fusion: Arrange my diagram shows the same panel by every way, one menu entry, its settings folded to a clear header (#1927)
+- client-log-notify: keys of dev's rule 2 are made again (KEY_RULE 3) after the merge of dev into dev-ga, so no credentials of a URL stay in keys, words or links (#1938)
+- layout-picker panel-fusion-orgchart-edges: Fusion unfolds the settings by their header, as #1927 removed More options there (bundle b6vy of #1871) (#1939)
+- simple-modern menus-reachable, tidy-default: Fusion's Layout settings is the section Settings of Arrange my diagram, no menu item since #1927 (bundle btz6 of #1871) (#1942)
+- Arrange my diagram: Org Chart keeps the place of a selection in Simple and Classic too (Claude on #1871)
+- Automatic names the theme the desktop app starts with; Mind map and Balloon tree change the connectors of a layout container once (Claude on #1871)
+- Mind map and Balloon tree: only the tiles change the connectors of a layout container once, the dialogs keep their switches (Claude on #1871)
+- client-log-notify notify-counts-what-a-group-holds: the node child of group-bytes.js gets its arguments from nodeArgs, the heap cap of the run (test-detail-memory of test-select, bundle b59p of #1871)
+- Simple: the Layout button in the top bar again, no sparkle, no Generate in its menu (#1943)
+- Deutsch: Teilen statt Freigeben (#1944)
+- Google Drive access dialog: no cut links, the height of its content in every theme (#1948)
+- Keeps the lines of a message out of the monday error stack, Safari's script frames in it, and reports off on localhost
+- Fusion: the hint of a start never replaces an open toast of Undo, and that start is not counted (Codex's review of #1918) (#1940)
+- Fusion: Layout settings... is back next to Arrange my diagram with its own dialog, and Edit layout... uses it (#1947)
+- About draw.io with updates in every theme online: the version in Help opens it, Reload when a new release is ready (#1950)
+- no-flag: on phones the menu bar of Classic may differ in German, where Teilen leaves its menus more room (bundle bh7v of #1871)
+- Starts the crop of the diagram and the selection on a pixel of the PNG at any zoom [jgraph/drawio-desktop#2614]
+- Tells Code Review that the built bundles lag the source until the next release build
+- Adds the 32.7.11 release lessons to the drawio-release skill
+- Stops logging errors of the scripts Firefox for iOS evaluates in the page
+- Stops logging errors of an iOS in-app browser's missing SCDynimacBridge
+- Stops logging errors of the WeChat in-app browser's missing bridge
+- Hides the sidebar tooltip when Firefox denies access to the event source
+- Records the client error log groups of 1 December 2026
+- Hides the closable sidebar tooltip when Firefox denies access to the event source
+- Layout settings... opens the dialog Layout Settings again in Classic, Sketch, Minimal, Atlas and Simple, as in Fusion since #1947 (#1956)
+- Embed export: an export with withSvg keeps the bounds of an export that waits for outlines (review of jgraph/drawio-dev#1871)
+- Google Drive: the sign-out stops the token sync of the tabs (review of jgraph/drawio-dev#1871)
+- client-log-notify: keepLabels gets its doc comment back (review of jgraph/drawio-dev#1871)
+- classic-simple: the console errors of layout-settings-dialog take their items with push of etc/test-detail.js (bundle bbww of #1871)
+- About draw.io: another tab's reload for an update keeps a tab whose Generate chat holds a conversation or a prompt (review of jgraph/drawio-dev#1871)
+- Keeps a closable sidebar preview open when Firefox denies access to the source of a pointerdown over it
+- about-dialog-other-tabs-chat: an attachment alone and a dictation that runs keep the tab too (review of jgraph/drawio-dev#1959)
+- Opens a diagram file dropped on the desktop app without an error [jgraph/drawio#5863]
+- Starts the crop of the PNG export on the nearest pixel, so strokes below 100% and at zooms with a fraction keep their ink (review of jgraph/drawio-dev#1961)
+- Fixes the six open Dependabot alerts of 1 December in the lockfiles of etc/ and icon-search2
+- Runs storage-files for the open of dropped files in the desktop app and names desktop-drop-open in its docs [jgraph/drawio#5863]
+- Disables Shapes and Table of the toolbar in read-only windows and locked files, where they inserted shapes (jgraph/drawio#5865)
+- Takes the crisp offset at the zoom of the PNG for Size: Page only, so Diagram and Selection Only export as in 32.7.10 (reviews of jgraph/drawio-dev#1961) [jgraph/drawio-desktop#2614]
+- Closes the paths of the review of jgraph/drawio-dev#1965: Merge, a picker click with a selection, and the Table button over a locked layer
+- Shows the default page of an SVG of all pages inlined in an export of all pages at a view, and renames the tags of the images that a background page inlines (review of jgraph/drawio-dev#1962)
+- Opens the window of a Google Drive sign-in on the click, before it waits for the renewal of another tab (review of jgraph/drawio-dev#1962)
+- Ends a Google Drive sign-in as declined when its window was closed while it was blank (review of jgraph/drawio-dev#1967)
+- Fixes the 62 Dependabot alerts of the evening of 1 December in the lockfiles of test/, etc/ and three workers
+
+01-DEC-2026: 32.7.11
+
+- Cleans the SVGs of the IBM and Atlassian sets that get smaller (same rendering)
+- SAP: six icons with drop shadows draw in SVG 1.1 renderers (same rendering)
+- GCP: the Cloud Test Lab entries no longer carry 5.7 KB of broken style (same rendering)
+- Client error notifier: a group's label can be set by hand in the view, and wins over Claude's
+- Removes the 2022 EULA and privacy policy from /legal/, their URLs redirect (301) to the current documents on drawio.com/trust/
+- cf-deploy runs the snippet tests right before the snippet deploy, on prod only, so a red test no longer stops the CSP header rules (review of #1897)
+- Every GAE identity check reads a static version.json instead of embed.js?stats
+- The watchdog keeps the stats page until phase 5, version.json by a setting (#1898 review)
+- Switching WATCHDOG_IDENTITY is a new baseline, not a promote (#1898 review)
+- The identity switch takes a new baseline only for a confirmed deploy (#1898)
+- Client error notifier: a head that is one run without spaces keeps what redaction leaves of it, not nothing (Claude on #1890)
+- Client error notifier: the kept part of a cut word never ends in a part of a mask, and keys of the rule before are made again (Claude on #1902)
+- Augmented SVG and Export as SVG: two crafted-input freezes of the release check of 32.7.10 (N1, N2)
+- Update drawio-mermaid bundle (mermaid 12.4.0 port)
+- Drops the leftover Inkscape styles, a no-op style rule and unused definitions from 10 IBM icons (same rendering)
+- Stops logging errors of the Zalo in-app browser's injected script
+- Stops logging errors of the script crypto wallet browsers inject
+- Stops logging errors of an Android in-app browser's released bridge
+- Known error groups: three kinds of injected script, the ??= of libavoid
+- version.json: verify accepts App Engine's no-cache, the answer to expiration 0s
+- gae-version.sh verify: a quoted string in Cache-Control fails closed
+- Redirects Iconfinder URLs to the icons of the replacement job
+- Release skill records the lessons of the 32.7.10 run
+- Says that browsers keep Iconfinder redirects for a day
+- SAP: the six icons draw their glyph in SVG 1.1 renderers (white alpha masks)
+- Keeps the sanitized label of a task when the cache is dropped early
+- Records the label sanitize cache groups of the client error log as fixed
+- Runs label-sanitize-cache for changes to the sanitizer and the thumbnails
+- Restores the sidebar graph when a thumbnail throws while it paints
+- Central log hub: setup script, its tests (log-hub) and the design
+- release-monitor: the App Engine Admin API decides which deploy serves production
+- Keeps the label of a cell state only when it is sanitized and scoped
+- log-hub: five checks no longer pass when the step did not run
+- Log hub setup: settings only under HUB_ names, one lien, no policy copy after a failed write
+- Overwrite in the Nextcloud plugin saves with the etag of the stored file
+- Splits the font and animation name lists of scoped CSS in linear time
+- Publishes renames that only change letter case to the public repository
+- Answers Iconfinder PNG URLs with PNGs of the requested size instead of SVGs
+- Corrects the comment on why Iconfinder images go through the proxy
+- Caches redirects to renderings of replacement icons for an hour and renders no PNGs for icon names that differ only in case
+- Takes the crisp offset of strokes at the zoom of the PNG export [jgraph/drawio-desktop#2614]
+- Client error notifier test: the labels test's state has keys of the current rule (#1902)
+- Writes plain text as text while mxJsCanvas measures its font
+- Keeps labels and the previews of shapes working after an error
+- Leaves out the message of errors whose name is not a word in the log
+- Reports the errors of thumbnails and palettes in their stored functions
+- Shows the size of the PNG in the picture of the export dialogs at any zoom [jgraph/drawio-desktop#2614]
+- Saves Drive thumbnails of diagrams with an HTML lifeline mirror label, removes the temporary graph after errors and paints the background image
+- Thumbnails leave out background images that taint the canvas and paint page links from other pages
+- Stops showing errors of in-app browsers' injected scripts and names noise Claude labelled in the digest
+
 29-NOV-2026: 32.7.10
 
 - Bundle bqb4 of #1646: libavoid-limits' run() of dev starts its case child through testDetail.nodeArgs (test-select test-detail-memory)

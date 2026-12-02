@@ -164,6 +164,96 @@ DriveClient.prototype.tokenRefreshInterval = 0;
 DriveClient.prototype.lastTokenRefresh = 0;
 
 /**
+ * Part of the lifetime of an access token after which it is renewed: by the
+ * timer, and when the tab is shown or gets the focus. Default is 0.9.
+ */
+DriveClient.prototype.tokenRenewalRatio = 0.9;
+
+/**
+ * Delay in ms of the first retry after a silent renewal that failed without
+ * a definite answer (see isRefreshTokenRejected). Each further failure
+ * doubles it up to tokenRenewalMaxDelay, with a jitter of +/-25 % so that the
+ * tabs spread out. Default is 15 s.
+ */
+DriveClient.prototype.tokenRenewalBackoff = 15000;
+
+/**
+ * Longest delay in ms between the retries of a silent renewal. Default is 15 min.
+ */
+DriveClient.prototype.tokenRenewalMaxDelay = 900000;
+
+/**
+ * Number of retries of a silent renewal by the timer, after which only the
+ * focus, the visibility, another tab or a request renew. Default is 10
+ * (about 1.5 h with the defaults above).
+ */
+DriveClient.prototype.tokenRenewalMaxRetries = 10;
+
+/**
+ * Time in ms after which a silent renewal without an answer counts as
+ * failed, and that a renewal waits for or holds the lock of the state cookie
+ * (see withTokenLock). Default is 30 s.
+ */
+DriveClient.prototype.tokenRenewalTimeout = 30000;
+
+/**
+ * Number of silent renewals that failed in a row.
+ */
+DriveClient.prototype.tokenRenewalFailures = 0;
+
+/**
+ * Name of the BroadcastChannel on which the tabs of this origin say that they
+ * got a new token, so that the others renew theirs with the refresh token in
+ * the cookie. The token itself is never sent.
+ */
+DriveClient.prototype.tokenChannelName = 'drawio-drive-auth';
+
+/**
+ * Name of the Web Lock that a silent renewal holds from its state to the
+ * answer, and a sign-in while it gets its state. Until Nov 2026 the auth
+ * worker kept the state of a sign-in in one cookie for all tabs
+ * (__Host-auth-state-google), so the state of a second renewal replaced that
+ * of the first one, whose refresh got a 401. The worker and AbsAuth.java keep
+ * a cookie for each pending state now (the worker 3 for Google, see
+ * STATE_SLOTS in auth.mjs, AbsAuth.java 8 for each service); the lock stays for the
+ * servers before that (a self-hosted servlet that is not updated, a rollback
+ * of the worker).
+ */
+DriveClient.prototype.tokenLockName = 'drawio-auth-state-google';
+
+/**
+ * Longest wait in ms of a sign-in for the lock (tokenLockName) before it
+ * gets its state without it, so that its window still opens within the time
+ * that browsers allow after the click.
+ */
+DriveClient.prototype.tokenSignInWait = 2000;
+
+/**
+ * Counts the tokens of this client (updateAuthInfo), so that the answer of
+ * a refresh knows if a newer token arrived meanwhile.
+ */
+DriveClient.prototype.tokenGeneration = 0;
+
+/**
+ * Counts the sign-ins to the account of this tab in other tabs
+ * (tokenChannelName), each of which may have put a new refresh token in the
+ * cookie, so that the rejection of a refresh that was sent before does not
+ * sign out (see authorizeStep2).
+ */
+DriveClient.prototype.tokenSignInsElsewhere = 0;
+
+/**
+ * Time of the last failed silent renewal (Date.now), 0 for none.
+ */
+DriveClient.prototype.tokenRenewalFailed = 0;
+
+/**
+ * Start of the text of the auth worker's 400 for a refresh without a refresh
+ * token for the account in its cookie (auth.mjs).
+ */
+DriveClient.prototype.refreshTokenMissing = 'Error: Third-party cookies may be blocked';
+
+/**
  * Executes the first step for connecting to Google Drive.
  */
 DriveClient.prototype.maxRetries = 5;
@@ -199,6 +289,7 @@ DriveClient.prototype.setUser = function(user)
 	if (this.user == null)
 	{
 		this.userId = null;
+		this.tokenRenewalFailures = 0;
 		
 		if (this.tokenRefreshThread != null)
 		{
@@ -257,14 +348,77 @@ DriveClient.prototype.getUsersList = function()
 	return users;
 };
 
+/**
+ * The stores of the Google accounts of the app on an origin: the editor's and
+ * the read-only viewer's (the constructor). Both have the same client ID, so
+ * their accounts share the token cookies of the auth worker and servlet.
+ */
+DriveClient.authStoreNames = ['gDriveAuthInfo', 'gDriveViewerAuthInfo'];
+
+/**
+ * Whether the app has no Google account but the given one: the logout of that
+ * account then says so (the header X-Auth-Last-Account), and the auth worker
+ * and servlet delete the token cookie of all accounts of before (until Nov
+ * 2026) and the marks of its logouts, also where it has the entry of an
+ * account the app no longer has, which never logs out (review of #1880). Only
+ * this flag goes to the server, never the other accounts' IDs. The accounts
+ * of the app are those of every store of authStoreNames, as all of them share
+ * the token cookies (until Codex on #1881 only the store of the logout). False
+ * where the stored accounts can't be read.
+ */
+DriveClient.prototype.isLastAccount = function(userId)
+{
+	try
+	{
+		var names = DriveClient.authStoreNames;
+
+		for (var i = 0; i < names.length; i++)
+		{
+			// The store as its client reads it: localStorage, else the
+			// sessionStorage of the tab (a sign-in without Remember), else
+			// its cookie where there is no localStorage. Never both storages:
+			// a logout writes the accounts that are left to localStorage
+			// (clearPersistentToken), so sessionStorage keeps the accounts of
+			// before next to a remembered one (pre-review of this fix)
+			var authInfo = JSON.parse(DrawioClient.prototype.getPersistentToken.call(
+				{cookieName: names[i]}, true)) || {};
+
+			for (var id in authInfo)
+			{
+				if (id != 'current' && id != userId)
+				{
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+	catch (e)
+	{
+		return false;
+	}
+};
+
 DriveClient.prototype.logout = function()
 {
-	//Send to server to clear refresh token cookie
-	this.ui.editor.loadUrl(this.redirectUri + '?doLogout=1&userId=' + this.userId + '&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host));
+	//Send to server to clear refresh token cookie. The flag of the last account
+	//is a header, never in the URL: any page can load that URL from this
+	//browser (as an image, or as the URL of a diagram) with a user ID that it
+	//knows, and it would delete the tokens of the other accounts of the cookie
+	//of before (review of #1871). Another site can't send the header with
+	//cookies, and the servers take it only from a GET of this origin
+	this.ui.editor.loadUrl(this.redirectUri + '?doLogout=1&userId=' + this.userId +
+		'&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host),
+		null, null, null, null, null, null, (this.isLastAccount(this.userId)) ?
+		{'X-Auth-Last-Account': '1'} : null);
 	this.clearPersistentToken();
 	this.setUser(null);
 	_token = null;
 	_idToken = null;
+	// Ends the renewals on focus and the messages of the other tabs, which the
+	// first token started (startTokenSync); the next token starts them again
+	this.stopTokenSync();
 	// Drops the Home screen listings (file names) of the account
 	this.ui.homeCache = null;
 
@@ -638,19 +792,179 @@ DriveClient.prototype.authorize = function(immediate, success, error, remember, 
 		return;
 	}
 
-	var req = new mxXmlRequest(this.redirectUri + '?getState=1', null, 'GET');
-	
-	req.send(mxUtils.bind(this, function(req)
+	// A silent renewal belongs to the account of its start: while it waits
+	// for the lock, the tab may sign out (which makes another remembered
+	// account the current one) or choose another account
+	var userId = this.userId;
+
+	var changed = mxUtils.bind(this, function()
 	{
-		if (req.getStatus() >= 200 && req.getStatus() <= 299)
+		return immediate && userId != null && this.userId != userId;
+	});
+
+	// The window of a sign-in opens now, in the click, and gets the page of
+	// Google once the state is there (authorizeStep2): browsers allow a window
+	// only shortly after a click (WebKit about 1 s across asynchronous
+	// callbacks), and the wait for the lock of another tab's renewal (up to
+	// tokenSignInWait) and the request of the state can take longer (Claude
+	// on jgraph/drawio-dev#1962). A window that is blocked here opens with the
+	// page, as before. The window of this call closes if the sign-in fails.
+	var win = (!immediate && popup == null) ? this.createAuthWin() : null;
+	popup = (win != null) ? win : popup;
+
+	// One state at a time in all tabs, as the state cookie is one: a silent
+	// renewal holds the lock until the worker answers its refresh, a sign-in
+	// until it has its state (it then waits for the user)
+	this.withTokenLock(mxUtils.bind(this, function(release)
+	{
+		var done = function(fn)
 		{
-			this.authorizeStep2(req.getText(), immediate, success, error, remember, popup);
-		}
-		else if (error != null)
+			return function()
+			{
+				release();
+
+				if (fn != null)
+				{
+					fn.apply(this, arguments);
+				}
+			};
+		};
+
+		var fail = function()
 		{
-			error(req);
+			if (win != null && !win.closed)
+			{
+				try
+				{
+					win.close();
+				}
+				catch (e)
+				{
+					// ignore
+				}
+			}
+
+			done(error).apply(this, arguments);
+		};
+
+		try
+		{
+			if (changed())
+			{
+				fail({message: mxResources.get('cannotLogin')});
+			}
+			else
+			{
+				var req = new mxXmlRequest(this.redirectUri + '?getState=1', null, 'GET');
+
+				req.send(mxUtils.bind(this, function(req)
+				{
+					if (changed())
+					{
+						fail({message: mxResources.get('cannotLogin')});
+					}
+					// The user closed the window of this call while it was blank,
+					// which would never answer: the sign-in ends as declined, which
+					// leaves the accounts as they are (Claude on jgraph/drawio-dev#1967)
+					else if (win != null && win.closed)
+					{
+						fail({message: mxResources.get('accessDenied'), declined: true});
+					}
+					else if (req.getStatus() >= 200 && req.getStatus() <= 299)
+					{
+						if (!immediate)
+						{
+							release();
+						}
+
+						this.authorizeStep2(req.getText(), immediate, done(success), fail,
+							remember, popup, release);
+					}
+					else
+					{
+						fail(req);
+					}
+				}), fail);
+			}
 		}
-	}), error);
+		catch (e)
+		{
+			fail(e);
+		}
+	}), (immediate) ? null : this.tokenSignInWait);
+};
+
+/**
+ * Runs fn with the Web Lock of the state cookie (tokenLockName), so that
+ * the states of all tabs of this origin take turns. fn gets a function that
+ * releases the lock, which may be called more than once. Without Web Locks
+ * (eg. no secure context), or if the lock is not granted in wait ms (default
+ * tokenRenewalTimeout, eg. its tab was frozen), fn runs without it, and the
+ * lock is released after tokenRenewalTimeout ms if fn does not release it.
+ */
+DriveClient.prototype.withTokenLock = function(fn, wait)
+{
+	var started = false;
+	var timeout = this.tokenRenewalTimeout;
+	wait = (wait != null) ? wait : timeout;
+
+	var run = function(release)
+	{
+		if (!started)
+		{
+			started = true;
+			fn(release);
+		}
+		else
+		{
+			release();
+		}
+	};
+
+	var locks = (typeof navigator !== 'undefined') ? navigator.locks : null;
+
+	if (locks == null || typeof locks.request !== 'function' || typeof AbortController === 'undefined' ||
+		typeof Promise === 'undefined')
+	{
+		run(function() {});
+	}
+	else
+	{
+		var controller = new AbortController();
+		var waiting = window.setTimeout(function()
+		{
+			controller.abort();
+		}, wait);
+
+		var fallback = function()
+		{
+			window.clearTimeout(waiting);
+			run(function() {});
+		};
+
+		try
+		{
+			locks.request(this.tokenLockName, {signal: controller.signal}, function()
+			{
+				window.clearTimeout(waiting);
+
+				return new Promise(function(resolve)
+				{
+					var holding = window.setTimeout(resolve, timeout);
+
+					run(function()
+					{
+						window.clearTimeout(holding);
+						resolve();
+					});
+				});
+			})['catch'](fallback);
+		}
+		catch (e)
+		{
+			fallback();
+		}
+	}
 };
 
 /**
@@ -666,9 +980,26 @@ DriveClient.prototype.updateAuthInfo = function (newAuthInfo, remember, forceUse
 	newAuthInfo.expires = Date.now() + parseInt(newAuthInfo.expires_in) * 1000;
 	newAuthInfo.remember = remember;
 	
+	this.tokenGeneration++;
 	this.resetTokenRefresh(newAuthInfo);
 	this.authCalled = true;
-	
+	this.startTokenSync();
+	var type = (forceUserUpdate) ? 'signedIn' : 'renewed';
+
+	// A sign-in ends the failures and the pending renewal of before at once:
+	// until its lookup sets the account, userId is the one of before, whose
+	// renewal (on focus, or the retry of a renewal that times out) would put
+	// a token of that account in this tab for the account of the sign-in.
+	// The answer of the pending renewal is dropped (tokenGeneration)
+	if (forceUserUpdate)
+	{
+		this.tokenRenewalFailures = 0;
+		this.tokenRenewing = false;
+	}
+
+	// The failures of the silent renewal end once the token and the account
+	// are both there, so a renewal whose lookup of the account fails counts
+	// as failed (scheduleTokenRenewal stops after tokenRenewalMaxRetries)
 	if (forceUserUpdate || this.user == null)
 	{
 		//IE/Edge security doesn't allow access to newAuthInfo in a callback function (outside this function scope)
@@ -680,18 +1011,26 @@ DriveClient.prototype.updateAuthInfo = function (newAuthInfo, remember, forceUse
 			//Restore the auth info object to bypass IE/Edge security
 			var resAuthInfo = JSON.parse(strAuthInfo);
 			//Save user and new token
+			this.tokenRenewalFailures = 0;
 			this.setPersistentToken(resAuthInfo, !remember);
+			this.postTokenMessage(type);
 			
 			if (success != null)
 			{
 				success();
 			}											
-		}), error);
+		}), error, (forceUserUpdate) ? null : this.userId);
 	}
-	else if (success != null)
+	else
 	{
-		this.setPersistentToken(newAuthInfo, !remember);
-		success();
+		this.tokenRenewalFailures = 0;
+
+		if (success != null)
+		{
+			this.setPersistentToken(newAuthInfo, !remember);
+			this.postTokenMessage(type);
+			success();
+		}
 	}
 };
 
@@ -1020,9 +1359,10 @@ DriveClient.prototype.getOrgSettings = function(success, error)
 };
 
 /**
- * Executes the given request.
+ * Executes the given request. The optional release is called once the auth
+ * worker answers the refresh of a silent renewal (withTokenLock).
  */
-DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error, remember, popup)
+DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error, remember, popup, release)
 {
 	try
 	{
@@ -1061,22 +1401,61 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 			if (immediate) //Note, we checked refresh token is not null above
 			{
 				//state is used to identify which app/domain is used
+				var userId = this.userId;
+				var generation = this.tokenGeneration;
+				var signIns = this.tokenSignInsElsewhere;
 				var req = new mxXmlRequest(this.redirectUri + '?state=' + encodeURIComponent('cId=' + this.clientId +
 					'&domain=' + window.location.host + '&token=' + state + this.getRedirectPathState()) + '&userId=' + this.userId, null, 'GET');
+
+				// The state is used up once the worker answers, so the next
+				// renewal can go on while this one updates the user
+				var answered = function()
+				{
+					if (release != null)
+					{
+						release();
+					}
+				};
 				
 				req.send(mxUtils.bind(this, function(req)
 				{
+					answered();
+
 					try
 					{
-						if (req.getStatus() >= 200 && req.getStatus() <= 299)
+						// An answer for an account that this tab no longer has (it
+						// signed out or chose another account meanwhile) is dropped
+						if (this.userId != userId)
+						{
+							if (error != null)
+							{
+								error({message: mxResources.get('cannotLogin')});
+							}
+						}
+						// A newer token arrived meanwhile (eg. a sign-in of this tab, which
+						// may be for this session only): the answer is dropped, and the
+						// renewal ends in its success as the tab has a token
+						else if (this.tokenGeneration != generation)
+						{
+							if (success != null)
+							{
+								success();
+							}
+						}
+						else if (req.getStatus() >= 200 && req.getStatus() <= 299)
 						{
 							var newAuthInfo = JSON.parse(req.getText());
 							this.updateAuthInfo(newAuthInfo, true, false, success, error); //We set remember to true since we can only have a refresh token if user initially selected remember
 						}
 						else 
 						{
-							//When the request fails (e.g, Hibernate on Windows), the status is 0, this doesn't mean the token is invalid
-							if (req.getStatus() != 0)
+							// Only a definite answer that the refresh token is invalid or
+							// revoked signs out, which takes it out of the cookie of every
+							// tab. Status 0 (a sleep, offline), a server error and a 401
+							// (the state of another tab, jgraph/drawio#5515) are not, nor
+							// is a late answer once another tab signed in to the account,
+							// which may have put a new refresh token in the cookie
+							if (this.isRefreshTokenRejected(req) && this.tokenSignInsElsewhere == signIns)
 							{
 								this.logout();
 							}
@@ -1103,7 +1482,15 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 							throw e;
 						}
 					}
-				}), error);
+				}), function()
+				{
+					answered();
+
+					if (error != null)
+					{
+						error.apply(this, arguments);
+					}
+				});
 			}
 			else
 			{
@@ -1183,6 +1570,46 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 };
 
 /**
+ * Returns true if the given answer of the auth worker to a refresh says that
+ * the refresh token is invalid or revoked: Google's invalid_grant, which the
+ * worker passes on with its status (400) and body, or the worker's 400 for a
+ * cookie without a refresh token for the account (signed out in another tab,
+ * or blocked cookies), whose text is refreshTokenMissing, or the 400 without
+ * a body of the Java servlet (AbsAuth.java, self-hosted) for the same, which
+ * the worker never sends. Every other failure, eg. status 0, a server error
+ * or the 401 of a state that another tab replaced, says nothing about the
+ * refresh token.
+ */
+DriveClient.prototype.isRefreshTokenRejected = function(req)
+{
+	var status = req.getStatus();
+
+	if (status == 400 || status == 401)
+	{
+		var text = req.getText();
+
+		if (status == 400 && (text == null || text === '' || (typeof text === 'string' &&
+			text.indexOf(this.refreshTokenMissing) == 0)))
+		{
+			return true;
+		}
+
+		try
+		{
+			var resp = JSON.parse(text);
+
+			return resp != null && resp.error === 'invalid_grant';
+		}
+		catch (e)
+		{
+			// Not JSON
+		}
+	}
+
+	return false;
+};
+
+/**
  * Checks if the client is authorized and calls the next step.
  */
 DriveClient.prototype.resetTokenRefresh = function(resp)
@@ -1201,14 +1628,213 @@ DriveClient.prototype.resetTokenRefresh = function(resp)
 		
 		this.tokenRefreshThread = window.setTimeout(mxUtils.bind(this, function()
 		{
-			this.authorize(true, mxUtils.bind(this, function()
+			this.renewToken();
+		}), resp.expires_in * 1000 * this.tokenRenewalRatio);
+	}
+};
+
+/**
+ * Returns true if this tab has had an access token and is signed in, so it
+ * can renew its token with the refresh token in the cookie.
+ */
+DriveClient.prototype.isTokenRenewable = function()
+{
+	return this.userId != null && this.lastTokenRefresh > 0;
+};
+
+/**
+ * Returns true if the access token is past tokenRenewalRatio of its
+ * lifetime, or expired.
+ */
+DriveClient.prototype.isTokenStale = function()
+{
+	return _token == null || Date.now() - this.lastTokenRefresh >=
+		this.tokenRefreshInterval * this.tokenRenewalRatio;
+};
+
+/**
+ * Renews the access token silently if it is stale or if the last silent
+ * renewal failed: when the tab is shown, gets the focus or another tab got a
+ * token.
+ */
+DriveClient.prototype.renewTokenIfStale = function()
+{
+	if (this.isTokenRenewable() && (this.tokenRenewalFailures > 0 || this.isTokenStale()))
+	{
+		this.renewToken();
+	}
+};
+
+/**
+ * Returns true if the retries of the silent renewal are used up and the last
+ * one failed less than tokenRenewalMaxDelay ago, so that focus and
+ * visibility renew at most once per tokenRenewalMaxDelay then.
+ */
+DriveClient.prototype.isTokenRenewalPaused = function()
+{
+	return this.tokenRenewalFailures >= this.tokenRenewalMaxRetries &&
+		Date.now() - this.tokenRenewalFailed < this.tokenRenewalMaxDelay;
+};
+
+/**
+ * Renews the access token silently with the refresh token in the cookie,
+ * one renewal at a time. A renewal that fails or gets no answer in
+ * tokenRenewalTimeout ms tries again later (scheduleTokenRenewal), unless the
+ * tab has signed out.
+ */
+DriveClient.prototype.renewToken = function()
+{
+	if (!this.tokenRenewing && this.userId != null)
+	{
+		this.tokenRenewing = true;
+		var id = this.tokenRenewalId = (this.tokenRenewalId || 0) + 1;
+		var timeout = null;
+
+		var done = mxUtils.bind(this, function(ok)
+		{
+			if (this.tokenRenewing && id == this.tokenRenewalId)
 			{
-				//console.log('tokenRefresh: refreshed', _token);
-			}), mxUtils.bind(this, function()
+				this.tokenRenewing = false;
+				window.clearTimeout(timeout);
+
+				if (!ok)
+				{
+					this.tokenRenewalFailed = Date.now();
+					this.scheduleTokenRenewal();
+				}
+			}
+		});
+
+		timeout = window.setTimeout(function()
+		{
+			done(false);
+		}, this.tokenRenewalTimeout);
+
+		this.authorize(true, function()
+		{
+			done(true);
+		}, function()
+		{
+			done(false);
+		});
+	}
+};
+
+/**
+ * Schedules the next silent renewal after a failed one, with a delay that
+ * doubles with each failure (tokenRenewalBackoff, tokenRenewalMaxDelay,
+ * +/-25 % jitter), up to tokenRenewalMaxRetries times. Nothing after a
+ * sign-out.
+ */
+DriveClient.prototype.scheduleTokenRenewal = function()
+{
+	if (this.tokenRefreshThread != null)
+	{
+		window.clearTimeout(this.tokenRefreshThread);
+		this.tokenRefreshThread = null;
+	}
+
+	if (this.userId != null && this.tokenRenewalFailures < this.tokenRenewalMaxRetries)
+	{
+		this.tokenRenewalFailures++;
+		var delay = Math.min(this.tokenRenewalMaxDelay, this.tokenRenewalBackoff *
+			Math.pow(2, this.tokenRenewalFailures - 1));
+
+		// Keeps tokenRefreshThread when it runs, as checkToken reads it
+		this.tokenRefreshThread = window.setTimeout(mxUtils.bind(this, function()
+		{
+			this.renewToken();
+		}), Math.round(delay * (0.75 + 0.5 * Math.random())));
+	}
+};
+
+/**
+ * Renews the token when the tab is shown or gets the focus and when another
+ * tab got a token (tokenChannelName). Called with the first token.
+ */
+DriveClient.prototype.startTokenSync = function()
+{
+	if (this.tokenSyncListener == null)
+	{
+		this.tokenSyncListener = mxUtils.bind(this, function()
+		{
+			if (document.visibilityState !== 'hidden' && !this.isTokenRenewalPaused())
 			{
-				//console.log('tokenRefresh: error refreshing', _token);
-			}));
-		}), resp.expires_in * 900);
+				this.renewTokenIfStale();
+			}
+		});
+
+		mxEvent.addListener(document, 'visibilitychange', this.tokenSyncListener);
+		mxEvent.addListener(window, 'focus', this.tokenSyncListener);
+
+		if (typeof BroadcastChannel !== 'undefined')
+		{
+			try
+			{
+				this.tokenChannel = new BroadcastChannel(this.tokenChannelName);
+
+				this.tokenChannel.onmessage = mxUtils.bind(this, function(evt)
+				{
+					var data = evt.data;
+
+					// Only a new token of the same app and account in another tab
+					if (data != null && (data.type === 'renewed' || data.type === 'signedIn') &&
+						data.clientId === this.clientId && data.userId != null &&
+						data.userId === this.userId)
+					{
+						if (data.type === 'signedIn')
+						{
+							this.tokenSignInsElsewhere++;
+						}
+
+						this.renewTokenIfStale();
+					}
+				});
+			}
+			catch (e)
+			{
+				this.tokenChannel = null;
+			}
+		}
+	}
+};
+
+/**
+ * Removes the listeners and the channel of startTokenSync.
+ */
+DriveClient.prototype.stopTokenSync = function()
+{
+	if (this.tokenSyncListener != null)
+	{
+		mxEvent.removeListener(document, 'visibilitychange', this.tokenSyncListener);
+		mxEvent.removeListener(window, 'focus', this.tokenSyncListener);
+		this.tokenSyncListener = null;
+	}
+
+	if (this.tokenChannel != null)
+	{
+		this.tokenChannel.close();
+		this.tokenChannel = null;
+	}
+};
+
+/**
+ * Tells the other tabs that this tab got a token (type is renewed or
+ * signedIn), so that they renew theirs with the refresh token in the cookie.
+ * Only the account and the app are sent, never the token.
+ */
+DriveClient.prototype.postTokenMessage = function(type)
+{
+	if (this.tokenChannel != null && this.userId != null)
+	{
+		try
+		{
+			this.tokenChannel.postMessage({type: type, userId: this.userId, clientId: this.clientId});
+		}
+		catch (e)
+		{
+			// Ignores a closed channel
+		}
 	}
 };
 
@@ -1241,10 +1867,27 @@ DriveClient.prototype.checkToken = function(fn)
 
 /**
  * Loads the information about the current user and sets the user of this
- * client.
+ * client. The optional userId is the account of a renewal: if the tab signed
+ * out or chose another account before the answer, the lookup ends in error
+ * and sets no user.
  */
-DriveClient.prototype.updateUser = function(success, error)
+DriveClient.prototype.updateUser = function(success, error, userId)
 {
+	var changed = mxUtils.bind(this, function()
+	{
+		if (userId != null && this.userId != userId)
+		{
+			if (error != null)
+			{
+				error({message: mxResources.get('cannotLogin')});
+			}
+
+			return true;
+		}
+
+		return false;
+	});
+
 	try
 	{
 		var url = 'https://www.googleapis.com/oauth2/v2/userinfo?alt=json';
@@ -1255,10 +1898,20 @@ DriveClient.prototype.updateUser = function(success, error)
 			try
 			{
 				var info = JSON.parse(data);
-				
+
+				if (changed())
+				{
+					return;
+				}
+
 				// Requests more information about the user (email address is sometimes not in info)
 				this.executeRequest({url: '/about'}, mxUtils.bind(this, function(resp)
 				{
+					if (changed())
+					{
+						return;
+					}
+
 					var email = mxResources.get('notAvailable');
 					var name = email;
 					var pic = null;

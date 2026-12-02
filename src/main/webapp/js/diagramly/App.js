@@ -40,6 +40,23 @@ App = function(editor, container, lightbox)
 		}
 	}
 
+	// Reloads this tab when About draw.io reloaded another tab for an update
+	// (App.prototype.handleUpdateReload), only with no unsaved changes
+	try
+	{
+		mxEvent.addListener(window, 'storage', mxUtils.bind(this, function(evt)
+		{
+			if (evt.key == '.drawio-update-reload')
+			{
+				this.handleUpdateReload(evt.newValue);
+			}
+		}));
+	}
+	catch (e)
+	{
+		// ignore
+	}
+
 	// Reloads this tab when a release channel switch (flagged by
 	// switchReleaseChannel in any tab) activates the other channel's
 	// service worker, so no tab keeps running one channel's shell against
@@ -683,6 +700,103 @@ App.updateServiceWorker = function(done, timeout)
 };
 
 /**
+ * Milliseconds that About draw.io waits for the service worker to answer the
+ * message getVersion (App.getServiceWorkerVersion) before it shows no line
+ * of the update.
+ */
+App.serviceWorkerVersionTimeout = 5000;
+
+/**
+ * Milliseconds for which a reload for an update in another tab
+ * (.drawio-update-reload, App.prototype.reloadForUpdate) reloads this tab, as
+ * the switch of the release channel (.drawio-channel-switch-ts).
+ */
+App.updateReloadDelay = 600000;
+
+/**
+ * Compares the given versions of releases (digits and dots, eg. 32.7.10):
+ * returns 1 if a is newer, -1 if b is newer, 0 if they are equal, or null if
+ * one is not a version of a release (the dev mode has @DRAWIO-VERSION@).
+ */
+App.compareVersions = function(a, b)
+{
+	var re = /^\d+(\.\d+)*$/;
+
+	if (typeof a !== 'string' || typeof b !== 'string' || !re.test(a) || !re.test(b))
+	{
+		return null;
+	}
+
+	var pa = a.split('.');
+	var pb = b.split('.');
+
+	for (var i = 0; i < Math.max(pa.length, pb.length); i++)
+	{
+		var d = parseInt(pa[i] || '0', 10) - parseInt(pb[i] || '0', 10);
+
+		if (d != 0)
+		{
+			return (d > 0) ? 1 : -1;
+		}
+	}
+
+	return 0;
+};
+
+/**
+ * Asks the given service worker for the version that it was built for (the
+ * message getVersion, answered through a port by GenerateServiceWorker.java)
+ * and calls fn with the version, or with null if it does not answer within
+ * App.serviceWorkerVersionTimeout (a worker of before this message never
+ * does).
+ */
+App.getServiceWorkerVersion = function(worker, fn)
+{
+	var done = false;
+	var thread = null;
+
+	var finish = function(version)
+	{
+		if (!done)
+		{
+			done = true;
+			window.clearTimeout(thread);
+			fn(version);
+		}
+	};
+
+	if (worker == null || typeof MessageChannel === 'undefined')
+	{
+		finish(null);
+	}
+	else
+	{
+		thread = window.setTimeout(function()
+		{
+			finish(null);
+		}, App.serviceWorkerVersionTimeout);
+
+		try
+		{
+			var channel = new MessageChannel();
+
+			channel.port1.onmessage = function(evt)
+			{
+				var data = evt.data;
+				finish((data != null && typeof data.version === 'string') ? data.version : null);
+				channel.port1.close();
+			};
+
+			worker.postMessage({getVersion: true}, [channel.port2]);
+		}
+		catch (e)
+		{
+			finish(null);
+		}
+	}
+};
+
+/**
  * Returns 'stable' if this browser is pinned to the stable release channel,
  * or null for the default (beta) channel.
  */
@@ -948,6 +1062,30 @@ App.isSimpleThemePreferred = function()
 };
 
 /**
+ * Returns true if Automatic, the theme of a start without a theme in the
+ * settings or the URL, is Simple in this session, else it is Classic: on
+ * small screens and touch devices (isSimpleThemePreferred) on the hosts of
+ * the web app and with dev=1 or test=1, never in an embed or the desktop app,
+ * whose release (a page of file: without these parameters) starts Automatic
+ * in Classic. The start (realMain in App.main), the switch to Automatic
+ * (EditorUi.doSetCurrentTheme) and its name in the hints of the theme Fusion
+ * (SimpleUi.getThemeName) use it, so they agree: in a narrow window of the
+ * desktop app, Use Simple switched to Simple but every later start opened
+ * Classic (Claude on #1871). The desktop app ignores dev=1 and test=1 here,
+ * so its builds for development start as its release does.
+ */
+App.isAutomaticThemeSimple = function()
+{
+	var host = window.location.hostname;
+
+	return urlParams['embed'] != '1' && !(typeof mxIsElectron !== 'undefined' && mxIsElectron) &&
+		(urlParams['dev'] == 1 || urlParams['test'] == 1 || host === 'test.draw.io' ||
+		host === 'www.draw.io' || host === 'preprod.diagrams.net' || host === 'app.diagrams.net' ||
+		host === 'jgraph.github.io' || /drawio-dev\.pages\.dev$/.test(host)) &&
+		App.isSimpleThemePreferred();
+};
+
+/**
  * Returns true if the session needs the stylesheet of the theme Fusion
  * (styles/fusion.css, see SimpleUi.loadCss), which App.main loads before it
  * creates the UI: a start in the theme or its alias simple=new, not in a
@@ -977,13 +1115,36 @@ App.isFusionScriptsNeeded = function()
  * session opens in the previous look of the Simple theme, as a session of
  * another theme (a switch into the theme tries again), the stored theme
  * stays, and the restart message is shown once the UI is created. Returns
- * the given callback of App.main with the message.
+ * the given callback of App.main with the message. In the desktop app
+ * (Editor.isFusionThemeDesktop) its files are on disk, so its release does
+ * not ship them: the session is not offered the theme
+ * (Editor.fusionThemeDesktopFailed), and the start of a new install
+ * (Editor.fusionThemeDefault) goes on as the start of before, in Automatic
+ * (resolved by App.main after this), without the message and storing nothing.
  */
 App.leaveFusion = function(callback)
 {
+	var desktop = typeof Editor.isFusionThemeDesktop === 'function' &&
+		Editor.isFusionThemeDesktop();
+
 	Editor.modernTheme = false;
 	Editor.modernAlias = false;
 	Editor.modernInstalled = false;
+
+	if (desktop)
+	{
+		Editor.fusionThemeDesktopFailed();
+
+		// Editor.isFusionThemeDefaultStart requires no theme before
+		if (Editor.fusionThemeDefault)
+		{
+			Editor.fusionThemeDefault = false;
+			Editor.currentTheme = null;
+			window.uiTheme = null;
+
+			return callback;
+		}
+	}
 
 	return function(ui)
 	{
@@ -1077,17 +1238,21 @@ App.main = function main(callback, createUi)
 		// Handles uncaught errors before the app is loaded
 		window.onerror = function(message, url, linenumber, colno, err)
 		{
-			// Ignores errors of foreign scripts which carry no information and
-			// the notices of ResizeObserver loops (see isResizeObserverLoopError)
+			// Ignores errors of foreign scripts which carry no information, the
+			// notices of ResizeObserver loops (see isResizeObserverLoopError) and
+			// errors of scripts that in-app browsers evaluate in the page, which
+			// are not errors of the app: neither logged nor shown in an alert
+			// (see isInjectedScriptError)
 			if (EditorUi.isOpaqueScriptError(message, linenumber) ||
-				EditorUi.isResizeObserverLoopError(message))
+				EditorUi.isResizeObserverLoopError(message) ||
+				EditorUi.isInjectedScriptError(message, url))
 			{
 				return;
 			}
 
 			EditorUi.logError('Global: ' + ((message != null) ? message : ''),
 				url, linenumber, colno, err, null, true);
-			
+
 			if (window.console != null && !EditorUi.isElectronApp)
 			{
 				console.error('Message:', message, '\nURL:', url, '\nLine:',
@@ -1471,17 +1636,10 @@ App.main = function main(callback, createUi)
 					try
 					{
 						// Uses simple theme on small screens in own domain standalone app
+						// (Automatic, see App.isAutomaticThemeSimple)
 						try
 						{
-							if ((Editor.currentTheme == null && urlParams['embed'] != '1' &&
-								(urlParams['dev'] == 1 || urlParams['test'] == 1 ||
-								window.location.hostname === 'test.draw.io' ||
-								window.location.hostname === 'www.draw.io' ||
-								window.location.hostname === 'preprod.diagrams.net' ||
-								window.location.hostname === 'app.diagrams.net' ||
-								window.location.hostname === 'jgraph.github.io' ||
-								(/drawio-dev\.pages\.dev$/.test(window.location.hostname)))) &&
-								App.isSimpleThemePreferred())
+							if (Editor.currentTheme == null && App.isAutomaticThemeSimple())
 							{
 								Editor.currentTheme = 'simple';
 							}
@@ -1878,6 +2036,305 @@ App.main = function main(callback, createUi)
 
 //Extends EditorUi
 mxUtils.extend(App, EditorUi);
+
+/**
+ * Returns true if About draw.io checks for an update: the online app (not the
+ * desktop app, embeds, Confluence and Jira, see Editor.getFeaturePlatform)
+ * with its service worker (Editor.enableServiceWorker: the hosts of draw.io,
+ * not a copy that someone else hosts), a version of a release (not the dev
+ * mode) and About draw.io on (isAboutDialogEnabled: a tab with the row
+ * aboutDialog off has no update, so the reload of another tab for one does
+ * not reload it either, see handleUpdateReload).
+ */
+App.prototype.isUpdateCheckEnabled = function()
+{
+	return this.isAboutDialogEnabled() && Editor.enableServiceWorker && ('serviceWorker' in navigator) &&
+		!EditorUi.isElectronApp && Editor.getFeaturePlatform() == 'online' &&
+		!this.editor.isChromelessView() &&
+		App.compareVersions(EditorUi.VERSION, EditorUi.VERSION) != null;
+};
+
+/**
+ * Checks for an update when About draw.io opens, and only then (no bell, no
+ * toast, no periodic check: the notice of new versions was reverted as
+ * annoying on 2 July 2026): checks for a new service worker, waits while one
+ * installs (it calls skipWaiting, so it activates once it is installed, and
+ * the tab runs the old scripts until it reloads), then asks the active worker
+ * for its version. Calls callback with ready and the version if it is newer
+ * than the running one (a reload starts it), with current if not (also for an
+ * older worker, eg. after a reload that bypassed it, where a reload would go
+ * back) and with null if the worker does not answer. A failed check (offline,
+ * or an install that failed) still asks the active worker, but knows nothing
+ * of a newer release: it calls callback with null instead of current.
+ */
+App.prototype.checkForUpdate = function(callback)
+{
+	var done = false;
+
+	var finish = function(state, version)
+	{
+		if (!done)
+		{
+			done = true;
+			callback(state, version);
+		}
+	};
+
+	try
+	{
+		navigator.serviceWorker.getRegistration().then(function(reg)
+		{
+			if (reg == null)
+			{
+				finish(null, null);
+			}
+			else
+			{
+				var failed = false;
+
+				var ask = function()
+				{
+					App.getServiceWorkerVersion(reg.active, function(version)
+					{
+						var cmp = App.compareVersions(version, EditorUi.VERSION);
+						finish((cmp == null || (cmp <= 0 && failed)) ? null :
+							((cmp > 0) ? 'ready' : 'current'), version);
+					});
+				};
+
+				var wait = function()
+				{
+					var sw = reg.installing || reg.waiting;
+
+					if (sw == null)
+					{
+						ask();
+					}
+					else
+					{
+						// Redundant is a failed install: the active worker answers
+						var check = function()
+						{
+							if (sw.state == 'activated' || sw.state == 'redundant')
+							{
+								failed = failed || sw.state == 'redundant';
+								sw.removeEventListener('statechange', check);
+								ask();
+							}
+						};
+
+						sw.addEventListener('statechange', check);
+						check();
+					}
+				};
+
+				reg.update().then(wait, function()
+				{
+					failed = true;
+					wait();
+				});
+			}
+		})['catch'](function()
+		{
+			finish(null, null);
+		});
+	}
+	catch (e)
+	{
+		finish(null, null);
+	}
+};
+
+/**
+ * Returns true if the given file is a diagram of the device that was never
+ * saved to a file (a LocalFile without a handle, eg. a new diagram in the
+ * browser without a storage): the case that onBeforeUnload warns about with
+ * ensureDataSaved, even when the file is not modified.
+ */
+App.prototype.isUnsavedLocalFile = function(file)
+{
+	return file != null && file.constructor == LocalFile && file.getHash() == '' &&
+		urlParams['nowarn'] != '1' && !this.isDiagramEmpty() && urlParams['url'] == null &&
+		!this.editor.isChromelessView() && file.fileHandle == null;
+};
+
+/**
+ * Returns true if the chat of Generate (chatWindow, in its window, the panel
+ * of PanelHost.js or the host of Fusion) holds what a reload would lose: it
+ * is no dialog and keeps its conversations, the typed prompt, an attachment
+ * and a dictation in memory only (ChatWindow.controls.hasContent).
+ */
+App.prototype.hasChatContent = function()
+{
+	var c = (this.chatWindow != null) ? this.chatWindow.controls : null;
+
+	return c != null && typeof c.hasContent === 'function' && c.hasContent();
+};
+
+/**
+ * Returns true if a reload of this tab would lose work: a label in the
+ * editor, unsaved changes or a diagram of the device that was never saved
+ * (isUnsavedLocalFile).
+ */
+App.prototype.hasUnsavedWork = function()
+{
+	var file = this.getCurrentFile();
+
+	return this.editor.graph.isEditing() || (file != null &&
+		(file.isModified() || this.isUnsavedLocalFile(file)));
+};
+
+/**
+ * Reload of About draw.io for the given new version: asks to save first if
+ * a reload would lose work (hasUnsavedWork; Cancel changes nothing), then
+ * waits for the new service worker (App.updateServiceWorker). Work started
+ * meanwhile keeps the tab: changes, a label in the editor, another file (eg.
+ * a new diagram of the device that was never saved, which is not modified)
+ * or another dialog than About draw.io (its fields). It then asks the active
+ * worker for its version again: if it is still newer, it tells the other
+ * tabs (.drawio-update-reload, see handleUpdateReload) and reloads; else it
+ * keeps the tab and calls the optional function notNewer with the state of
+ * the line of the update: current if the worker went back to the running
+ * release or an older one (a rollback), null if it does not answer (every
+ * worker of a release with getVersion answers, so it is most likely a
+ * rollback to a release of before, and a reload would load that older
+ * release).
+ */
+App.prototype.reloadForUpdate = function(version, notNewer)
+{
+	// About draw.io, whose Reload was clicked: another dialog that opens
+	// meanwhile keeps the tab (handleUpdateReload keeps it for any dialog)
+	var dialog = this.dialog;
+	var file = this.getCurrentFile();
+
+	// Work after the question (or while the worker updates) keeps the tab
+	var changed = mxUtils.bind(this, function()
+	{
+		var current = this.getCurrentFile();
+
+		return this.editor.graph.isEditing() || current != file ||
+			(current != null && current.isModified()) ||
+			(this.dialog != null && this.dialog != dialog);
+	});
+
+	var reload = mxUtils.bind(this, function()
+	{
+		App.updateServiceWorker(mxUtils.bind(this, function()
+		{
+			if (!changed())
+			{
+				this.getActiveServiceWorkerVersion(mxUtils.bind(this, function(active)
+				{
+					var cmp = App.compareVersions(active, EditorUi.VERSION);
+
+					if (changed())
+					{
+						// Keeps the tab
+					}
+					else if (cmp == null || cmp <= 0)
+					{
+						if (notNewer != null)
+						{
+							notNewer((cmp == null) ? null : 'current');
+						}
+					}
+					else
+					{
+						try
+						{
+							localStorage.setItem('.drawio-update-reload', JSON.stringify(
+								{version: active, ts: Date.now()}));
+						}
+						catch (e)
+						{
+							// ignore
+						}
+
+						this.reloadApp();
+					}
+				}));
+			}
+		}));
+	});
+
+	if (this.hasUnsavedWork())
+	{
+		this.confirm(mxResources.get('aboutSaveBeforeReload'), mxUtils.bind(this, function()
+		{
+			this.saveFile(false, mxUtils.bind(this, function()
+			{
+				// The file of the reload, also one that the save replaced (eg. a
+				// new diagram saved to a storage); changes made while saving
+				// keep the tab
+				file = this.getCurrentFile();
+
+				if (!changed())
+				{
+					reload();
+				}
+			}));
+		}), null, mxResources.get('aboutSaveAndReload'), mxResources.get('cancel'));
+	}
+	else
+	{
+		reload();
+	}
+};
+
+/**
+ * Calls fn with the version of the active service worker
+ * (App.getServiceWorkerVersion), or with null if there is none or it does not
+ * answer.
+ */
+App.prototype.getActiveServiceWorkerVersion = function(fn)
+{
+	try
+	{
+		navigator.serviceWorker.getRegistration().then(function(reg)
+		{
+			App.getServiceWorkerVersion((reg != null) ? reg.active : null, fn);
+		})['catch'](function()
+		{
+			fn(null);
+		});
+	}
+	catch (e)
+	{
+		fn(null);
+	}
+};
+
+/**
+ * Reloads this tab for the reload for an update in another tab (the value of
+ * .drawio-update-reload, see reloadForUpdate) if it is at most
+ * App.updateReloadDelay old, its version is newer than the running one and
+ * a reload loses nothing here (hasUnsavedWork, no dialog is open, whose
+ * fields a reload would lose, and the chat of Generate holds nothing, see
+ * hasChatContent: review of #1871), as for a switch of the release channel.
+ */
+App.prototype.handleUpdateReload = function(value)
+{
+	try
+	{
+		var signal = (value != null && this.isUpdateCheckEnabled()) ? JSON.parse(value) : null;
+
+		if (signal != null && typeof signal.version === 'string' && typeof signal.ts === 'number')
+		{
+			var elapsed = Date.now() - signal.ts;
+
+			if (elapsed >= 0 && elapsed < App.updateReloadDelay &&
+				App.compareVersions(signal.version, EditorUi.VERSION) > 0 &&
+				!this.hasUnsavedWork() && this.dialog == null && !this.hasChatContent())
+			{
+				this.reloadApp();
+			}
+		}
+	}
+	catch (e)
+	{
+		// ignore
+	}
+};
 
 /**
  * Interval to show dialog for unsaved data if autosave is on.
@@ -3621,9 +4078,7 @@ App.prototype.onBeforeUnload = function()
 		if (file != null)
 		{
 			// KNOWN: Message is ignored by most browsers
-			if (file.constructor == LocalFile && file.getHash() == '' && !file.isModified() &&
-				urlParams['nowarn'] != '1' && !this.isDiagramEmpty() && urlParams['url'] == null &&
-				!this.editor.isChromelessView() && file.fileHandle == null)
+			if (this.isUnsavedLocalFile(file) && !file.isModified())
 			{
 				return mxResources.get('ensureDataSaved');
 			}
@@ -3681,7 +4136,19 @@ App.prototype.getThumbnail = function(width, fn, border)
 {
 	border = (border != null) ? border : 0;
 	var result = false;
-	
+	var graph = null;
+
+	// Removes the temporary graph of the first page (see below) from the DOM
+	// once the thumbnail is painted or painting failed
+	var removeTemporaryGraph = mxUtils.bind(this, function()
+	{
+		if (graph != null && graph != this.editor.graph &&
+			graph.container.parentNode != null)
+		{
+			graph.container.parentNode.removeChild(graph.container);
+		}
+	});
+
 	try
 	{
 		var acceptResponse = true;
@@ -3693,10 +4160,14 @@ App.prototype.getThumbnail = function(width, fn, border)
 		// until the graph is rendered (success)
 		var restoreView = function() {};
 
+		// A late rendering of the temporary graph is not used, so it is removed
+		// at once (for a rendering that never ends, eg. an image that does not
+		// load)
 		var timeoutThread = window.setTimeout(mxUtils.bind(this, function()
 		{
 			acceptResponse = false;
 			restoreView();
+			removeTemporaryGraph();
 			fn(null);
 		}), this.timeout);
 		
@@ -3716,7 +4187,7 @@ App.prototype.getThumbnail = function(width, fn, border)
 			this.thumbImageCache = new Object();
 		}
 		
-		var graph = this.editor.graph;
+		graph = this.editor.graph;
 		var bgImg = graph.backgroundImage;
 		
 		// Exports PNG for first page while other page is visible by creating a graph
@@ -3737,9 +4208,20 @@ App.prototype.getThumbnail = function(width, fn, border)
 			else if (page.viewState != null && page.viewState != null)
 			{
 				graph.mathEnabled = page.viewState.mathEnabled;
-				bgImg = page.viewState.backgroundImage;
-				graph.setBackgroundImage(bgImg);
+				graph.setBackgroundImage(page.viewState.backgroundImage);
 				graph.setMeasureScale(page.viewState.measureScale);
+
+				// The image that the graph has, eg. of the page that a link to a
+				// page (originalSrc without src) refers to (see the
+				// setBackgroundImage of the graph in EditorUi)
+				bgImg = graph.backgroundImage;
+			}
+			else
+			{
+				// A first page without a view state (eg. an empty diagram node,
+				// see updatePageRoot) has no background image, not the one of
+				// the page that is shown
+				bgImg = null;
 			}
 
 			graph.getGlobalVariable = function(name)
@@ -3768,23 +4250,12 @@ App.prototype.getThumbnail = function(width, fn, border)
 
 		   	this.editor.exportToCanvas(mxUtils.bind(this, function(canvas)
 		   	{
-		   		try
-		   		{
-			   		// Removes temporary graph from DOM
-	   	   	    	if (graph != this.editor.graph && graph.container.parentNode != null)
-					{
-						graph.container.parentNode.removeChild(graph.container);
-					}
-				}
-				catch (e)
-				{
-					canvas = null;
-				}
-				
+				removeTemporaryGraph();
 		   		success(canvas);
 		   	}), width, this.thumbImageCache, '#ffffff', function()
 		   	{
 		   		// Continues with null in error case
+				removeTemporaryGraph();
 		   		success();
 		   	}, null, null, null, null, null, null, graph, border, null, null,
 			   null, 'diagram', null);
@@ -3807,12 +4278,19 @@ App.prototype.getThumbnail = function(width, fn, border)
 			var t = graph.view.translate;
 			var s = graph.view.scale;
 
-			if (bgImg != null)
+			// Where the view and the exports paint the background image (see
+			// mxGraphView.redrawBackgroundImage and Graph.getSvg), in the units
+			// of the bounds of the graph. Its source comes from the JSON of the
+			// file and is a string for the image functions of the canvases.
+			var bgBounds = (bgImg != null && typeof bgImg.src === 'string' &&
+				bgImg.width != null && bgImg.height != null) ?
+				new mxRectangle((t.x + bgImg.x) * s, (t.y + bgImg.y) * s,
+					bgImg.width * s, bgImg.height * s) : null;
+
+			if (bgBounds != null)
 			{
 				bounds = mxRectangle.fromRectangle(bounds);
-				bounds.add(new mxRectangle(
-					(t.x + bgImg.x) * s, (t.y + bgImg.y) * s,
-					bgImg.width * s, bgImg.height * s));
+				bounds.add(bgBounds);
 			}
 
 			var scale = width / bounds.width;
@@ -3845,17 +4323,7 @@ App.prototype.getThumbnail = function(width, fn, border)
 			ctx.fillStyle = bg;
 			ctx.fillRect(x0, y0, Math.ceil(bounds.width + 4), Math.ceil(bounds.height + 4));
 			ctx.restore();
-			
-			// Paints background image
-			if (bgImg != null)
-			{
-				var img = new Image();
-				img.src = bgImg.src;
 
-				ctx.drawImage(img, bgImg.x * scale, bgImg.y * scale,
-					bgImg.width * scale, bgImg.height * scale);
-			}
-			
 			var htmlCanvas = new mxJsCanvas(canvas);
 			
 			// NOTE: htmlCanvas passed into async canvas is only used for image
@@ -3886,29 +4354,71 @@ App.prototype.getThumbnail = function(width, fn, border)
 			{
 				// No text output for thumbnails
 			};
-	
+
+			// The background image is loaded in the first pass and painted in
+			// the second as the images of shapes are (eg. through the proxy for
+			// http and https URLs, see mxAsyncCanvas.rewriteImageSource), as an
+			// image that is not loaded is not painted, with its aspect ratio as
+			// in the view and the exports. It is left out if it would make the
+			// canvas unreadable, whose data URL is the thumbnail (DriveClient):
+			// eg. an image of another origin that is not proxied (a URL that is
+			// protocol-relative or in uppercase, or a redirect) or, in WebKit,
+			// an SVG with HTML labels (eg. of a link to a page).
+			var isReadableImage = function(img)
+			{
+				try
+				{
+					var test = document.createElement('canvas');
+					test.width = 1;
+					test.height = 1;
+					var testCtx = test.getContext('2d');
+					testCtx.drawImage(img, 0, 0, 1, 1);
+					testCtx.getImageData(0, 0, 1, 1);
+
+					return true;
+				}
+				catch (e)
+				{
+					return false;
+				}
+			};
+
+			if (bgBounds != null)
+			{
+				asynCanvas.image(bgBounds.x, bgBounds.y, bgBounds.width,
+					bgBounds.height, bgImg.src, true, false, false);
+			}
+
 			imgExport.drawState(graph.getView().getState(graph.model.root), asynCanvas);
-	
+
 			asynCanvas.finish(mxUtils.bind(this, function()
 			{
 				try
 				{
-					imgExport.drawState(graph.getView().getState(graph.model.root), htmlCanvas);
-					
-			   		// Removes temporary graph from DOM
-	   	   	    	if (graph != this.editor.graph && graph.container.parentNode != null)
+					var bgImage = (bgBounds != null) ? htmlCanvas.images[
+						htmlCanvas.rewriteImageSource(bgImg.src)] : null;
+
+					if (bgImage != null && bgImage.width > 0 &&
+						bgImage.height > 0 && isReadableImage(bgImage))
 					{
-						graph.container.parentNode.removeChild(graph.container);
+						htmlCanvas.image(bgBounds.x, bgBounds.y, bgBounds.width,
+							bgBounds.height, bgImg.src, true, false, false);
 					}
+
+					imgExport.drawState(graph.getView().getState(graph.model.root), htmlCanvas);
 				}
 				catch (e)
 				{
 					canvas = null;
 				}
+				finally
+				{
+					removeTemporaryGraph();
+				}
 
 				success(canvas);
 			}));
-			
+
 			result = true;
 		}
 	}
@@ -3920,19 +4430,16 @@ App.prototype.getThumbnail = function(width, fn, border)
 		{
 			restoreView();
 		}
-		
-		// Removes temporary graph from DOM
-  	    if (graph != null && graph != this.editor.graph && graph.container.parentNode != null)
-		{
-			graph.container.parentNode.removeChild(graph.container);
-		}
 	}
-	
+
+	// Without a thumbnail (no canvas, no file or an error above) no callback
+	// removes the temporary graph
 	if (!result)
 	{
 		window.clearTimeout(timeoutThread);
+		removeTemporaryGraph();
 	}
-	
+
 	return result;
 };
 
@@ -4396,10 +4903,14 @@ App.prototype.start = function()
 		{
 			// Ignores the notices of ResizeObserver loops (Grammarly [1344], and
 			// any observer that loops in a frame of a resize of the window, see
-			// isResizeObserverLoopError) and errors of foreign scripts, eg.
-			// in-app browsers, which carry no information (the app keeps working)
+			// isResizeObserverLoopError), errors of foreign scripts, eg.
+			// in-app browsers, which carry no information, and errors of scripts
+			// that in-app browsers evaluate in the page, which are not errors of
+			// the app (see isInjectedScriptError): neither logged nor shown in the
+			// error dialog (the app keeps working)
 			if (!EditorUi.isResizeObserverLoopError(message) &&
-				!EditorUi.isOpaqueScriptError(message, linenumber))
+				!EditorUi.isOpaqueScriptError(message, linenumber) &&
+				!EditorUi.isInjectedScriptError(message, url))
 			{
 				// "Invalid or unexpected token" is a JS engine parse error that can only
 				// come from eval() or new Function(). All eval() calls in the codebase are
@@ -5845,6 +6356,11 @@ App.prototype.showDriveAccessDialog = function(id, changeUserFn, cancelFn)
 	{
 		this.installAuthLayout(dlg, 'driveAccess', div);
 	}
+
+	// The height of its content while it is shown, in every language (the
+	// driver, 1 December 2026: the row of the links was cut in German), at
+	// most the visible area less the margin of the frame (Dialog.isAutoHeight)
+	dlg.container.dialogAutoHeight = true;
 
 	// Escape closes the dialog without the Cancel button
 	this.showDialog(dlg.container, 420, null, true, false, function(cancel, isEsc)

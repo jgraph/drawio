@@ -38,10 +38,18 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 	protected static final String SEPARATOR = "/:::/";
 	public static final int X_WWW_FORM_URLENCODED = 1;
 	public static final int JSON = 2;
+	//The state cookies, auth-state-0 to auth-state-7 on the path of the service
+	//(getNewStateCookie); auth-state alone is the one of before
 	private static final String STATE_COOKIE = "auth-state";
 	private static final String CODE_EXCHANGE_HEADER = "X-Auth-Code-Exchange";
 	private static final String TOKEN_COOKIE = "auth-token";
 	protected static final int STATE_COOKIE_AGE = 600; //10 min
+	//The number of state cookies (getNewStateCookie), whose names don't depend
+	//on the request: any site can load getState=1 (as an image, with third-party
+	//cookies allowed), also many times at once, and a name of each state would
+	//have added a cookie for each load, which would push the refresh tokens out
+	//of the browser's cookies of the domain (about 150 to 180 per domain)
+	protected static final int STATE_SLOTS = 8;
 	protected static final int TOKEN_COOKIE_AGE = 31536000; //One year
 	public static boolean IS_GAE = (System.getProperty("com.google.appengine.runtime.version") == null) ? false : true;
 	public static boolean USE_HTTP = "1".equals(System.getenv("DRAWIO_USE_HTTP")); // Not secure, use at your own risk
@@ -169,10 +177,25 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 		while(!done && trials < 3);
 	}
 
-	//To support multiple tokens in one cookie
-	protected String getTokenFromCookieVal(String tokenCookieVal, Object request)
+	//The refresh token of a request: the token cookie's value, whose name is
+	//tokenCookie (GoogleAuth reads a cookie of each account)
+	protected String getTokenFromCookieVal(String tokenCookieVal, Object request, String tokenCookie)
 	{
 		return tokenCookieVal;
+	}
+
+	//Keeps the new refresh token of a sign-in or a renewal in the token cookie
+	protected void keepRefreshToken(String tokenCookie, String tokenCookieVal, String refreshToken, String accessToken,
+		Object request, Object response)
+	{
+		addCookie(tokenCookie, getRefreshTokenCookie(refreshToken, tokenCookieVal, accessToken), TOKEN_COOKIE_AGE, getCookiePath(request), response);
+	}
+
+	//Another refresh token in the cookies of the request, to try where the
+	//provider refused refreshToken (GoogleAuth), else null
+	protected String getOtherRefreshToken(String tokenCookie, String tokenCookieVal, String refreshToken, Object request)
+	{
+		return null;
 	}
 	
 	//Browsers only return cookies to requests under the cookie path so it must
@@ -229,6 +252,54 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 		return false;
 	}
 
+	//The cookie for a new state: the first of the STATE_SLOTS cookies that the
+	//browser doesn't have, from one that the state picks, so that states issued
+	//at once (whose requests have the same cookies) mostly take different ones;
+	//with all taken, the one the state picks, whose state the new one replaces,
+	//as every state replaced the last before Nov 2026. With one cookie for all
+	//states, the state of a renewal in one tab replaced the one of a renewal in
+	//another tab of the same browser, whose refresh then got a 401.
+	protected String getNewStateCookie(String state, Object request)
+	{
+		int first = Math.floorMod(state.hashCode(), STATE_SLOTS);
+
+		for (int i = 0; i < STATE_SLOTS; i++)
+		{
+			String name = STATE_COOKIE + "-" + ((first + i) % STATE_SLOTS);
+
+			if (getCookieValue(name, request) == null)
+			{
+				return name;
+			}
+		}
+
+		return STATE_COOKIE + "-" + first;
+	}
+
+	//The cookie of a state: the one that holds its key, which the state starts
+	//with, in a slot or in the one auth-state cookie that the servlet before set
+	//for every state (until Nov 2026; for the states it issued, 10 min at most).
+	//The key only finds the cookie: the cache must still give this very state.
+	protected String getStateCookie(String state, Object request)
+	{
+		if (state != null && STATE_PATTERN.matcher(state).matches())
+		{
+			String key = state.substring(0, state.indexOf('.'));
+
+			for (int i = 0; i <= STATE_SLOTS; i++)
+			{
+				String name = (i < STATE_SLOTS) ? STATE_COOKIE + "-" + i : STATE_COOKIE;
+
+				if (key.equals(getCookieValue(name, request)))
+				{
+					return name;
+				}
+			}
+		}
+
+		return null;
+	}
+
 	//The app exchanging a code that its sign-in popup handed to it (see codeRelay):
 	//a GET from a page on this origin with a header that only that exchange sends.
 	//Never a navigation, an image or a URL from a diagram that the app loads, which
@@ -268,7 +339,7 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 			putCacheValue(key, state);
 			setStatus(HttpServletResponse.SC_OK, response);
 			//Chrome blocks this cookie when draw.io is running in an iframe. The cookie is added to parent frame. TODO FIXME
-			addCookie(STATE_COOKIE, key, STATE_COOKIE_AGE, getCookiePath(request), response); //10 min to finish auth
+			addCookie(getNewStateCookie(state, request), key, STATE_COOKIE_AGE, getCookiePath(request), response); //10 min to finish auth
 			setHeader("Content-Type", "text/plain", response);
 			setBody(state, response);
 			return;
@@ -318,19 +389,29 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 					successRedirect = null;
 				}
 
-				//Get the cached state based on the cookie key 
-				String cacheKey = getCookieValue(STATE_COOKIE, request);
-				
-				if (cacheKey != null)
+				//Get the cached state based on the cookie key: the cookie of this
+				//state only, so that the cookie of another state neither takes nor
+				//deletes that state
+				String stateCookie = getStateCookie(stateToken, request);
+
+				if (stateCookie != null)
 				{
-					cookieToken = (String) tokenCache.get(cacheKey);
-					//Delete cookie & cache after being used since it is a single use
-					tokenCache.remove(cacheKey);
-					deleteCookie(STATE_COOKIE, getCookiePath(request), response);
+					//Delete cookie & cache after being used since it is a single use, by
+					//the request that used the state only: another one with the state
+					//(a retry of the browser while the first waits for the provider)
+					//would delete the cookie before the first is done, so that a state
+					//issued in the meantime could take that name, and the answer of the
+					//first would then delete the cookie of that state
+					if (isCachedState(stateToken, true))
+					{
+						cookieToken = stateToken;
+						deleteCookie(stateCookie, getCookiePath(request), response);
+					}
 				}
-				else if (stateToken != null && code != null)
+
+				if (cookieToken == null && stateToken != null && code != null)
 				{
-					//No state cookie: an app in a cross-site iframe calls getState=1 with
+					//No cookie of this state: an app in a cross-site iframe calls getState=1 with
 					//another cookie jar than its sign-in popup (Firefox partitions the
 					//iframe's cookies, Safari and Chrome with third-party cookies blocked
 					//drop them). Anyone can get a state from getState=1, so a state without
@@ -371,7 +452,7 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 			if (refreshToken == null)
 			{
 				tokenCookieVal = getCookieValue(tokenCookie, request);
-				refreshToken = getTokenFromCookieVal(tokenCookieVal, request);
+				refreshToken = getTokenFromCookieVal(tokenCookieVal, request, tokenCookie);
 			}
 			
 			//Logout (delete refresh token)
@@ -414,12 +495,27 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 			else
 			{
 				Response authResp = contactOAuthServer(CONFIG.AUTH_SERVICE_URL, code, refreshToken, secret, client, redirectUri, successRedirect != null || codeExchange, 1);
+
+				//A refresh token that the provider refused, with another one in
+				//the cookies of the request (GoogleAuth, after a rollback): the
+				//answer is that one's, so a temporary failure of it is no
+				//refusal. Google sends no refresh token for a renewal, so no
+				//cookie is written either way
+				if (code == null && authResp.providerStatus == HttpServletResponse.SC_BAD_REQUEST)
+				{
+					String other = getOtherRefreshToken(tokenCookie, tokenCookieVal, refreshToken, request);
+
+					if (other != null)
+					{
+						authResp = contactOAuthServer(CONFIG.AUTH_SERVICE_URL, code, other, secret, client, redirectUri, successRedirect != null || codeExchange, 1);
+					}
+				}
 				
 				setStatus(authResp.status, response);
 				
 				if (authResp.refreshToken != null)
 				{
-					addCookie(tokenCookie, getRefreshTokenCookie(authResp.refreshToken, tokenCookieVal, authResp.accessToken), TOKEN_COOKIE_AGE, getCookiePath(request), response);
+					keepRefreshToken(tokenCookie, tokenCookieVal, authResp.refreshToken, authResp.accessToken, request, response);
 				}
 				
 				if (authResp.content != null)
@@ -485,6 +581,8 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 	class Response
 	{
 		public int status = HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+		//The status of the provider's answer, -1 without one
+		public int providerStatus = -1;
 		public String content = null;
 		public String refreshToken = null;
 		public String accessToken = null;
@@ -625,6 +723,15 @@ abstract public class AbsAuth extends HttpServlet implements AbsComm
 			
 			if (con != null)
 			{
+				try
+				{
+					response.providerStatus = con.getResponseCode();
+				}
+				catch (Exception e2)
+				{
+					//No answer
+				}
+
 				try 
 				{
 					BufferedReader in = new BufferedReader(

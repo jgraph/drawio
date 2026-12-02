@@ -28,6 +28,19 @@ var dlg = new CustomDialog(this, div, okFn, null, mxResources.get('export'), hel
 this.showDialog(dlg.container, 360, null, true, true);
 ```
 
+That height is measured once. Short messages whose content does not change
+after a click set `dlg.container.dialogAutoHeight = true` before
+`showDialog()` (`Dialog.isAutoHeight`): the frame gets the class
+`geDialogAutoHeight` instead of a height, keeps the height of its content as
+long as it is shown, at most the room of `.geDialog` (the visible area less
+`--dialog-margin`), and is a column, so the text of `CustomDialog` scrolls
+above its buttons where it does not fit. A measured height was cut where the
+content got higher after it: a sideways scrollbar (the bleed of its text,
+see "No sideways scrolling" below) took 10 of the height of the access to a file of
+Google Drive in Simple and cut the row of its links (the driver, 1 December
+2026). Frames that grow after a click keep the measured height and
+`Dialog.setFrameHeight`, which keeps their top under the pointer.
+
 ## Changes After Opening: Nothing Moves Under the Pointer
 
 A control the user clicks stays where it is (the driver, 19 November 2026,
@@ -238,11 +251,15 @@ stays reachable:
   scroll sideways, with a scrollbar below the buttons (More Shapes in Simple,
   the driver, 25 November 2026). A scroller whose parts bleed past its sides
   for the focus rings (margin −4, padding 4: the tiles of the Browser
-  template, the rules, the choices of Drafts) needs the same room in its
-  scrolling parent: the templates of the Classic skin take it from the padding
-  of the frame (`.geDialog > :is(.geBrowser, .geRules, .geDraftLayout)`:
+  template, the rules, the choices of Drafts, the text of the access to a
+  file of Google Drive) needs the same room in its scrolling parent: the
+  templates of the Classic skin take it from the padding of the frame
+  (`.geDialog > :is(.geBrowser, .geRules, .geDraftLayout, .geAuthDriveAccess)`:
   margin −4, padding 4 at the sides, the same content box), as the content of
-  Fusion's dialogs does. Only rows of chips or tabs scroll sideways on
+  Fusion's dialogs does. With classic scrollbars (Windows, Linux, macOS with
+  a mouse) the sideways scrollbar also takes its height from a dialog whose
+  height was measured (10 in the access to Google Drive, which cut its links;
+  the driver, 1 December 2026). Only rows of chips or tabs scroll sideways on
   purpose. Test `dialog-sideways` of `test/classic-simple`.
 
 ## Spacing (handled by CustomDialog and Dialog)
@@ -1535,11 +1552,17 @@ The options of the layouts of Simple (the ELK layouts of
 `ElkLayout.runWithDialog`: flows, trees, radial and organic; Org Chart of
 `showOrgChartConfigDialog`; Balloon Tree and Mindmap of `showLayoutDialog`;
 also Edit Layout of a layout container and the Add list of the custom
-layout) and Layout Settings (`showLayoutSettings` of `LayoutPicker.js`) use
-the forms of Fusion in the Classic skin (the rows `layoutDialogs` and
-`layoutSettingsDialog` of `Editor.featureDefaults`: on in Simple online and
-in the desktop app, fixed on in Fusion, off in Classic, Sketch, Minimal and
-Atlas; the driver, 18 November 2026, package 5, named only Simple). A
+layout) use the forms of Fusion in the Classic skin (the row
+`layoutDialogs` of `Editor.featureDefaults`: on in Simple online and in
+the desktop app, fixed on in Fusion, off in Classic, Sketch, Minimal and
+Atlas; the driver, 18 November 2026, package 5, named only Simple). Layout
+Settings... of the menus opens the dialog Layout Settings again since 1
+December 2026 (`showLayoutSettingsDialog` of `LayoutPicker.js`, in every
+theme; from 30 November it was the section Settings of Arrange my diagram,
+`showLayoutSettings`, which stays; `docs/claude/layouts.md`): its form
+(`createLayoutSettingsLayout`) in the Classic skin in Simple (the row
+`layoutSettingsDialog`), the plain form of before in Classic, Sketch,
+Minimal and Atlas, Fusion's skin in Fusion. A
 wrapper of `EditorUi.showDialog` in `js/diagramly/LayoutForms.js` (in
 app.min.js) calls `installLayoutForms` before the frame measures the
 dialog: `createElkLayoutForm`, `createOrgChartLayoutForm` and
@@ -1548,10 +1571,8 @@ the form with `createLayoutForm(elt, title, subtitle, primaryLabel,
 resetBtn, skin)`, which moves the controls of the dialog with their
 listeners into the form and hides the content of before
 (`geLayoutFormsReplaced`), so Apply (Add in the Add list of the custom
-layout) writes what it wrote before (Edit Layout only the changed keys);
-`createLayoutSettingsLayout` gives Layout Settings the head with what the
-layout acts on (its scope hint, else the page or the file) and Ctrl+Enter
-in Edit as JSON. The options of a layout are `LayoutForms.width` (440)
+layout) writes what it wrote before (Edit Layout only the changed keys).
+The options of a layout are `LayoutForms.width` (440)
 wide, limited to the window. Fusion calls the same functions with
 `LayoutForms.skins.fusion` (`SimpleLayouts.js`: the Form template, toggle
 groups for two to four short choices, switches, Reset as a link).
@@ -1567,12 +1588,11 @@ fields in a grid of two columns (gap 12 and 8) with their labels above in
 dialogs (`--field-color`), long choices across both columns; lists
 (`<select>`) instead of toggle groups, checkbox rows (`geDialogCheckRow`)
 instead of switches; the buttons of the dialog with Reset after the help.
-Layout Settings keeps its rows and its chips (`geLayoutSegments`). Focus
+Focus
 rings are outlines (2, inside of the fields, `outline-offset: -2px`; 1
 outside of the checkboxes, whose accent fill would hide one inside), as
 dark mode removes the box shadows. `layoutDialogs: false` /
-`layoutDialogs=0` and `layoutSettingsDialog: false` /
-`layoutSettingsDialog=0` show the dialogs of before. Tests:
+`layoutDialogs=0` show the dialogs of before. Tests:
 `layout-forms*` and `layout-settings` in `test/classic-simple`
 (`tests/21-layout-forms.js`).
 
@@ -1660,6 +1680,52 @@ limited to the window (16 from its edges below 640 px). Focus rings are
 outlines of 2 inside of the search and the sections. `shortcutsDialog:
 false` or `shortcutsDialog=0` keeps `shortcuts.svg`. Tests:
 `shortcuts-sheet-*` in `test/classic-simple` (`tests/23-shortcuts-sheet.js`).
+
+## About draw.io (`MessageTemplate.js`)
+
+The version at the end of the Help menu opens About draw.io online in every
+theme (the row `aboutDialog`: on online in Classic, Simple, Sketch, Minimal
+and Atlas, fixed on in Fusion; the driver, 1 December 2026), one layout
+with a skin: `EditorUi.showAboutDialog(skin)` of `MessageTemplate.js` (in
+app.min.js) with the Classic skin `MessageTemplate.aboutSkins.classic`,
+Fusion adds `MessageTemplate.aboutSkins.fusion` in `SimpleHelp.js`
+(`showSimpleAboutDialog`). It shows the headline About draw.io, the icon of
+the app (`MessageTemplate.aboutImage`, the glyph of `Editor.logoImage`), the
+name and the running version, then the line of the update, the pages
+(Website, Terms of Use and Privacy Policy, `getAboutLinks`) and Got it.
+
+The line of the update shows only where `isUpdateCheckEnabled` (App.js: the
+service worker on, the platform online, a version of a release): Updating…
+while it checks (`checkForUpdate`, only when the dialog opens), then
+"draw.io is up to date", or "Almost done! Reload draw.io to finish the
+update. Version X" with Reload on its right when the active service worker
+is newer than the page. Without an answer, and after a failed check
+(offline, a failed install) that finds nothing newer, the line hides and
+keeps its space. Nothing moves when the answer comes: the text of the
+longest state lies hidden under the text (`.geAboutStatusSizer`) and the
+hidden Reload keeps its place. The text is a live region (`role="status"`).
+Reload asks to save first when a reload would lose work (`hasUnsavedWork`:
+unsaved changes, a label in the editor, a diagram of the device that was
+never saved; Save and reload, Cancel), then waits for the worker
+(`App.updateServiceWorker`). Work meanwhile keeps the tab (changes, a
+label in the editor, another file, another dialog than About); it asks the
+active worker again and reloads only if it is still newer (else the line
+says up to date, or hides if the worker does not answer: a rollback to a
+release of before `getVersion`). Other tabs reload only without such work,
+without an open dialog and with the row `aboutDialog` on
+(`.drawio-update-reload`). A late answer after the dialog closed
+or opened again changes nothing.
+
+The Classic skin (`grapheditor.css`, `.geAboutDialog`): a grid of the logo
+(48, radius 10, on the orange of the app) and the text 16 to its right; the
+name 16/24 600 in the strong text color, the version 13/20 in the secondary
+color (selectable), the line of the update 13 in the strong text color 8
+below, with Reload a secondary button 12 to the right of the text, centered;
+the pages as links in the focus color 16 below (underlined on hover, gap
+16); Got it the primary button at the right, 20 below. The dialog is 372
+wide (limited to the window) and as high as its content. Fusion's skin is
+in `fusion.css` (`.geSmAbout`, the Message template). Tests:
+`about-dialog-*` in `test/classic-simple` (`tests/45-about-dialog.js`).
 
 ## Drafts and Recovery (`DraftLayout.js`)
 

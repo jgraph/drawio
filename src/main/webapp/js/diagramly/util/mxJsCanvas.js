@@ -642,10 +642,28 @@ mxJsCanvas.prototype.text = function(x, y, w, h, str, align, valign, wrap, forma
 		return;
 	}
 
+	// HTML text is painted from its image in subCanvas, in the order of the
+	// calls, which mxAsyncCanvas renders only if html2canvas is loaded. HTML
+	// text without an image is left out, as the labels of thumbnails are (see
+	// App.getThumbnail), and not written as plain text, which would show its
+	// markup. It comes from shapes that paint text themselves, eg. the mirror
+	// label of a lifeline (UmlLifeline.paintMirrorLabel).
+	var subCanvas = null;
+
+	if (format == 'html')
+	{
+		subCanvas = this.subCanvas[this.canvasIndex++];
+
+		if (subCanvas == null)
+		{
+			return;
+		}
+	}
+
 	var sc = this.state.scale;
 	w *= sc;
 	h *= sc;
-	
+
 	if (rotation != 0)
 	{
 		this.ctx.translate(Math.round(x), Math.round(y));
@@ -655,7 +673,6 @@ mxJsCanvas.prototype.text = function(x, y, w, h, str, align, valign, wrap, forma
 
 	if (format == 'html')
 	{
-		var subCanvas = this.subCanvas[this.canvasIndex++];
 		var cavHeight = subCanvas.height;
 		var cavWidth = subCanvas.width;
 
@@ -712,8 +729,10 @@ mxJsCanvas.prototype.text = function(x, y, w, h, str, align, valign, wrap, forma
 		this.ctx.save();
 		this.updateFont();
 			
+		// Plain text, which can come from the diagram (eg. the mirror label
+		// of a lifeline), so it is not parsed as HTML in the page
 		var div = document.createElement("div");
-	    div.innerHTML = str;
+	    mxUtils.write(div, str);
 	    div.style.position = 'absolute';
 	    div.style.top  = '-9999px';
 	    div.style.left = '-9999px';

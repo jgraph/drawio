@@ -644,6 +644,21 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 	var showCols = isTable;
 	var showRows = isTable;
 
+	// The items for rows and columns change nothing while the graph is
+	// disabled (eg. a locked diagram), also in a menu shown before the lock or
+	// from a stale Table button after a patch that locks the file
+	// (jgraph/drawio#5865)
+	var addItem = function(label, image, funct)
+	{
+		return menu.addItem(label, image, function()
+		{
+			if (graph.isEnabled())
+			{
+				funct.apply(this, arguments);
+			}
+		});
+	};
+
 	if (isStack)
 	{
 		var style = (graph.isStack(cell)) ? style :
@@ -657,6 +672,14 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 	{
 		this.addInsertTableItem(menu, mxUtils.bind(this, function(evt, rows, cols, title, container)
 		{
+			// Inserts nothing where Insert is disabled (updateActionStates): a
+			// menu shown before the graph was disabled (eg. a locked diagram) or
+			// a stale Table button over a locked layer (jgraph/drawio#5865)
+			if (!graph.isEnabled() || graph.isCellLocked(graph.getDefaultParent()))
+			{
+				return;
+			}
+
 			var table = (container || mxEvent.isControlDown(evt) || mxEvent.isMetaDown(evt)) ?
 				graph.createCrossFunctionalSwimlane(rows, cols, null, null,
 					(title || mxEvent.isShiftDown(evt)) ? 'Cross-Functional Flowchart' : null) :
@@ -689,7 +712,7 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 	{
 		if (showCols)
 		{
-			var elt = menu.addItem(mxResources.get('insertColumnBefore'), Editor.addColumnLeftImage, mxUtils.bind(this, function()
+			var elt = addItem(mxResources.get('insertColumnBefore'), Editor.addColumnLeftImage, mxUtils.bind(this, function()
 			{
 				try
 				{
@@ -709,7 +732,7 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 			}));
 			elt.setAttribute('title', mxResources.get('insertColumnBefore'));
 			
-			elt = menu.addItem(mxResources.get('insertColumnAfter'), Editor.addColumnRightImage, mxUtils.bind(this, function()
+			elt = addItem(mxResources.get('insertColumnAfter'), Editor.addColumnRightImage, mxUtils.bind(this, function()
 			{	
 				try
 				{
@@ -729,7 +752,7 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 			}));
 			elt.setAttribute('title', mxResources.get('insertColumnAfter'));
 
-			elt = menu.addItem(mxResources.get('deleteColumn'), Editor.removeColumnImage, mxUtils.bind(this, function()
+			elt = addItem(mxResources.get('deleteColumn'), Editor.removeColumnImage, mxUtils.bind(this, function()
 			{
 				if (cell != null)
 				{
@@ -755,7 +778,7 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 		
 		if (showRows)
 		{
-			elt = menu.addItem(mxResources.get('insertRowBefore'), Editor.addRowAboveImage, mxUtils.bind(this, function()
+			elt = addItem(mxResources.get('insertRowBefore'), Editor.addRowAboveImage, mxUtils.bind(this, function()
 			{
 				try
 				{
@@ -775,7 +798,7 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 			}));
 			elt.setAttribute('title', mxResources.get('insertRowBefore'));
 
-			elt = menu.addItem(mxResources.get('insertRowAfter'), Editor.addRowBelowImage, mxUtils.bind(this, function()
+			elt = addItem(mxResources.get('insertRowAfter'), Editor.addRowBelowImage, mxUtils.bind(this, function()
 			{
 				try
 				{
@@ -795,7 +818,7 @@ Menus.prototype.addInsertTableCellItem = function(menu, parent)
 			}));
 			elt.setAttribute('title', mxResources.get('insertRowAfter'));
 
-			elt = menu.addItem(mxResources.get('deleteRow'), Editor.removeRowImage, mxUtils.bind(this, function()
+			elt = addItem(mxResources.get('deleteRow'), Editor.removeRowImage, mxUtils.bind(this, function()
 			{
 				try
 				{
@@ -2135,28 +2158,36 @@ Menus.prototype.menuCreated = function(menu, elt, className)
 
 		Menus.addElementListener(menu, 'stateChanged', elt, function(item)
 		{
-			item.enabled = menu.enabled;
-			item.setAttribute('aria-disabled', (menu.enabled) ? 'false' : 'true');
-
-			if (!menu.enabled)
-			{
-				item.className = className + ' mxDisabled';
-
-				if (document.documentMode == 8)
-				{
-					item.style.color = '#c3c3c3';
-				}
-			}
-			else
-			{
-				item.className = className;
-
-				if (document.documentMode == 8)
-				{
-					item.style.color = '';
-				}
-			}
+			Menus.setElementEnabled(item, menu.enabled, className);
 		});
+	}
+};
+
+/**
+ * Shows the given element of a menu enabled or disabled (see menuCreated).
+ */
+Menus.setElementEnabled = function(item, enabled, className)
+{
+	item.enabled = enabled;
+	item.setAttribute('aria-disabled', (enabled) ? 'false' : 'true');
+
+	if (!enabled)
+	{
+		item.className = className + ' mxDisabled';
+
+		if (document.documentMode == 8)
+		{
+			item.style.color = '#c3c3c3';
+		}
+	}
+	else
+	{
+		item.className = className;
+
+		if (document.documentMode == 8)
+		{
+			item.style.color = '';
+		}
 	}
 };
 

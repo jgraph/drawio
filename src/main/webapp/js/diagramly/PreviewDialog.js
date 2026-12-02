@@ -290,10 +290,15 @@ EditorUi.prototype.createExportPreview = function(pane, img, getOptions, skin)
 		var nocrop = o.nocrop;
 		var scale = (o.zoom > 0) ? o.zoom / 100 : 1;
 		// SVG scales the diagram and not the border, the other formats paint
-		// the SVG at a scale of 1 and scale the image (Editor.exportToCanvas)
+		// the SVG at a scale of 1 and scale the image (Editor.exportToCanvas),
+		// which takes the crisp offset of strokes of Size: Page at the scale of
+		// the image and of the diagram and the selection at a scale of 1, as
+		// does the picture [jgraph/drawio-desktop#2614]
 		var svgScale = (o.svg) ? scale : 1;
+		var rasterScale = (!o.svg && type == 'page') ? scale : 1;
 		var shadow = o.shadow;
-		var key = [selected, theme, transparent, border, type, nocrop, svgScale, shadow, grid].join(',');
+		var key = [selected, theme, transparent, border, type, nocrop, svgScale,
+			rasterScale, shadow, grid].join(',');
 		pane.classList.toggle(skin.classes.transparent, transparent);
 		// An empty page says so instead of its blank image of 1 x 1
 		var empty = !selected && !o.allPages && ui.isPreviewPageEmpty(graph);
@@ -319,9 +324,12 @@ EditorUi.prototype.createExportPreview = function(pane, img, getOptions, skin)
 
 			try
 			{
+				var imgExport = graph.createSvgImageExport();
+				imgExport.rasterScale = rasterScale;
+
 				// The grid as the export paints it, under the cells
 				var svg = graph.getSvg(bg, svgScale, border, nocrop, null, !selected,
-					null, null, null, (!o.svg) ? shadow : null, null, look, type,
+					null, imgExport, null, (!o.svg) ? shadow : null, null, look, type,
 					null, null, null, grid);
 
 				// The shadow and its room, as exportSvg and exportToCanvas add them
@@ -3053,6 +3061,7 @@ EditorUi.lastExportSettings = {lastExportSelectionOnly: 'boolean', lastExportZoo
 	lastExportDpi: 'integer', lastExportType: ['selectionOnly', 'diagram', 'page'],
 	lastExportPages: ['allPages'], lastEmbedInclude: ['allPages', 'currentPage'],
 	lastEmbedImages: 'boolean', lastEmbedFonts: 'boolean', lastEmbedCellMetadata: 'boolean',
+	lastEmbedTagsAndLayers: 'boolean',
 	lastEmbedIcons: 'boolean', lastExportOptimize: 'boolean', lastExportAugmentedSvg: 'boolean',
 	lastExportImageSize: ['actual', 'small'],
 	lastExportPngEditable: 'boolean',
@@ -4694,6 +4703,34 @@ EditorUi.createOptionInfoGlyph = function()
 EditorUi.optionInfoHideDelay = 300;
 
 /**
+ * Returns the z-index of the panel that holds the given element in the
+ * stacking context of the body, or null if it has none: the one of the
+ * outermost ancestor below the body with a z-index that applies (one that
+ * is positioned or an item of a flex or grid; a z-index of an ancestor
+ * inside it only orders the children of that panel).
+ */
+EditorUi.getOptionInfoHostZIndex = function(elt)
+{
+	var result = null;
+
+	for (var node = elt.parentNode; node != null && node != document.body &&
+		node.nodeType == mxConstants.NODETYPE_ELEMENT; node = node.parentNode)
+	{
+		var cs = window.getComputedStyle(node);
+		var z = parseInt(cs.zIndex);
+		var parent = (node.parentNode != null && node.parentNode.nodeType ==
+			mxConstants.NODETYPE_ELEMENT) ? window.getComputedStyle(node.parentNode).display : '';
+
+		if (!isNaN(z) && (cs.position != 'static' || /(flex|grid)$/.test(parent)))
+		{
+			result = z;
+		}
+	}
+
+	return result;
+};
+
+/**
  * Hides the tooltip of the info button that is shown, if any: one tooltip
  * at a time, so that hovering an info button closes the tooltip of another
  * one that a click pinned or its keyboard focus shows.
@@ -4855,6 +4892,20 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 			tip.setAttribute('aria-hidden', 'true');
 			tip.setAttribute('dir', 'auto');
 			tip.style.position = (frame == document.body) ? 'fixed' : 'absolute';
+
+			// Outside a dialog the tooltip is over the panel of the button (the
+			// floating panel of Tidy up of Classic has a z-index of 4, review
+			// of #1863)
+			if (frame == document.body)
+			{
+				var z = EditorUi.getOptionInfoHostZIndex(button);
+
+				if (z != null && z >= 1)
+				{
+					tip.style.zIndex = String(z + 1);
+				}
+			}
+
 			mxUtils.write(tip, text);
 			frame.appendChild(tip);
 			place();

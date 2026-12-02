@@ -103,7 +103,7 @@ Editor.themes.push('atlas');
 	/**
 	 * Window width (plus the width of the buttons of embeds and of the bell)
 	 * from which the top bar of the simple theme has the Layout menu with
-	 * the sparkle after Insert (simpleLayoutElt; the driver, 24 November 2026:
+	 * its icon after Insert (simpleLayoutElt; the driver, 24 November 2026:
 	 * "wenn es Platz gibt"). The status in the middle has more room there
 	 * than the widest label of File needs (120 px, 92 more than the icon), so
 	 * the label of File does not shift it (getSimpleFileShift), and after the
@@ -1109,14 +1109,18 @@ Editor.themes.push('atlas');
 				this.addShapePicker(shapesElt, value == 'simple');
 				var handElt = (value == 'simple') ? this.createSimpleHandButton(picker, freehandElt) : null;
 
-				// The Layout menu with the sparkle in the weight of the thin icons
-				// (the driver, 25 November 2026): Generate where the editor has
-				// it, Arrange my diagram... and Style my diagram... first, then
-				// Layout ▸ (the menu simpleLayout of Menus.js); the bar has no
-				// button Generate, as Classic has before its Layout menu
-				// (isSimpleLayoutMenuShown)
+				// The Layout menu with the icon of Classic's Layout menu in the
+				// weight of the thin icons (Editor.thinLayoutImage): Arrange my
+				// diagram... and Style my diagram... first, then Layout ▸ (the
+				// menu simpleLayout of Menus.js), without Generate, which Insert
+				// has; no sparkle, no button Generate and no button Arrange my
+				// diagram next to it (isSimpleLayoutMenuShown). The driver, 1
+				// December 2026: "der layout button in der toolbar muss wieder
+				// zurück, dafür nehmen wir den sparkle button weg. im layout
+				// button sollte dann "erzeugen" fehlen, der rest bleibt wie im
+				// sparkle button" (the sparkle was its icon from 25 November)
 				var layoutElt = (value == 'simple') ? this.createMenu('simpleLayout',
-					Editor.thinSparklesToolbarImage) : null;
+					Editor.thinLayoutImage) : null;
 				this.simpleLayoutElt = layoutElt;
 				var collapsed = false;
 				var tw = 28;

@@ -39,8 +39,16 @@
 	/**
 	 * Layout types of the form. layout is the name in the JSON, name the
 	 * resource key of the label, shapes and levels the config keys and
-	 * defaults of the spacings, connectors the choices of the connector
-	 * style and checks the options with checkboxes.
+	 * defaults of the spacings (Normal), spacings the [shapes, levels] of the
+	 * other presets where they are not the factors of layoutSpacings, unset
+	 * the [shapes, levels] that the layout uses without the keys where they
+	 * are not the Normal ones (the settings show them for a list without the
+	 * keys), connectors the choices of the connector style and checks the
+	 * options with checkboxes. The trees and the org chart have more room at
+	 * Compact and Normal than the factors would give (Kym, 30 November 2026:
+	 * leaves edge to edge and levels very close at 10 and 20, only Airy
+	 * looked good); without the keys they keep 20 (ELK's elk.spacing.nodeNode
+	 * and Graph.getOrgChartSpacing).
 	 */
 	EditorUi.layoutTypes = {
 		flow: {layout: 'elkLayered', name: 'layoutFlow', elk: 'layered', directions: true,
@@ -48,21 +56,23 @@
 			connectors: ['orthogonal', 'straight', 'keep'], connector: 'orthogonal', corners: 'rounded',
 			checks: ['resizeNodes', 'preserveOrigin']},
 		tree: {layout: 'elkTree', name: 'layoutTree', elk: 'mrtree', directions: true,
-			shapes: ['elk.spacing.nodeNode', 20], connectors: ['auto', 'orthogonal', 'straight', 'keep'],
+			shapes: ['elk.spacing.nodeNode', 40], spacings: {compact: [25], airy: [60]}, unset: [20],
+			connectors: ['auto', 'orthogonal', 'straight', 'keep'],
 			connector: 'auto', corners: 'keep', checks: ['sharedStems', 'resizeNodes', 'preserveOrigin']},
 		radial: {layout: 'elkRadial', name: 'radialTree', elk: 'radial',
 			shapes: ['elk.spacing.nodeNode', 20], connectors: ['auto', 'orthogonal', 'straight', 'keep'],
 			connector: 'auto', corners: 'keep', checks: ['resizeNodes', 'preserveOrigin']},
 		mindmap: {layout: 'MindmapLayout', name: 'mindmap', shapes: ['nodeDistance', 10],
 			levels: ['levelDistance', 40], checks: ['resetConnectionPoints']},
-		orgChart: {layout: 'mxOrgChartLayout', name: 'orgChart', shapes: ['siblingSpacing', 20],
-			levels: ['parentChildSpacing', 20]},
+		orgChart: {layout: 'mxOrgChartLayout', name: 'orgChart', shapes: ['siblingSpacing', 30],
+			levels: ['parentChildSpacing', 40], spacings: {compact: [20, 30], airy: [40, 60]},
+			unset: [20, 20], checks: ['resetConnectionPoints']},
 		balloon: {layout: 'BalloonTreeLayout', name: 'balloonTree', shapes: ['nodeDistance', 10],
 			levels: ['levelDistance', 30], checks: ['resetConnectionPoints', 'straightConnectors']},
 		organic: {layout: 'elkOrganic', name: 'layoutSpreadOut', elk: 'force',
 			shapes: ['elk.spacing.nodeNode', 30], connectors: ['auto', 'orthogonal', 'straight', 'keep'],
 			connector: 'auto', corners: 'keep', checks: ['resizeNodes', 'preserveOrigin']},
-		circle: {layout: 'mxCircleLayout', name: 'circle'},
+		circle: {layout: 'mxCircleLayout', name: 'circle', checks: ['resetConnectionPoints']},
 		connectors: {layout: 'orthogonalEdge', name: 'layoutConnectorsOnly', shapes: ['shapeBufferDistance', 16]}
 	};
 
@@ -74,15 +84,20 @@
 
 	/**
 	 * Tiles of the layout picker with the type, the direction and the resource
-	 * keys of the name and of the hint.
+	 * keys of the name and of the hint: a tile for every type of the settings
+	 * (EditorUi.layoutTypes), which have no types of their own (the driver, 30
+	 * November 2026: the tile is the type). Org Chart is loaded with the tile
+	 * (see isLayoutTypeLoadable).
 	 */
 	EditorUi.layoutPickerEntries = [
 		{id: 'verticalFlow', type: 'flow', direction: 'DOWN', name: 'layoutFlowDown', hint: 'layoutFlowDownHint'},
 		{id: 'horizontalFlow', type: 'flow', direction: 'RIGHT', name: 'layoutFlowRight', hint: 'layoutFlowRightHint'},
 		{id: 'verticalTree', type: 'tree', direction: 'DOWN', name: 'layoutTreeDown', hint: 'layoutTreeDownHint'},
 		{id: 'horizontalTree', type: 'tree', direction: 'RIGHT', name: 'layoutTreeRight', hint: 'layoutTreeRightHint'},
+		{id: 'orgChart', type: 'orgChart', name: 'orgChart', hint: 'layoutOrgChartHint'},
 		{id: 'radialTree', type: 'radial', name: 'radialTree', hint: 'layoutRadialHint'},
 		{id: 'mindmap', type: 'mindmap', name: 'mindmap', hint: 'layoutMindmapHint'},
+		{id: 'balloonTree', type: 'balloon', name: 'balloonTree', hint: 'layoutBalloonHint'},
 		{id: 'organic', type: 'organic', name: 'layoutSpreadOut', hint: 'layoutSpreadOutHint'},
 		{id: 'circle', type: 'circle', name: 'circle', hint: 'layoutCircleHint'},
 		{id: 'tidyConnectors', type: 'connectors', name: 'layoutConnectorsOnly', hint: 'layoutConnectorsOnlyHint'}
@@ -109,6 +124,18 @@
 			ElkLayout.MENU_PRESETS != null)) && (type != 'orgChart' ||
 			typeof mxOrgChartLayout !== 'undefined') && (type != 'connectors' ||
 			typeof LibavoidRouting !== 'undefined');
+	};
+
+	/**
+	 * Returns true if the layouts of the given type are not loaded but can be
+	 * loaded with their tile: Org Chart online (EditorUi.loadOrgChartScripts,
+	 * as Arrange › Layout › Org Chart of Classic loads it on demand). Its tile
+	 * is disabled until it is loaded and removed if it cannot be loaded.
+	 */
+	EditorUi.prototype.isLayoutTypeLoadable = function(type)
+	{
+		return type == 'orgChart' && typeof mxOrgChartLayout === 'undefined' &&
+			typeof EditorUi.loadOrgChartScripts === 'function' && !this.isOffline(true);
 	};
 
 	/**
@@ -152,6 +179,8 @@
 	{
 		var t = EditorUi.layoutTypes[type];
 		var f = EditorUi.layoutSpacings[preset] || 1;
+		var own = (t.spacings != null && EditorUi.layoutSpacings[preset] != null &&
+			preset != 'normal') ? t.spacings[preset] : null;
 		var values = {type: type, direction: 'DOWN', connector: t.connector || 'auto',
 			corners: t.corners || 'keep', resizeNodes: false, preserveOrigin: true,
 			sharedStems: true, resetConnectionPoints: false, straightConnectors: false};
@@ -164,12 +193,12 @@
 
 		if (t.shapes != null)
 		{
-			values.shapes = Math.round(t.shapes[1] * f);
+			values.shapes = (own != null) ? own[0] : Math.round(t.shapes[1] * f);
 		}
 
 		if (t.levels != null)
 		{
-			values.levels = Math.round(t.levels[1] * f);
+			values.levels = (own != null) ? own[1] : Math.round(t.levels[1] * f);
 		}
 
 		if (type == 'connectors' && typeof LibavoidRouting !== 'undefined' &&
@@ -237,15 +266,18 @@
 		var t = EditorUi.layoutTypes[type];
 		var config = EditorUi.copyLayoutObject(entry.config);
 		var values = EditorUi.getLayoutFormDefaults(type);
+		var unset = t.unset || [];
 
 		if (t.shapes != null)
 		{
-			values.shapes = EditorUi.getLayoutSpacing(config[t.shapes[0]], values.shapes);
+			values.shapes = EditorUi.getLayoutSpacing(config[t.shapes[0]],
+				(unset[0] != null) ? unset[0] : values.shapes);
 		}
 
 		if (t.levels != null)
 		{
-			values.levels = EditorUi.getLayoutSpacing(config[t.levels[0]], values.levels);
+			values.levels = EditorUi.getLayoutSpacing(config[t.levels[0]],
+				(unset[1] != null) ? unset[1] : values.levels);
 		}
 
 		if (t.elk != null)
@@ -281,6 +313,15 @@
 			var options = EditorUi.getLayoutDialogOptions(entry.layout, config);
 			values.resetConnectionPoints = options.resetConnectionPoints === true;
 			values.straightConnectors = options.straightConnectors === true;
+		}
+		else if (t.checks != null)
+		{
+			// Circle drops the connection points only with true (see
+			// Graph.createLayouts), so a list without it shows it off
+			for (var i = 0; i < t.checks.length; i++)
+			{
+				values[t.checks[i]] = config[t.checks[i]] === true;
+			}
 		}
 
 		return values;
@@ -348,6 +389,13 @@
 		{
 			config = EditorUi.getOrgChartConfig(EditorUi.getOrgChartOptions(
 				{parentChildSpacing: values.levels, siblingSpacing: values.shapes}));
+
+			// Only with true, so the lists of before stay as they were (see
+			// Graph.addOrgChartConnectorReset)
+			if (values.resetConnectionPoints === true)
+			{
+				config.resetConnectionPoints = true;
+			}
 		}
 		else
 		{
@@ -374,6 +422,82 @@
 	};
 
 	/**
+	 * Keeps the top left of the shapes that the given layout of the given
+	 * graph moves where it was: the org chart starts its result at the top
+	 * left of the page, which put a selection over the other shapes. The
+	 * shapes and connectors of the parent whose geometries the layout wrote
+	 * are moved by the same distance in the same edit. The initLayout of the
+	 * entries of the tile Org Chart (createLayoutRuns), also of its pictures,
+	 * in every theme (createLayoutFormEntry; Fusion's getSimpleOrgChartList).
+	 * An org chart that routes all connectors afterwards (executeLayout, see
+	 * Graph.addOrgChartConnectorReset) gets its shapes moved before, so the
+	 * routes are for the places that this keeps.
+	 */
+	EditorUi.keepSimpleLayoutOrigin = function(graph, layout)
+	{
+		var name = (typeof layout.executeLayout === 'function') ? 'executeLayout' : 'execute';
+		var execute = layout[name];
+
+		layout[name] = function(parent)
+		{
+			var model = graph.model;
+			var cells = [];
+			var geos = [];
+
+			for (var i = 0; i < model.getChildCount(parent); i++)
+			{
+				var child = model.getChildAt(parent, i);
+				cells.push(child);
+				geos.push(model.getGeometry(child));
+			}
+
+			model.beginUpdate();
+			try
+			{
+				execute.apply(this, arguments);
+				var changed = [];
+				var before = null;
+				var after = null;
+
+				for (var i = 0; i < cells.length; i++)
+				{
+					var geo = model.getGeometry(cells[i]);
+
+					if (geo != null && geo != geos[i] && model.getParent(cells[i]) == parent)
+					{
+						changed.push(cells[i]);
+
+						if (model.isVertex(cells[i]) && geos[i] != null && !geo.relative)
+						{
+							before = (before == null) ? new mxPoint(geos[i].x, geos[i].y) :
+								new mxPoint(Math.min(before.x, geos[i].x), Math.min(before.y, geos[i].y));
+							after = (after == null) ? new mxPoint(geo.x, geo.y) :
+								new mxPoint(Math.min(after.x, geo.x), Math.min(after.y, geo.y));
+						}
+					}
+				}
+
+				var dx = (before != null) ? before.x - after.x : 0;
+				var dy = (before != null) ? before.y - after.y : 0;
+
+				if (isFinite(dx) && isFinite(dy) && (dx != 0 || dy != 0))
+				{
+					for (var i = 0; i < changed.length; i++)
+					{
+						var geo = model.getGeometry(changed[i]).clone();
+						geo.translate(dx, dy);
+						model.setGeometry(changed[i], geo);
+					}
+				}
+			}
+			finally
+			{
+				model.endUpdate();
+			}
+		};
+	};
+
+	/**
 	 * Returns the {layout, config} entry of the given values of the form.
 	 * If a base entry of the same type and its values when the form showed
 	 * it are given, then the config of the base gets the values that differ
@@ -397,34 +521,740 @@
 
 		entry.config = config;
 
+		// The org chart starts at the top left of the page: a selection keeps
+		// its place, as in Fusion (Claude's review of #1871)
+		if (entry.layout == 'mxOrgChartLayout')
+		{
+			entry.initLayout = EditorUi.keepSimpleLayoutOrigin;
+		}
+
 		return entry;
 	};
 
 	/**
 	 * Returns the custom layout of the tile of the layout picker with the
-	 * given spacing preset.
+	 * given spacing preset: one style of corners for all connectors, and for
+	 * flows and trees room for arrows of the given optional length between
+	 * the levels and for the given optional length of the arrows at both
+	 * ends of a connector (see getLayoutMarkers).
 	 */
-	EditorUi.getLayoutPickerList = function(pickerEntry, preset)
+	EditorUi.getLayoutPickerList = function(pickerEntry, preset, markerSize, markerSpan)
 	{
+		var t = EditorUi.layoutTypes[pickerEntry.type];
 		var values = EditorUi.getLayoutFormDefaults(pickerEntry.type, preset);
+		var corners = ((typeof ElkLayout !== 'undefined') ?
+			(ElkLayout.CANONICAL_EDGE || {}).corners : null) || 'rounded';
 
 		if (pickerEntry.direction != null)
 		{
 			values.direction = pickerEntry.direction;
 		}
 
-		return [EditorUi.createLayoutFormEntry(values)];
+		// One style of corners for all connectors of a tile
+		if (t.elk != null && values.corners == 'keep')
+		{
+			values.corners = corners;
+		}
+
+		var entry = EditorUi.createLayoutFormEntry(values);
+		var config = entry.config;
+
+		if (pickerEntry.type == 'connectors')
+		{
+			// Connectors only: one style of corners and the ends on the
+			// sides that face each other (see LibavoidRouting.routeCells)
+			config.corners = corners;
+			config.resetConnectionPoints = true;
+			config.facingSides = true;
+		}
+		else if (pickerEntry.type == 'circle')
+		{
+			// Straight connectors between the centres (see
+			// Graph.addConnectionPointReset), which the settings show as
+			// Reset connection points: without it, the connection points of
+			// a layout before stay and the arrows enter their shapes from the
+			// far side (Kym, 30 November 2026)
+			config.resetConnectionPoints = true;
+		}
+		else if (pickerEntry.type == 'mindmap' || pickerEntry.type == 'balloon')
+		{
+			// Straight connectors between the outlines, as orthogonal ones
+			// of a tree before would cross the branches
+			config.resetConnectionPoints = true;
+			config.straightConnectors = true;
+		}
+		else if (t.elk != null || pickerEntry.type == 'orgChart')
+		{
+			EditorUi.addLayoutMarkerSpace(config, (t.elk != null) ? t.elk : pickerEntry.type,
+				markerSize, EditorUi.getLayoutMinSpacing(pickerEntry.type), markerSpan);
+
+			if (pickerEntry.type == 'orgChart')
+			{
+				// The connectors outside the tree get new routes without their
+				// waypoints and fixed connection points, which went around the
+				// shapes (Graph.addOrgChartConnectorReset, the driver's diagram
+				// of 30 November 2026), which the settings show as Reset
+				// connection points
+				config.resetConnectionPoints = true;
+			}
+		}
+
+		return [entry];
+	};
+
+	/**
+	 * Maximum length of the arrows that the tiles of Arrange my diagram and
+	 * Tidy up leave room for (see getLayoutMarkerSize), the distance of the
+	 * connectors to the shapes between the levels of a flow (ELK's default
+	 * of elk.layered.spacing.edgeNodeBetweenLayers), the length of the line
+	 * before an arrow and the distance of the shared stems of mrtree to the
+	 * parent (see addLayoutMarkerSpace).
+	 */
+	EditorUi.maxLayoutMarkerSize = 40;
+	EditorUi.layoutEdgeNodeSpacing = 10;
+	EditorUi.layoutMarkerGap = 6;
+	EditorUi.layoutTreeStemOffset = 12;
+
+	/**
+	 * Adds room for arrows of the given length between the levels to the
+	 * given config of an ELK layout with the given algorithm. In a flow
+	 * (layered) the last segment of a bent connector is about the distance
+	 * of the connectors to the shapes between the levels plus a few units,
+	 * so that distance grows by the arrow, and a straight connector is the
+	 * spacing between the levels, which is at least the arrows at both of
+	 * its ends and layoutMarkerGap. A tree (mrtree) has one spacing for the
+	 * shapes and the levels, and the last segment of a connector is that
+	 * spacing minus layoutTreeStemOffset (shared stems, measured with ELK
+	 * 0.9, within 1 unit), so the spacing is at least the offset, the arrow
+	 * and layoutMarkerGap, and at least the arrows at both ends of a straight
+	 * connector and layoutMarkerGap. The org chart (orgChart,
+	 * mxOrgChartLayout) bends its connectors halfway between the levels
+	 * (measured with its default type Hanger 4 and up to 3 children per
+	 * parent, within 1 unit), so the spacing between the levels is at least
+	 * twice the arrow and layoutMarkerGap, which leaves the arrow at each end
+	 * its half. The optional markerSpan is the length
+	 * of the arrows at both ends of a connector (see getLayoutMarkers,
+	 * default is markerSize, a connector with one arrow). The optional
+	 * minSpacing is the smallest spacing between the levels of the presets
+	 * (see getLayoutMinSpacing): the spacing then grows by what that one
+	 * lacks, so that the presets stay apart (Compact and Normal would else
+	 * both be the smallest spacing with room). Other algorithms and length 0
+	 * change nothing.
+	 */
+	EditorUi.addLayoutMarkerSpace = function(config, algorithm, markerSize, minSpacing, markerSpan)
+	{
+		var m = (typeof markerSize === 'number' && isFinite(markerSize) && markerSize > 0) ?
+			Math.ceil(Math.min(markerSize, EditorUi.maxLayoutMarkerSize)) : 0;
+		var span = Math.max(m, (typeof markerSpan === 'number' && isFinite(markerSpan) && markerSpan > 0) ?
+			Math.ceil(Math.min(markerSpan, 2 * EditorUi.maxLayoutMarkerSize)) : 0);
+
+		// Adds what the smallest preset lacks of the given room
+		var grow = function(key, room)
+		{
+			var spacing = config[key];
+
+			if (typeof spacing === 'number' && isFinite(spacing))
+			{
+				var base = (typeof minSpacing === 'number' && isFinite(minSpacing)) ?
+					Math.min(spacing, minSpacing) : spacing;
+				config[key] = spacing + Math.max(0, room - base);
+			}
+		};
+
+		if (config != null && m > 0)
+		{
+			if (algorithm == 'layered')
+			{
+				var current = config['elk.layered.spacing.edgeNodeBetweenLayers'];
+				config['elk.layered.spacing.edgeNodeBetweenLayers'] = Math.max(
+					(typeof current === 'number' && isFinite(current)) ? current : 0,
+					EditorUi.layoutEdgeNodeSpacing + m);
+				grow('elk.layered.spacing.nodeNodeBetweenLayers', span + EditorUi.layoutMarkerGap);
+			}
+			else if (algorithm == 'mrtree')
+			{
+				grow('elk.spacing.nodeNode', Math.max(EditorUi.layoutTreeStemOffset + m, span) +
+					EditorUi.layoutMarkerGap);
+			}
+			else if (algorithm == 'orgChart')
+			{
+				grow('parentChildSpacing', 2 * (m + EditorUi.layoutMarkerGap));
+			}
+		}
+
+		return config;
+	};
+
+	/**
+	 * Returns the smallest spacing between the levels of the presets of the
+	 * given layout type (see layoutSpacings and getLayoutFormDefaults): of
+	 * the levels if the type has them, else of the shapes (trees), or null if
+	 * it has no spacings.
+	 */
+	EditorUi.getLayoutMinSpacing = function(type)
+	{
+		var t = EditorUi.layoutTypes[type];
+		var result = null;
+
+		if (t != null && (t.levels != null || t.shapes != null))
+		{
+			for (var key in EditorUi.layoutSpacings)
+			{
+				var values = EditorUi.getLayoutFormDefaults(type, key);
+				var value = (t.levels != null) ? values.levels : values.shapes;
+				result = (result == null) ? value : Math.min(result, value);
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the scopes of the given scope (see getLayoutScope): one for
+	 * each selected layout container, which each get the layout, else the
+	 * scope itself.
+	 */
+	EditorUi.prototype.getLayoutScopes = function(scope)
+	{
+		return (scope == null) ? [] : ((scope.containers != null) ? scope.containers.map(function(container)
+		{
+			return {parent: container};
+		}) : [scope]);
+	};
+
+	/**
+	 * Returns the arrows of the connectors of the given scope (see
+	 * getLayoutScopeCells and getLayoutScopes) as {size, span} in model
+	 * units (see EditorUi.getLayoutMarkers). Takes linear time.
+	 */
+	EditorUi.prototype.getLayoutMarkers = function(scope)
+	{
+		var scopes = this.getLayoutScopes(scope);
+		var result = {size: 0, span: 0};
+
+		for (var i = 0; i < scopes.length; i++)
+		{
+			var cells = this.getLayoutScopeCells(scopes[i], 5000);
+
+			if (cells != null)
+			{
+				var markers = EditorUi.getLayoutMarkers(this.editor.graph, cells);
+				result.size = Math.max(result.size, markers.size);
+				result.span = Math.max(result.span, markers.span);
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the length of the longest arrow of the connectors of the given
+	 * scope in model units or 0 if they have no arrows (see
+	 * getLayoutMarkers). Takes linear time.
+	 */
+	EditorUi.prototype.getLayoutMarkerSize = function(scope)
+	{
+		return this.getLayoutMarkers(scope).size;
+	};
+
+	/**
+	 * Returns the arrows of the connectors in the given cells of the given
+	 * graph as {size, span} in model units: size is the length of the
+	 * longest arrow, span the longest length of the arrows at both ends of a
+	 * connector, both 0 if there are no arrows. The length of an arrow is the
+	 * size of the marker and twice its stroke width and a bit, which is the
+	 * length of the classic arrow of mxMarker (size + 2.12 * strokeWidth) and
+	 * within 2 units of the block, open and diamond markers of the same size,
+	 * at most maxLayoutMarkerSize.
+	 */
+	EditorUi.getLayoutMarkers = function(graph, cells)
+	{
+		var keys = [[mxConstants.STYLE_ENDARROW, mxConstants.STYLE_ENDSIZE],
+			[mxConstants.STYLE_STARTARROW, mxConstants.STYLE_STARTSIZE]];
+		var result = {size: 0, span: 0};
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			if (graph.model.isEdge(cells[i]))
+			{
+				var style = graph.getCellStyle(cells[i]);
+				var sw = parseFloat(mxUtils.getValue(style, mxConstants.STYLE_STROKEWIDTH, 1));
+				sw = (isFinite(sw) && sw > 0) ? sw : 1;
+				var span = 0;
+
+				for (var j = 0; j < keys.length; j++)
+				{
+					var marker = mxUtils.getValue(style, keys[j][0], mxConstants.NONE);
+
+					if (marker != null && marker != '' && marker != mxConstants.NONE)
+					{
+						var size = parseFloat(mxUtils.getValue(style, keys[j][1],
+							mxConstants.DEFAULT_MARKERSIZE));
+
+						if (isFinite(size) && size > 0)
+						{
+							var length = Math.min(size + 2.12 * sw, EditorUi.maxLayoutMarkerSize);
+							result.size = Math.max(result.size, length);
+							span += length;
+						}
+					}
+				}
+
+				result.span = Math.max(result.span, span);
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the length of the longest arrow of the connectors in the given
+	 * cells of the given graph in model units or 0 if they have no arrows
+	 * (see getLayoutMarkers).
+	 */
+	EditorUi.getLayoutMarkerSize = function(graph, cells)
+	{
+		return EditorUi.getLayoutMarkers(graph, cells).size;
+	};
+
+	/**
+	 * Removes the fixed connection points of the connectors between the
+	 * children of each of the given containers of the given graph (see
+	 * BalloonTreeLayout.connectionPointKeys), wherever the connectors are
+	 * stored, and gives them the given optional corners (rounded or sharp).
+	 * Connectors to cells outside a container keep theirs, and so do the
+	 * connectors that cannot move and the connectors between shapes that
+	 * cannot move, or with one such shape if routing is true (the layout only
+	 * routes connectors), as in the layouts of the page (see
+	 * keepLockedGeometries). Takes linear time.
+	 */
+	EditorUi.resetLayoutConnectionPoints = function(graph, containers, corners, routing)
+	{
+		var model = graph.model;
+		var seen = new mxDictionary();
+		var edges = [];
+
+		for (var i = 0; i < containers.length; i++)
+		{
+			for (var j = 0; j < model.getChildCount(containers[i]); j++)
+			{
+				var child = model.getChildAt(containers[i], j);
+
+				if (model.isVertex(child))
+				{
+					var connected = model.getEdges(child);
+
+					for (var k = 0; k < connected.length; k++)
+					{
+						var src = model.getTerminal(connected[k], true);
+						var trg = model.getTerminal(connected[k], false);
+
+						if (seen.get(connected[k]) == null && src != null && trg != null &&
+							model.getParent(src) == containers[i] && model.getParent(trg) == containers[i])
+						{
+							seen.put(connected[k], true);
+							edges.push(connected[k]);
+						}
+					}
+				}
+			}
+		}
+
+		if (edges.length > 0)
+		{
+			// The writes to the cells that cannot move are dropped
+			EditorUi.keepLockedGeometries(graph, containers, function()
+			{
+				model.beginUpdate();
+				try
+				{
+					for (var i = 0; i < BalloonTreeLayout.connectionPointKeys.length; i++)
+					{
+						graph.setCellStyles(BalloonTreeLayout.connectionPointKeys[i], null, edges);
+					}
+
+					if (corners == 'rounded' || corners == 'sharp')
+					{
+						graph.setCellStyles(mxConstants.STYLE_ROUNDED, (corners == 'rounded') ? '1' : '0', edges);
+					}
+				}
+				finally
+				{
+					model.endUpdate();
+				}
+			}, null, routing === true)();
+		}
+	};
+
+	/**
+	 * Options of the custom layouts that change the connectors once, on the
+	 * click, and never in the layout of a layout container, which runs again
+	 * after every edit in it, so a connection point or the corners that the
+	 * user sets afterwards stay: Connectors only (orthogonalEdge) drops the
+	 * connection points and gives all connectors one style of corners (see
+	 * getLayoutPickerList and applyLayoutList, which does it once), Org Chart
+	 * drops the connection points and routes the connectors outside its tree
+	 * once after the layouts of the containers (see routeContainerOrgCharts;
+	 * the layout of a container does not route them, see
+	 * Graph.addOrgChartConnectorReset, and Graph.createContainerOrgChartLayout
+	 * reads only its own keys).
+	 */
+	EditorUi.containerOneShotOptions = {orthogonalEdge: ['resetConnectionPoints', 'corners'],
+		mxOrgChartLayout: ['resetConnectionPoints']};
+
+	/**
+	 * Options that change the connectors once, as containerOneShotOptions, but
+	 * only from the tiles of Arrange my diagram and their settings
+	 * (applyLayoutList): the tiles Mind map and Balloon tree drop the
+	 * connection points and the style of the waypoints of the connectors of
+	 * their trees once (see resetContainerTreeConnectors), as in the childLayout
+	 * every edit in the container made them straight again and dropped the
+	 * connection points that the user set (Claude's review of #1871). The
+	 * switches of the dialogs Balloon Tree... and Mindmap... and of Edit Layout
+	 * stay in the childLayout of a container, as the user turns them on there.
+	 */
+	EditorUi.containerTileOneShotOptions = {BalloonTreeLayout: ['resetConnectionPoints', 'straightConnectors'],
+		MindmapLayout: ['resetConnectionPoints', 'straightConnectors']};
+
+	/**
+	 * Returns the options of the given {layout, config} entry that change the
+	 * connectors once in layout containers (containerOneShotOptions, with
+	 * containerTileOneShotOptions if tile is true) or null.
+	 */
+	EditorUi.getContainerOneShotKeys = function(entry, tile)
+	{
+		var layout = (entry != null && entry.config != null && typeof entry.layout === 'string') ?
+			entry.layout : null;
+
+		return (layout == null) ? null : ((Object.prototype.hasOwnProperty.call(
+			EditorUi.containerOneShotOptions, layout)) ? EditorUi.containerOneShotOptions[layout] :
+			((tile && Object.prototype.hasOwnProperty.call(EditorUi.containerTileOneShotOptions, layout)) ?
+			EditorUi.containerTileOneShotOptions[layout] : null));
+	};
+
+	/**
+	 * Returns true if the given {layout, config} entry is a balloon tree or a
+	 * mindmap with resetConnectionPoints or straightConnectors (the values that
+	 * the layout takes, see BalloonTreeLayout.isEnabled).
+	 */
+	EditorUi.isTreeConnectorReset = function(entry)
+	{
+		return (entry.layout == 'BalloonTreeLayout' || entry.layout == 'MindmapLayout') &&
+			typeof BalloonTreeLayout !== 'undefined' &&
+			(BalloonTreeLayout.isEnabled(entry.config.resetConnectionPoints) ||
+			BalloonTreeLayout.isEnabled(entry.config.straightConnectors));
+	};
+
+	/**
+	 * Removes the connection points (resetConnectionPoints) and the style of
+	 * the waypoints (straightConnectors) of the connectors of the trees in the
+	 * given layout containers once, as a balloon tree or a mindmap with the
+	 * given config does on every run (the connectors of getTrees, see
+	 * BalloonTreeLayout.writeTrees), for the options that the childLayout of
+	 * the containers has not (see containerTileOneShotOptions). Only what
+	 * changes is written.
+	 */
+	EditorUi.resetContainerTreeConnectors = function(graph, containers, config)
+	{
+		var model = graph.model;
+		var keys = [];
+
+		if (BalloonTreeLayout.isEnabled(config.resetConnectionPoints))
+		{
+			keys.push(BalloonTreeLayout.connectionPointKeys);
+		}
+
+		if (BalloonTreeLayout.isEnabled(config.straightConnectors))
+		{
+			keys.push(BalloonTreeLayout.straightKeys);
+		}
+
+		if (keys.length > 0)
+		{
+			var layout = new BalloonTreeLayout(graph);
+
+			model.beginUpdate();
+			try
+			{
+				for (var i = 0; i < containers.length; i++)
+				{
+					if (model.contains(containers[i]))
+					{
+						var edges = layout.getTrees(containers[i]).edges;
+
+						for (var j = 0; j < edges.length; j++)
+						{
+							var style = layout.getEdgeStyle(edges[j], keys);
+
+							if (style != model.getStyle(edges[j]))
+							{
+								model.setStyle(edges[j], style);
+							}
+						}
+					}
+				}
+			}
+			finally
+			{
+				model.endUpdate();
+			}
+		}
+	};
+
+	/**
+	 * Returns the function that applies the options of the given list of
+	 * layouts that the childLayout of a layout container has not (see
+	 * getContainerLayoutSpec) once to the containers that it is called with,
+	 * in the edit of applyLayoutToSelectedContainers, which writes their
+	 * childLayout after it, or null if the list has none: Circle drops the
+	 * connection points (the string circleLayout has no options), Connectors
+	 * only drops them and gives the connectors one style of corners, also
+	 * without the connectors that cannot move, Org Chart routes the
+	 * connectors outside its tree, Mind map and Balloon tree drop the
+	 * connection points and the style of the waypoints of the connectors of
+	 * their trees (containerTileOneShotOptions); each entry of a list of
+	 * several layouts too (Edit as JSON, Codex's review of #1933). For the
+	 * tiles and the settings of Arrange my diagram (applyLayoutList).
+	 */
+	EditorUi.prototype.createContainerOneShots = function(list)
+	{
+		var graph = this.editor.graph;
+		var circle = Array.isArray(list) && list.length == 1 && list[0] != null &&
+			list[0].layout == 'mxCircleLayout';
+		var resets = [];
+
+		for (var i = 0; Array.isArray(list) && i < list.length; i++)
+		{
+			var entry = list[i];
+
+			if (entry != null && entry.config != null && typeof entry.config === 'object' &&
+				(circle || EditorUi.getContainerOneShotKeys(entry, true) != null) &&
+				(entry.config.resetConnectionPoints === true || EditorUi.isTreeConnectorReset(entry)))
+			{
+				resets.push(entry);
+			}
+		}
+
+		return (resets.length > 0) ? function(containers)
+		{
+			var orgChart = false;
+
+			for (var i = 0; i < resets.length; i++)
+			{
+				// The org chart drops the connection points of the connectors
+				// of its tree and routes the others, so the connectors that it
+				// does not lay out (loops, to hidden shapes) keep them, as on
+				// the page (Codex's review of #1933)
+				if (resets[i].layout == 'mxOrgChartLayout')
+				{
+					orgChart = true;
+				}
+				else if (EditorUi.isTreeConnectorReset(resets[i]))
+				{
+					EditorUi.resetContainerTreeConnectors(graph, containers, resets[i].config);
+				}
+				else
+				{
+					EditorUi.resetLayoutConnectionPoints(graph, containers, (!circle) ?
+						resets[i].config.corners : null, EditorUi.isRoutingLayout(resets[i]));
+				}
+			}
+
+			if (orgChart)
+			{
+				EditorUi.routeContainerOrgCharts(graph, containers);
+			}
+		} : null;
+	};
+
+	/**
+	 * Routes the connectors between the children of each of the given layout
+	 * containers of the given graph that are not in the tree of their org
+	 * chart once, after the layout manager ran the layouts of the containers
+	 * at the end of the current edit, in the same edit (see
+	 * Graph.resetOrgChartConnectors), as the picture of the tile Org Chart
+	 * shows them: the layout of a container routes only the connectors of its
+	 * tree, so the others kept their waypoints of before (Codex's review of
+	 * this change, 30 November 2026). The writes to the cells that cannot move are dropped (see
+	 * keepLockedGeometries). Called inside the edit, whose end runs the
+	 * listener of the layout manager first (it is added when the graph is
+	 * created). An edit without changes until then (eg. a second click on Org
+	 * Chart after the user gave a connector a waypoint, with the tree as it
+	 * is) ends without the listener of the layout manager, and the routes are
+	 * made at its end, whose changes become the edit (Codex's review of #1933).
+	 * An error of the routes is logged, as LibavoidRouting.disable logs the
+	 * errors of libavoid, so it does not end the edit without its step of
+	 * undo and the repaint.
+	 */
+	EditorUi.routeContainerOrgCharts = function(graph, containers)
+	{
+		var model = graph.model;
+
+		var remove = function()
+		{
+			model.removeListener(route);
+			model.removeListener(end);
+		};
+
+		var route = function()
+		{
+			remove();
+			var layout = new mxGraphLayout(graph);
+
+			try
+			{
+				EditorUi.keepLockedGeometries(graph, containers, function()
+				{
+					model.beginUpdate();
+					try
+					{
+						for (var i = 0; i < containers.length; i++)
+						{
+							if (model.contains(containers[i]))
+							{
+								graph.resetOrgChartConnectors(layout, containers[i]);
+							}
+						}
+					}
+					finally
+					{
+						model.endUpdate();
+					}
+				})();
+			}
+			catch (e)
+			{
+				if (EditorUi.logError != null)
+				{
+					EditorUi.logError('Error in routeContainerOrgCharts: ' + e.message, null, null, null, e);
+				}
+			}
+		};
+
+		var end = function()
+		{
+			if (model.updateLevel == 0 && model.currentEdit.isEmpty())
+			{
+				route();
+			}
+		};
+
+		model.addListener(mxEvent.BEFORE_UNDO, route);
+		model.addListener(mxEvent.END_UPDATE, end);
 	};
 
 	/**
 	 * Returns the childLayout for the given custom layout in layout
 	 * containers: circle is the circleLayout string, as the JSON form is not
-	 * safe in containers (see setContainerChildLayout).
+	 * safe in containers (see setContainerChildLayout), and the other layouts
+	 * a copy without the options of containerOneShotOptions, and of
+	 * containerTileOneShotOptions if tile is true (the tiles of Arrange my
+	 * diagram and their settings, see applyLayoutList).
 	 */
-	EditorUi.getContainerLayoutSpec = function(list)
+	EditorUi.getContainerLayoutSpec = function(list, tile)
 	{
-		return (list.length == 1 && list[0] != null && list[0].layout == 'mxCircleLayout') ?
-			'circleLayout' : list;
+		if (list.length == 1 && list[0] != null && list[0].layout == 'mxCircleLayout')
+		{
+			return 'circleLayout';
+		}
+
+		return list.map(function(entry)
+		{
+			var keys = EditorUi.getContainerOneShotKeys(entry, tile);
+
+			if (keys != null)
+			{
+				var config = {};
+
+				for (var key in entry.config)
+				{
+					// The list can be untrusted JSON (see createContainerChildLayout)
+					if (Object.prototype.hasOwnProperty.call(entry.config, key) &&
+						mxUtils.indexOf(keys, key) < 0 && key != '__proto__' &&
+						key != 'constructor' && key != 'prototype')
+					{
+						config[key] = entry.config[key];
+					}
+				}
+
+				entry = {layout: entry.layout, config: config};
+			}
+
+			return entry;
+		});
+	};
+
+	/**
+	 * Returns the given list as layout containers run it, for the picture of
+	 * the dialog Layout Settings (showLayoutSettingsDialog): an ELK layout
+	 * without resizeNodes keeps the sizes of the shapes, as Apply writes
+	 * resizeNodes=false (EditorUi.createContainerChildLayout) and the switch
+	 * Resize shapes shows it off (getLayoutFormValues; Codex on the branch
+	 * voice/layout-settings-dialog). Other entries stay as they are, and so
+	 * does a list that is no array (it shows its error).
+	 */
+	EditorUi.getContainerPreviewList = function(list)
+	{
+		if (!Array.isArray(list))
+		{
+			return list;
+		}
+
+		return list.map(function(entry)
+		{
+			var e = (entry != null && typeof entry === 'object') ? Graph.replaceLegacyLayout(entry) : null;
+
+			if (e != null && typeof e.layout === 'string' &&
+				Object.prototype.hasOwnProperty.call(Graph.elkLayoutAlgorithms, e.layout) &&
+				(e.config == null || typeof e.config !== 'object' || e.config.resizeNodes == null))
+			{
+				// The list is untrusted JSON (copyLayoutObject)
+				var config = EditorUi.copyLayoutObject(e.config);
+				config.resizeNodes = false;
+				e = EditorUi.copyLayoutObject(e);
+				e.config = config;
+
+				return e;
+			}
+
+			return entry;
+		});
+	};
+
+	/**
+	 * Returns the given list of a form with the changes that it made to base
+	 * (the layout of a layout container when the form showed it) written into
+	 * current (the layout of the container now, eg. after a change of a
+	 * collaborator while the dialog was open; Codex on the branch
+	 * voice/layout-settings-dialog): for one layout of the same name in all
+	 * three, the config of current with the keys whose values differ in base
+	 * and list (see EditorUi.mergeLayoutConfig), so the keys that the user
+	 * did not change keep the values of current. Else (eg. the user or the
+	 * collaborator chose another layout) the given list, which replaces it.
+	 */
+	EditorUi.rebaseLayoutList = function(list, base, current)
+	{
+		var one = function(l)
+		{
+			return (Array.isArray(l) && l.length == 1 && l[0] != null &&
+				typeof l[0] === 'object') ? Graph.replaceLegacyLayout(l[0]) : null;
+		};
+
+		var entry = one(list);
+		var prev = one(base);
+		var now = one(current);
+
+		if (entry != null && prev != null && now != null && typeof entry.layout === 'string' &&
+			entry.layout == prev.layout && entry.layout == now.layout)
+		{
+			var result = EditorUi.copyLayoutObject(entry);
+			result.config = EditorUi.mergeLayoutConfig(EditorUi.copyLayoutObject(now.config),
+				EditorUi.copyLayoutObject(prev.config), EditorUi.copyLayoutObject(entry.config));
+
+			return [result];
+		}
+
+		return list;
 	};
 
 	/**
@@ -518,8 +1348,10 @@
 	/**
 	 * Returns the ID of the tile of the layout picker that suits the given
 	 * scope or null: a tree for trees without decisions, a flow for other
-	 * graphs without cycles and spread out for graphs with cycles. Takes
-	 * linear time.
+	 * graphs without cycles and spread out for graphs with cycles. Sequence
+	 * diagrams (lifelines), which no tile suits, get no suggestion, as in
+	 * Tidy up (see Tidy.classify), also in one of several selected layout
+	 * containers (see isLayoutSequenceScope). Takes linear time.
 	 */
 	EditorUi.prototype.getSuggestedLayout = function(scope)
 	{
@@ -528,7 +1360,7 @@
 		var cells = this.getLayoutScopeCells(scope, 5000);
 		var result = null;
 
-		if (cells != null)
+		if (cells != null && !this.isLayoutSequenceScope(scope))
 		{
 			var index = new mxDictionary();
 			var vertices = [];
@@ -618,6 +1450,60 @@
 	};
 
 	/**
+	 * Returns true if the given scope (see getLayoutScope) is a sequence
+	 * diagram, which no layout suits (see getSuggestedLayout), or one of
+	 * its selected layout containers, which all get the layout (see
+	 * getLayoutScopes). Takes linear time.
+	 */
+	EditorUi.prototype.isLayoutSequenceScope = function(scope)
+	{
+		var scopes = this.getLayoutScopes(scope);
+
+		for (var i = 0; i < scopes.length; i++)
+		{
+			var cells = this.getLayoutScopeCells(scopes[i], 5000);
+
+			if (cells != null && EditorUi.isLayoutSequence(this.editor.graph.model, cells))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	/**
+	 * Returns true if one of the given cells of the given model or their
+	 * descendants, eg. in a group, is a lifeline: the rule of a sequence
+	 * diagram of Tidy up, which also looks into groups (see Tidy.collect and
+	 * Tidy.classify), on the styles as they are stored. Takes linear time.
+	 */
+	EditorUi.isLayoutSequence = function(model, cells)
+	{
+		var stack = cells.slice();
+
+		while (stack.length > 0)
+		{
+			var cell = stack.pop();
+
+			if (model.isVertex(cell))
+			{
+				if (/umlLifeline/.test(model.getStyle(cell) || ''))
+				{
+					return true;
+				}
+
+				for (var i = 0; i < model.getChildCount(cell); i++)
+				{
+					stack.push(model.getChildAt(cell, i));
+				}
+			}
+		}
+
+		return false;
+	};
+
+	/**
 	 * Returns the descendants of the given cell and the connectors between
 	 * them that are stored in other parents.
 	 */
@@ -681,8 +1567,8 @@
 	 * has true for each layout that only routes connectors (see
 	 * isRoutingLayout). Graph.createLayouts skips removed layouts, so each
 	 * entry is created on its own. An entry with a function initLayout gets
-	 * the graph and each of its layouts (Org Chart in Fusion keeps its
-	 * place, keepSimpleLayoutOrigin); stored specs are JSON, which has no
+	 * the graph and each of its layouts (Org Chart keeps its place,
+	 * keepSimpleLayoutOrigin); stored specs are JSON, which has no
 	 * functions, so only the code of the app sets it.
 	 */
 	EditorUi.createLayoutRuns = function(graph, list)
@@ -719,7 +1605,10 @@
 	 * of the layout without its waypoints if the layout would have moved or
 	 * resized the shape (also a locked container of it), as the waypoints are
 	 * for the place where the shape is not, else its geometry of the layout.
-	 * If routing is true (the layout only routes connectors, see
+	 * The routes that an org chart makes after it placed the shapes (see
+	 * Graph.addOrgChartConnectorReset) are for the places where the shapes
+	 * are, so the connectors at such shapes keep them (Codex's review of
+	 * #1933). If routing is true (the layout only routes connectors, see
 	 * isRoutingLayout), connectors at such shapes keep their geometries and
 	 * styles, like the shapes keep their places (#1210). The layouts of the
 	 * picker (ELK, trees, mind maps, circle) would else move locked shapes
@@ -868,7 +1757,7 @@
 
 					return geo;
 				}
-				else if (geo != null && geo.points != null && geo.points.length > 0 && model.isEdge(cell) &&
+				else if (!routed && geo != null && geo.points != null && geo.points.length > 0 && model.isEdge(cell) &&
 					(isKept(model.getTerminal(cell, true)) || isKept(model.getTerminal(cell, false))))
 				{
 					var result = removePoints(cell, geo);
@@ -889,12 +1778,10 @@
 				return (isKept(cell) || isFixed(cell)) ? style : setStyle.apply(this, arguments);
 			};
 
-			try
+			// Shapes that the layout would have moved after it wrote their
+			// connectors
+			var flush = function()
 			{
-				var result = fn.apply(this, arguments);
-
-				// Shapes that the layout would have moved after it wrote their
-				// connectors
 				for (var i = 0; i < pending.length; i++)
 				{
 					var geo = model.getGeometry(pending[i]);
@@ -906,10 +1793,55 @@
 					}
 				}
 
+				pending = [];
+			};
+
+			// The routes after the places of the org chart (see
+			// Graph.addOrgChartConnectorReset) are for the places of now
+			var routed = false;
+			var ownRoute = Object.prototype.hasOwnProperty.call(graph, 'resetOrgChartConnectors');
+			var route = graph.resetOrgChartConnectors;
+
+			if (typeof route === 'function')
+			{
+				graph.resetOrgChartConnectors = function()
+				{
+					flush();
+					var previous = routed;
+					routed = true;
+
+					try
+					{
+						return route.apply(this, arguments);
+					}
+					finally
+					{
+						routed = previous;
+					}
+				};
+			}
+
+			try
+			{
+				var result = fn.apply(this, arguments);
+				flush();
+
 				return result;
 			}
 			finally
 			{
+				if (typeof route === 'function')
+				{
+					if (ownRoute)
+					{
+						graph.resetOrgChartConnectors = route;
+					}
+					else
+					{
+						delete graph.resetOrgChartConnectors;
+					}
+				}
+
 				if (ownGeometry)
 				{
 					model.setGeometry = setGeometry;
@@ -941,9 +1873,13 @@
 	 * tells the caller the edits of the list from the user's: its depth is
 	 * above 0 while a layout of the list runs. A layout that prepared
 	 * asynchronously (ELK) for a run that was cancelled meanwhile applies
-	 * nothing, nor do the layouts after it, and an error sets failed.
+	 * nothing, nor do the layouts after it, and an error sets failed. If
+	 * keepSwitches is true (the dialog Layout Settings, see
+	 * showLayoutSettingsDialog) layout containers keep the switches of Mind
+	 * map and Balloon tree in their child layout, as the dialogs of the
+	 * layouts do (containerTileOneShotOptions are for the tiles only).
 	 */
-	EditorUi.prototype.applyLayoutList = function(list, scope, done, animate, run)
+	EditorUi.prototype.applyLayoutList = function(list, scope, done, animate, run, keepSwitches)
 	{
 		var graph = this.editor.graph;
 		scope = (scope != null) ? scope : this.getLayoutScope();
@@ -951,14 +1887,18 @@
 
 		if (scope.containers != null)
 		{
-			var spec = EditorUi.getContainerLayoutSpec(list);
+			var spec = EditorUi.getContainerLayoutSpec(list, keepSwitches != true);
 
+			// Run Last Layout gives the containers the child layout of now
 			if (spec != 'circleLayout')
 			{
-				this.lastLayoutSpec = list;
+				this.lastLayoutSpec = spec;
 			}
 
-			this.applyLayoutToSelectedContainers(spec);
+			// The options that the child layout has not (see
+			// getContainerLayoutSpec) change the connectors in the containers
+			// once, in the same edit, as in the pictures
+			this.applyLayoutToSelectedContainers(spec, this.createContainerOneShots(list));
 
 			if (done != null)
 			{
@@ -1918,26 +2858,110 @@
 		{id: 'verticalTree', type: 'tree', direction: 'DOWN', name: 'arrangeTree', hint: 'arrangeTreeHint'},
 		{id: 'horizontalTree', type: 'tree', direction: 'RIGHT', name: 'arrangeTreeSideways', hint: 'arrangeTreeSidewaysHint'},
 		{id: 'radialTree', type: 'radial', name: 'arrangeRadial', hint: 'arrangeRadialHint'},
+		{id: 'mindmap', type: 'mindmap', name: 'mindmap', hint: 'arrangeMindmapHint'},
+		{id: 'balloonTree', type: 'balloon', name: 'balloonTree', hint: 'arrangeBalloonHint'},
 		{id: 'organic', type: 'organic', name: 'arrangeSpreadOut', hint: 'arrangeSpreadOutHint'},
 		{id: 'circle', type: 'circle', name: 'circle', hint: 'arrangeCircleHint'},
 		{id: 'tidyConnectors', type: 'connectors', name: 'arrangeTidyConnectors', hint: 'arrangeTidyConnectorsHint'}
 	];
 
 	/**
-	 * Tiles that Arrange my diagram has in Classic only (see
-	 * LayoutPanel.getEntries), after the tile with the ID in after: the tiles
-	 * of its dialog that the concept of the panel left out.
+	 * Tiles that Arrange my diagram has outside of the theme Fusion (see
+	 * LayoutPanel.getEntries), after the tile with the ID in after: Org Chart
+	 * next to the trees, which Fusion adds with options of its own
+	 * (addSimpleOrgChartTile in SimpleLayouts.js). Mindmap was a tile of
+	 * Classic only until the tiles became the types of the settings, which
+	 * every theme has (the driver, 30 November 2026).
 	 */
-	EditorUi.layoutPanelClassicEntries = [
-		{id: 'mindmap', type: 'mindmap', name: 'mindmap', hint: 'layoutMindmapHint', after: 'radialTree'}
+	EditorUi.layoutPanelExtraEntries = [
+		{id: 'orgChart', type: 'orgChart', name: 'orgChart', hint: 'arrangeOrgChartHint', after: 'horizontalTree'}
 	];
 
 	/**
-	 * Page of the help of Arrange my diagram: its tiles, Tidy up, the spacing
-	 * and Layout settings. The Help button of the panel and the help icon of
-	 * the dialog open it (openLink), not offline.
+	 * Page of the help of Arrange my diagram: Layouts of the manual, as the
+	 * help of the layout dialogs (ElkLayoutBindings.HELP_URL); the manual has
+	 * no page of Arrange my diagram and Tidy up, and the page of before
+	 * (/doc/faq/arrange-my-diagram) answered 404 (the driver, 30 November
+	 * 2026). The Help button of the panel and the help icon of the dialog open
+	 * it (openLink), not offline.
 	 */
-	EditorUi.arrangeMyDiagramHelpUrl = 'https://www.drawio.com/doc/faq/arrange-my-diagram';
+	EditorUi.arrangeMyDiagramHelpUrl = 'https://www.drawio.com/docs/manual/layouts/';
+
+	/**
+	 * Adds the info button of the given tile of Arrange my diagram (a button of
+	 * the panel or of the dialog) to the given wrapper of the tile, at the end
+	 * of the line of the name (CSS): the text of the given resource key as a
+	 * tooltip on hover, the focus of the keyboard, a click or a tap, closed by
+	 * Escape (the picker stays), a click elsewhere and a second click
+	 * (installOptionInfo in PreviewDialog.js, as the info buttons of the
+	 * options). The driver, 30 November 2026: an info icon at Tidy up instead
+	 * of the line above the tiles. The text describes the button and the tile
+	 * for screen readers. Returns the info button, or null where the info
+	 * buttons of PreviewDialog.js are missing.
+	 */
+	EditorUi.prototype.addLayoutTileInfo = function(button, wrap, key)
+	{
+		var info = null;
+
+		if (typeof this.installOptionInfo === 'function' && typeof EditorUi.createOptionInfoGlyph === 'function')
+		{
+			var fusion = isFusion();
+			var text = mxResources.get(key);
+			var desc = document.createElement('span');
+			desc.id = 'geOptionInfo-' + Editor.guid();
+			desc.className = 'geOptionInfoText';
+			desc.style.display = 'none';
+			mxUtils.write(desc, text);
+
+			info = document.createElement('button');
+			info.setAttribute('type', 'button');
+			info.className = 'geOptionInfo geLayoutTileInfo' + ((fusion) ? ' geSmOptionInfo' : '');
+			info.setAttribute('aria-label', mxResources.get('details'));
+			info.setAttribute('aria-describedby', desc.id);
+			info.appendChild(EditorUi.createOptionInfoGlyph());
+
+			var described = button.getAttribute('aria-describedby');
+			button.setAttribute('aria-describedby', ((described != null && described != '') ?
+				described + ' ' : '') + desc.id);
+
+			wrap.classList.add('geLayoutTileInfoWrap');
+			wrap.appendChild(info);
+			wrap.appendChild(desc);
+			this.installOptionInfo(info, text, (fusion) ? 'geSmOptionInfoTip' : null);
+		}
+
+		return info;
+	};
+
+	/**
+	 * Returns true if the given scope (see getLayoutScope) is the page while
+	 * cells are selected: shapes in different containers, a single shape or
+	 * only connectors, so the layout arranges the whole page and not the
+	 * selection (w94m M2; Codex's review of #1931).
+	 */
+	EditorUi.prototype.isLayoutPageScopeOfSelection = function(scope)
+	{
+		var graph = this.editor.graph;
+
+		return scope != null && !graph.isSelectionEmpty() && scope.containers == null &&
+			scope.cells == null && scope.parent == graph.getDefaultParent();
+	};
+
+	/**
+	 * Creates the hidden line of Arrange my diagram above its tiles with the
+	 * given class names that says that the pictures arrange the whole page
+	 * (arrangePageNote, see isLayoutPageScopeOfSelection). The only text
+	 * above the tiles, as a click on a tile applies it at once.
+	 */
+	EditorUi.createLayoutPageNote = function(className)
+	{
+		var note = document.createElement('div');
+		note.className = className;
+		note.style.display = 'none';
+		mxUtils.write(note, mxResources.get('arrangePageNote'));
+
+		return note;
+	};
 
 	/**
 	 * Returns the name of a layout for the given resource key, in sentence
@@ -2381,9 +3405,17 @@
 		'locked', 'movable', 'rotation', 'shape', 'tie'];
 
 	/**
+	 * Style keys of connectors whose changes change the pictures: the arrows,
+	 * which the flows and trees leave room for between the levels (see
+	 * EditorUi.getLayoutMarkers).
+	 */
+	LayoutPanel.markerStyleKeys = ['endArrow', 'endSize', 'startArrow', 'startSize', 'strokeWidth'];
+
+	/**
 	 * Returns true if the given edit of the model changes the pictures: every
 	 * change except changes of labels and data that keep the tags and changes
-	 * of styles that keep their names and the keys in layoutStyleKeys. Other
+	 * of styles that keep their names and the keys in layoutStyleKeys (and
+	 * in markerStyleKeys for connectors). Other
 	 * changes count, also those of draw.io such as a new page (SelectPage),
 	 * so the pictures and the scope never stay on another page.
 	 */
@@ -2417,7 +3449,8 @@
 			}
 			else if (change instanceof mxStyleChange)
 			{
-				if (LayoutPanel.isLayoutStyleChange(change.style, change.previous))
+				if (LayoutPanel.isLayoutStyleChange(change.style, change.previous,
+					change.model != null && change.model.isEdge(change.cell)))
 				{
 					return true;
 				}
@@ -2442,12 +3475,13 @@
 
 	/**
 	 * Returns true if the given styles differ in their names, in a key of
-	 * layoutStyleKeys or in having a fill: a shape without a fill is a frame
+	 * layoutStyleKeys, of markerStyleKeys if edge is true (the styles of a
+	 * connector) or in having a fill: a shape without a fill is a frame
 	 * or a drawing of the brush for Tidy up, which counts the shapes in its
 	 * box as in a frame or as overlaps (Tidy.isFrame and Tidy.isDrawing),
 	 * while another colour of a fill changes nothing.
 	 */
-	LayoutPanel.isLayoutStyleChange = function(style, previous)
+	LayoutPanel.isLayoutStyleChange = function(style, previous, edge)
 	{
 		var noFill = function(value)
 		{
@@ -2467,9 +3501,12 @@
 			return true;
 		}
 
-		for (var i = 0; i < LayoutPanel.layoutStyleKeys.length; i++)
+		var keys = (edge) ? LayoutPanel.layoutStyleKeys.concat(LayoutPanel.markerStyleKeys) :
+			LayoutPanel.layoutStyleKeys;
+
+		for (var i = 0; i < keys.length; i++)
 		{
-			var key = LayoutPanel.layoutStyleKeys[i];
+			var key = keys[i];
 
 			if (Graph.getOwnStyleValue(style, key) != Graph.getOwnStyleValue(previous, key))
 			{
@@ -2495,7 +3532,8 @@
 	/**
 	 * Returns the key of the pictures of the given scope (see getLayoutScope):
 	 * the root of the model, the IDs of its parent, cells and containers, the
-	 * revision of the model, the spacing and the width of the tiles. The
+	 * revision of the model, the spacing, the lengths of the arrows (the room
+	 * between the levels, see getMarkers) and the width of the tiles. The
 	 * pages have their own roots, whose cells have the same IDs (0 and 1).
 	 */
 	LayoutPanel.prototype.getRenderKey = function(scope)
@@ -2509,10 +3547,11 @@
 		};
 
 		var thumb = (this.tiles.length > 0) ? this.tiles[0].thumb : null;
+		var markers = this.getMarkers(scope);
 
 		return [mxObjectIdentity.get(this.graph.model.getRoot()),
 			(scope.parent != null) ? scope.parent.id : '', ids(scope.cells), ids(scope.containers),
-			this.revision, this.preset, (thumb != null) ? thumb.clientWidth : 0,
+			this.revision, this.preset, markers.size + ',' + markers.span, (thumb != null) ? thumb.clientWidth : 0,
 			(thumb != null) ? thumb.clientHeight : 0].join('\n');
 	};
 
@@ -2533,8 +3572,9 @@
 	LayoutPanel.morphDelay = 20;
 
 	/**
-	 * The last layout that the panel applied: {tile, preset, scope, edits,
-	 * selection, open, depth, cancelled, failed}, where edits are the
+	 * The last layout that the panel applied: {tile, preset, key, scope,
+	 * edits, selection, open, depth, cancelled, failed}, where key is what
+	 * the tile applied (see getApplyKey), edits are the
 	 * undoable edits of the layout, selection the selection before it and
 	 * open is true while the layout runs, depth above 0 while it changes the
 	 * diagram, cancelled is set if a new tile stopped it and failed after an
@@ -2616,9 +3656,12 @@
 			div.classList.add('geLayoutPanelTouch');
 		}
 
-		this.hint = document.createElement('div');
-		this.hint.className = 'geLayoutPanelHint';
-		card.appendChild(this.hint);
+		// No hint above the tiles (the driver, 30 November 2026: "die infos
+		// oben brauchen zu viel platz. der erste abschnitt ist selbstredend"),
+		// only the line that names the whole page for a selection that does not
+		// limit the layout (updateScopeNote)
+		this.scopeNote = EditorUi.createLayoutPageNote('geLayoutPanelHint geLayoutPanelScopeNote');
+		card.appendChild(this.scopeNote);
 
 		this.grid = document.createElement('div');
 		this.grid.className = 'geLayoutPanelGrid';
@@ -2631,6 +3674,10 @@
 			if (EditorUi.isLayoutTypeAvailable(entries[i].type))
 			{
 				this.addTile(entries[i]);
+			}
+			else if (editorUi.isLayoutTypeLoadable(entries[i].type))
+			{
+				this.addLoadingTile(entries[i]);
 			}
 		}
 
@@ -2653,7 +3700,7 @@
 			this.tiles.unshift(tile);
 			this.grid.insertBefore(tile.elt, this.grid.firstChild);
 			tile.button.setAttribute('data-tile', tidy.id);
-			this.addTidyNote();
+			this.addTidyInfo(tile);
 		}
 
 		this.example = document.createElement('div');
@@ -2662,24 +3709,26 @@
 		mxUtils.write(this.example, mxResources.get('layoutExampleHint'));
 		card.appendChild(this.example);
 
+		// The settings of a tile, below the tiles (More options)
+		this.initSettings(card);
+
 		var footer = document.createElement('div');
 		footer.className = 'geLayoutPanelFooter';
 		card.appendChild(footer);
+		this.footer = footer;
 
 		var label = document.createElement('span');
 		label.className = 'geLayoutPanelLabel';
 		mxUtils.write(label, mxResources.get('spacing'));
 		footer.appendChild(label);
 
+		// Compact as in Layout Settings and Tidy up (Kym, 27 November 2026)
 		footer.appendChild(editorUi.createLayoutSegments([
-			{value: 'compact', label: mxResources.get('tight')},
+			{value: 'compact', label: mxResources.get('compact')},
 			{value: 'normal', label: mxResources.get('normal')},
 			{value: 'airy', label: mxResources.get('airy')}], this.preset, mxUtils.bind(this, function(value)
 		{
-			this.preset = value;
-			editorUi.layoutPickerSpacing = value;
-			this.endPreview();
-			this.render();
+			this.setPreset(value);
 		}), mxResources.get('spacing'), 'geLayoutPanelSegments'));
 
 		var actions = document.createElement('div');
@@ -2705,25 +3754,32 @@
 
 		var more = document.createElement('button');
 		more.setAttribute('type', 'button');
-		more.className = 'geLayoutPanelButton';
+		more.className = 'geLayoutPanelButton geLayoutPanelMore';
+		more.setAttribute('aria-expanded', 'false');
+		more.setAttribute('aria-controls', this.settingsSection.getAttribute('id'));
 		mxUtils.write(more, mxResources.get('moreOptions') + '...');
 		actions.appendChild(more);
+		this.moreButton = more;
 
-		// The options of the tile that was applied last, else of the suggestion
+		// Shows or hides the settings of the tile that was applied last, else
+		// of the suggestion, below the tiles (the driver, 30 November 2026:
+		// one panel instead of the dialog Layout Settings). Where they show on
+		// open, they show what opening shows (showOpenSettings)
 		mxEvent.addListener(more, 'click', mxUtils.bind(this, function()
 		{
-			var tile = (this.applied != null) ? this.applied.tile : this.getSuggestedTile();
 			this.endPreview();
 
-			// A tile with options of its own shows them (Org chart in Fusion)
-			if (tile != null && typeof tile.entry.showOptions === 'function')
+			if (this.isSettingsVisible())
 			{
-				tile.entry.showOptions(this, tile);
+				this.hideSettings();
+			}
+			else if (this.settingsOnOpen)
+			{
+				this.showOpenSettings(true);
 			}
 			else
 			{
-				editorUi.showLayoutSettings((tile != null && typeof tile.entry.layout !== 'function') ?
-					this.getEntryList(tile.entry) : null, this.scope);
+				this.showSettings(null, true);
 			}
 		}));
 
@@ -2773,40 +3829,55 @@
 	};
 
 	/**
-	 * Adds the line below the hint that says how Tidy up differs from the
-	 * other tiles (arrangeTidyNote): it keeps the arrangement and fixes it,
-	 * the others apply a new layout. For panels with the tile Tidy up (init,
-	 * and addSimpleTidyTile in Fusion, which adds its own tile). Returns the
-	 * line.
+	 * Adds the info button of the given tile Tidy up, which says how Tidy up
+	 * differs from the other tiles (arrangeTidyNote: it keeps the arrangement
+	 * and fixes it, the others apply a new layout), at the end of the line of
+	 * its name (addLayoutTileInfo). The tile goes into a wrapper with the
+	 * button, as a button holds no button (on touch the wrapper of its eye).
+	 * For panels with the tile Tidy up (init, and addSimpleTidyTile in
+	 * Fusion, which adds its own tile). Returns the info button.
 	 */
-	LayoutPanel.prototype.addTidyNote = function()
+	LayoutPanel.prototype.addTidyInfo = function(tile)
 	{
-		if (this.tidyNote == null)
+		if (this.tidyInfo == null && tile != null)
 		{
-			this.tidyNote = document.createElement('div');
-			this.tidyNote.className = 'geLayoutPanelHint geLayoutPanelTidyNote';
-			mxUtils.write(this.tidyNote, mxResources.get('arrangeTidyNote'));
-			this.hint.parentNode.insertBefore(this.tidyNote, this.hint.nextSibling);
+			var wrap = tile.elt;
+
+			if (wrap == null || wrap == tile.button)
+			{
+				wrap = document.createElement('div');
+				wrap.className = 'geLayoutPanelTileWrap';
+
+				if (tile.button.parentNode != null)
+				{
+					tile.button.parentNode.replaceChild(wrap, tile.button);
+				}
+
+				wrap.appendChild(tile.button);
+				tile.elt = wrap;
+			}
+
+			this.tidyInfo = this.editorUi.addLayoutTileInfo(tile.button, wrap, 'arrangeTidyNote');
 		}
 
-		return this.tidyNote;
+		return this.tidyInfo;
 	};
 
 	/**
-	 * Returns the entries of the tiles of the layouts: layoutPanelEntries, in
-	 * Classic (outside of the theme simple, see isLayoutPanelSupported) with
-	 * the entries of layoutPanelClassicEntries after the tile in their after,
-	 * so that Classic keeps every tile of its dialog of before.
+	 * Returns the entries of the tiles of the layouts: layoutPanelEntries,
+	 * outside of the theme Fusion with the entries of layoutPanelExtraEntries
+	 * after the tile in their after, so that every type of the settings has a
+	 * tile (Org Chart, which Fusion adds itself).
 	 */
 	LayoutPanel.prototype.getEntries = function()
 	{
 		var entries = EditorUi.layoutPanelEntries.slice();
 
-		if (Editor.currentTheme != 'simple')
+		if (!isFusion())
 		{
-			for (var i = 0; i < EditorUi.layoutPanelClassicEntries.length; i++)
+			for (var i = 0; i < EditorUi.layoutPanelExtraEntries.length; i++)
 			{
-				var entry = EditorUi.layoutPanelClassicEntries[i];
+				var entry = EditorUi.layoutPanelExtraEntries[i];
 				var index = entries.length;
 
 				for (var j = 0; j < entries.length; j++)
@@ -2848,7 +3919,8 @@
 
 		var name = document.createElement('div');
 		name.className = 'geLayoutPanelName';
-		mxUtils.write(name, mxResources.get(entry.name));
+		// Title Case as Tidy Up (Kym, 27 November 2026), sentence case in Fusion
+		mxUtils.write(name, EditorUi.getLayoutName(entry.name));
 		button.appendChild(name);
 
 		var badge = document.createElement('span');
@@ -2878,7 +3950,7 @@
 			eye.className = 'geLayoutPanelEye';
 			eye.setAttribute('aria-pressed', 'false');
 			eye.setAttribute('title', mxResources.get('preview'));
-			eye.setAttribute('aria-label', mxResources.get('preview') + ': ' + mxResources.get(entry.name));
+			eye.setAttribute('aria-label', mxResources.get('preview') + ': ' + EditorUi.getLayoutName(entry.name));
 			var icon = document.createElement('span');
 			icon.className = 'geLayoutPanelEyeIcon';
 			icon.setAttribute('aria-hidden', 'true');
@@ -2959,6 +4031,873 @@
 	};
 
 	/**
+	 * Adds the tile of the given entry whose layout is loaded with it (Org
+	 * Chart, see isLayoutTypeLoadable): it is disabled and has no picture
+	 * until the layout is loaded, and it is removed if the layout cannot be
+	 * loaded, without a spinner or an error dialog, so the other tiles stay
+	 * usable (as the tile Org chart of Fusion, addSimpleOrgChartTile).
+	 */
+	LayoutPanel.prototype.addLoadingTile = function(entry)
+	{
+		this.addTile(entry);
+		var tile = this.tiles[this.tiles.length - 1];
+		tile.loading = true;
+		tile.button.disabled = true;
+
+		EditorUi.loadOrgChartScripts(mxUtils.bind(this, function()
+		{
+			tile.loading = false;
+
+			if (this.previews != null && this.scope != null && mxUtils.indexOf(this.tiles, tile) >= 0)
+			{
+				this.renderTile(tile);
+			}
+
+			this.settingsLoaded(tile);
+		}), mxUtils.bind(this, function()
+		{
+			var i = mxUtils.indexOf(this.tiles, tile);
+
+			if (i >= 0)
+			{
+				this.tiles.splice(i, 1);
+			}
+
+			if (tile.elt.parentNode != null)
+			{
+				tile.elt.parentNode.removeChild(tile.elt);
+			}
+
+			if (this.settingsTile == tile)
+			{
+				this.loadSettings(null);
+			}
+		}));
+
+		return tile;
+	};
+
+	/**
+	 * Tile whose settings show below the tiles, or null (see showSettings).
+	 */
+	LayoutPanel.prototype.settingsTile = null;
+
+	/**
+	 * List that the settings show instead of the list of their tile until
+	 * the user changes it (eg. the layout of the selected layout container,
+	 * see showSettings), or null.
+	 */
+	LayoutPanel.prototype.settingsList = null;
+
+	/**
+	 * What the settings were loaded from for their scope (see
+	 * getSettingsSource and showOpenSettings), or null: when they show the
+	 * tile that the panel applied to it, what the layout left (see
+	 * setAppliedSource). A reload of the same content for the same scope
+	 * keeps it (see loadSettings), so a change of the layout of the scope
+	 * since then (undo, Edit layout) loads them again.
+	 */
+	LayoutPanel.prototype.settingsSource = null;
+
+	/**
+	 * True if the settings below the tiles are part of the panel when it
+	 * opens, by every way that opens it (the action, the rail, Tidy up,
+	 * Layout Settings), as Layout Settings shows them (see showOpenSettings):
+	 * their title is their header, which shows while they are folded and
+	 * folds and unfolds them (see initSettingsHeader). They are folded in a
+	 * new session and keep the fold of the user for every way of the session
+	 * (EditorUi.layoutSettingsFolded), and Layout Settings unfolds them. The
+	 * host of Fusion sets it (createSimpleArrangeHost), where the settings are
+	 * in the flow below the tiles (the driver, 30 November 2026: Arrange and
+	 * Layout Settings should look the same; "die einstellungen gut sichtbar
+	 * aber eingeklappt"). The panel of Simple and Classic gives them up to
+	 * 60 % of its height and shrinks the tiles, so they wait for More options
+	 * there.
+	 */
+	LayoutPanel.prototype.settingsOnOpen = false;
+
+	/**
+	 * Makes the title of the settings below the tiles their header (Fusion,
+	 * see settingsOnOpen): while they are folded it is the first row of the
+	 * footer, which stays at the bottom of the card and the side sheet, so
+	 * it shows without a scroll however many tiles there are, and a click,
+	 * Enter or Space on it unfolds them in the flow above the footer (see
+	 * setSettingsVisible). It replaces More options, which goes.
+	 */
+	LayoutPanel.prototype.initSettingsHeader = function()
+	{
+		this.settingsOnOpen = true;
+
+		if (this.moreButton != null)
+		{
+			var actions = this.moreButton.parentNode;
+			actions.removeChild(this.moreButton);
+			this.moreButton = null;
+
+			// Offline there is no Help either
+			if (actions.firstChild == null)
+			{
+				actions.style.display = 'none';
+			}
+		}
+	};
+
+	/**
+	 * True once the settings of the panel were shown or folded, so that the
+	 * first refresh leaves them as they are (see refresh).
+	 */
+	LayoutPanel.prototype.settingsDecided = false;
+
+	/**
+	 * Counter of the IDs of the settings (aria-controls of More options).
+	 */
+	LayoutPanel.settingsCount = 0;
+
+	/**
+	 * Creates the settings of a tile below the tiles in the given parent,
+	 * hidden until More options shows them (see showSettings): the title
+	 * Settings: <name of the tile>, which hides them again, and the rows of
+	 * Layout Settings (EditorUi.LayoutSettings), whose changes apply at once
+	 * (see settingsChanged). A tile with options of its own (Org chart in
+	 * Fusion, showOptions) shows the button for them instead of the rows.
+	 */
+	LayoutPanel.prototype.initSettings = function(parent)
+	{
+		var editorUi = this.editorUi;
+		var id = 'geLayoutPanelSettings' + (++LayoutPanel.settingsCount);
+
+		var section = document.createElement('div');
+		section.className = 'geLayoutPanelSettings';
+		section.setAttribute('id', id);
+		section.setAttribute('role', 'region');
+		section.setAttribute('aria-labelledby', id + 'Title');
+		section.style.display = 'none';
+		parent.appendChild(section);
+		this.settingsSection = section;
+
+		// The title of a section that is open, as Edit as JSON below it (see
+		// addAdvancedSection): a click closes it. In Fusion it is also the
+		// header of the folded section, which a click opens (see
+		// initSettingsHeader)
+		var title = document.createElement('div');
+		title.className = 'geCollapsibleTitle geExpanded geLayoutPanelSettingsTitle';
+		title.setAttribute('id', id + 'Title');
+		title.setAttribute('aria-expanded', 'true');
+		editorUi.initKeyboardButton(title);
+		section.appendChild(title);
+		this.settingsTitle = title;
+
+		mxEvent.addListener(title, 'click', mxUtils.bind(this, function()
+		{
+			if (this.settingsOnOpen && !this.isSettingsVisible())
+			{
+				this.endPreview();
+				this.showOpenSettings(false);
+				this.revealSettings();
+			}
+			else
+			{
+				this.hideSettings(true);
+			}
+		}));
+
+		var options = document.createElement('div');
+		options.className = 'geLayoutPanelSettingsOptions';
+		options.style.display = 'none';
+		section.appendChild(options);
+		this.settingsOptions = options;
+
+		var btn = document.createElement('button');
+		btn.setAttribute('type', 'button');
+		btn.className = 'geLayoutPanelButton';
+		mxUtils.write(btn, mxResources.get('options') + '...');
+		options.appendChild(btn);
+
+		mxEvent.addListener(btn, 'click', mxUtils.bind(this, function()
+		{
+			var tile = this.settingsTile;
+
+			if (tile != null && typeof tile.entry.showOptions === 'function')
+			{
+				this.endPreview();
+				tile.entry.showOptions(this, tile, this.settingsList);
+			}
+		}));
+
+		this.settings = new LayoutSettings(editorUi, {change: mxUtils.bind(this, function(list, values, json)
+		{
+			this.settingsChanged(list, values, json);
+		})});
+		section.appendChild(this.settings.elt);
+	};
+
+	/**
+	 * Returns true if the settings below the tiles are shown.
+	 */
+	LayoutPanel.prototype.isSettingsVisible = function()
+	{
+		return this.settingsSection != null && this.settingsSection.style.display != 'none' &&
+			!this.settingsSection.classList.contains('geLayoutPanelSettingsFolded');
+	};
+
+	/**
+	 * Returns true if the layouts of the panel are applied to layout
+	 * containers (see getLayoutScope).
+	 */
+	LayoutPanel.prototype.isContainerScope = function()
+	{
+		return this.scope != null && this.scope.containers != null;
+	};
+
+	/**
+	 * Returns true if the given tile has settings: the tiles of the types of
+	 * the settings (EditorUi.layoutTypes), not Tidy up, which applies itself,
+	 * nor a tile with options of its own (see canShowSettings).
+	 */
+	LayoutPanel.prototype.hasSettings = function(tile)
+	{
+		return tile != null && typeof tile.entry.apply !== 'function' &&
+			typeof tile.entry.showOptions !== 'function' &&
+			EditorUi.layoutTypes[tile.entry.type] != null;
+	};
+
+	/**
+	 * Returns true if the given tile of the panel can be the tile of the
+	 * settings: a tile with settings or with options of its own.
+	 */
+	LayoutPanel.prototype.canShowSettings = function(tile)
+	{
+		return tile != null && mxUtils.indexOf(this.tiles, tile) >= 0 &&
+			(this.hasSettings(tile) || typeof tile.entry.showOptions === 'function');
+	};
+
+	/**
+	 * Returns the tile of the settings if no tile is given: the tile applied
+	 * last, else the suggestion, else the first tile with settings. Rows is
+	 * true for a tile with the rows (see hasSettings), not one with options
+	 * of its own (eg. for a list that no tile shows, whose Edit as JSON is
+	 * in the rows).
+	 */
+	LayoutPanel.prototype.getDefaultSettingsTile = function(rows)
+	{
+		var can = mxUtils.bind(this, function(t)
+		{
+			return this.canShowSettings(t) && (!rows || this.hasSettings(t));
+		});
+		var tile = (this.applied != null) ? this.applied.tile : null;
+
+		if (!can(tile))
+		{
+			tile = this.getSuggestedTile();
+		}
+
+		for (var i = 0; i < this.tiles.length && !can(tile); i++)
+		{
+			tile = (this.hasSettings(this.tiles[i])) ? this.tiles[i] : null;
+		}
+
+		return (can(tile)) ? tile : null;
+	};
+
+	/**
+	 * Shows the settings below the tiles (More options and Layout Settings):
+	 * of the given tile, else of the tile of the given list (see
+	 * EditorUi.findLayoutSettingsEntry), which they show until the user
+	 * changes it, else of the tile applied last or the suggestion (see
+	 * getDefaultSettingsTile). Focus moves the focus into them. Hidden
+	 * loads them and keeps them folded (see showOpenSettings).
+	 */
+	LayoutPanel.prototype.showSettings = function(list, focus, tile, hidden)
+	{
+		var shown = null;
+		this.settingsDecided = true;
+
+		if (tile == null && Array.isArray(list))
+		{
+			var entries = [];
+
+			for (var i = 0; i < this.tiles.length; i++)
+			{
+				entries.push(this.tiles[i].entry);
+			}
+
+			var index = EditorUi.findLayoutSettingsEntry(entries, list, this.isContainerScope());
+
+			if (index >= 0 && this.canShowSettings(this.tiles[index]))
+			{
+				tile = this.tiles[index];
+
+				// The list of the tile needs no list of its own; a tile with
+				// options of its own gets it for them (Org chart in Fusion)
+				shown = (JSON.stringify(list) != JSON.stringify(this.getApplyList(tile))) ? list : null;
+			}
+			else if (list.length > 0)
+			{
+				// A list that no tile shows (eg. several layouts) stays in Edit as
+				// JSON of the default tile with the hint (see LayoutSettings.load),
+				// a tile with the rows
+				shown = list;
+			}
+		}
+
+		tile = (this.canShowSettings(tile)) ? tile : this.getDefaultSettingsTile(shown != null);
+		this.endPreview();
+		this.loadSettings(tile, shown);
+
+		if (this.settingsTile != null && !hidden)
+		{
+			this.setSettingsVisible(true);
+
+			if (focus)
+			{
+				this.focusSettings();
+			}
+		}
+	};
+
+	/**
+	 * Shows the settings of the given tile, or of the default tile if the
+	 * given one is gone (see getDefaultSettingsTile), with the given list
+	 * instead of the list of the tile (see showSettings). Hides the settings
+	 * if there is no such tile (eg. Org chart could not be loaded). Keep is
+	 * true for the same content of the same scope again (eg. a refresh),
+	 * which keeps what it was loaded from (see settingsSource).
+	 */
+	LayoutPanel.prototype.loadSettings = function(tile, list, keep)
+	{
+		tile = (this.canShowSettings(tile)) ? tile : this.getDefaultSettingsTile(Array.isArray(list));
+		var same = keep && tile == this.settingsTile && LayoutPanel.isSameScope(this.settingsScope, this.scope);
+		this.settingsTile = tile;
+		this.settingsList = (tile != null && Array.isArray(list)) ? list : null;
+		this.settingsScope = this.scope;
+		this.settingsSource = (same) ? this.settingsSource : this.getSettingsSource();
+		this.settingsContainer = this.isContainerScope();
+		this.settingsTitle.textContent = '';
+
+		if (tile == null)
+		{
+			this.setSettingsVisible(false);
+		}
+		else
+		{
+			mxUtils.write(this.settingsTitle, mxResources.get('layoutSettingsFor',
+				[EditorUi.getLayoutName(tile.entry.name)], 'Settings: {1}'));
+			var options = !this.hasSettings(tile);
+			this.settingsOptions.style.display = (options) ? '' : 'none';
+			this.settings.elt.style.display = (options) ? 'none' : '';
+
+			if (!options)
+			{
+				this.settings.load((this.settingsList != null) ? this.settingsList :
+					this.getApplyList(tile), this.settingsContainer);
+			}
+
+			// The header of folded settings shows (see initSettingsHeader)
+			if (this.settingsOnOpen && this.settingsSection.style.display == 'none')
+			{
+				this.setSettingsVisible(false);
+			}
+		}
+	};
+
+	/**
+	 * Called when the layouts of the given tile are loaded (see
+	 * addLoadingTile): settings that show the tile show its rows now, which
+	 * LayoutSettings.load leaves out before (only Edit as JSON with its hint),
+	 * with the list that they show for the same scope (see refreshSettings),
+	 * and the focus moves from their title, where focusSettings put it
+	 * without the rows, into them. A change that waits for its delay loads
+	 * the rows itself (see LayoutSettings.scheduleJson) and is not dropped.
+	 */
+	LayoutPanel.prototype.settingsLoaded = function(tile)
+	{
+		if (this.previews != null && this.settingsTile == tile && this.isSettingsVisible() &&
+			mxUtils.indexOf(this.tiles, tile) >= 0 && !this.settings.isPending())
+		{
+			var focused = document.activeElement == this.settingsTitle;
+			this.loadSettings(tile, (this.settingsList != null &&
+				LayoutPanel.isSameScope(this.settingsScope, this.scope)) ? this.settingsList : null, true);
+
+			if (focused && this.isSettingsVisible())
+			{
+				this.focusSettings();
+			}
+		}
+	};
+
+	/**
+	 * Shows or hides the settings below the tiles. The panel has the class
+	 * geLayoutPanelSettingsOpen while they are shown. Where their title is
+	 * their header (see initSettingsHeader), hidden settings of a tile are
+	 * folded (the class geLayoutPanelSettingsFolded, which hides all but the
+	 * title) at the top of the footer, and shown ones are above the footer;
+	 * the focus stays on the header.
+	 */
+	LayoutPanel.prototype.setSettingsVisible = function(visible)
+	{
+		if (this.settingsSection != null)
+		{
+			var section = this.settingsSection;
+			var title = this.settingsTitle;
+			var header = this.settingsOnOpen && this.settingsTile != null;
+			var focused = document.activeElement == title;
+			section.style.display = (visible || header) ? '' : 'none';
+			section.classList.toggle('geLayoutPanelSettingsFolded', !visible);
+			this.container.classList.toggle('geLayoutPanelSettingsOpen', visible);
+			title.classList.toggle('geExpanded', visible);
+			title.setAttribute('aria-expanded', (visible) ? 'true' : 'false');
+
+			if (this.settingsOnOpen && this.footer != null && this.footer.parentNode != null)
+			{
+				if (visible && section.parentNode == this.footer)
+				{
+					this.footer.parentNode.insertBefore(section, this.footer);
+				}
+				else if (!visible && section.parentNode != this.footer)
+				{
+					this.footer.insertBefore(section, this.footer.firstChild);
+				}
+
+				// Moving the header takes the focus from it
+				if (focused && document.activeElement != title && section.style.display != 'none')
+				{
+					title.focus();
+				}
+			}
+
+			if (this.moreButton != null)
+			{
+				this.moreButton.setAttribute('aria-expanded', (visible) ? 'true' : 'false');
+			}
+		}
+	};
+
+	/**
+	 * Scrolls the panel to the settings that the header unfolded above the
+	 * footer (see initSettingsHeader), so the header and as many rows as fit
+	 * show: the end of the panel, where they are, unless they are higher than
+	 * the part of the panel above the footer, then their header at its top.
+	 * The scroller is the first element above them that scrolls (the body of
+	 * the host, the sheet on phones), not one that only clips, and a head
+	 * that sticks to its top (the title of the panel) is not room. It runs in the
+	 * next frame, when the rows have their height, and again in the task
+	 * after it, as a skin may fit its labels in a timeout once the rows show
+	 * (fitLabels of Fusion in SimpleLayouts.js widens the column, which
+	 * wraps a row of chips), and only while the settings still show (a
+	 * second click folds them meanwhile).
+	 */
+	LayoutPanel.prototype.revealSettings = function()
+	{
+		var reveal = mxUtils.bind(this, function()
+		{
+			var section = this.settingsSection;
+			var scroller = section.parentNode;
+
+			while (scroller != null && scroller.nodeType == mxConstants.NODETYPE_ELEMENT)
+			{
+				var overflow = mxUtils.getCurrentStyle(scroller).overflowY;
+
+				if ((overflow == 'auto' || overflow == 'scroll') &&
+					scroller.scrollHeight > scroller.clientHeight + 1)
+				{
+					break;
+				}
+
+				scroller = scroller.parentNode;
+			}
+
+			if (this.isSettingsVisible() && scroller != null && scroller.nodeType == mxConstants.NODETYPE_ELEMENT)
+			{
+				var view = scroller.getBoundingClientRect();
+				var rect = section.getBoundingClientRect();
+				var footer = (this.footer != null) ? this.footer.getBoundingClientRect() : null;
+				// The footer covers the end of the panel where it sticks
+				var bottom = (footer != null && footer.top > view.top && footer.top < view.bottom) ?
+					Math.min(view.bottom, footer.top) : view.bottom;
+				var top = view.top;
+
+				// A head that sticks to the top of the scroller (the title of
+				// the panel, eg. the header of the sheet on phones) covers its
+				// start
+				for (var child = scroller.firstElementChild; child != null; child = child.nextElementSibling)
+				{
+					if (!child.contains(section) && mxUtils.getCurrentStyle(child).position == 'sticky')
+					{
+						var head = child.getBoundingClientRect();
+
+						if (head.height > 0 && head.top <= view.top + 1 && head.bottom > top && head.bottom < bottom)
+						{
+							top = head.bottom;
+						}
+					}
+				}
+
+				// One pixel of rounding (fractional zoom) is not a scroll
+				if (rect.bottom > bottom + 1 || rect.top < top - 1)
+				{
+					scroller.scrollTop += (rect.height > bottom - top) ?
+						rect.top - top : rect.bottom - bottom;
+				}
+			}
+		});
+
+		if (typeof window.requestAnimationFrame === 'function')
+		{
+			window.requestAnimationFrame(function()
+			{
+				reveal();
+				window.setTimeout(reveal, 0);
+			});
+		}
+		else
+		{
+			reveal();
+			window.setTimeout(reveal, 0);
+		}
+	};
+
+	/**
+	 * Shows the settings below the tiles as Layout Settings shows them: of the
+	 * list of getLayoutSettingsList (the layout of the selected layout
+	 * container, the last layout, the custom layout), else of the suggestion
+	 * (see showSettings). A tile with settings (see canShowSettings, not Tidy
+	 * up, which leaves them as they were, Claude review of that branch, round
+	 * 3) applied in this panel to the scope it shows
+	 * keeps its settings with the spacing that the panel shows now (see
+	 * setPreset), not the spacing it was applied with, while the layout of
+	 * the scope is what it left (see setAppliedSource; after undo or Edit
+	 * layout the layout as it is now, Claude review of that branch, round
+	 * 2, so a change never applies the tile over it); settings that were
+	 * folded for the same scope show again as they were, with that spacing
+	 * too, not the list of the last layout with the spacing it was applied
+	 * with (Codex review of the branch voice/arrange-same-panel), unless
+	 * what they were loaded from changed meanwhile (see getSettingsSource,
+	 * eg. the layout of the container after Edit layout or undo), so that
+	 * their next change never applies an older list over it. A refresh that
+	 * waits for its delay runs first, so a selection of a moment ago is the
+	 * scope (round 2 of that review). Where they show on open
+	 * (settingsOnOpen), every way that opens the panel shows them again.
+	 * Focus moves the focus into them. Folded loads them and keeps them
+	 * folded, so a spacing chosen before they unfold is theirs (see
+	 * setPreset and refresh).
+	 */
+	LayoutPanel.prototype.showOpenSettings = function(focus, folded)
+	{
+		this.flushRefresh();
+
+		if (!folded)
+		{
+			this.editorUi.layoutSettingsFolded = false;
+		}
+
+		// A tile without settings (Tidy up) keeps what they show without it
+		var applied = this.applied != null && this.canShowSettings(this.applied.tile) &&
+			LayoutPanel.isSameScope(this.applied.scope, this.scope) &&
+			this.applied.source != null && this.applied.source == this.getSettingsSource();
+
+		if (!applied && this.settingsTile != null && LayoutPanel.isSameScope(this.settingsScope, this.scope) &&
+			this.settingsSource == this.getSettingsSource())
+		{
+			this.settingsDecided = true;
+			this.endPreview();
+			this.loadSettings(this.settingsTile, this.settingsList);
+
+			if (this.settingsTile != null && !folded)
+			{
+				this.setSettingsVisible(true);
+
+				if (focus)
+				{
+					this.focusSettings();
+				}
+			}
+		}
+		else
+		{
+			this.showSettings((applied) ? null : this.editorUi.getLayoutSettingsList(null, this.scope),
+				focus, null, folded);
+		}
+	};
+
+	/**
+	 * Returns what the settings below the tiles are loaded from for the scope
+	 * of the panel, as JSON: the list of Layout Settings (see
+	 * EditorUi.getLayoutSettingsList), eg. the layout of the selected layout
+	 * container or the last layout (see showOpenSettings). Scope is the scope
+	 * of the panel if it is missing.
+	 */
+	LayoutPanel.prototype.getSettingsSource = function(scope)
+	{
+		return JSON.stringify(this.editorUi.getLayoutSettingsList(null,
+			(scope != null) ? scope : this.scope));
+	};
+
+	/**
+	 * Records what the given layout of the panel left for its scope (see
+	 * getSettingsSource), when it is done, so its tile shows in the settings
+	 * only while the layout of the scope is still that (see showOpenSettings).
+	 * Settings that show its tile for its scope (eg. after a click on the
+	 * tile, see applyTile) were loaded for it.
+	 */
+	LayoutPanel.prototype.setAppliedSource = function(applied)
+	{
+		applied.source = this.getSettingsSource(applied.scope);
+
+		if (this.settingsTile == applied.tile && this.settingsList == null &&
+			LayoutPanel.isSameScope(this.settingsScope, applied.scope))
+		{
+			this.settingsSource = applied.source;
+		}
+	};
+
+	/**
+	 * Runs a refresh that waits for its delay now (see scheduleRefresh), eg.
+	 * after a selection of a moment ago.
+	 */
+	LayoutPanel.prototype.flushRefresh = function()
+	{
+		if (this.refreshThread != null)
+		{
+			window.clearTimeout(this.refreshThread);
+			this.refreshThread = null;
+			this.refresh();
+		}
+	};
+
+	/**
+	 * Hides the settings below the tiles (their title and More options), or
+	 * folds them to their header (see initSettingsHeader). The focus goes to
+	 * More options, else to the header, if it was in the settings or if focus
+	 * is true. Where they show on open (settingsOnOpen), every way that opens
+	 * the panel keeps them folded for the session, until Layout Settings or
+	 * their header shows them again.
+	 */
+	LayoutPanel.prototype.hideSettings = function(focus)
+	{
+		var focused = this.settingsSection != null &&
+			this.settingsSection.contains(document.activeElement);
+		this.settingsDecided = true;
+		this.setSettingsVisible(false);
+
+		if (this.settingsOnOpen)
+		{
+			this.editorUi.layoutSettingsFolded = true;
+		}
+
+		if (focus || focused)
+		{
+			var elt = (this.moreButton != null) ? this.moreButton :
+				((this.settingsSection.style.display != 'none') ? this.settingsTitle : null);
+
+			if (elt != null)
+			{
+				elt.focus();
+			}
+		}
+	};
+
+	/**
+	 * Focuses the first control of the settings that is shown (the chosen
+	 * direction, else the first field, else Options... of a tile with options
+	 * of its own), else their title. Options... comes before the rows and is
+	 * hidden while they show.
+	 */
+	LayoutPanel.prototype.focusSettings = function()
+	{
+		var section = this.settingsSection;
+		var elts = [section.querySelector('.geLayoutSettingsRows [aria-pressed="true"]')].concat(
+			Array.prototype.slice.call(section.querySelectorAll('.geLayoutSettingsRows input, ' +
+			'.geLayoutSettingsRows button, .geLayoutPanelSettingsOptions button')));
+		var elt = this.settingsTitle;
+
+		for (var i = 0; i < elts.length; i++)
+		{
+			if (elts[i] != null && elts[i].offsetParent != null)
+			{
+				elt = elts[i];
+				break;
+			}
+		}
+
+		elt.focus();
+	};
+
+	/**
+	 * Shows the settings of the current tile again after a refresh (eg. a
+	 * selection of a layout container, whose layouts keep their position),
+	 * unless they have the focus or a change waits for its delay. A list of
+	 * their own (see showSettings) stays for the same scope. A selection of
+	 * another layout container shows its layout, as Layout Settings of it
+	 * does (see EditorUi.getLayoutContainerList), so a change keeps the
+	 * options of its layout that the rows don't show.
+	 */
+	LayoutPanel.prototype.refreshSettings = function()
+	{
+		if (this.isSettingsVisible() && !this.settings.isPending() &&
+			!this.settingsSection.contains(document.activeElement))
+		{
+			var same = LayoutPanel.isSameScope(this.settingsScope, this.scope);
+			var list = (!same) ? this.editorUi.getLayoutContainerList(this.scope) : null;
+
+			if (list != null)
+			{
+				this.showSettings(list, false);
+			}
+			else
+			{
+				this.loadSettings(this.settingsTile, (this.settingsList != null && same) ?
+					this.settingsList : null, true);
+			}
+		}
+	};
+
+	/**
+	 * Called after the user changed the settings of a tile (see
+	 * LayoutSettings): the tile keeps them (see EditorUi.setLayoutTileSettings,
+	 * also for the dialog and when the panel opens again) and applies them
+	 * at once in place of its layout before while that is the last edit, so
+	 * the changes are one step of undo (see applyTile), as a second tile
+	 * replaces the layout of the first. Layout containers get the layout as
+	 * their child layout (see applyLayoutList). The values of the form are
+	 * kept as the keys that differ from those of the tile (see
+	 * EditorUi.getLayoutOverrides), so they stay for another spacing,
+	 * else the list (the JSON, or a list that the settings showed for a
+	 * container).
+	 */
+	LayoutPanel.prototype.settingsChanged = function(list, values, json)
+	{
+		var editorUi = this.editorUi;
+		var tile = this.settingsTile;
+
+		if (!this.hasSettings(tile) || mxUtils.indexOf(this.tiles, tile) < 0)
+		{
+			return;
+		}
+
+		// A change that waited for its delay (a number, the JSON) while the
+		// selection changed belongs to the shapes that the settings showed: it
+		// is dropped, so no other shapes move, and the settings show the new
+		// selection (refreshSettings skips them while a change waits)
+		if (!LayoutPanel.isSameScope(this.settingsScope, editorUi.getLayoutScope()))
+		{
+			this.settingsList = null;
+			this.loadSettings(tile);
+
+			return;
+		}
+
+		var current = editorUi.getLayoutTileSettings(tile.entry);
+		var exact = json || values == null || this.settingsList != null ||
+			(current != null && current.json != null);
+
+		// A direction of the other axis is the tile of that axis, which the
+		// title names and which replaces the layout before as a second tile
+		// does (see applyTile), also for a list of their own or of the tile
+		// (the JSON): the tile keeps the axis of its name for a later click
+		var entries = this.tiles.map(function(t) { return t.entry; });
+		var entry = EditorUi.getLayoutAxisEntry(entries, tile.entry, list,
+			this.settingsContainer, mxUtils.bind(this, function(e)
+		{
+			var t = this.tiles[mxUtils.indexOf(entries, e)];
+
+			return !t.button.disabled && this.hasSettings(t);
+		}));
+
+		if (entry != tile.entry)
+		{
+			tile = this.tiles[mxUtils.indexOf(entries, entry)];
+			this.settingsTile = tile;
+			this.settingsTitle.textContent = '';
+			mxUtils.write(this.settingsTitle, mxResources.get('layoutSettingsFor',
+				[EditorUi.getLayoutName(tile.entry.name)], 'Settings: {1}'));
+		}
+
+		var settings = null;
+
+		if (exact)
+		{
+			settings = {json: list};
+		}
+		else
+		{
+			var overrides = EditorUi.getLayoutOverrides(this.getEntryList(tile.entry),
+				values, this.settingsContainer);
+			settings = (overrides != null) ? {overrides: overrides} : null;
+		}
+
+		this.settingsList = null;
+		editorUi.setLayoutTileSettings(tile.entry, settings);
+		editorUi.customLayoutConfig = list;
+		this.applyTile(tile, true);
+
+		// The picture of the tile (a layout that changes nothing renders no
+		// other pictures, see refresh)
+		if (this.previews != null && mxUtils.indexOf(this.tiles, tile) >= 0)
+		{
+			this.renderTile(tile);
+		}
+	};
+
+	/**
+	 * Returns the list of layouts that the given tile applies: the list of
+	 * the tile (see getEntryList) with its settings (see settingsChanged).
+	 * A tile without settings (eg. Org chart of Fusion, which has options of
+	 * its own, see hasSettings) applies its list: the settings under its ID
+	 * are those of another tile (Org Chart of Classic and Simple, kept for
+	 * the session after a switch of the theme).
+	 */
+	LayoutPanel.prototype.getApplyList = function(tile)
+	{
+		var list = this.getEntryList(tile.entry);
+		var markers = this.getMarkers();
+
+		return (this.hasSettings(tile)) ? this.editorUi.getLayoutTileList(tile.entry,
+			list, this.isContainerScope(), markers.size, markers.span) : list;
+	};
+
+	/**
+	 * Returns the key of what the given tile applies now: the spacing and its
+	 * settings (see applyTile and getApplyList).
+	 */
+	LayoutPanel.prototype.getApplyKey = function(tile)
+	{
+		return this.preset + '\n' + JSON.stringify((this.hasSettings(tile)) ?
+			this.editorUi.getLayoutTileSettings(tile.entry) : null);
+	};
+
+	/**
+	 * Sets the spacing of the tiles (Compact, Normal, Airy): the spacings of
+	 * the settings of the tiles make way for it (see resetLayoutTileSpacing),
+	 * and the pictures and the settings show it. A list that the settings
+	 * show for the same scope (eg. the layout of a container, see
+	 * showSettings) stays with the spacings (see EditorUi.getLayoutPresetList).
+	 */
+	LayoutPanel.prototype.setPreset = function(value)
+	{
+		var markers = this.getMarkers();
+		this.preset = value;
+		this.editorUi.layoutPickerSpacing = value;
+		this.editorUi.resetLayoutTileSpacing(value);
+		this.endPreview();
+		this.render();
+
+		if (this.isSettingsVisible())
+		{
+			this.loadSettings(this.settingsTile, (this.settingsList != null &&
+				LayoutPanel.isSameScope(this.settingsScope, this.scope)) ?
+				EditorUi.getLayoutPresetList(this.settingsList, value, this.settingsContainer,
+					markers.size, markers.span) : null, true);
+		}
+		else if (this.settingsOnOpen && this.settingsList != null &&
+			LayoutPanel.isSameScope(this.settingsScope, this.scope))
+		{
+			// Folded settings show again with this spacing (see showOpenSettings)
+			this.settingsList = EditorUi.getLayoutPresetList(this.settingsList,
+				value, this.settingsContainer, markers.size, markers.span);
+		}
+	};
+
+	/**
 	 * Returns the tile with the badge Suggested or null.
 	 */
 	LayoutPanel.prototype.getSuggestedTile = function()
@@ -3032,17 +4971,43 @@
 	 */
 	LayoutPanel.prototype.isAppliedLast = function(applied)
 	{
-		var um = this.editorUi.editor.undoManager;
-		var n = (applied != null) ? applied.edits.length : 0;
+		return applied != null && !applied.open &&
+			LayoutPanel.isLastEdits(this.editorUi.editor.undoManager, applied.edits);
+	};
 
-		if (applied == null || applied.open || n == 0 || um.indexOfNextAdd < n)
+	/**
+	 * Returns true if the given edits are the last edits of the given undo
+	 * manager, in this order (the next undo undoes them).
+	 */
+	LayoutPanel.isLastEdits = function(um, edits)
+	{
+		var n = edits.length;
+
+		if (n == 0 || um.indexOfNextAdd < n)
 		{
 			return false;
 		}
 
 		for (var i = 0; i < n; i++)
 		{
-			if (um.history[um.indexOfNextAdd - n + i] !== applied.edits[i])
+			if (um.history[um.indexOfNextAdd - n + i] !== edits[i])
+			{
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	/**
+	 * Returns true if the given edits are the next edits of the given undo
+	 * manager, in this order (the next redo redoes them).
+	 */
+	LayoutPanel.isNextEdits = function(um, edits)
+	{
+		for (var i = 0; i < edits.length; i++)
+		{
+			if (um.history[um.indexOfNextAdd + i] !== edits[i])
 			{
 				return false;
 			}
@@ -3108,7 +5073,16 @@
 	 */
 	LayoutPanel.prototype.isReplacing = function(tile)
 	{
-		return tile.entry.type != 'connectors' && typeof tile.entry.apply !== 'function';
+		return LayoutPanel.isReplacingEntry(tile.entry);
+	};
+
+	/**
+	 * Returns true if the layout of the given entry of a tile replaces the
+	 * layout before (see isReplacing, also for the dialog).
+	 */
+	LayoutPanel.isReplacingEntry = function(entry)
+	{
+		return entry.type != 'connectors' && typeof entry.apply !== 'function';
 	};
 
 	/**
@@ -3123,13 +5097,21 @@
 	 * nothing (eg. the second click of a double click). The picture of the
 	 * tile on the canvas ends (eg. Apply of the preview bar or a tap while
 	 * the eye shows it), and the pointer that rests on the tile shows no
-	 * preview of the result.
+	 * preview of the result. settings is true for a change of the section
+	 * Settings (settingsChanged): the same tile with other settings replaces
+	 * its layout too, also a tile that keeps the shapes, and the section
+	 * keeps the tile it shows; without it a click shows the tile in the
+	 * open section. The tile, the spacing and its settings are the key of
+	 * the layout (getApplyKey), so the same key does nothing.
 	 */
-	LayoutPanel.prototype.applyTile = function(tile)
+	LayoutPanel.prototype.applyTile = function(tile, settings)
 	{
 		var last = this.applied;
 
-		if (tile == null || tile.button.disabled || !this.graph.isEnabled())
+		// A change of the settings of a tile whose picture failed applies, as
+		// the user changed it on purpose (eg. a list in Edit as JSON that
+		// repairs it); a list that fails reports it when it runs
+		if (tile == null || (tile.button.disabled && !settings) || !this.graph.isEnabled())
 		{
 			return;
 		}
@@ -3138,15 +5120,37 @@
 		this.focus = null;
 		this.hidePreview();
 
-		var same = last != null && LayoutPanel.isSameScope(last.scope, this.editorUi.getLayoutScope());
-		var isLast = same && this.isAppliedLast(last);
+		// The settings below the tiles show the tile that is applied, also the
+		// same tile while they show a list of their own (eg. the layout of a
+		// container), which the click replaces with the list of the tile
+		if (!settings && this.isSettingsVisible() && (tile != this.settingsTile ||
+			this.settingsList != null) && this.canShowSettings(tile))
+		{
+			this.loadSettings(tile);
+		}
 
-		if (same && last.tile == tile && last.preset == this.preset && (last.open || isLast))
+		var same = last != null && LayoutPanel.isSameScope(last.scope, this.editorUi.getLayoutScope());
+		var key = this.getApplyKey(tile);
+
+		if (same && last.tile == tile && last.key == key && (last.open || this.isAppliedLast(last)))
 		{
 			return;
 		}
 
-		var replaced = (isLast && this.isReplacing(tile)) ? last : null;
+		// A layout of the same scope that still runs (eg. a list whose next
+		// layout waits for ELK) stops here, so the edits that it made so far
+		// are replaced as those of a layout that is done, not kept below the
+		// next one (one step of undo)
+		if (same && last.open)
+		{
+			this.closeApplied(last, true);
+		}
+
+		var isLast = same && this.isAppliedLast(last);
+
+		// A change of the settings of the tile replaces its layout before
+		var replaced = (isLast && (this.isReplacing(tile) || (settings &&
+			last.tile == tile))) ? last : null;
 
 		if (replaced != null)
 		{
@@ -3160,7 +5164,7 @@
 			this.restoreSelection(replaced.selection);
 		}
 
-		this.apply(tile, replaced);
+		this.apply(tile, replaced, settings);
 	};
 
 	/**
@@ -3189,17 +5193,13 @@
 	LayoutPanel.prototype.restoreReplaced = function(replaced, selection)
 	{
 		var um = this.editorUi.editor.undoManager;
-		var n = replaced.edits.length;
 
-		for (var i = 0; i < n; i++)
+		if (!LayoutPanel.isNextEdits(um, replaced.edits))
 		{
-			if (um.history[um.indexOfNextAdd + i] !== replaced.edits[i])
-			{
-				return;
-			}
+			return;
 		}
 
-		for (var i = 0; i < n; i++)
+		for (var i = 0; i < replaced.edits.length; i++)
 		{
 			um.redo();
 		}
@@ -3223,23 +5223,15 @@
 	};
 
 	/**
-	 * Updates the hint for the scope and the pointer. A selection of shapes
-	 * with different parents arranges the whole page (getLayoutScope), which
-	 * the hint of the diagram says (w94m M2).
+	 * Shows the line above the tiles that names the whole page where the
+	 * current scope arranges the page although cells are selected (see
+	 * isLayoutPageScopeOfSelection), else hides it.
 	 */
-	LayoutPanel.prototype.updateHint = function()
+	LayoutPanel.prototype.updateScopeNote = function()
 	{
-		var page = this.scope.containers == null && this.scope.parent ==
-			this.graph.getDefaultParent() && this.scope.cells == null;
-
-		// Touch has no hover: the eye of a tile previews
-		var hint = mxResources.get(((page) ? 'arrangeDiagramHint' :
-			'arrangeSelectionHint') + ((this.touch) ? 'Touch' : ''));
-
-		if (this.hint.textContent != hint)
+		if (this.scopeNote != null)
 		{
-			this.hint.innerHTML = '';
-			mxUtils.write(this.hint, hint);
+			this.scopeNote.style.display = (this.editorUi.isLayoutPageScopeOfSelection(this.scope)) ? '' : 'none';
 		}
 	};
 
@@ -3254,17 +5246,19 @@
 		var scope = editorUi.getLayoutScope();
 
 		// In Fusion the pictures of the same scope, revision, spacing and size
-		// are kept, eg. after a selection in the same scope (vmyn U3)
+		// are kept, eg. after a selection in the same scope (vmyn U3), where
+		// the selection may still change what the line of the page says
 		if (isFusion() && this.previews != null && this.scope != null &&
 			this.renderedKey != null && this.getRenderKey(scope) == this.renderedKey)
 		{
 			this.scope = scope;
-			this.updateHint();
+			this.updateScopeNote();
 
 			return;
 		}
 
 		this.scope = scope;
+		this.updateScopeNote();
 
 		if (this.previews == null)
 		{
@@ -3298,7 +5292,6 @@
 
 		this.counter.innerHTML = '';
 		mxUtils.write(this.counter, mxResources.get('arrangeCount', [vertices, edges]));
-		this.updateHint();
 		var suggested = this.getSuggestion();
 
 		for (var i = 0; i < this.tiles.length; i++)
@@ -3312,6 +5305,29 @@
 		}
 
 		this.render();
+
+		// The first refresh knows the scope and the suggestion: the settings
+		// show as Layout Settings shows them where they show on open, unless
+		// a way that opened the panel showed or folded them already. Folded
+		// (a new session or the fold of the user), they load folded, so the
+		// spacing of the footer is theirs until their header shows them (see
+		// setPreset)
+		if (this.settingsOnOpen && !this.settingsDecided)
+		{
+			this.settingsDecided = true;
+			this.showOpenSettings(false, editorUi.layoutSettingsFolded);
+		}
+		else if (this.settingsOnOpen && !this.isSettingsVisible() && !this.settings.isPending())
+		{
+			// The header of folded settings names what they show when they
+			// unfold, eg. the tile applied last or the layout of the
+			// container selected now (see showOpenSettings)
+			this.showOpenSettings(false, true);
+		}
+		else
+		{
+			this.refreshSettings();
+		}
 	};
 
 	/**
@@ -3340,14 +5356,36 @@
 
 	/**
 	 * Returns the list of layouts of the given entry of a tile with the
-	 * spacing preset: the list of its getList function (eg. Org chart in
-	 * Fusion, which keeps the options of its own) or the one of its type and
-	 * direction (see EditorUi.getLayoutPickerList).
+	 * spacing preset and the arrows of the scope (see getMarkers): the list
+	 * of its getList function (eg. Org chart in Fusion, which keeps the
+	 * options of its own) or the one of its type and direction (see
+	 * EditorUi.getLayoutPickerList).
 	 */
 	LayoutPanel.prototype.getEntryList = function(entry)
 	{
-		return (typeof entry.getList === 'function') ? entry.getList(this.preset) :
-			EditorUi.getLayoutPickerList(entry, this.preset);
+		var markers = this.getMarkers();
+
+		return (typeof entry.getList === 'function') ? entry.getList(this.preset, markers.size, markers.span) :
+			EditorUi.getLayoutPickerList(entry, this.preset, markers.size, markers.span);
+	};
+
+	/**
+	 * Returns the arrows of the given scope or of the scope of the panel as
+	 * {size, span} (see EditorUi.getLayoutMarkers), once per scope: refresh
+	 * gets a new scope for every change of the diagram that changes the
+	 * pictures, also of the arrows (see isLayoutEdit).
+	 */
+	LayoutPanel.prototype.getMarkers = function(scope)
+	{
+		scope = (scope != null) ? scope : this.scope;
+
+		if (this.markerScope !== scope || this.markers == null)
+		{
+			this.markerScope = scope;
+			this.markers = (scope != null) ? this.editorUi.getLayoutMarkers(scope) : {size: 0, span: 0};
+		}
+
+		return this.markers;
 	};
 
 	/**
@@ -3358,7 +5396,7 @@
 	LayoutPanel.prototype.getTileList = function(tile)
 	{
 		return (typeof tile.entry.layout === 'function') ? tile.entry.layout :
-			this.getEntryList(tile.entry);
+			this.getApplyList(tile);
 	};
 
 	/**
@@ -3371,6 +5409,15 @@
 	LayoutPanel.prototype.renderTile = function(tile)
 	{
 		var entry = tile.entry;
+
+		// No picture until the layout is loaded (see addLoadingTile)
+		if (tile.loading)
+		{
+			tile.button.disabled = true;
+
+			return;
+		}
+
 		tile.button.disabled = false;
 		var example = typeof entry.isExample === 'function' && entry.isExample() === true;
 
@@ -4040,14 +6087,15 @@
 	 * show the toast with Hold to compare (SimpleToast.js), the layout shows
 	 * the undo toast of the theme with Undo (EditorUi.showUndoToast). The
 	 * given layout that the tile replaces (see applyTile) comes back if the
-	 * layout fails without an edit.
+	 * layout fails without an edit. Settings is true for a change of the
+	 * settings, which also applies to a disabled tile (see applyTile).
 	 */
-	LayoutPanel.prototype.apply = function(tile, replaced)
+	LayoutPanel.prototype.apply = function(tile, replaced, settings)
 	{
 		var editorUi = this.editorUi;
 		var um = editorUi.editor.undoManager;
 
-		if (tile != null && !tile.button.disabled && this.graph.isEnabled())
+		if (tile != null && (!tile.button.disabled || settings) && this.graph.isEnabled())
 		{
 			this.endPreview();
 
@@ -4063,9 +6111,9 @@
 				this.refresh();
 			}
 
-			var applied = {tile: tile, preset: this.preset, scope: this.scope, edits: [],
-				open: true, depth: 0, cancelled: false, failed: false,
-				selection: this.graph.getSelectionCells()};
+			var applied = {tile: tile, preset: this.preset, key: this.getApplyKey(tile),
+				scope: this.scope, edits: [], open: true, depth: 0, cancelled: false,
+				failed: false, selection: this.graph.getSelectionCells()};
 			this.closeApplied(null, true);
 			this.applied = applied;
 
@@ -4084,6 +6132,7 @@
 				if (applied.open)
 				{
 					this.closeApplied(applied);
+					this.setAppliedSource(applied);
 
 					if (applied.failed && applied.edits.length == 0 && replaced != null &&
 						this.applied == applied)
@@ -4116,7 +6165,7 @@
 					}
 					else
 					{
-						editorUi.applyLayoutList(this.getEntryList(tile.entry),
+						editorUi.applyLayoutList(this.getApplyList(tile),
 							this.scope, done, false, applied);
 					}
 				}
@@ -4162,6 +6211,11 @@
 		this.hidePreview();
 		this.closeApplied();
 
+		if (this.settings != null)
+		{
+			this.settings.destroy();
+		}
+
 		// Tiles with work of their own stop it (Tidy up, see renderTile)
 		for (var i = 0; i < this.tiles.length; i++)
 		{
@@ -4187,6 +6241,14 @@
 			this.overlay.destroy();
 			div.parentNode.removeChild(div);
 			this.overlay = null;
+		}
+
+		// The tooltip of an info button of the panel (Tidy up, the settings) is
+		// a child of the body, which would stay until the next key or press
+		// (one tooltip is shown at a time, see installOptionInfo)
+		if (typeof EditorUi.hideOptionInfo === 'function')
+		{
+			EditorUi.hideOptionInfo();
 		}
 
 		if (this.container.parentNode != null)
@@ -4329,8 +6391,9 @@
 	/**
 	 * Builds Arrange my diagram in the place of the Format panel again, eg. in
 	 * the new language (see EditorUi.rebuildPanels), with the scroll position
-	 * of the tiles and the focus as they were. The spacing stays
-	 * (layoutPickerSpacing). The host of Fusion is built again with its host
+	 * of the tiles, the settings below them and the focus as they were. The
+	 * spacing and the settings of the tiles stay (layoutPickerSpacing and
+	 * getLayoutTileSettings). The host of Fusion is built again with its host
 	 * (rebuildPanelHost).
 	 */
 	EditorUi.prototype.rebuildLayoutPanel = function()
@@ -4344,6 +6407,8 @@
 			var elts = panel.container.querySelectorAll(selector);
 			var focus = mxUtils.indexOf(elts, active);
 			var scroll = (panel.grid != null) ? panel.grid.scrollTop : 0;
+			var settings = (panel.isSettingsVisible() && panel.settingsTile != null) ?
+				panel.settingsTile.entry.id : null;
 
 			this.hideLayoutPanel();
 			this.showLayoutPanel();
@@ -4351,6 +6416,16 @@
 
 			if (panel != null)
 			{
+				// The settings stay open
+				for (var i = 0; i < panel.tiles.length && settings != null; i++)
+				{
+					if (panel.tiles[i].entry.id == settings)
+					{
+						panel.showSettings(null, false, panel.tiles[i]);
+						settings = null;
+					}
+				}
+
 				// Opening focuses a tile (showLayoutPanel): the focus goes back
 				// to where it was, also outside of the panel
 				var elt = (focus >= 0) ? panel.container.querySelectorAll(selector)[focus] :
@@ -4502,18 +6577,43 @@
 			return;
 		}
 
+		this.showLayoutPickerDialog();
+	};
+
+	/**
+	 * Shows the dialog Arrange my diagram (see showLayoutPicker) with the
+	 * tiles, the spacing and, under More options, the settings of a tile
+	 * below the tiles as in the panel (see LayoutPanel.showSettings): of the
+	 * tile of the given list, which they show until the user changes it,
+	 * else of the suggestion, open if settings is true (Layout Settings,
+	 * see showLayoutSettings). A tile applies its layout and closes the
+	 * dialog; while the settings are open it applies in place of the layout
+	 * before (as a second tile in the panel), the dialog stays open and the
+	 * settings show the tile. Changes of the settings apply at once in place
+	 * of the layout before while that is the last edit, so they are one step
+	 * of undo (see LayoutPanel.settingsChanged).
+	 */
+	EditorUi.prototype.showLayoutPickerDialog = function(settings, list)
+	{
 		var editorUi = this;
+		var graph = this.editor.graph;
+		var um = this.editor.undoManager;
 		var scope = this.getLayoutScope();
+		var container = scope.containers != null;
 		var previews = new LayoutPreviews(this, scope);
 		var suggested = this.getSuggestedLayout(scope);
+		var markers = this.getLayoutMarkers(scope);
 		var preset = (EditorUi.layoutSpacings[this.layoutPickerSpacing] != null) ?
 			this.layoutPickerSpacing : 'normal';
 		var current = null;
 		var entries = [];
+		var destroyed = false;
 
 		for (var i = 0; i < EditorUi.layoutPickerEntries.length; i++)
 		{
-			if (EditorUi.isLayoutTypeAvailable(EditorUi.layoutPickerEntries[i].type))
+			var type = EditorUi.layoutPickerEntries[i].type;
+
+			if (EditorUi.isLayoutTypeAvailable(type) || this.isLayoutTypeLoadable(type))
 			{
 				entries.push(EditorUi.layoutPickerEntries[i]);
 			}
@@ -4535,6 +6635,18 @@
 			entries.unshift(tidy);
 		}
 
+		var getEntryList = function(entry)
+		{
+			return EditorUi.getLayoutPickerList(entry, preset, markers.size, markers.span);
+		};
+
+		// The list of the tile with its settings (see getLayoutTileList)
+		var getApplyList = function(entry)
+		{
+			return editorUi.getLayoutTileList(entry, getEntryList(entry), container,
+				markers.size, markers.span);
+		};
+
 		var div = document.createElement('div');
 		div.className = 'geLayoutPicker';
 
@@ -4543,81 +6655,89 @@
 		mxUtils.write(hd, mxResources.get('arrangeMyDiagram'));
 		div.appendChild(hd);
 
+		// The spacing, no hint (as in the panel, see LayoutPanel.init), only
+		// the line of the whole page below it (see isLayoutPageScopeOfSelection)
 		var top = document.createElement('div');
 		top.className = 'geLayoutPickerTop';
 		div.appendChild(top);
 
-		var hint = document.createElement('div');
-		hint.className = 'geDialogHint';
-		mxUtils.write(hint, mxResources.get('chooseLayoutHint'));
-		top.appendChild(hint);
-
 		var tiles = [];
+		var example = false;
+
+		var renderTile = function(tile)
+		{
+			var entry = tile.entry;
+
+			// No picture until the layout is loaded
+			if (tile.loading)
+			{
+				tile.button.disabled = true;
+
+				return;
+			}
+
+			tile.button.disabled = false;
+
+			// Layouts that fail for the diagram (eg. a radial tree
+			// without a root) can't be chosen
+			var show = function(isExample)
+			{
+				previews.render(tile.thumb, (typeof entry.layout === 'function') ? entry.layout :
+					getApplyList(entry), tile.thumb.clientWidth || 176, tile.thumb.clientHeight || 100,
+					function(isExample, failed)
+				{
+					tile.button.disabled = failed || (typeof entry.isEnabled === 'function' &&
+						!entry.isEnabled());
+
+					if (typeof entry.getHint === 'function')
+					{
+						tile.desc.textContent = entry.getHint();
+					}
+
+					if (isExample && !failed && !example)
+					{
+						example = true;
+						exampleHint.style.display = '';
+					}
+				}, true, isExample);
+			};
+
+			// A tile with a picture of its own (Tidy up) shows it when it is
+			// ready, the example on large pages and for large scopes
+			var isExample = typeof entry.isExample === 'function' && entry.isExample() === true;
+
+			if (typeof entry.whenReady === 'function' && !isExample && previews.sources != null)
+			{
+				var pass = previews.pass;
+
+				if (typeof entry.getHint === 'function')
+				{
+					tile.desc.textContent = entry.getHint();
+				}
+
+				entry.whenReady(function()
+				{
+					if (!previews.destroyed && previews.pass == pass)
+					{
+						show(false);
+					}
+				});
+			}
+			else
+			{
+				show(isExample);
+			}
+		};
 
 		var render = function()
 		{
-			var example = false;
+			example = false;
 			exampleHint.style.display = 'none';
 			previews.startPass();
 
 			for (var i = 0; i < tiles.length; i++)
 			{
-				(function(tile)
-				{
-					var entry = tile.entry;
-					tile.button.disabled = false;
-
-					// Layouts that fail for the diagram (eg. a radial tree
-					// without a root) can't be chosen
-					var show = function(isExample)
-					{
-						previews.render(tile.thumb, (typeof entry.layout === 'function') ? entry.layout :
-							EditorUi.getLayoutPickerList(entry, preset),
-							tile.thumb.clientWidth || 176, tile.thumb.clientHeight || 100,
-							function(isExample, failed)
-						{
-							tile.button.disabled = failed || (typeof entry.isEnabled === 'function' &&
-								!entry.isEnabled());
-
-							if (typeof entry.getHint === 'function')
-							{
-								tile.desc.textContent = entry.getHint();
-							}
-
-							if (isExample && !failed && !example)
-							{
-								example = true;
-								exampleHint.style.display = '';
-							}
-						}, true, isExample);
-					};
-
-					// A tile with a picture of its own (Tidy up) shows it when it is
-					// ready, the example on large pages and for large scopes
-					var isExample = typeof entry.isExample === 'function' && entry.isExample() === true;
-
-					if (typeof entry.whenReady === 'function' && !isExample && previews.sources != null)
-					{
-						var pass = previews.pass;
-
-						if (typeof entry.getHint === 'function')
-						{
-							tile.desc.textContent = entry.getHint();
-						}
-
-						entry.whenReady(function()
-						{
-							if (!previews.destroyed && previews.pass == pass)
-							{
-								show(false);
-							}
-						});
-					}
-					else
-					{
-						show(isExample);
-					}
-				})(tiles[i]);
+				renderTile(tiles[i]);
 			}
 		};
 
@@ -4628,7 +6748,17 @@
 		{
 			preset = value;
 			editorUi.layoutPickerSpacing = value;
+			editorUi.resetLayoutTileSpacing(value);
 			render();
+
+			// A list of their own stays with the spacings (see
+			// LayoutPanel.setPreset)
+			if (isSettingsVisible())
+			{
+				loadSettings(settingsEntry, (settingsList != null) ?
+					EditorUi.getLayoutPresetList(settingsList, value, container,
+						markers.size, markers.span) : null);
+			}
 		}, mxResources.get('spacing'));
 
 		var spacingRow = document.createElement('div');
@@ -4639,21 +6769,145 @@
 		spacingRow.appendChild(spacing);
 		top.appendChild(spacingRow);
 
-		// How Tidy up differs from the layouts, above the tiles (as in the panel)
-		if (tidy != null)
-		{
-			var note = document.createElement('div');
-			note.className = 'geDialogHint geLayoutPickerTidyNote';
-			mxUtils.write(note, mxResources.get('arrangeTidyNote'));
-			div.appendChild(note);
-		}
+		// The scope of the dialog is the one of its opening (see above)
+		var pageNote = EditorUi.createLayoutPageNote('geDialogHint geLayoutPickerScopeNote');
+		pageNote.style.display = (this.isLayoutPageScopeOfSelection(scope)) ? '' : 'none';
+		div.appendChild(pageNote);
 
 		var grid = document.createElement('div');
 		grid.className = 'geLayoutPickerGrid';
 		div.appendChild(grid);
 
+		// The last layout of the dialog while the settings are open: {entry,
+		// key, edits, selection, open, depth, cancelled, failed} as the one of
+		// the panel (see LayoutPanel.apply)
+		var last = null;
+
+		var closeRun = function(run, cancel)
+		{
+			if (run != null && run.open)
+			{
+				run.open = false;
+				run.cancelled = cancel == true;
+				um.removeListener(run.listener);
+			}
+		};
+
+		var restoreSelection = function(selection)
+		{
+			graph.setSelectionCells(selection.filter(function(cell)
+			{
+				return graph.model.contains(cell);
+			}));
+		};
+
+		// Applies the layout of the given tile while the dialog stays open, in
+		// place of the layout before while that is the last edit (see
+		// LayoutPanel.applyTile): the layouts of the other tiles except
+		// Connectors only, and a change of the settings of the same tile
+		var applyStep = function(entry, fromSettings)
+		{
+			var key = preset + '\n' + JSON.stringify(editorUi.getLayoutTileSettings(entry));
+
+			if (!graph.isEnabled() || (last != null && last.entry == entry && last.key == key &&
+				(last.open || LayoutPanel.isLastEdits(um, last.edits))))
+			{
+				return;
+			}
+
+			// A layout that still runs stops here, so its edits so far are
+			// replaced (see LayoutPanel.applyTile)
+			closeRun(last, true);
+			var isLast = last != null && LayoutPanel.isLastEdits(um, last.edits);
+
+			var replaced = (isLast && (LayoutPanel.isReplacingEntry(entry) ||
+				(fromSettings && last.entry == entry))) ? last : null;
+
+			if (replaced != null)
+			{
+				for (var i = 0; i < replaced.edits.length; i++)
+				{
+					um.undo();
+				}
+
+				restoreSelection(replaced.selection);
+			}
+
+			var run = {entry: entry, key: key, edits: [], open: true, depth: 0,
+				cancelled: false, failed: false, selection: graph.getSelectionCells()};
+			last = run;
+
+			run.listener = function(sender, evt)
+			{
+				if (run.depth > 0)
+				{
+					run.edits.push(evt.getProperty('edit'));
+				}
+			};
+
+			um.addListener(mxEvent.ADD, run.listener);
+
+			var done = function()
+			{
+				if (run.open)
+				{
+					closeRun(run);
+
+					// A layout that failed brings back the one it replaced
+					if (run.failed && run.edits.length == 0 && replaced != null && last == run &&
+						LayoutPanel.isNextEdits(um, replaced.edits))
+					{
+						for (var i = 0; i < replaced.edits.length; i++)
+						{
+							um.redo();
+						}
+
+						restoreSelection(run.selection);
+						last = replaced;
+					}
+				}
+			};
+
+			editorUi.tryAndHandle(function()
+			{
+				run.depth++;
+
+				try
+				{
+					editorUi.applyLayoutList(getApplyList(entry), scope, done, false, run);
+				}
+				catch (e)
+				{
+					run.failed = true;
+					done();
+
+					throw e;
+				}
+				finally
+				{
+					run.depth--;
+				}
+			});
+		};
+
 		var apply = function(entry)
 		{
+			// While the settings are open the dialog stays open and they show
+			// the tile (not Tidy up, which applies itself)
+			if (isSettingsVisible() && typeof entry.apply !== 'function')
+			{
+				// Also the same tile while they show a list of their own (see
+				// LayoutPanel.applyTile)
+				if (entry != settingsEntry || settingsList != null)
+				{
+					loadSettings(entry);
+				}
+
+				applyStep(entry, false);
+
+				return;
+			}
+
 			editorUi.hideDialog();
 
 			editorUi.tryAndHandle(function()
@@ -4665,7 +6919,7 @@
 				}
 				else
 				{
-					editorUi.applyLayoutList(EditorUi.getLayoutPickerList(entry, preset), scope);
+					editorUi.applyLayoutList(getApplyList(entry), scope);
 				}
 			});
 		};
@@ -4705,7 +6959,7 @@
 				mxUtils.write(desc, mxResources.get(entry.hint));
 				tile.appendChild(desc);
 
-				// The focused or clicked tile is the one of Layout Settings, not
+				// The focused or clicked tile is the one of More options, not
 				// the one under the mouse: the way to the button crosses other
 				// tiles (w94m S1)
 				mxEvent.addListener(tile, 'focus', function()
@@ -4719,8 +6973,68 @@
 					apply(entry);
 				});
 
-				grid.appendChild(tile);
-				tiles.push({entry: entry, thumb: thumb, button: tile, desc: desc});
+				// How Tidy up differs from the layouts in the info button at the
+				// end of the line of its name, as in the panel (addTidyInfo),
+				// in a wrapper with the tile
+				if (entry == tidy)
+				{
+					var wrap = document.createElement('div');
+					wrap.className = 'geLayoutTileWrap';
+					wrap.appendChild(tile);
+					grid.appendChild(wrap);
+					editorUi.addLayoutTileInfo(tile, wrap, 'arrangeTidyNote');
+				}
+				else
+				{
+					grid.appendChild(tile);
+				}
+
+				// Only a layout that loads with its tile (Org Chart) waits, not
+				// a tile with a function of its own (Tidy up has no type)
+				var t = {entry: entry, thumb: thumb, button: tile, desc: desc,
+					loading: editorUi.isLayoutTypeLoadable(entry.type)};
+				tiles.push(t);
+
+				// Org chart is loaded with the tile, which is removed if it
+				// cannot be loaded (see LayoutPanel.addLoadingTile)
+				if (t.loading)
+				{
+					tile.disabled = true;
+
+					EditorUi.loadOrgChartScripts(function()
+					{
+						t.loading = false;
+
+						if (!destroyed)
+						{
+							renderTile(t);
+							settingsLoaded(entry);
+						}
+					}, function()
+					{
+						var index = mxUtils.indexOf(tiles, t);
+
+						if (index >= 0)
+						{
+							tiles.splice(index, 1);
+						}
+
+						if (tile.parentNode != null)
+						{
+							tile.parentNode.removeChild(tile);
+						}
+
+						if (current == entry)
+						{
+							current = null;
+						}
+
+						if (!destroyed && settingsEntry == entry)
+						{
+							loadSettings(null);
+						}
+					});
+				}
 			})(entries[i]);
 		}
 
@@ -4730,32 +7044,252 @@
 		mxUtils.write(exampleHint, mxResources.get('layoutExampleHint'));
 		div.appendChild(exampleHint);
 
-		var settingsBtn = mxUtils.button(mxResources.get('layoutSettings') + '...', function()
-		{
-			var entry = current;
+		// The settings of a tile below the tiles, as in the panel
+		var sectionId = 'geLayoutPanelSettings' + (++LayoutPanel.settingsCount);
+		var section = document.createElement('div');
+		section.className = 'geLayoutPickerSettings';
+		section.setAttribute('id', sectionId);
+		section.setAttribute('role', 'region');
+		section.setAttribute('aria-labelledby', sectionId + 'Title');
+		section.style.display = 'none';
+		div.appendChild(section);
 
-			if (entry == null)
+		var title = document.createElement('div');
+		title.className = 'geCollapsibleTitle geExpanded geLayoutPanelSettingsTitle';
+		title.setAttribute('id', sectionId + 'Title');
+		title.setAttribute('aria-expanded', 'true');
+		this.initKeyboardButton(title);
+		section.appendChild(title);
+
+		var settingsEntry = null;
+		var settingsList = null;
+
+		var layoutSettings = new LayoutSettings(this, {change: function(list, values, json)
+		{
+			var entry = settingsEntry;
+
+			if (entry == null || destroyed)
 			{
-				for (var i = 0; i < entries.length && entry == null; i++)
+				return;
+			}
+
+			var stored = editorUi.getLayoutTileSettings(entry);
+			var exact = json || values == null || settingsList != null ||
+				(stored != null && stored.json != null);
+
+			// A direction of the other axis is the tile of that axis, also for
+			// a list (see LayoutPanel.settingsChanged)
+			var axisEntry = EditorUi.getLayoutAxisEntry(entries, entry, list, container, function(e)
+			{
+				return hasSettings(e) && tiles.some(function(t)
 				{
-					if (entries[i].id == suggested)
+					return t.entry == e && !t.button.disabled;
+				});
+			});
+
+			if (axisEntry != entry)
+			{
+				entry = axisEntry;
+				settingsEntry = entry;
+				title.textContent = '';
+				mxUtils.write(title, mxResources.get('layoutSettingsFor',
+					[EditorUi.getLayoutName(entry.name)], 'Settings: {1}'));
+			}
+
+			var value = null;
+
+			if (exact)
+			{
+				value = {json: list};
+			}
+			else
+			{
+				var overrides = EditorUi.getLayoutOverrides(getEntryList(entry), values, container);
+				value = (overrides != null) ? {overrides: overrides} : null;
+			}
+
+			settingsList = null;
+			editorUi.setLayoutTileSettings(entry, value);
+			editorUi.customLayoutConfig = list;
+			applyStep(entry, true);
+
+			for (var i = 0; i < tiles.length; i++)
+			{
+				if (tiles[i].entry == entry)
+				{
+					renderTile(tiles[i]);
+				}
+			}
+		}});
+		section.appendChild(layoutSettings.elt);
+
+		var isSettingsVisible = function()
+		{
+			return section.style.display != 'none';
+		};
+
+		// The tiles that have settings (see LayoutPanel.hasSettings)
+		var hasSettings = function(entry)
+		{
+			return entry != null && typeof entry.apply !== 'function' &&
+				EditorUi.layoutTypes[entry.type] != null && mxUtils.indexOf(entries, entry) >= 0 &&
+				tiles.some(function(tile)
+				{
+					return tile.entry == entry;
+				});
+		};
+
+		var loadSettings = function(entry, shown)
+		{
+			if (!hasSettings(entry))
+			{
+				entry = (last != null && hasSettings(last.entry)) ? last.entry : null;
+
+				for (var i = 0; i < tiles.length && entry == null; i++)
+				{
+					if (tiles[i].entry.id == suggested && hasSettings(tiles[i].entry))
 					{
-						entry = entries[i];
+						entry = tiles[i].entry;
+					}
+				}
+
+				for (var i = 0; i < tiles.length && entry == null; i++)
+				{
+					if (hasSettings(tiles[i].entry))
+					{
+						entry = tiles[i].entry;
 					}
 				}
 			}
 
-			// Tidy up has no layout of its own: the form without a layout
-			editorUi.hideDialog();
-			editorUi.showLayoutSettings((entry != null && typeof entry.layout !== 'function') ?
-				EditorUi.getLayoutPickerList(entry, preset) : null, scope);
+			settingsEntry = entry;
+			settingsList = (entry != null && Array.isArray(shown)) ? shown : null;
+			title.textContent = '';
+
+			if (entry == null)
+			{
+				setSettingsVisible(false);
+			}
+			else
+			{
+				mxUtils.write(title, mxResources.get('layoutSettingsFor',
+					[EditorUi.getLayoutName(entry.name)], 'Settings: {1}'));
+				layoutSettings.load((settingsList != null) ? settingsList :
+					getApplyList(entry), container);
+			}
+		};
+
+		var setSettingsVisible = function(visible)
+		{
+			section.style.display = (visible) ? '' : 'none';
+			div.classList.toggle('geLayoutPickerSettingsOpen', visible);
+			settingsBtn.setAttribute('aria-expanded', (visible) ? 'true' : 'false');
+			EditorUi.updateDialogHeight(div);
+		};
+
+		var showSettings = function(shown, focus)
+		{
+			var entry = null;
+
+			if (Array.isArray(shown))
+			{
+				var index = EditorUi.findLayoutSettingsEntry(entries, shown, container);
+				entry = (index >= 0) ? entries[index] : null;
+
+				// The list of the tile needs no list of its own
+				if (entry != null && JSON.stringify(shown) == JSON.stringify(getApplyList(entry)))
+				{
+					shown = null;
+				}
+			}
+
+			// The focused or clicked tile, else the suggestion (see loadSettings);
+			// a list that no tile shows (eg. several layouts) stays in its Edit
+			// as JSON with the hint
+			if (entry == null)
+			{
+				shown = (Array.isArray(shown) && shown.length > 0) ? shown : null;
+				entry = current;
+			}
+
+			loadSettings(entry, shown);
+
+			if (settingsEntry != null)
+			{
+				setSettingsVisible(true);
+
+				if (focus)
+				{
+					focusSettings();
+				}
+			}
+		};
+
+		// The chosen direction, else the first field, else the title (see
+		// LayoutPanel.focusSettings)
+		var focusSettings = function()
+		{
+			var elt = section.querySelector('.geLayoutSettingsRows [aria-pressed="true"]') ||
+				section.querySelector('.geLayoutSettingsRows input') || title;
+
+			if (elt.offsetParent == null)
+			{
+				elt = title;
+			}
+
+			elt.focus();
+		};
+
+		// Settings that show the tile of a layout that is loaded now show its
+		// rows (see LayoutPanel.settingsLoaded)
+		var settingsLoaded = function(entry)
+		{
+			if (layoutSettings != null && settingsEntry == entry && isSettingsVisible() &&
+				!layoutSettings.isPending())
+			{
+				var focused = document.activeElement == title;
+				loadSettings(entry, settingsList);
+
+				if (focused && isSettingsVisible())
+				{
+					focusSettings();
+				}
+			}
+		};
+
+		var hideSettings = function()
+		{
+			setSettingsVisible(false);
+			settingsBtn.focus();
+		};
+
+		mxEvent.addListener(title, 'click', hideSettings);
+
+		// More options... as the button of the panel (Kym, 27 November 2026:
+		// Sketch and Minimal said Layout Settings...) shows the settings below
+		// the tiles (the driver, 30 November 2026)
+		var settingsBtn = mxUtils.button(mxResources.get('moreOptions') + '...', function()
+		{
+			if (isSettingsVisible())
+			{
+				hideSettings();
+			}
+			else
+			{
+				showSettings(null, true);
+			}
 		});
-		settingsBtn.className = 'geBtn';
+		settingsBtn.className = 'geBtn geLayoutPickerMore';
+		settingsBtn.setAttribute('aria-expanded', 'false');
+		settingsBtn.setAttribute('aria-controls', sectionId);
 
 		var dlg = new CustomDialog(this, div, null, null, mxResources.get('close'),
 			EditorUi.arrangeMyDiagramHelpUrl, settingsBtn, true);
 		this.showDialog(dlg.container, 600, null, true, true, function()
 		{
+			destroyed = true;
+			closeRun(last);
+			layoutSettings.destroy();
 			previews.destroy();
 
 			if (tidy != null)
@@ -4766,46 +7300,799 @@
 
 		render();
 
-		var first = grid.querySelector('.geLayoutTileSuggested') || grid.firstChild;
-
-		if (first != null)
+		if (settings)
 		{
-			first.focus();
+			showSettings(list, true);
+		}
+
+		if (!settings || settingsEntry == null)
+		{
+			var first = grid.querySelector('.geLayoutTileSuggested') || grid.querySelector('.geLayoutTile');
+
+			if (first != null)
+			{
+				first.focus();
+			}
 		}
 	};
 
 	/**
-	 * Shows the layout form (Layout Settings) for the given custom layout or
-	 * the layout of the selected layout container, the last layout, the
-	 * last custom layout or a flow from top to bottom, in this order. Apply
-	 * runs the layout in the given scope (default is the current scope, see
-	 * getLayoutScope).
+	 * Returns the tile for the settings of the given list among the given
+	 * entries of tiles: the tile of the type of the list in the form (see
+	 * getLayoutFormValues) whose direction has the axis of the list (Flow,
+	 * bottom to top is the settings of Flow, top to bottom), else the first
+	 * tile of the type, or null for lists that the settings can't show.
+	 * Container is true for the layouts of layout containers. Returns the
+	 * index of the entry or -1.
 	 */
-	EditorUi.prototype.showLayoutSettings = function(list, scope)
+	EditorUi.findLayoutSettingsEntry = function(entries, list, container)
 	{
-		this.loadOrgChartLayouts(mxUtils.bind(this, function()
+		var values = (Array.isArray(list) && list.length == 1) ?
+			EditorUi.getLayoutFormValues(list[0], container) : null;
+		var axis = function(dir)
 		{
-			this.tryAndHandle(mxUtils.bind(this, function()
+			return (dir == 'LEFT' || dir == 'RIGHT') ? 'h' : 'v';
+		};
+		var result = -1;
+
+		for (var i = 0; values != null && i < entries.length; i++)
+		{
+			var entry = entries[i];
+
+			if (entry != null && entry.type == values.type && typeof entry.apply !== 'function')
 			{
-				this.doShowLayoutSettings(list, scope);
-			}));
+				if (result < 0)
+				{
+					result = i;
+				}
+
+				if (entry.direction != null && axis(entry.direction) == axis(values.direction) &&
+					(entries[result].direction == null || axis(entries[result].direction) != axis(values.direction)))
+				{
+					result = i;
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the entry of the tile that a change of the settings of the given
+	 * entry to the given list belongs to: for a direction of the other axis
+	 * the tile of the same type with that axis (Flow, Top to Bottom with Left
+	 * to Right is Flow, Left to Right; Bottom to Top stays Flow, Top to
+	 * Bottom, see findLayoutSettingsEntry), so a tile keeps the axis of its
+	 * name, else the given entry. Entries for which the given filter returns
+	 * false are skipped (eg. disabled tiles).
+	 */
+	EditorUi.getLayoutAxisEntry = function(entries, entry, list, container, filter)
+	{
+		var values = (entry != null && entry.direction != null && Array.isArray(list) &&
+			list.length == 1) ? EditorUi.getLayoutFormValues(list[0], container) : null;
+		var axis = function(dir)
+		{
+			return (dir == 'LEFT' || dir == 'RIGHT') ? 'h' : 'v';
+		};
+
+		if (values != null && values.type == entry.type && values.direction != null &&
+			axis(values.direction) != axis(entry.direction))
+		{
+			for (var i = 0; i < entries.length; i++)
+			{
+				var e = entries[i];
+
+				if (e != null && e != entry && e.type == entry.type && e.direction != null &&
+					typeof e.apply !== 'function' && axis(e.direction) == axis(values.direction) &&
+					(filter == null || filter(e)))
+				{
+					return e;
+				}
+			}
+		}
+
+		return entry;
+	};
+
+	/**
+	 * Returns the values of the settings that differ from those of the given
+	 * list of a tile (the keys of the form that the user changed, see
+	 * applyLayoutOverrides), or null.
+	 */
+	EditorUi.getLayoutOverrides = function(list, values, container)
+	{
+		var initial = (Array.isArray(list) && list.length == 1 && values != null) ?
+			EditorUi.getLayoutFormValues(list[0], container) : null;
+		var result = null;
+
+		if (initial != null && initial.type == values.type)
+		{
+			for (var key in values)
+			{
+				if (Object.prototype.hasOwnProperty.call(values, key) && key != 'type' &&
+					values[key] !== initial[key])
+				{
+					result = (result != null) ? result : {};
+					result[key] = values[key];
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the given list of a tile with the given values of the settings
+	 * (see getLayoutOverrides), so the tile keeps them for another spacing or
+	 * scope: only the keys of the config that the values change are written
+	 * (createLayoutFormEntry), so the room for the arrows and the options of
+	 * the tile that the settings do not show stay.
+	 */
+	EditorUi.applyLayoutOverrides = function(list, overrides, container)
+	{
+		var base = (Array.isArray(list) && list.length == 1) ? list[0] : null;
+		var initial = (overrides != null) ? EditorUi.getLayoutFormValues(base, container) : null;
+
+		if (initial == null)
+		{
+			return list;
+		}
+
+		var values = mxUtils.clone(initial);
+
+		for (var key in overrides)
+		{
+			if (Object.prototype.hasOwnProperty.call(overrides, key) && key != 'type')
+			{
+				values[key] = overrides[key];
+			}
+		}
+
+		return [EditorUi.createLayoutFormEntry(values, base, initial)];
+	};
+
+	/**
+	 * Returns the settings that the user gave the given tile of Arrange my
+	 * diagram ({overrides} or {json}, see LayoutPanel.settingsChanged) or
+	 * null. The panel and the dialog share them until the page is closed, as
+	 * the spacing (layoutPickerSpacing).
+	 */
+	EditorUi.prototype.getLayoutTileSettings = function(entry)
+	{
+		var all = this.layoutTileSettings;
+
+		return (all != null && entry != null && typeof entry.id === 'string' &&
+			Object.prototype.hasOwnProperty.call(all, entry.id)) ? all[entry.id] : null;
+	};
+
+	/**
+	 * Sets the settings of the given tile (see getLayoutTileSettings), or
+	 * removes them if settings is null.
+	 */
+	EditorUi.prototype.setLayoutTileSettings = function(entry, settings)
+	{
+		if (entry != null && typeof entry.id === 'string')
+		{
+			if (this.layoutTileSettings == null)
+			{
+				this.layoutTileSettings = {};
+			}
+
+			if (settings != null)
+			{
+				this.layoutTileSettings[entry.id] = settings;
+			}
+			else
+			{
+				delete this.layoutTileSettings[entry.id];
+			}
+		}
+	};
+
+	/**
+	 * Returns the given list of the given tile with the settings of the tile
+	 * (see getLayoutTileSettings): their list, or the list with their values
+	 * (see EditorUi.applyLayoutOverrides). Container is true for layout
+	 * containers. A list that a spacing preset gave its spacings (see
+	 * resetLayoutTileSpacing) gets them with room for the given optional
+	 * arrows of the scope (see getLayoutPresetList), so the room is that of
+	 * the shapes that it lays out, not of those of the preset's change.
+	 */
+	EditorUi.prototype.getLayoutTileList = function(entry, list, container, markerSize, markerSpan)
+	{
+		var settings = this.getLayoutTileSettings(entry);
+
+		if (settings != null && settings.json != null)
+		{
+			return (settings.preset != null) ? EditorUi.getLayoutPresetList(settings.json,
+				settings.preset, container, markerSize, markerSpan) : settings.json;
+		}
+
+		return (settings == null) ? list : EditorUi.applyLayoutOverrides(list,
+			settings.overrides, container);
+	};
+
+	/**
+	 * The spacings of the settings of the tiles make way for the given
+	 * spacing preset of the tiles: the values drop them, and a list gets the
+	 * spacings of the preset (see getLayoutFormDefaults) and keeps the preset,
+	 * so it gets the room for the arrows of the scope that it lays out (see
+	 * getLayoutTileList). The settings are those of the session, for every
+	 * selection: the room for the arrows of the selection of now would stay
+	 * for another one (Codex's review of #1930).
+	 */
+	EditorUi.prototype.resetLayoutTileSpacing = function(preset)
+	{
+		var all = this.layoutTileSettings;
+
+		for (var id in all)
+		{
+			if (Object.prototype.hasOwnProperty.call(all, id))
+			{
+				var settings = all[id];
+
+				if (settings.overrides != null)
+				{
+					delete settings.overrides.shapes;
+					delete settings.overrides.levels;
+					settings.overrides = (Object.keys(settings.overrides).length > 0) ?
+						settings.overrides : null;
+				}
+				else if (Array.isArray(settings.json))
+				{
+					settings.json = EditorUi.getLayoutPresetList(settings.json, preset);
+					settings.preset = preset;
+				}
+
+				if (settings.overrides == null && settings.json == null)
+				{
+					delete all[id];
+				}
+			}
+		}
+	};
+
+	/**
+	 * Returns the given list with the spacings of the given spacing preset of
+	 * the tiles (see getLayoutFormDefaults) if the settings show it (one
+	 * layout, see getLayoutFormValues), else the list: a spacing preset sets
+	 * the spacings of a list (see resetLayoutTileSpacing), also of a list
+	 * that the settings show for a layout container (see
+	 * LayoutPanel.setPreset). Container is true for layout containers. The
+	 * optional markerSize and markerSpan are the arrows of the scope, which
+	 * the spacings make room for as on the tiles (see getLayoutPickerList and
+	 * addLayoutMarkerSpace: trees and the org chart; the distance of the
+	 * connectors to the shapes of a flow is not a spacing of the settings).
+	 */
+	EditorUi.getLayoutPresetList = function(list, preset, container, markerSize, markerSpan)
+	{
+		var values = (Array.isArray(list) && list.length == 1) ?
+			EditorUi.getLayoutFormValues(list[0], container) : null;
+
+		if (values != null)
+		{
+			var defaults = EditorUi.getLayoutFormDefaults(values.type, preset);
+			var t = EditorUi.layoutTypes[values.type];
+			var spacing = {};
+
+			if (t.elk != null || values.type == 'orgChart')
+			{
+				var config = {};
+
+				if (defaults.shapes != null)
+				{
+					config[t.shapes[0]] = defaults.shapes;
+				}
+
+				if (defaults.levels != null)
+				{
+					config[t.levels[0]] = defaults.levels;
+				}
+
+				EditorUi.addLayoutMarkerSpace(config, (t.elk != null) ? t.elk : values.type,
+					markerSize, EditorUi.getLayoutMinSpacing(values.type), markerSpan);
+				defaults.shapes = (defaults.shapes != null) ? config[t.shapes[0]] : null;
+				defaults.levels = (defaults.levels != null) ? config[t.levels[0]] : null;
+			}
+
+			if (defaults.shapes != null)
+			{
+				spacing.shapes = defaults.shapes;
+			}
+
+			if (defaults.levels != null)
+			{
+				spacing.levels = defaults.levels;
+			}
+
+			list = EditorUi.applyLayoutOverrides(list, spacing, container);
+		}
+
+		return list;
+	};
+
+	/**
+	 * The settings of one tile of Arrange my diagram (Layout Settings, in the
+	 * panel below the tiles, see LayoutPanel.showSettings, and in the dialog,
+	 * see showLayoutPickerDialog): the rows of the form for one {layout,
+	 * config} entry (the direction, the spacings between the shapes and
+	 * between the levels in pt, the connectors, the corners and the options
+	 * of the type, see EditorUi.layoutTypes) and the list as JSON under Edit
+	 * as JSON. The tiles are the types (the driver, 30 November 2026: one
+	 * panel instead of the picker and the dialog Layout Settings, the tile is
+	 * the type) and the spacing presets are those of the panel. The form
+	 * writes only the keys it changed into the config of the entry it shows
+	 * (createLayoutFormEntry, EditorUi.mergeLayoutConfig), so keys that it
+	 * does not show keep their values; lists that it can't show are edited
+	 * as JSON. Every change of the user calls the function change of the
+	 * options with the list, the values of the form (null for a list that
+	 * the form can't show) and true for a change of the JSON, which applies
+	 * it: at once for the choices and the checkboxes, after changeDelay for
+	 * the numbers and the JSON. The JSON is untrusted: it is parsed and
+	 * checked with Graph.createLayouts (unknown layouts throw, the ELK options
+	 * go through sanitizeElkLayoutOptions) and, for layout containers, with
+	 * createContainerChildLayout before it is passed on; errors show below it
+	 * as text and pass nothing on. Options: change and decorate (called with
+	 * the container after the rows are rendered, eg. by the skin of Fusion).
+	 */
+	var LayoutSettings = function(editorUi, options)
+	{
+		this.editorUi = editorUi;
+		this.options = (options != null) ? options : {};
+		this.init();
+	};
+
+	/**
+	 * Delay in ms after the last key of a number or of the JSON before the
+	 * change is passed on (the layout runs once per pause, not per key).
+	 */
+	LayoutSettings.changeDelay = 400;
+
+	/**
+	 * True if the layouts are applied to layout containers (see load).
+	 */
+	LayoutSettings.prototype.container = false;
+
+	/**
+	 * Creates the rows, the hint for lists that the form can't show and Edit
+	 * as JSON.
+	 */
+	LayoutSettings.prototype.init = function()
+	{
+		var div = document.createElement('div');
+		div.className = 'geLayoutSettings';
+		this.elt = div;
+
+		// Layout containers keep the layout (see load)
+		this.scopeHint = document.createElement('div');
+		this.scopeHint.className = 'geDialogHint geLayoutFormScope';
+		this.scopeHint.style.display = 'none';
+		mxUtils.write(this.scopeHint, mxResources.get('layoutAppliesToContainer'));
+		div.appendChild(this.scopeHint);
+
+		this.rows = document.createElement('div');
+		this.rows.className = 'geLayoutSettingsRows';
+		div.appendChild(this.rows);
+
+		this.jsonHint = document.createElement('div');
+		this.jsonHint.className = 'geDialogHint geLayoutFormJsonHint';
+		this.jsonHint.style.display = 'none';
+		mxUtils.write(this.jsonHint, mxResources.get('layoutSettingsJsonHint', null,
+			'These settings can\'t show this layout. Edit it as JSON.'));
+		div.appendChild(this.jsonHint);
+
+		this.advanced = this.editorUi.addAdvancedSection(div, 'editAsJson');
+		this.textarea = document.createElement('textarea');
+		this.textarea.className = 'geLayoutFormJson';
+		this.textarea.setAttribute('spellcheck', 'false');
+		this.textarea.setAttribute('aria-label', mxResources.get('editAsJson'));
+		this.advanced.content.appendChild(this.textarea);
+
+		this.jsonError = document.createElement('div');
+		this.jsonError.className = 'geDialogHint geLayoutFormJsonError';
+		this.jsonError.setAttribute('role', 'alert');
+		this.advanced.content.appendChild(this.jsonError);
+
+		mxEvent.addListener(this.textarea, 'input', mxUtils.bind(this, function()
+		{
+			this.scheduleJson();
 		}));
 	};
 
 	/**
-	 * Shows the layout form after the org chart layout was loaded.
+	 * Shows the given list. Container is true if the layouts are applied to
+	 * layout containers: they keep their position (no row for it) and a
+	 * missing resizeNodes is false (see getLayoutFormValues). Changes that
+	 * wait for their delay are dropped.
 	 */
-	EditorUi.prototype.doShowLayoutSettings = function(list, scope)
+	LayoutSettings.prototype.load = function(list, container, keepJson)
 	{
-		var editorUi = this;
-		var graph = this.editor.graph;
-		scope = (scope != null) ? scope : this.getLayoutScope();
+		window.clearTimeout(this.changeThread);
+		this.changeThread = null;
 
-		if (list == null && scope.containers != null && scope.containers.length == 1)
+		if (!keepJson)
+		{
+			window.clearTimeout(this.jsonThread);
+			this.jsonThread = null;
+		}
+
+		this.container = container == true;
+		this.scopeHint.style.display = (this.container) ? '' : 'none';
+		this.list = list;
+		this.base = (Array.isArray(list) && list.length == 1) ? list[0] : null;
+		this.values = EditorUi.getLayoutFormValues(this.base, this.container);
+
+		if (this.values != null && !EditorUi.isLayoutTypeAvailable(this.values.type))
+		{
+			this.values = null;
+		}
+
+		this.initial = (this.values != null) ? mxUtils.clone(this.values) : null;
+		this.render();
+
+		if (!keepJson)
+		{
+			this.writeJson();
+		}
+	};
+
+	/**
+	 * Writes the list into Edit as JSON and clears its error.
+	 */
+	LayoutSettings.prototype.writeJson = function()
+	{
+		this.lastJson = (this.list != null) ? JSON.stringify(this.list, null, 2) : '';
+		this.textarea.value = this.lastJson;
+		this.setError(null);
+	};
+
+	/**
+	 * Shows the given error of the JSON as text, or none.
+	 */
+	LayoutSettings.prototype.setError = function(message)
+	{
+		this.jsonError.textContent = '';
+
+		if (message != null)
+		{
+			mxUtils.write(this.jsonError, message);
+		}
+	};
+
+	/**
+	 * Returns the list of the given JSON or throws an error: an array of
+	 * layouts that Graph.createLayouts knows and, for layout containers, that
+	 * a container can have (createContainerChildLayout).
+	 */
+	LayoutSettings.prototype.parseList = function(text)
+	{
+		var list = JSON.parse(text);
+
+		if (!Array.isArray(list))
+		{
+			throw new Error(mxResources.get('error') + ': ' + mxResources.get('expectedJsonArray'));
+		}
+
+		this.editorUi.editor.graph.createLayouts(list);
+
+		if (this.container)
+		{
+			this.editorUi.createContainerChildLayout(EditorUi.getContainerLayoutSpec(list));
+		}
+
+		return list;
+	};
+
+	/**
+	 * Passes on the JSON after changeDelay if it is valid, else shows the
+	 * error and passes on nothing.
+	 */
+	LayoutSettings.prototype.scheduleJson = function()
+	{
+		window.clearTimeout(this.jsonThread);
+		window.clearTimeout(this.changeThread);
+		this.changeThread = null;
+
+		this.jsonThread = window.setTimeout(mxUtils.bind(this, function()
+		{
+			this.flushJson();
+		}), LayoutSettings.changeDelay);
+	};
+
+	/**
+	 * Passes on the JSON at once if it waits for its delay (see scheduleJson)
+	 * and returns true, or shows its error and returns false if it is
+	 * invalid. Returns true if no JSON waits. A control that changes the
+	 * values calls it first, so a JSON typed or pasted just before is not
+	 * overwritten by the values of before (eg. the spacing presets of the
+	 * dialog Layout Settings; Codex on the branch
+	 * voice/layout-settings-dialog). A JSON whose error shows already waits
+	 * no more: the next change of the values replaces it, as before.
+	 */
+	LayoutSettings.prototype.flushJson = function()
+	{
+		var result = true;
+
+		if (this.jsonThread != null)
+		{
+			window.clearTimeout(this.jsonThread);
+			this.jsonThread = null;
+			var text = this.textarea.value;
+
+			if (text != this.lastJson)
+			{
+				try
+				{
+					var list = this.parseList(text);
+					this.setError(null);
+					this.lastJson = text;
+					this.load(list, this.container, true);
+					this.fire(true);
+				}
+				catch (e)
+				{
+					this.setError(e.message);
+					result = false;
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Called after the form changed the values: the list gets them, the JSON
+	 * shows it and the change is passed on, after changeDelay if delay is
+	 * true.
+	 */
+	LayoutSettings.prototype.changed = function(delay)
+	{
+		window.clearTimeout(this.jsonThread);
+		this.jsonThread = null;
+		this.list = [EditorUi.createLayoutFormEntry(this.values, this.base, this.initial)];
+		this.writeJson();
+		window.clearTimeout(this.changeThread);
+		this.changeThread = null;
+
+		if (delay)
+		{
+			this.changeThread = window.setTimeout(mxUtils.bind(this, function()
+			{
+				this.changeThread = null;
+				this.fire(false);
+			}), LayoutSettings.changeDelay);
+		}
+		else
+		{
+			this.fire(false);
+		}
+	};
+
+	/**
+	 * Passes the list on to the function change of the options.
+	 */
+	LayoutSettings.prototype.fire = function(json)
+	{
+		if (!this.destroyed && typeof this.options.change === 'function')
+		{
+			this.options.change(this.list, (this.values != null) ?
+				mxUtils.clone(this.values) : null, json);
+		}
+	};
+
+	/**
+	 * Creates the rows of the values of the type of the list.
+	 */
+	LayoutSettings.prototype.render = function()
+	{
+		var editorUi = this.editorUi;
+		var rows = this.rows;
+		var values = this.values;
+		rows.innerHTML = '';
+		this.jsonHint.style.display = (values == null && this.list != null) ? '' : 'none';
+
+		if (values != null)
+		{
+			var t = EditorUi.layoutTypes[values.type];
+			var changed = mxUtils.bind(this, function(delay)
+			{
+				this.changed(delay);
+			});
+
+			if (t.directions)
+			{
+				var directions = editorUi.createLayoutSegments([
+					{value: 'DOWN', label: '↓', title: mxResources.get('topToBottom')},
+					{value: 'RIGHT', label: '→', title: mxResources.get('leftToRight')},
+					{value: 'UP', label: '↑', title: mxResources.get('bottomToTop')},
+					{value: 'LEFT', label: '←', title: mxResources.get('rightToLeft')}],
+					values.direction, function(value)
+				{
+					values.direction = value;
+					changed();
+				}, mxResources.get('direction'), 'geLayoutDirections');
+				EditorUi.addLayoutFormRow(rows, mxResources.get('direction'), directions);
+			}
+
+			var addSpacing = function(key, label)
+			{
+				var wrapper = document.createElement('div');
+				wrapper.className = 'geLayoutFormNumber';
+
+				var input = document.createElement('input');
+				input.setAttribute('type', 'number');
+				input.setAttribute('min', '0');
+				input.setAttribute('max', String(EditorUi.maxLayoutSpacing));
+				input.setAttribute('aria-label', label);
+				input.setAttribute('data-key', key);
+				input.value = String(values[key]);
+				wrapper.appendChild(input);
+
+				var unit = document.createElement('span');
+				unit.className = 'geDialogHint';
+				mxUtils.write(unit, 'pt');
+				wrapper.appendChild(unit);
+
+				mxEvent.addListener(input, 'input', function()
+				{
+					var value = EditorUi.getLayoutSpacing(input.value, null);
+
+					if (value != null && value !== values[key])
+					{
+						values[key] = value;
+						changed(true);
+					}
+				});
+
+				EditorUi.addLayoutFormRow(rows, label, wrapper);
+			};
+
+			if (t.shapes != null)
+			{
+				addSpacing('shapes', mxResources.get('betweenShapes'));
+			}
+
+			if (t.levels != null)
+			{
+				addSpacing('levels', mxResources.get('betweenLevels'));
+			}
+
+			if (t.connectors != null)
+			{
+				var labels = {auto: 'automatic', orthogonal: 'rightAngles',
+					straight: 'straight', keep: 'layoutKeepStyle'};
+				var items = [];
+
+				for (var i = 0; i < t.connectors.length; i++)
+				{
+					items.push({value: t.connectors[i], label: mxResources.get(labels[t.connectors[i]])});
+				}
+
+				EditorUi.addLayoutFormRow(rows, mxResources.get('connectors'),
+					editorUi.createLayoutSegments(items, values.connector, function(value)
+				{
+					values.connector = value;
+					changed();
+				}, mxResources.get('connectors'), 'geLayoutConnectors'));
+
+				EditorUi.addLayoutFormRow(rows, mxResources.get('corners'),
+					editorUi.createLayoutSegments([
+					{value: 'keep', label: mxResources.get('layoutKeepStyle')},
+					{value: 'straight', label: mxResources.get('sharp')},
+					{value: 'rounded', label: mxResources.get('rounded')},
+					{value: 'curved', label: mxResources.get('curved')}],
+					values.corners, function(value)
+				{
+					values.corners = value;
+					changed();
+				}, mxResources.get('corners'), 'geLayoutCorners'));
+			}
+
+			// The options in sentence case in every theme, with keys of their
+			// own as the dialogs of Balloon Tree, Mindmap and the layout
+			// containers keep the Title Case of Classic (Kym, 27 November 2026)
+			var checks = t.checks || [];
+			var checkLabels = {resizeNodes: 'layoutResizeShapes', preserveOrigin: 'layoutKeepPosition',
+				sharedStems: 'layoutBundleConnectors', resetConnectionPoints: 'layoutResetConnectionPoints',
+				straightConnectors: 'layoutStraightConnectors'};
+
+			for (var i = 0; i < checks.length; i++)
+			{
+				// Layout containers keep their position
+				if (checks[i] != 'preserveOrigin' || !this.container)
+				{
+					(function(key)
+					{
+						var cb = editorUi.addCheckbox(rows, mxResources.get(checkLabels[key]),
+							values[key] === true, null, null, null, null, null, true);
+						cb.setAttribute('data-key', key);
+
+						// Says that it keeps the place of the diagram on the page, not
+						// the arrangement as Keep my arrangement of Tidy up (Kym, 27
+						// November 2026: "Is this the same thing?")
+						if (key == 'preserveOrigin')
+						{
+							cb.setAttribute('data-info', 'layoutKeepPositionInfo');
+						}
+
+						mxEvent.addListener(cb, 'change', function()
+						{
+							values[key] = cb.checked;
+							changed();
+						});
+					})(checks[i]);
+				}
+			}
+
+		}
+
+		// Lists that the rows can't show have only their JSON
+		rows.style.display = (rows.firstChild == null) ? 'none' : '';
+
+		// The rebuilt rows in the sentence case of Fusion
+		if (isFusion() && typeof SimpleUi !== 'undefined' &&
+			typeof SimpleUi.applySentenceCase === 'function')
+		{
+			SimpleUi.applySentenceCase(rows, SimpleUi.sentenceCaseDialogSelector);
+		}
+
+		// The info buttons of the options that need explaining (PreviewDialog.js)
+		if (typeof editorUi.addOptionInfos === 'function')
+		{
+			editorUi.addOptionInfos(rows, null, (isFusion()) ?
+				{button: 'geSmOptionInfo', tip: 'geSmOptionInfoTip'} : null);
+		}
+
+		if (typeof this.options.decorate === 'function')
+		{
+			this.options.decorate(this.elt);
+		}
+
+		// The dialog takes the height of the rows (no-op in the panel)
+		EditorUi.updateDialogHeight(this.elt);
+	};
+
+	/**
+	 * Returns true while a change waits for its delay (see changed and
+	 * scheduleJson).
+	 */
+	LayoutSettings.prototype.isPending = function()
+	{
+		return this.changeThread != null || this.jsonThread != null;
+	};
+
+	/**
+	 * Stops the changes that wait for their delay.
+	 */
+	LayoutSettings.prototype.destroy = function()
+	{
+		this.destroyed = true;
+		window.clearTimeout(this.changeThread);
+		window.clearTimeout(this.jsonThread);
+	};
+
+	EditorUi.LayoutSettings = LayoutSettings;
+
+	/**
+	 * Returns the layouts of the layout container of the given scope (see
+	 * getLayoutScope) if it has one container with layouts, else null.
+	 */
+	EditorUi.prototype.getLayoutContainerList = function(scope)
+	{
+		var list = null;
+
+		if (scope != null && scope.containers != null && scope.containers.length == 1)
 		{
 			try
 			{
-				var layouts = Graph.getChildLayouts(graph.getCellStyle(scope.containers[0]));
+				var style = this.editor.graph.getCellStyle(scope.containers[0]);
+
+				// Circle is the string circleLayout in containers, which has
+				// no options (see getContainerLayoutSpec), so the settings
+				// show Circle and not the layout before (Codex's review of
+				// #1930), whose change would replace it
+				var layouts = (style['childLayout'] == 'circleLayout') ?
+					[{layout: 'mxCircleLayout', config: {}}] : Graph.getChildLayouts(style);
 
 				if (Array.isArray(layouts) && layouts.length > 0)
 				{
@@ -4818,18 +8105,282 @@
 			}
 		}
 
+		return list;
+	};
+
+	/**
+	 * Returns the list that Layout Settings shows: the given list, else the
+	 * layout of the selected layout container, the last layout or the last
+	 * custom layout, in this order, or null (the panel shows the tile applied
+	 * last or the suggestion, see LayoutPanel.showSettings). The container is
+	 * that of the given scope, else of the selection (see getLayoutScope).
+	 */
+	EditorUi.prototype.getLayoutSettingsList = function(list, scope)
+	{
+		if (list == null)
+		{
+			list = this.getLayoutContainerList((scope !== undefined) ? scope : this.getLayoutScope());
+		}
+
 		if (list == null)
 		{
 			list = (Array.isArray(this.lastLayoutSpec) && this.lastLayoutSpec.length > 0) ?
 				this.lastLayoutSpec : ((Array.isArray(this.customLayoutConfig) &&
-				this.customLayoutConfig.length > 0) ? this.customLayoutConfig :
-				EditorUi.getLayoutPickerList(EditorUi.layoutPickerEntries[0]));
+				this.customLayoutConfig.length > 0) ? this.customLayoutConfig : null);
+		}
+
+		return list;
+	};
+
+	/**
+	 * True while the settings below the tiles of Arrange my diagram are
+	 * folded where their header shows on open (LayoutPanel.settingsOnOpen,
+	 * Fusion): in a new session (the driver, 30 November 2026: "die
+	 * einstellungen gut sichtbar aber eingeklappt") and after the user folded
+	 * them, for every way that opens the panel, until Layout Settings or their
+	 * header shows them again.
+	 */
+	EditorUi.prototype.layoutSettingsFolded = true;
+
+	/**
+	 * The section Settings of Arrange my diagram (Layout settings... of the
+	 * menus and the omnibox from 30 November to 1 December 2026, now the
+	 * dialog, see showLayoutSettingsDialog): shows Arrange my diagram with
+	 * the settings of the tile of the given list (see getLayoutSettingsList)
+	 * open, in the panel where it is supported (the host in Fusion), else in
+	 * the dialog (see showLayoutPickerDialog), which are the ones of Choose
+	 * Layout (the driver, 30 November 2026: one panel instead of the dialog
+	 * Layout Settings; the menus open the dialog again since 1 December 2026,
+	 * first in Fusion, then in every theme, see showLayoutSettingsDialog). A
+	 * list that no tile can show (eg. more
+	 * than one layout) shows the settings of the tile applied last or of the
+	 * suggestion, whose Edit as JSON writes any list.
+	 */
+	EditorUi.prototype.showLayoutSettings = function(list)
+	{
+		var given = list != null;
+		list = this.getLayoutSettingsList(list);
+
+		// The settings show again for every way that opens the panel where
+		// they show on open (LayoutPanel.settingsOnOpen)
+		this.layoutSettingsFolded = false;
+
+		if (this.isLayoutPanelSupported())
+		{
+			this.showLayoutPanel();
+
+			// Where they show on open, the settings show as their header shows
+			// them, also in a panel that is open already, eg. at the spacing
+			// of its footer (Codex review of the branch voice/arrange-same-panel)
+			if (this.layoutPanel != null && this.layoutPanel.settingsOnOpen && !given)
+			{
+				this.layoutPanel.showOpenSettings(true);
+			}
+			else if (this.layoutPanel != null)
+			{
+				this.layoutPanel.showSettings(list, true);
+			}
+		}
+		else
+		{
+			// An open panel in a window that became too narrow for it
+			if (this.layoutPanel != null && !this.layoutPanel.hosted)
+			{
+				this.hideLayoutPanel();
+			}
+
+			this.showLayoutPickerDialog(true, list);
+		}
+	};
+
+	/**
+	 * Returns true if the dialog Layout Settings shows the given list with its
+	 * rows (see showLayoutSettingsDialog): one {layout, config} entry of a type
+	 * of the settings (EditorUi.layoutTypes) that is loaded or loads with the
+	 * dialog (Org Chart online, isLayoutTypeLoadable). Container is true for
+	 * the layout of a layout container. Loaded is true after the dialog tried
+	 * to load Org Chart: only a type that is loaded counts then, as a failed
+	 * load leaves Org Chart loadable while the browser is online (Codex on
+	 * the branch voice/layout-settings-dialog).
+	 */
+	EditorUi.prototype.isLayoutSettingsDialogList = function(list, container, loaded)
+	{
+		var values = (Array.isArray(list) && list.length == 1) ?
+			EditorUi.getLayoutFormValues(list[0], container) : null;
+
+		return values != null && (EditorUi.isLayoutTypeAvailable(values.type) ||
+			(!loaded && this.isLayoutTypeLoadable(values.type)));
+	};
+
+	/**
+	 * The dialog Layout Settings (Layout settings... of the menus in every
+	 * theme and of Fusion's omnibox, Edit layout... of a layout container in
+	 * Fusion; the driver, 1 December 2026: "dann layout einstellungen den
+	 * alten dialog wieder zurückbringen, wir behalten den neben arrange my
+	 * diagram", first for Fusion, then in Classic, Sketch, Minimal, Atlas and
+	 * Simple too, and for Edit Layout "könnte man dort den neuen layout
+	 * einstellungen dialog verwenden?"): the form of before #1911 (the headline with what the
+	 * layout acts on, Arrange as with the types, the spacing, the rows, a
+	 * picture and Edit as JSON, Cancel and Apply) on the rows of the section
+	 * Settings of Arrange my diagram (EditorUi.LayoutSettings), in the layout
+	 * of LayoutForms.js (the skin of Fusion in SimpleLayouts.js, the Classic
+	 * skin in Simple with the row layoutSettingsDialog, the plain form in
+	 * Classic, Sketch, Minimal and Atlas). It shows the
+	 * given list, else the one of getLayoutSettingsList, else Flow from top to
+	 * bottom, and changes nothing before Apply, which runs the list on the
+	 * given scope (default getLayoutScope) as one step of undo per layout: a
+	 * selected layout container gets it as its child layout, which keeps the
+	 * keys of its config that the dialog does not show (createLayoutFormEntry).
+	 * Org Chart loads first where it can (isLayoutTypeLoadable), so its type
+	 * is there; a dialog that waits for it is dropped by a later call, by a
+	 * change of the file or the page, if the file can no longer be edited (eg.
+	 * read-only or locked meanwhile) and if its scope no longer holds (the
+	 * given scope, else the selection as it is called, not as it is after the
+	 * load; see isLayoutScopeValid), and it shows without Org Chart if that
+	 * fails. The note that a selection arranges the whole page is that of the
+	 * selection as it is called too (isLayoutPageScopeOfSelection). The optional
+	 * fallback runs instead of the dialog if the given list can't be shown
+	 * with rows after the load (isLayoutSettingsDialogList, eg. an org chart
+	 * whose scripts failed to load; Edit layout... opens its dialog then).
+	 */
+	EditorUi.prototype.showLayoutSettingsDialog = function(list, scope, fallback)
+	{
+		var request = this.layoutSettingsDialogRequest = (this.layoutSettingsDialogRequest || 0) + 1;
+		var file = this.getCurrentFile();
+		var page = this.currentPage;
+		var graph = this.editor.graph;
+
+		// The selection as the user asked for the dialog: a selection that
+		// changes while Org Chart loads changes nothing (Codex's pre-review
+		// of voice/layout-settings-all-themes, 1)
+		scope = (scope != null) ? scope : this.getLayoutScope();
+
+		// The note of the whole page of that selection, also if the selection
+		// is cleared while Org Chart loads (Codex's review of #1956, 1)
+		var pageNote = this.isLayoutPageScopeOfSelection(scope);
+
+		var show = mxUtils.bind(this, function()
+		{
+			// No dialog in a file that can no longer be edited (Codex's review
+			// of #1956, 3) or for a scope that no longer holds (eg. cells that
+			// a collaborator deleted or moved to another layer meanwhile), as
+			// Apply would lay out what is no longer there (Codex's review of
+			// #1956, 2)
+			var current = request == this.layoutSettingsDialogRequest &&
+				file == this.getCurrentFile() && page == this.currentPage &&
+				graph.isEnabled() && this.isLayoutScopeValid(scope);
+
+			if (current)
+			{
+				this.tryAndHandle(mxUtils.bind(this, function()
+				{
+					// After the load only a loaded type counts (eg. Org Chart
+					// whose scripts failed to load while the browser is online)
+					if (list != null && fallback != null && !this.isLayoutSettingsDialogList(list,
+						scope != null && scope.containers != null, true))
+					{
+						fallback();
+					}
+					else
+					{
+						this.doShowLayoutSettingsDialog(list, scope, pageNote);
+					}
+				}));
+			}
+		});
+
+		if (this.isLayoutTypeLoadable('orgChart'))
+		{
+			// Every open waits for the load, the one that started the spinner
+			// stops it (a second open meanwhile finds it spinning)
+			var spinning = this.spinner.spin(document.body, mxResources.get('loading'));
+
+			var done = mxUtils.bind(this, function()
+			{
+				if (spinning)
+				{
+					this.spinner.stop();
+				}
+
+				show();
+			});
+
+			EditorUi.loadOrgChartScripts(done, done);
+		}
+		else
+		{
+			show();
+		}
+	};
+
+	/**
+	 * Returns true if the given scope (see getLayoutScope) still holds for a
+	 * layout, eg. after a wait for Org Chart or the changes of a collaborator:
+	 * its cells are in the model, the selected shapes have the parent of the
+	 * scope, whose layouts arrange them, and the layout containers have a
+	 * layout that a layout replaces (isLayoutContainer).
+	 */
+	EditorUi.prototype.isLayoutScopeValid = function(scope)
+	{
+		var model = this.editor.graph.model;
+
+		if (scope == null || (scope.parent != null && !model.contains(scope.parent)))
+		{
+			return false;
+		}
+
+		for (var i = 0; scope.containers != null && i < scope.containers.length; i++)
+		{
+			if (!model.contains(scope.containers[i]) || !this.isLayoutContainer(scope.containers[i]))
+			{
+				return false;
+			}
+		}
+
+		for (var i = 0; scope.cells != null && i < scope.cells.length; i++)
+		{
+			if (!model.contains(scope.cells[i]) || (model.isVertex(scope.cells[i]) &&
+				model.getParent(scope.cells[i]) != scope.parent))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	/**
+	 * Shows the dialog Layout Settings once Org Chart is loaded (see
+	 * showLayoutSettingsDialog). pageNote is true if the note that the layout
+	 * arranges the whole page shows (default isLayoutPageScopeOfSelection of
+	 * the selection now).
+	 */
+	EditorUi.prototype.doShowLayoutSettingsDialog = function(list, scope, pageNote)
+	{
+		var editorUi = this;
+		var graph = this.editor.graph;
+		scope = (scope != null) ? scope : this.getLayoutScope();
+		pageNote = (pageNote != null) ? pageNote : this.isLayoutPageScopeOfSelection(scope);
+		var container = scope.containers != null;
+		list = this.getLayoutSettingsList(list, scope);
+
+		// The layout of a container as the dialog opened, for the changes of a
+		// collaborator meanwhile (see rebaseLayoutList)
+		var opened = (container && scope.containers.length == 1) ?
+			this.getLayoutContainerList(scope) : null;
+		opened = (opened != null) ? JSON.stringify(opened) : null;
+
+		// The arrows of the scope, which the spacing presets make room for
+		// between the levels as on the tiles (getLayoutPresetList)
+		var markers = this.getLayoutMarkers(scope);
+
+		if (list == null)
+		{
+			list = EditorUi.getLayoutPickerList(EditorUi.layoutPickerEntries[0], null,
+				markers.size, markers.span);
 		}
 
 		var previews = new LayoutPreviews(this, scope);
-		var state = {};
-		var json = null;
-		var lastJson = null;
 		var previewThread = null;
 
 		var div = document.createElement('div');
@@ -4839,12 +8390,19 @@
 		mxUtils.write(hd, mxResources.get('layoutSettings'));
 		div.appendChild(hd);
 
-		if (scope.containers != null || scope.cells != null)
+		// What the layout acts on, the subtitle of the layout of the dialog: a
+		// container, the selection, or the whole page while shapes are selected
+		// that the layout doesn't arrange alone (a single shape, shapes in
+		// different containers), as the panel says (arrangePageNote; Codex's
+		// pre-review of voice/layout-settings-all-themes, 2)
+		var scopeKey = (container) ? 'layoutAppliesToContainer' : ((scope.cells != null) ?
+			'layoutAppliesToSelection' : ((pageNote) ? 'arrangePageNote' : null));
+
+		if (scopeKey != null)
 		{
 			var scopeHint = document.createElement('div');
 			scopeHint.className = 'geDialogHint geLayoutFormScope';
-			mxUtils.write(scopeHint, mxResources.get((scope.containers != null) ?
-				'layoutAppliesToContainer' : 'layoutAppliesToSelection'));
+			mxUtils.write(scopeHint, mxResources.get(scopeKey));
 			div.appendChild(scopeHint);
 		}
 
@@ -4864,43 +8422,33 @@
 			}
 		}
 
-		var typeSegments = this.createLayoutSegments(types, null, function(type)
+		var settings = null;
+
+		var typeSegments = this.createLayoutSegments(types, null, function(value)
 		{
-			setType(type);
+			setType(value);
 		}, mxResources.get('arrangeAs'), 'geLayoutTypes');
 		var typeRow = EditorUi.addLayoutFormRow(typeSection, mxResources.get('arrangeAs'), typeSegments);
 		typeRow.className += ' geDialogFormRowTop';
 
-		var options = document.createElement('div');
-		options.className = 'geDialogSection';
-		div.appendChild(options);
+		var spacingSegments = this.createLayoutSegments([
+			{value: 'compact', label: mxResources.get('compact')},
+			{value: 'normal', label: mxResources.get('normal')},
+			{value: 'airy', label: mxResources.get('airy')}], null, function(value)
+		{
+			setPreset(value);
+		}, mxResources.get('spacing'));
+		var spacingRow = EditorUi.addLayoutFormRow(typeSection, mxResources.get('spacing'), spacingSegments);
 
-		var jsonHint = document.createElement('div');
-		jsonHint.className = 'geDialogHint geLayoutFormJsonHint';
-		mxUtils.write(jsonHint, mxResources.get('layoutJsonHint'));
-		div.appendChild(jsonHint);
-
+		// The picture of the list on a copy of the scope, after a pause
 		var preview = document.createElement('div');
 		preview.className = 'geLayoutFormPreview';
 		preview.setAttribute('aria-hidden', 'true');
-		div.appendChild(preview);
 
 		var previewHint = document.createElement('div');
 		previewHint.className = 'geDialogHint geLayoutPickerExample';
 		previewHint.style.display = 'none';
 		mxUtils.write(previewHint, mxResources.get('layoutExampleHint'));
-		div.appendChild(previewHint);
-
-		var advanced = this.addAdvancedSection(div, 'editAsJson');
-		var textarea = document.createElement('textarea');
-		textarea.className = 'geLayoutFormJson';
-		textarea.setAttribute('spellcheck', 'false');
-		textarea.setAttribute('aria-label', mxResources.get('editAsJson'));
-		advanced.content.appendChild(textarea);
-
-		var jsonError = document.createElement('div');
-		jsonError.className = 'geDialogHint geLayoutFormJsonError';
-		advanced.content.appendChild(jsonError);
 
 		var updatePreview = function()
 		{
@@ -4912,291 +8460,202 @@
 				var h = preview.clientHeight;
 				previews.startPass();
 
-				previews.render(preview, state.list, (w > 0) ? w : 500, (h > 0) ? h : 160,
-					function(example, failed)
+				// Layout containers keep the sizes of the shapes without
+				// resizeNodes, as Apply writes it (getContainerPreviewList)
+				previews.render(preview, (container) ? EditorUi.getContainerPreviewList(settings.list) :
+					settings.list, (w > 0) ? w : 500, (h > 0) ? h : 160, function(example, failed)
 				{
 					previewHint.style.display = (example && !failed) ? '' : 'none';
 				});
 			}, 250);
 		};
 
-		var writeJson = function()
+		var lastPreset = null;
+
+		// The spacings of the given preset for the given values with room for
+		// the arrows of the scope (see getLayoutPresetList), or null
+		var getPresetValues = function(values, preset)
 		{
-			lastJson = JSON.stringify(state.list, null, 2);
-			textarea.value = lastJson;
-			jsonError.innerHTML = '';
+			var entry = EditorUi.createLayoutFormEntry(values, settings.base, settings.initial);
+			var result = EditorUi.getLayoutPresetList([entry], preset, container,
+				markers.size, markers.span);
+
+			return (result != null && result.length == 1) ?
+				EditorUi.getLayoutFormValues(result[0], container) : null;
 		};
 
-		// Called after the form changed the values
-		var changed = function()
+		// The preset of the spacings of the given values, with or without the
+		// room for the arrows, or null (also for types without spacings)
+		var getPreset = function(values)
 		{
-			state.list = [EditorUi.createLayoutFormEntry(state.values, state.base, state.initial)];
-			writeJson();
-			updatePreview();
-		};
+			var t = EditorUi.layoutTypes[values.type];
 
-		var addCheck = function(key, label)
-		{
-			var cb = editorUi.addCheckbox(options, label, state.values[key] === true,
-				null, null, null, null, null, true);
-
-			mxEvent.addListener(cb, 'change', function()
+			if (t == null || t.shapes == null)
 			{
-				state.values[key] = cb.checked;
-				changed();
-			});
-		};
+				return null;
+			}
 
-		var addSpacing = function(key, label, spacingSegments)
-		{
-			var wrapper = document.createElement('div');
-			wrapper.className = 'geLayoutFormNumber';
-
-			var input = document.createElement('input');
-			input.setAttribute('type', 'number');
-			input.setAttribute('min', '0');
-			input.setAttribute('max', String(EditorUi.maxLayoutSpacing));
-			input.setAttribute('aria-label', label);
-			input.value = String(state.values[key]);
-			wrapper.appendChild(input);
-
-			var unit = document.createElement('span');
-			unit.className = 'geDialogHint';
-			mxUtils.write(unit, 'pt');
-			wrapper.appendChild(unit);
-
-			mxEvent.addListener(input, 'input', function()
+			for (var key in EditorUi.layoutSpacings)
 			{
-				var value = EditorUi.getLayoutSpacing(input.value, null);
+				var v = getPresetValues(values, key);
 
-				if (value != null)
+				if (v != null && v.shapes === values.shapes && v.levels === values.levels)
 				{
-					state.values[key] = value;
-					spacingSegments.setValue(EditorUi.getLayoutSpacingPreset(state.values));
-					changed();
+					return key;
 				}
-			});
+			}
 
-			EditorUi.addLayoutFormRow(options, label, wrapper);
-
-			return input;
+			return EditorUi.getLayoutSpacingPreset(values);
 		};
 
-		// Creates the rows of the options of the current type
-		var renderOptions = function()
+		// Sets the spacings of the given preset in the given values
+		var applyPreset = function(values, preset)
 		{
-			options.innerHTML = '';
-			var values = state.values;
+			var v = getPresetValues(values, preset);
+
+			if (v != null)
+			{
+				values.shapes = v.shapes;
+
+				if (v.levels != null)
+				{
+					values.levels = v.levels;
+				}
+			}
+		};
+
+		// The type, the spacing and the picture of the list that the rows show
+		var update = function()
+		{
+			var values = settings.values;
+			var t = (values != null) ? EditorUi.layoutTypes[values.type] : null;
 			typeSegments.setValue((values != null) ? values.type : null);
-			jsonHint.style.display = (values == null) ? '' : 'none';
-			options.style.display = (values == null || values.type == 'circle') ? 'none' : '';
+			spacingRow.style.display = (t != null && t.shapes != null) ? '' : 'none';
+			var preset = (t != null && t.shapes != null) ? getPreset(values) : null;
+			spacingSegments.setValue(preset);
 
-			if (values != null)
+			// The preset stays for the next type while one without spacings
+			// (Circle) shows
+			if (t != null && t.shapes != null)
 			{
-				var t = EditorUi.layoutTypes[values.type];
-
-				if (t.directions)
-				{
-					var directions = editorUi.createLayoutSegments([
-						{value: 'DOWN', label: '↓', title: mxResources.get('topToBottom')},
-						{value: 'RIGHT', label: '→', title: mxResources.get('leftToRight')},
-						{value: 'UP', label: '↑', title: mxResources.get('bottomToTop')},
-						{value: 'LEFT', label: '←', title: mxResources.get('rightToLeft')}],
-						values.direction, function(value)
-					{
-						values.direction = value;
-						changed();
-					}, mxResources.get('direction'), 'geLayoutDirections');
-					EditorUi.addLayoutFormRow(options, mxResources.get('direction'), directions);
-				}
-
-				if (t.shapes != null)
-				{
-					var inputs = [];
-
-					var spacingSegments = editorUi.createLayoutSegments([
-						{value: 'compact', label: mxResources.get('compact')},
-						{value: 'normal', label: mxResources.get('normal')},
-						{value: 'airy', label: mxResources.get('airy')}],
-						EditorUi.getLayoutSpacingPreset(values), function(value)
-					{
-						var defaults = EditorUi.getLayoutFormDefaults(values.type, value);
-						values.shapes = defaults.shapes;
-						values.levels = defaults.levels;
-						inputs[0].value = String(values.shapes);
-
-						if (inputs.length > 1)
-						{
-							inputs[1].value = String(values.levels);
-						}
-
-						changed();
-					}, mxResources.get('spacing'));
-
-					EditorUi.addLayoutFormRow(options, mxResources.get('spacing'), spacingSegments);
-					inputs.push(addSpacing('shapes', mxResources.get('betweenShapes'), spacingSegments));
-
-					if (t.levels != null)
-					{
-						inputs.push(addSpacing('levels', mxResources.get('betweenLevels'), spacingSegments));
-					}
-				}
-
-				if (t.connectors != null)
-				{
-					var labels = {auto: 'automatic', orthogonal: 'rightAngles',
-						straight: 'straight', keep: 'keepStyle'};
-					var items = [];
-
-					for (var i = 0; i < t.connectors.length; i++)
-					{
-						items.push({value: t.connectors[i], label: mxResources.get(labels[t.connectors[i]])});
-					}
-
-					EditorUi.addLayoutFormRow(options, mxResources.get('connectors'),
-						editorUi.createLayoutSegments(items, values.connector, function(value)
-					{
-						values.connector = value;
-						changed();
-					}, mxResources.get('connectors')));
-
-					EditorUi.addLayoutFormRow(options, mxResources.get('corners'),
-						editorUi.createLayoutSegments([
-						{value: 'keep', label: mxResources.get('keepStyle')},
-						{value: 'straight', label: mxResources.get('sharp')},
-						{value: 'rounded', label: mxResources.get('rounded')},
-						{value: 'curved', label: mxResources.get('curved')}],
-						values.corners, function(value)
-					{
-						values.corners = value;
-						changed();
-					}, mxResources.get('corners')));
-				}
-
-				var checks = t.checks || [];
-				var checkLabels = {resizeNodes: 'layoutResizeShapes', preserveOrigin: 'layoutKeepPosition',
-					sharedStems: 'sharedStems', resetConnectionPoints: 'resetConnectionPoints',
-					straightConnectors: 'straightConnectors'};
-
-				for (var i = 0; i < checks.length; i++)
-				{
-					// Layout containers keep their position
-					if (checks[i] != 'preserveOrigin' || scope.containers == null)
-					{
-						addCheck(checks[i], mxResources.get(checkLabels[checks[i]]));
-					}
-				}
+				lastPreset = preset;
 			}
 
-			// The rebuilt rows in the sentence case of Fusion
-			if (isFusion() && typeof SimpleUi !== 'undefined' &&
-				typeof SimpleUi.applySentenceCase === 'function')
-			{
-				SimpleUi.applySentenceCase(options, SimpleUi.sentenceCaseDialogSelector);
-			}
-
-			EditorUi.updateDialogHeight(div);
-		};
-
-		// Shows the given list in the form
-		var load = function(newList)
-		{
-			state.list = newList;
-			state.base = (Array.isArray(newList) && newList.length == 1) ? newList[0] : null;
-			state.values = EditorUi.getLayoutFormValues(state.base, scope.containers != null);
-
-			if (state.values != null && !EditorUi.isLayoutTypeAvailable(state.values.type))
-			{
-				state.values = null;
-			}
-
-			state.initial = (state.values != null) ? mxUtils.clone(state.values) : null;
-			renderOptions();
 			updatePreview();
 		};
 
-		// Changes the type and keeps the direction, the spacing preset and the
-		// options of the current values
-		var setType = function(type)
-		{
-			if (state.values == null || state.values.type != type)
-			{
-				var prev = state.values;
+		// The rows, the hint for lists that they can't show and Edit as JSON of
+		// the section Settings; a change shows in the picture, Apply runs it
+		settings = new EditorUi.LayoutSettings(this, {change: update});
 
-				if (state.initial != null && state.initial.type == type)
+		// The scope is the subtitle above
+		if (settings.scopeHint.parentNode != null)
+		{
+			settings.scopeHint.parentNode.removeChild(settings.scopeHint);
+		}
+
+		// The picture comes before Edit as JSON, as in the form of before
+		var jsonTitle = settings.elt.querySelector('.geCollapsibleTitle');
+		settings.elt.insertBefore(preview, jsonTitle);
+		settings.elt.insertBefore(previewHint, jsonTitle);
+		div.appendChild(settings.elt);
+
+		// Another type keeps the direction, the spacing preset and the switches
+		// of the values, and the initial values of the list for its own type.
+		// A JSON that waits for its delay is passed on first, so the type
+		// changes its list (an invalid one shows its error and keeps the type)
+		var setType = function(value)
+		{
+			if (!settings.flushJson())
+			{
+				update();
+
+				return;
+			}
+
+			var prev = settings.values;
+
+			if (prev == null || prev.type != value)
+			{
+				var values = null;
+
+				if (settings.initial != null && settings.initial.type == value)
 				{
-					state.values = mxUtils.clone(state.initial);
+					values = mxUtils.clone(settings.initial);
 				}
 				else
 				{
-					var preset = (prev != null) ? EditorUi.getLayoutSpacingPreset(prev) : null;
-					state.values = EditorUi.getLayoutFormDefaults(type, preset);
+					var pt = (prev != null) ? EditorUi.layoutTypes[prev.type] : null;
+					var preset = (pt != null && pt.shapes != null) ? getPreset(prev) : lastPreset;
+					values = EditorUi.getLayoutFormDefaults(value, preset);
+
+					// With room for the arrows of the scope
+					applyPreset(values, (preset != null) ? preset : 'normal');
 
 					if (prev != null)
 					{
-						state.values.direction = prev.direction;
-						state.values.resizeNodes = prev.resizeNodes;
-						state.values.preserveOrigin = prev.preserveOrigin;
+						values.direction = prev.direction;
+						values.resizeNodes = prev.resizeNodes;
+						values.preserveOrigin = prev.preserveOrigin;
+					}
+					else if (container)
+					{
+						values.resizeNodes = false;
 					}
 				}
 
-				renderOptions();
-				changed();
+				settings.values = values;
+				settings.render();
+				settings.changed();
 			}
 		};
 
-		var jsonThread = null;
-
-		mxEvent.addListener(textarea, 'input', function()
+		// The spacings of a preset for the type of the values, of the JSON if it
+		// waits for its delay (see setType)
+		var setPreset = function(preset)
 		{
-			window.clearTimeout(jsonThread);
-
-			jsonThread = window.setTimeout(function()
+			if (!settings.flushJson())
 			{
-				try
-				{
-					var value = JSON.parse(textarea.value);
+				update();
 
-					if (!Array.isArray(value))
-					{
-						throw new Error(mxResources.get('error') + ': ' + mxResources.get('expectedJsonArray'));
-					}
+				return;
+			}
 
-					jsonError.innerHTML = '';
-					lastJson = textarea.value;
-					load(value);
-				}
-				catch (e)
-				{
-					jsonError.innerHTML = '';
-					mxUtils.write(jsonError, e.message);
-				}
-			}, 400);
-		});
+			var values = settings.values;
 
-		// Returns the list to apply or throws an error
+			if (values != null)
+			{
+				applyPreset(values, preset);
+				settings.render();
+				settings.changed();
+			}
+		};
+
+		// Returns the list to apply or throws an error: the JSON if it was
+		// changed after the last valid list (also while it waits for its
+		// delay), checked as the settings check it (unknown layouts and those
+		// that a layout container can't have throw)
 		var getList = function()
 		{
-			var result = state.list;
+			var result = settings.list;
 
-			// Uses the JSON if it was changed after the last valid list
-			if (textarea.value != lastJson)
+			if (settings.textarea.value != settings.lastJson)
 			{
-				result = JSON.parse(textarea.value);
+				result = settings.parseList(settings.textarea.value);
 			}
-
-			if (!Array.isArray(result))
+			else
 			{
-				throw new Error(mxResources.get('error') + ': ' + mxResources.get('expectedJsonArray'));
-			}
+				if (!Array.isArray(result))
+				{
+					throw new Error(mxResources.get('error') + ': ' + mxResources.get('expectedJsonArray'));
+				}
 
-			// Throws for unknown layouts and, for layout containers, for the
-			// layouts they can't have, so that the dialog stays open
-			graph.createLayouts(result);
+				graph.createLayouts(result);
 
-			if (scope.containers != null)
-			{
-				editorUi.createContainerChildLayout(EditorUi.getContainerLayoutSpec(result));
+				if (container)
+				{
+					editorUi.createContainerChildLayout(EditorUi.getContainerLayoutSpec(result));
+				}
 			}
 
 			return result;
@@ -5207,6 +8666,14 @@
 		{
 			var result = null;
 
+			// A file that became read-only or locked while the dialog is open
+			// keeps its cells, as the tiles of the panel (Codex's review of
+			// #1956, 3)
+			if (!graph.isEnabled())
+			{
+				return;
+			}
+
 			try
 			{
 				result = getList();
@@ -5216,11 +8683,50 @@
 				return e.message;
 			}
 
+			// The layout containers that the dialog shows get the layout (the
+			// selection may change while Org Chart loads or by a collaborator),
+			// those that were deleted meanwhile or lost their layout are
+			// skipped, as one that is no layout container makes the others
+			// keep theirs (getSelectedLayoutContainers; Codex's review of
+			// #1956, 2)
+			if (container)
+			{
+				var cells = [];
+
+				for (var i = 0; i < scope.containers.length; i++)
+				{
+					if (graph.model.contains(scope.containers[i]) &&
+						editorUi.isLayoutContainer(scope.containers[i]))
+					{
+						cells.push(scope.containers[i]);
+					}
+				}
+
+				if (cells.length == 0)
+				{
+					return;
+				}
+
+				graph.setSelectionCells(cells);
+
+				// A change of the layout of the container meanwhile (eg. by a
+				// collaborator) keeps the keys that the user did not change
+				if (opened != null && cells.length == 1)
+				{
+					var now = editorUi.getLayoutContainerList({containers: cells, parent: cells[0]});
+
+					if (now != null && JSON.stringify(now) != opened)
+					{
+						result = EditorUi.rebaseLayoutList(result, JSON.parse(opened), now);
+					}
+				}
+			}
+
 			editorUi.customLayoutConfig = result;
 
 			editorUi.tryAndHandle(function()
 			{
-				editorUi.applyLayoutList(result, scope);
+				editorUi.applyLayoutList(result, scope, null, null, null, true);
 			});
 		}, null, mxResources.get('apply'), EditorUi.APPLY_LAYOUTS_SPEC_URL,
 			null, null, null, true);
@@ -5228,16 +8734,16 @@
 		this.showDialog(dlg.container, 560, null, true, true, function()
 		{
 			window.clearTimeout(previewThread);
-			window.clearTimeout(jsonThread);
+			settings.destroy();
 			previews.destroy();
 		});
 
-		load(list);
-		writeJson();
+		settings.load(list, container);
+		update();
 
 		var focus = typeSegments.querySelector('[aria-pressed="true"]') || typeSegments.firstChild;
 
-		if (focus != null)
+		if (focus != null && div.contains(document.activeElement) == false)
 		{
 			focus.focus();
 		}

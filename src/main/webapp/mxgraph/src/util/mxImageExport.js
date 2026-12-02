@@ -42,6 +42,16 @@ function mxImageExport() { };
 mxImageExport.prototype.includeOverlays = false;
 
 /**
+ * Variable: rasterScale
+ *
+ * Scale at which the output is drawn on a canvas, such as an SVG at scale 1
+ * that is enlarged to the scale of a PNG export. The crisp offset of strokes
+ * (see <getSvgShapeOffset>) is taken at this scale, so that it is at most
+ * half a pixel in the final image. Default is 1.
+ */
+mxImageExport.prototype.rasterScale = 1;
+
+/**
  * Function: drawState
  * 
  * Draws the given state and all its descendants to the given canvas.
@@ -285,7 +295,10 @@ mxImageExport.prototype.drawText = function(state, canvas)
  * at the output scale take the offset of a one pixel stroke, as on screen
  * (see mxShape.getSvgScreenOffset), so that they stay aligned with the
  * shapes around them. Shape-specific overrides of the screen offset (eg.
- * mxText, mxImageShape) are used unchanged.
+ * mxText, mxImageShape) are used unchanged. If the output is enlarged on a
+ * canvas, the parity and the offset are taken at <rasterScale>, so the offset
+ * is half a pixel of the final image and not half a unit of the output
+ * [jgraph/drawio-desktop#2614].
  */
 mxImageExport.prototype.getSvgShapeOffset = function(shape, canvas)
 {
@@ -296,10 +309,11 @@ mxImageExport.prototype.getSvgShapeOffset = function(shape, canvas)
 
 	var sw = (shape.stencil != null && shape.stencil.strokewidth != 'inherit') ?
 		Number(shape.stencil.strokewidth) : shape.strokewidth;
-	var scale = shape.scale * ((canvas.state != null) ? canvas.state.scale : 1);
+	var rs = (this.rasterScale > 0) ? this.rasterScale : 1;
+	var scale = shape.scale * ((canvas.state != null) ? canvas.state.scale : 1) * rs;
 
 	return (shape.stroke != null && sw > 0 && mxUtils.mod(Math.max(1,
-		Math.round(sw * scale)), 2) == 1) ? 0.5 : 0;
+		Math.round(sw * scale)), 2) == 1) ? 0.5 / rs : 0;
 };
 
 /**

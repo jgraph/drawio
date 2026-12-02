@@ -376,21 +376,28 @@ Actions.prototype.init = function()
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+E');
 	
+	// Delete, Delete All and Delete Labels change nothing while the graph is
+	// disabled (eg. a locked diagram), also from a stale button or menu item:
+	// a patch of the file locks it without updating the actions, and a
+	// selection may start during the lock (jgraph/drawio#5865)
 	function deleteCells(includeEdges)
 	{
-		// Cancels interactive operations
-		graph.escape();
-		var select = graph.deleteCells(graph.getDeletableCells(graph.getSelectionCells()), includeEdges);
-		
-		if (select != null)
+		if (graph.isEnabled())
 		{
-			graph.setSelectionCells(select);
+			// Cancels interactive operations
+			graph.escape();
+			var select = graph.deleteCells(graph.getDeletableCells(graph.getSelectionCells()), includeEdges);
+
+			if (select != null)
+			{
+				graph.setSelectionCells(select);
+			}
 		}
 	};
 
 	function deleteLabels()
 	{
-		if (!graph.isSelectionEmpty())
+		if (graph.isEnabled() && !graph.isSelectionEmpty())
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -444,11 +451,13 @@ Actions.prototype.init = function()
 			ui.handleError(e);
 		}
 	}, null, null, Editor.ctrlKey + '+D');
+	// Merge and Unmerge change nothing while the graph is disabled, also from
+	// a stale Table button after a patch that locks the file (jgraph/drawio#5865)
 	this.put('mergeCells', new Action('merge', function()
 	{
 		var ss = ui.getSelectionState();
 
-		if (ss.mergeCell != null)
+		if (graph.isEnabled() && ss.mergeCell != null)
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -466,7 +475,7 @@ Actions.prototype.init = function()
 	{
 		var ss = ui.getSelectionState();
 
-		if (ss.cells.length > 0)
+		if (graph.isEnabled() && ss.cells.length > 0)
 		{
 			graph.getModel().beginUpdate();
 			try

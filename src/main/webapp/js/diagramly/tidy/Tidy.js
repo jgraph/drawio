@@ -43,6 +43,29 @@ Tidy.getSpacing = function(name)
 };
 
 /**
+ * Factor of the spacing between the levels of flows to the spacing.
+ */
+Tidy.layerSpacing = 1.25;
+
+/**
+ * Returns the smallest of the spacings.
+ */
+Tidy.getMinSpacing = function()
+{
+	var result = null;
+
+	for (var key in Tidy.spacings)
+	{
+		if (Object.prototype.hasOwnProperty.call(Tidy.spacings, key))
+		{
+			result = (result == null) ? Tidy.spacings[key] : Math.min(result, Tidy.spacings[key]);
+		}
+	}
+
+	return result;
+};
+
+/**
  * Above this number of movable shapes only the current arrangement is tried
  * (each layout takes time), above maxThumbnailCells no thumbnails are made.
  */
@@ -1716,6 +1739,11 @@ Tidy.plan = function(graph, col, options)
 		}
 	}
 
+	// Auto keeps the direction of the arrangement, so that eg. a flow from
+	// top to bottom is not tidied from left to right (see getDirection)
+	var direction = (options.direction == 'down' || options.direction == 'right') ?
+		options.direction : ((options.direction == null || options.direction == 'auto') ?
+		Tidy.getDirection(graph, col) : null);
 	var ids = [];
 
 	switch (kind)
@@ -1779,8 +1807,8 @@ Tidy.plan = function(graph, col, options)
 			if (!canLayout || options.keep || Tidy.isLayoutTooLarge(ids[i],
 				layoutable.length + structure.edges) || (cand.layout != null && cand.preset == null &&
 				!treeLayouts && ids[i] != 'organic') ||
-				(options.direction == 'down' && cand.direction == 'right') ||
-				(options.direction == 'right' && cand.direction == 'down'))
+				(direction == 'down' && cand.direction == 'right') ||
+				(direction == 'right' && cand.direction == 'down'))
 			{
 				continue;
 			}
@@ -1789,11 +1817,11 @@ Tidy.plan = function(graph, col, options)
 		result.push(ids[i]);
 	}
 
-	// Fixed directions add their layouts for flows and trees
-	if (canLayout && !options.keep && (options.direction == 'down' || options.direction == 'right'))
+	// Directions add their layouts for flows and trees
+	if (canLayout && !options.keep && (direction == 'down' || direction == 'right'))
 	{
-		var extra = (structure.tree) ? ((options.direction == 'down') ? 'treeDown' : 'treeRight') :
-			((options.direction == 'down') ? 'flowDown' : 'flowRight');
+		var extra = (structure.tree) ? ((direction == 'down') ? 'treeDown' : 'treeRight') :
+			((direction == 'down') ? 'flowDown' : 'flowRight');
 
 		if (mxUtils.indexOf(result, extra) < 0 && !Tidy.isLayoutTooLarge(extra,
 			layoutable.length + structure.edges))
@@ -1808,10 +1836,108 @@ Tidy.plan = function(graph, col, options)
 	}
 
 	return {kind: kind, sure: cls.sure, structure: structure, prediction: prediction,
-		candidates: result, layoutable: layoutable,
+		candidates: result, layoutable: layoutable, direction: direction,
+		markerSize: Tidy.getMarkerSize(graph, col), markerSpan: Tidy.getMarkerSpan(graph, col),
 		routing: kind != 'sequence' && kind != 'er' && kind != 'mindmap',
 		attachTexts: col.texts.length > 0 && col.edges.length > 0 && kind != 'sequence',
 		iconLabels: (kind == 'cloud' || kind == 'network')};
+};
+
+/**
+ * Share of the connectors between the shapes that must point the same way
+ * for a direction of the arrangement, and the fewest connectors that give
+ * a direction (see getDirection).
+ */
+Tidy.directionShare = 0.8;
+Tidy.directionMinEdges = 3;
+
+/**
+ * Returns the direction of the arrangement of the given collection: down
+ * if at least directionShare of the connectors between its shapes end on a
+ * shape below their source (the top of the target at most alignTolerance
+ * above the bottom of the source), right if as many end on a shape to the
+ * right of their source, else null, eg. for a mind map, a circle, spread
+ * out and fewer than directionMinEdges connectors. Connectors between two
+ * shapes that must stay (fixed), which no layout moves, do not count.
+ * Takes linear time.
+ */
+Tidy.getDirection = function(graph, col)
+{
+	var model = graph.model;
+	var tol = Tidy.alignTolerance * graph.view.scale;
+	var vset = Object.create(null);
+	var down = 0, right = 0, n = 0;
+
+	// 1 for the shapes that may move, 2 for those that must stay
+	for (var i = 0; i < col.vertices.length; i++)
+	{
+		vset[col.vertices[i].id] = 1;
+	}
+
+	for (var i = 0; i < col.fixed.length; i++)
+	{
+		vset[col.fixed[i].id] = 2;
+	}
+
+	for (var i = 0; i < col.allEdges.length; i++)
+	{
+		var s = model.getTerminal(col.allEdges[i], true);
+		var t = model.getTerminal(col.allEdges[i], false);
+		var a = (s != null && t != null && s != t && vset[s.id] != null && vset[t.id] != null &&
+			(vset[s.id] == 1 || vset[t.id] == 1)) ? graph.view.getState(s) : null;
+		var b = (a != null) ? graph.view.getState(t) : null;
+
+		if (a != null && b != null)
+		{
+			n++;
+
+			if (b.y >= a.y + a.height - tol)
+			{
+				down++;
+			}
+
+			if (b.x >= a.x + a.width - tol)
+			{
+				right++;
+			}
+		}
+	}
+
+	if (n >= Tidy.directionMinEdges)
+	{
+		if (down >= n * Tidy.directionShare && down > right)
+		{
+			return 'down';
+		}
+		else if (right >= n * Tidy.directionShare && right > down)
+		{
+			return 'right';
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Returns the length of the longest arrow of the connectors of the given
+ * collection (see EditorUi.getLayoutMarkerSize) or 0 if the arrows are
+ * unknown, eg. on an older app.min.js.
+ */
+Tidy.getMarkerSize = function(graph, col)
+{
+	return (typeof EditorUi !== 'undefined' && typeof EditorUi.getLayoutMarkerSize === 'function') ?
+		EditorUi.getLayoutMarkerSize(graph, col.allEdges) : 0;
+};
+
+/**
+ * Returns the longest length of the arrows at both ends of a connector of
+ * the given collection (see EditorUi.getLayoutMarkers) or 0 if it is
+ * unknown, eg. on an older app.min.js.
+ */
+Tidy.getMarkerSpan = function(graph, col)
+{
+	return (typeof EditorUi !== 'undefined' && typeof EditorUi.getLayoutMarkers === 'function') ?
+		EditorUi.getLayoutMarkers(graph, col.allEdges).span : 0;
 };
 
 /**
@@ -2614,9 +2740,12 @@ Tidy.getEdgesThroughShapes = function(graph, col)
 };
 
 /**
- * Returns the layout spec of the given candidate with the given spacing.
+ * Returns the layout spec of the given candidate with the given spacing and
+ * room for arrows of the given optional length between the levels of flows
+ * and trees and for the given optional length of the arrows at both ends of
+ * a connector (see Tidy.getMarkerSize and Tidy.getMarkerSpan).
  */
-Tidy.getLayoutSpec = function(ui, id, spacing)
+Tidy.getLayoutSpec = function(ui, id, spacing, markerSize, markerSpan)
 {
 	var cand = Tidy.candidates[id];
 	var sp = Tidy.getSpacing(spacing);
@@ -2650,20 +2779,36 @@ Tidy.getLayoutSpec = function(ui, id, spacing)
 
 		if (!cand.tree)
 		{
-			entry.config['elk.layered.spacing.nodeNodeBetweenLayers'] = Math.round(sp * 1.25);
+			entry.config['elk.layered.spacing.nodeNodeBetweenLayers'] = Math.round(sp * Tidy.layerSpacing);
+		}
+
+		// Room for the arrows between the levels, as in the tiles of
+		// Arrange my diagram, with the spacings kept apart (app.min.js may
+		// be older, see Tidy.getMarkerSize)
+		if (typeof EditorUi !== 'undefined' && typeof EditorUi.addLayoutMarkerSpace === 'function')
+		{
+			EditorUi.addLayoutMarkerSpace(entry.config, (cand.tree) ? 'mrtree' : 'layered', markerSize,
+				(cand.tree) ? Tidy.getMinSpacing() : Math.round(Tidy.getMinSpacing() * Tidy.layerSpacing),
+				markerSpan);
 		}
 
 		return [entry];
 	}
 	else if (cand.layout == 'MindmapLayout')
 	{
+		// Straight connectors, as orthogonal ones, eg. of a tree before,
+		// would cross the shapes of the branches
 		return [{layout: 'MindmapLayout', config: {levelDistance: sp,
-			nodeDistance: Math.round(sp / 4), resetConnectionPoints: true}}];
+			nodeDistance: Math.round(sp / 4), resetConnectionPoints: true,
+			straightConnectors: true}}];
 	}
 	else if (cand.layout == 'BalloonTreeLayout')
 	{
+		// Straight connectors, as orthogonal ones of a balloon would leave
+		// and enter their shapes at the same points
 		return [{layout: 'BalloonTreeLayout', config: {levelDistance: Math.round(sp * 0.75),
-			nodeDistance: Math.round(sp / 4), resetConnectionPoints: true}}];
+			nodeDistance: Math.round(sp / 4), resetConnectionPoints: true,
+			straightConnectors: true}}];
 	}
 	else if (cand.layout == 'elkStress')
 	{
@@ -3201,7 +3346,7 @@ Tidy.tryCandidate = function(trial, plan, id, options)
 	var before = Tidy.getCenters(graph, col);
 	var shapes = col.vertices.length + col.texts.length;
 	var result = {id: id, name: Tidy.candidates[id].name};
-	var spec = Tidy.getLayoutSpec(trial.ui, id, options.spacing);
+	var spec = Tidy.getLayoutSpec(trial.ui, id, options.spacing, plan.markerSize, plan.markerSpan);
 	var gap = Tidy.getSpacing(options.spacing) / 2;
 	var edit = null, edit2 = null;
 
@@ -3400,7 +3545,7 @@ Tidy.prepareAnalyze = function(analysis, cells)
 
 	analysis.finish = function()
 	{
-		Tidy.sortResults(results, plan.prediction);
+		Tidy.sortResults(results, plan.prediction, plan.candidates, analysis.result.score);
 
 		// Doing nothing is better than a result that scores worse
 		if (results.length > 0 && !Tidy.isWorse(results[0].score, analysis.result.score))
@@ -3561,14 +3706,31 @@ Tidy.Analysis.prototype.destroy = function()
 };
 
 /**
- * Sorts the given results by score. Scores closer than tieTolerance are
- * ordered by the rank of the forest.
+ * Sorts the given results by score. The results whose scores are within
+ * tieTolerance of the best score are a tie, which the order of the given
+ * candidates of the plan breaks (the candidates of the kind in the order of
+ * the decision table, eg. Keep my arrangement first, then the layouts that
+ * the forest proposes, see plan) or else the rank of the forest of the given
+ * prediction, so that the same scores always give the same choice
+ * whatever the order of the results. With the optional score of the page as
+ * it is, results that are worse than the page (see isWorse) are no part of
+ * the tie, so that a tie never puts such a result before a better one.
  */
-Tidy.sortResults = function(results, prediction)
+Tidy.sortResults = function(results, prediction, candidates, current)
 {
 	var rank = Object.create(null);
 
-	if (prediction != null)
+	if (candidates != null)
+	{
+		for (var i = 0; i < candidates.length; i++)
+		{
+			if (rank[candidates[i]] == null)
+			{
+				rank[candidates[i]] = i;
+			}
+		}
+	}
+	else if (prediction != null)
 	{
 		for (var i = 0; i < prediction.layout.length; i++)
 		{
@@ -3581,23 +3743,38 @@ Tidy.sortResults = function(results, prediction)
 		}
 	}
 
+	var getRank = function(result)
+	{
+		return (rank[result.id] != null) ? rank[result.id] : 99;
+	};
+
 	results.sort(function(a, b)
 	{
-		var tol = Math.max(1, Math.min(a.score, b.score) * Tidy.tieTolerance);
+		return (a.score - b.score) || (getRank(a) - getRank(b));
+	});
 
-		if (Math.abs(a.score - b.score) <= tol)
+	if (results.length > 1)
+	{
+		var best = results[0].score;
+		var tol = Math.max(1, best * Tidy.tieTolerance);
+		var n = 1;
+
+		while (n < results.length && results[n].score - best <= tol &&
+			(current == null || !Tidy.isWorse(results[n].score, current)))
 		{
-			var ra = (rank[a.id] != null) ? rank[a.id] : 99;
-			var rb = (rank[b.id] != null) ? rank[b.id] : 99;
-
-			if (ra != rb)
-			{
-				return ra - rb;
-			}
+			n++;
 		}
 
-		return a.score - b.score;
-	});
+		var tied = results.slice(0, n).sort(function(a, b)
+		{
+			return (getRank(a) - getRank(b)) || (a.score - b.score);
+		});
+
+		for (var i = 0; i < n; i++)
+		{
+			results[i] = tied[i];
+		}
+	}
 };
 
 /**

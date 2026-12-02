@@ -174,11 +174,8 @@
 	/**
 	 * Switch to disable logging for mode and search terms.
 	 * preprod.diagrams.net logs on purpose: release-checklist errors must reach Logs Explorer before promote.
-	 * The app for monday.com sends no logs (p=monday, see etc/monday/README.md). Its plugin would turn this
-	 * off too late, as it loads asynchronously and App.pingVersion does not wait for it.
 	 */
 	EditorUi.enableLogging = urlParams['stealth'] != '1' && urlParams['lockdown'] != '1' &&
-		!/(^|;)monday(;|$)/.test(urlParams['p'] || '') &&
 		(/.*\.draw\.io$/.test(window.location.hostname) ||
 		/.*\.diagrams\.net$/.test(window.location.hostname) ||
 		/.*\.cdn\.prod\.atlassian-dev\.net$/.test(window.location.hostname)) && // Forge app
@@ -561,6 +558,62 @@
 	};
 
 	/**
+	 * Returns true if the given window.onerror message is the error of a
+	 * script that an in-app browser or its host app evaluates in every page
+	 * (eg. the bridge code of a messenger's built-in browser). Such scripts
+	 * run as global code of the page, so their errors carry the page's URL
+	 * and line 1 and no frame of the app's code. They are not errors of the
+	 * app: the global error handlers of App.main and App.start neither log
+	 * them nor show them (no alert, no error dialog; test/global-errors).
+	 * Each entry is a name or text that only the foreign script uses and that
+	 * does not occur in the app's own code. The given url of window.onerror
+	 * must be that of no script file of the app: none, the page's (code that
+	 * the browser evaluated in the page) or one whose scheme is neither
+	 * http(s) nor the page's (code of the browser, eg. iabjs:; the scripts of
+	 * the desktop app are file: URLs like its page). An error of the app's
+	 * scripts whose message quotes such a text (JSON.parse quotes its input,
+	 * a property read its key, and both can come from a diagram) is still
+	 * logged and shown.
+	 */
+	EditorUi.isInjectedScriptError = function(message, url)
+	{
+		var u = (url != null) ? String(url) : '';
+		var scheme = /^([a-z][a-z0-9+.\-]*:)/i.exec(u);
+
+		if (typeof message === 'string' && (u === '' || u.split('#')[0] ===
+			window.location.href.split('#')[0] || (scheme != null &&
+			!/^https?:$/i.test(scheme[1]) && scheme[1].toLowerCase() !==
+			window.location.protocol.toLowerCase())))
+		{
+			for (var i = 0; i < EditorUi.injectedScriptErrors.length; i++)
+			{
+				if (message.indexOf(EditorUi.injectedScriptErrors[i]) >= 0)
+				{
+					return true;
+				}
+			}
+		}
+
+		return false;
+	};
+
+	/**
+	 * Texts in the messages of errors that isInjectedScriptError matches:
+	 * zaloJSV2 is the bridge object of the in-app browser of the Zalo app,
+	 * window.ethereum.selectedAddress is set by the script that the built-in
+	 * browsers of crypto wallet apps evaluate in the page, "Java object
+	 * is gone" is what an Android WebView answers when the script of its host
+	 * app calls a native object that the app has already released,
+	 * __firefox__ is the object that the scripts of Firefox for iOS (reader
+	 * mode and others) expect in the page, SCDynimacBridge is the bridge
+	 * object that the script of an iOS in-app browser expects there, and
+	 * WeixinJSBridge is the bridge object of the WeChat in-app browser.
+	 */
+	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.selectedAddress',
+		'Error invoking postMessage: Java object is gone', '__firefox__',
+		'SCDynimacBridge', 'WeixinJSBridge'];
+
+	/**
 	 * Returns the given file hash for logs: the type character (eg. G for
 	 * Google Drive, U for a URL, R for a diagram encoded in the URL) followed
 	 * by a hash of the rest, so no diagram data, raw file id or URL is logged
@@ -686,6 +739,55 @@
 		}
 	};
 	
+	/**
+	 * Sends the errors that the graph catches to the log (see Graph.reportError)
+	 * with the kind and the name of the error and the frames of its stack, as
+	 * the message of the error can hold the text of a label (eg. a selector of
+	 * its CSS).
+	 */
+	Graph.logError = function(e, kind)
+	{
+		var name = (e != null && /^\w{1,40}$/.test(e.name)) ? e.name : 'Error';
+		var lines = (e != null && e.stack != null) ? String(e.stack).split('\n') : [];
+		var frame = /^\s+at /;
+		var v8 = false;
+
+		for (var i = 0; i < lines.length && !v8; i++)
+		{
+			v8 = frame.test(lines[i]);
+		}
+
+		var head = String(e);
+
+		// V8 starts the stack with the name and the message, which has as many
+		// lines as the message of the error or fewer (eg. errors of the bindings
+		// of Chrome add a prefix to the message only), followed by its frames,
+		// which start with at, if there are any. Firefox and Safari have only
+		// frames, which do not start with the name.
+		if (lines.length > 0 && (v8 || lines[0].substring(0, name.length + 1) == name + ':' ||
+			String(e.stack).substring(0, head.length) == head))
+		{
+			var skip = head.split('\n').length;
+
+			while (skip < lines.length && !frame.test(lines[skip]))
+			{
+				skip++;
+			}
+
+			lines = lines.slice(skip);
+		}
+
+		var stack = lines.join('\n');
+
+		EditorUi.logError('Caught in ' + kind + ': ' + name, null, null, null,
+			{stack: stack}, null, true);
+
+		if (window.console != null)
+		{
+			console.error('Error in ' + kind + ':', e);
+		}
+	};
+
 	/**
 	 * Updates action states depending on the selection.
 	 */
@@ -988,9 +1090,11 @@
 	
 	/**
 	 * Replaces SVG data URIs in images with the actual SVG for
-	 * the images to be supported in apps like Powerpoint.
+	 * the images to be supported in apps like Powerpoint. If tags is true, the
+	 * tags and layers of the images are kept as data-image-tags and
+	 * data-image-layer (Tags and Layers of the SVG export, see getSvgSubtree).
 	 */
-	EditorUi.embedSvgImages = function(root)
+	EditorUi.embedSvgImages = function(root, tags)
 	{
 		var temp = root.getElementsByTagName('image');
 
@@ -1016,16 +1120,18 @@
 		// Replaces images
 		for (var i = 0; i < imgs.length; i++)
 		{
-			EditorUi.replaceSvgImage(imgs[i], used, i);
+			EditorUi.replaceSvgImage(imgs[i], used, i, tags);
 		}
 	};
 	
 	/**
 	 * Replaces the given SVG image with an SVG subtree. IDs in the subtree that
 	 * are in the optional lookup of used IDs get a suffix from the image and
-	 * the given index (see Graph.renameSvgPageIds).
+	 * the given index (see Graph.renameSvgPageIds). If tags is true, the tags
+	 * and layers of the image are kept as data-image-tags and data-image-layer
+	 * (see getSvgSubtree).
 	 */
-	EditorUi.replaceSvgImage = function(node, used, index)
+	EditorUi.replaceSvgImage = function(node, used, index, tags)
 	{
 		try
 		{
@@ -1041,7 +1147,7 @@
 				href = node.getAttributeNS(mxConstants.NS_XLINK, 'href');
 			}
 
-			var svg = EditorUi.getSvgSubtree(href);
+			var svg = EditorUi.getSvgSubtree(href, tags);
 
 			// Checks nodeName as parsers can get foreignObjects
 			// content to go before the SVG element
@@ -1117,9 +1223,12 @@
 	};
 	
 	/**
-	 * Returns SVG with modified CSS rules that limit scope to subtree.
+	 * Returns SVG with modified CSS rules that limit scope to subtree. If tags
+	 * is true, data-tags and data-layer are renamed to data-image-tags and
+	 * data-image-layer, also in the CSS of the image (Tags and Layers of the
+	 * SVG export, off by default).
 	 */
-	EditorUi.getSvgSubtree = function(href)
+	EditorUi.getSvgSubtree = function(href, tags)
 	{
 		var data = Graph.getSvgFromDataUri(href);
 		var svg = null;
@@ -1179,12 +1288,56 @@
 				mxUtils.checkWrittenStyle(svg, style);
 			}
 
-			// Removes data-cell-id attribute from all elements
-			var elements = svg.getElementsByTagName('*');
+			// Removes the data-cell-id attributes from all elements and, with
+			// tags, renames data-tags and data-layer to data-image-tags and
+			// data-image-layer, so that the cells, tags and layers of an inlined
+			// image (eg. an exported diagram) are not taken for those of the
+			// diagram (see Graph.getSvgDataTags and addCellData of
+			// createSvgImageExport). Without tags (the default, where the export
+			// writes neither for the diagram) the image keeps them as before
+			// Tags and Layers, so that its own CSS applies as before and the
+			// export writes none of them.
+			// The attribute selectors in the CSS of the image (scoped above, so
+			// serialized by the browser, with strings in double quotes, which
+			// are skipped) are renamed alike, so that its own rules, eg.
+			// g[data-tags~="draft"]{display:none}, still apply. The rename only
+			// inserts image- into an attribute name, which keeps the checks of
+			// the sanitizer and the scope of each rule. An escape is one token,
+			// so that an escaped quote in a name, eg. .a\"b, starts no string:
+			// strings and selectors keep their bounds, and the scan stays
+			// linear (each escaped quote started a scan to the end of the CSS).
+			var renamed = (tags) ? {'data-tags': 'data-image-tags', 'data-layer': 'data-image-layer'} : {};
+			var elements = [svg].concat(Array.prototype.slice.call(svg.getElementsByTagName('*')));
 
 			for (var i = 0; i < elements.length; i++)
 			{
 				elements[i].removeAttribute('data-cell-id');
+
+				for (var name in renamed)
+				{
+					var value = elements[i].getAttribute(name);
+
+					if (value != null)
+					{
+						elements[i].removeAttribute(name);
+						elements[i].setAttribute(renamed[name], value);
+					}
+				}
+
+				if (tags && elements[i].nodeName.toLowerCase() == 'style')
+				{
+					var css = mxUtils.getTextContent(elements[i]);
+					var next = css.replace(/(\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|\[((?:[\w-]*|\*)?\|)?data-(tags|layer)(?=[\]~|^$*=])/g,
+						function(match, str, ns, attr)
+						{
+							return (str != null) ? str : '[' + (ns || '') + 'data-image-' + attr;
+						});
+
+					if (next != css)
+					{
+						mxUtils.setTextContent(elements[i], next);
+					}
+				}
 			}
 		}
 
@@ -2437,6 +2590,46 @@
 		return this.isExternalDataComms() && EditorUi.isMermaidSupported() &&
 			mxUtils.indexOf(Editor.aiActions, 'createPublic') >= 0 &&
 			(this.getAiModels().length == 0 || urlParams['test'] == 1);
+	};
+
+	/**
+	 * Returns the backends of Generate, in the order of the list of the chat
+	 * (ChatWindow): the models of getAiModels, the hosted service of draw.io
+	 * where isPublicGenerateEnabled and Clipboard (which copies the request
+	 * for an AI outside of draw.io and pastes its answer back) only with
+	 * Editor.enableAiClipboard (the key enableAiClipboard of the
+	 * configuration, off by default; the driver, 30 November 2026). Each is
+	 * {id, kind, label} with the model of a model. Without a backend there is
+	 * no Generate (the action in Menus.js).
+	 */
+	EditorUi.prototype.getGenerateBackends = function()
+	{
+		var backends = [];
+		var models = this.getAiModels();
+
+		for (var i = 0; i < models.length; i++)
+		{
+			backends.push({id: 'model-' + models[i].name, kind: 'model',
+				label: models[i].name, model: models[i]});
+		}
+
+		// The hosted service pays draw.io's API bill so it is only listed when
+		// no BYO model is configured (or in test mode, see
+		// isPublicGenerateEnabled) and its requests are capped at
+		// Editor.maxPublicPromptLength characters
+		if (this.isPublicGenerateEnabled())
+		{
+			backends.push({id: 'public', kind: 'public',
+				label: mxResources.get('draw.io')});
+		}
+
+		if (Editor.enableAiClipboard)
+		{
+			backends.push({id: 'clipboard', kind: 'clipboard',
+				label: mxResources.get('clipboard')});
+		}
+
+		return backends;
 	};
 
 	/**
@@ -12355,12 +12548,15 @@
 	 * export dialog, see installSvgSizeEstimate). Such an export stops
 	 * without a call at its next step (after the outlines, fonts, images,
 	 * image sizes or the pictures of the labels) once the optional function
-	 * cancelled returns true.
+	 * cancelled returns true. If tags is true, the tags of the cells and the
+	 * names of the layers are written as data-tags and data-layer for CSS (Tags
+	 * and Layers, off by default as they can be private, see
+	 * createSvgImageExport).
 	 */
 	EditorUi.prototype.exportSvg = function(scale, transparentBackground, ignoreSelection, addShadow,
 		editable, embedImages, border, noCrop, currentPage, linkTarget, theme, exportType,
 		embedFonts, saveFn, addSvgData, grid, icons, allPages, timeout, optimize, augmented,
-		imageSize, errorFn, cancelled)
+		imageSize, errorFn, cancelled, tags)
 	{
 		var quiet = typeof errorFn === 'function';
 
@@ -12423,7 +12619,8 @@
 						this.exportSvg(scale, transparentBackground, ignoreSelection, addShadow,
 							editable, embedImages, border, noCrop, currentPage, linkTarget,
 							theme, exportType, embedFonts, saveFn, addSvgData, grid, icons,
-							allPages, this.exportRetryTimeout, optimize, augmented, imageSize);
+							allPages, this.exportRetryTimeout, optimize, augmented, imageSize,
+							null, null, tags);
 					}
 				}));
 
@@ -12451,7 +12648,7 @@
 				var getSvg = mxUtils.bind(this, function(graph, page)
 				{
 					var imgExport = graph.createSvgImageExport(addSvgData, icons,
-						(linkTarget == 'self') ? '_top' : '_blank');
+						(linkTarget == 'self') ? '_top' : '_blank', tags == true);
 					var bg = (transparentBackground) ? null : graph.background;
 
 					if (bg == mxConstants.NONE)
@@ -12484,17 +12681,26 @@
 					}
 
 					// Restricts font embedding to fonts used in rendered cells
-					var svgRoot = this.getSvgWithFontLookup(tempFontLookup, imgExport, function()
-					{
-						return graph.getSvg(bg, scale, border, noCrop, null,
-							ignoreSelection, null, imgExport, (linkTarget == 'blank') ? '_blank' :
-							((linkTarget == 'self') ? '_top' : null), null, null,
-							theme, exportType, null, null, null, grid, optimize);
-					});
+					var svgRoot = null;
 
-					mxUtils.lightDarkColorSupported = prevLightDarkColorSupported;
-					mxUtils.preferDarkColor = prevPreferDarkColor;
-					graph.addForeignObjectWarning = graphAddForeignObjectWarning;
+					try
+					{
+						svgRoot = this.getSvgWithFontLookup(tempFontLookup, imgExport, function()
+						{
+							return graph.getSvg(bg, scale, border, noCrop, null,
+								ignoreSelection, null, imgExport, (linkTarget == 'blank') ? '_blank' :
+								((linkTarget == 'self') ? '_top' : null), null, null,
+								theme, exportType, null, null, null, grid, optimize);
+						});
+					}
+					finally
+					{
+						// Also if the export throws, as the editor would paint
+						// in the colors of the theme of the export
+						mxUtils.lightDarkColorSupported = prevLightDarkColorSupported;
+						mxUtils.preferDarkColor = prevPreferDarkColor;
+						graph.addForeignObjectWarning = graphAddForeignObjectWarning;
+					}
 
 					if (addShadow)
 					{
@@ -12516,26 +12722,9 @@
 					return svgRoot;
 				});
 
-				var svgRoot = null;
-
-				if (allPages && this.pages != null)
-				{
-					svgRoot = this.getSvgWithViews(getSvg);
-				}
-				else
-				{
-					svgRoot = getSvg(this.editor.graph, this.currentPage);
-
-					// A view for each visible layer of a page with more than one
-					// as in an SVG of all pages, not for the selection
-					if (ignoreSelection)
-					{
-						Graph.addSvgLayerViews(svgRoot, {id: (this.currentPage != null) ?
-							this.currentPage.getId() : null, name: (this.currentPage != null) ?
-							this.currentPage.getName() : null, layers:
-							Graph.getSvgLayers(this.editor.graph, svgRoot)});
-					}
-				}
+				var svgRoot = (allPages && this.pages != null) ?
+					this.getSvgWithViews(getSvg) :
+					getSvg(this.editor.graph, this.currentPage);
 
 				var filename = this.getBaseFilename() + ((augmented) ? Graph.augmentedSvgExtension :
 					(((editable) ? '.drawio' : '') + '.svg'));
@@ -12656,7 +12845,7 @@
 					// Fixes ignored SVG data URIs for Office
 					if (Editor.replaceSvgDataUris && embedImages)
 					{
-						EditorUi.embedSvgImages(svgRoot);
+						EditorUi.embedSvgImages(svgRoot, tags == true);
 						this.editor.graph.updateFileBaseLinks(svgRoot);
 					}
 
@@ -15264,7 +15453,8 @@
 				addEnum('imageSize', EditorUi.svgImageSizes);
 
 				var flags = ['transparent', 'include', 'shadow', 'grid', 'embedImages',
-					'embedFonts', 'embedCellMetadata', 'embedIcons', 'optimize'];
+					'embedFonts', 'embedCellMetadata', 'embedTagsAndLayers', 'embedIcons',
+					'optimize'];
 
 				for (var i = 0; i < flags.length; i++)
 				{
@@ -15563,8 +15753,11 @@
 						counts = true;
 					}
 				}
+				// The extension of the path, without the query and the fragment
+				// (/\.(svg|gif)([?#].*)?$/ read from each .svg? to the end of
+				// its line, quadratic for a crafted URL with a line feed)
 				else if (src.substring(0, 5) != 'data:' &&
-					!/\.(svg|gif)([?#].*)?$/i.test(src))
+					!/\.(svg|gif)$/i.test(src.split(/[?#]/, 1)[0]))
 				{
 					result = (result == null) ? 'url' : result;
 					counts = true;
@@ -16136,6 +16329,12 @@
 		cb9.setAttribute('type', 'checkbox');
 		cb9.id = 'geCheckbox-' + Editor.guid();
 
+		// Tags and Layers: the tags and the names of the layers as attributes
+		// for CSS, off by default as they can be private (the driver on #1906)
+		var cb12 = document.createElement('input');
+		cb12.setAttribute('type', 'checkbox');
+		cb12.id = 'geCheckbox-' + Editor.guid();
+
 		var cb10 = document.createElement('input');
 		cb10.setAttribute('type', 'checkbox');
 		cb10.id = 'geCheckbox-' + Editor.guid();
@@ -16620,6 +16819,21 @@
 			embedMetaRow.appendChild(lbl);
 			advSection.appendChild(embedMetaRow);
 
+			// The tags of the cells and the names of the layers as data-tags and
+			// data-layer, for the CSS of a page that shows the SVG (see
+			// createSvgImageExport), off by default
+			cb12.checked = this.lastEmbedTagsAndLayers == true;
+
+			var tagsRow = document.createElement('div');
+			tagsRow.className = 'geDialogCheckRow';
+			cb12.setAttribute('data-info', 'tagsAndLayersInfo');
+			tagsRow.appendChild(cb12);
+			var lbl = document.createElement('label');
+			mxUtils.write(lbl, mxResources.get('embedTagsAndLayers'));
+			lbl.setAttribute('for', cb12.id);
+			tagsRow.appendChild(lbl);
+			advSection.appendChild(tagsRow);
+
 			// Tooltip, link and note icons with hover and click popups
 			cb9.checked = (this.lastEmbedIcons != null) ?
 				this.lastEmbedIcons : false;
@@ -16854,6 +17068,7 @@
 					values.embedImages = cb5.checked;
 					values.embedFonts = cb7.checked;
 					values.embedCellMetadata = cb8.checked;
+					values.embedTagsAndLayers = cb12.checked;
 					values.embedIcons = cb9.checked;
 					values.optimize = cb10.checked;
 				}
@@ -16980,6 +17195,10 @@
 					var flags = {embedImages: cb5, embedFonts: cb7,
 						embedCellMetadata: cb8, embedIcons: cb9};
 
+					// A preset without Tags and Layers was saved before the option,
+					// when no tags and layers were written, so it turns it off
+					cb12.checked = values.embedTagsAndLayers === true;
+
 					for (var key in flags)
 					{
 						if (values[key] != null)
@@ -17027,6 +17246,7 @@
 			embedImages: (embedOption) ? cb5 : null,
 			embedFonts: (embedOption) ? cb7 : null,
 			embedMetadata: (embedOption) ? cb8 : null,
+			embedTags: (embedOption) ? cb12 : null,
 			embedIcons: (embedOption) ? cb9 : null,
 			optimize: (embedOption) ? cb10 : null,
 			augmentedSvg: (augmentedVisible) ? cb11 : null,
@@ -17047,7 +17267,8 @@
 				cb9.checked && embedOption, pagesVisible && pagesSelect.value == 'allPages',
 				((optimize != null) ? optimize : cb10.checked) && embedOption,
 				augmentedVisible && cb11.checked && include.checked,
-				(imageSizeVisible && !imageSizeSelect.disabled) ? imageSizeSelect.value : null];
+				(imageSizeVisible && !imageSizeSelect.disabled) ? imageSizeSelect.value : null,
+				cb12.checked && embedOption];
 		};
 
 		// Every control of the dialog (the skins of the Export dialog move them
@@ -17116,6 +17337,7 @@
 				this.lastEmbedImages = cb5.checked;
 				this.lastEmbedFonts = cb7.checked;
 				this.lastEmbedCellMetadata = cb8.checked;
+				this.lastEmbedTagsAndLayers = cb12.checked;
 				this.lastEmbedIcons = cb9.checked;
 				this.lastExportOptimize = (cb10.checked) ? true : null;
 
@@ -18074,11 +18296,14 @@
 	 * cache, using external font references while the cache is being loaded.
 	 * If allPages is true, the SVG contains all pages of the file with a view
 	 * for each page instead of the given graph (see getSvgWithViews). The
-	 * optional alt is the text alternative of the given graph.
+	 * optional alt is the text alternative of the given graph. If tags is true,
+	 * the tags and the names of the layers are written as data-tags and
+	 * data-layer (see createSvgImageExport), only for the embed message export
+	 * that asks for it (.drawio.svg files pass none).
 	 */
 	EditorUi.prototype.getEmbeddedSvg = function(xml, graph, url, noHeader, callback, ignoreSelection,
 		redirect, embedImages, background, scale, border, shadow, theme, addSvgData, embedFonts,
-		allPages, alt, augmented)
+		allPages, alt, augmented, tags)
 	{
 		embedImages = (embedImages != null) ? embedImages : true;
 		border = (border != null) ? border : 0;
@@ -18090,7 +18315,7 @@
 		// export as getSvg changes the image export for the graph
 		var getSvg = mxUtils.bind(this, function(graph, page)
 		{
-			var imgExport = graph.createSvgImageExport(addSvgData);
+			var imgExport = graph.createSvgImageExport(addSvgData, null, null, tags == true);
 			var bg = (background != null) ? background : graph.background;
 
 			if (bg == mxConstants.NONE)
@@ -29941,8 +30166,9 @@
 	{
 		// A Fusion that would not apply at the next start (opened by ui=fusion
 		// without test=1 where the theme is not offered, which it is only on
-		// app.diagrams.net and preprod.diagrams.net, see
-		// Editor.fusionThemeOffered) keeps the saved theme
+		// app.diagrams.net and preprod.diagrams.net and in a desktop app that
+		// ships all of the theme, see Editor.fusionThemeOffered) keeps the
+		// saved theme
 		if (!(Editor.isFusionTheme != null && Editor.isFusionTheme(value) &&
 			!Editor.fusionThemeOffered && urlParams['test'] != '1'))
 		{
@@ -29973,7 +30199,8 @@
 	{
 		if (value == null || value == '')
 		{
-			if (App.isSimpleThemePreferred())
+			// Automatic as at the start (see App.isAutomaticThemeSimple)
+			if (App.isAutomaticThemeSimple())
 			{
 				value = 'simple';
 			}
@@ -36666,9 +36893,10 @@
 	 * getSelectedLayoutContainers) to the given spec in one undoable edit
 	 * via setContainerChildLayout and returns true, or returns false when
 	 * the selection holds no layout container so the caller runs its
-	 * one-shot layout instead.
+	 * one-shot layout instead. The optional prepare function is called with
+	 * the containers in the same edit before their layouts change.
 	 */
-	EditorUi.prototype.applyLayoutToSelectedContainers = function(spec)
+	EditorUi.prototype.applyLayoutToSelectedContainers = function(spec, prepare)
 	{
 		var containers = this.getSelectedLayoutContainers();
 
@@ -36685,6 +36913,11 @@
 			model.beginUpdate();
 			try
 			{
+				if (prepare != null)
+				{
+					prepare(containers);
+				}
+
 				for (var i = 0; i < containers.length; i++)
 				{
 					this.setContainerChildLayout(containers[i], spec);
@@ -36823,6 +37056,15 @@
 				if (entry != null && entry.layout == 'mxCircleLayout')
 				{
 					throw new Error('Not supported as childLayout: ' + entry.layout);
+				}
+
+				// Without the options that change the connectors once, on the
+				// click, as the layout runs again after every edit in the
+				// container (eg. Run Last Layout after Connectors only on the
+				// page, see EditorUi.containerOneShotOptions in LayoutPicker.js)
+				if (entry != null && typeof EditorUi.getContainerLayoutSpec === 'function')
+				{
+					entry = EditorUi.getContainerLayoutSpec([entry])[0];
 				}
 
 				if (entry != null && Graph.elkLayoutAlgorithms[entry.layout] != null)
@@ -37754,6 +37996,10 @@
 								var xml = (data.xml != null) ? data.xml : this.getFileData(true);
 								this.editor.graph.setEnabled(false);
 								var graph = this.editor.graph;
+								// Layers and bounds of the image if it is of the graph of
+								// this window, for the SVG of the same graph below
+								var svgLayers = null;
+								var svgBounds = null;
 								
 								var postDataBack = mxUtils.bind(this, function(uri, svg)
 								{
@@ -37762,20 +38008,42 @@
 										data.withSvg = false;
 
 										// Shows the cells as stored in the file as the image
-										// (showGraphAsStored). The SVG is created in the call.
-										var restoreSvg = this.showGraphAsStored(this.editor.graph);
+										// (showGraphAsStored), with the layers and the bounds
+										// of the image. The SVG is created in the call. The
+										// bounds of another export of this graph that waits in
+										// exportToCanvas for the outlines of images (eg. of the
+										// current page while this one exported another page in
+										// a temporary graph) are kept for it after the call
+										// (review of #1871: set to null, they cropped that image
+										// to its layers)
+										var svgGraph = this.editor.graph;
+										var restoreSvg = this.showGraphAsStored(svgGraph);
+										var restoreSvgLayers = (svgLayers != null) ?
+											svgGraph.showOnlyLayersInView(svgLayers) : null;
+										var otherBounds = svgGraph.fixedGraphBounds;
+										svgGraph.fixedGraphBounds = svgBounds;
 
 										try
 										{
-											this.getEmbeddedSvg(xml, this.editor.graph, null, true, function(svg)
+											this.getEmbeddedSvg(xml, svgGraph, null, true, function(svg)
 											{
 												postDataBack(uri, svg);
-											}, null, null, data.embedImages, this.editor.graph.background,
+											}, null, null, data.embedImages, svgGraph.background,
 											data.scale, data.border, data.shadow, 'auto', null, data.embedFonts,
 											null, (this.currentPage != null) ? this.currentPage.getAlt() : null);
 										}
 										finally
 										{
+											if (svgGraph.fixedGraphBounds == svgBounds)
+											{
+												svgGraph.fixedGraphBounds = otherBounds;
+											}
+
+											if (restoreSvgLayers != null)
+											{
+												restoreSvgLayers();
+											}
+
 											restoreSvg();
 										}
 
@@ -37864,76 +38132,190 @@
 											graph.model.setRoot(page.root);
 										}
 		
-										// The image goes to the host with the XML of the file, so
-										// it shows the cells as stored there, not as shown or
-										// styled only in this window (showGraphAsStored). The
-										// export renders the graph at once unless it waits for the
-										// outlines of images, so the window is restored after the
-										// call or else after the export.
-										var restoreView = this.showGraphAsStored(graph);
+										// Waits for the outlines of images before the cells and the
+										// layers of the image are shown, and again if showing them
+										// starts the traces of images that were hidden (see
+										// Graph.getImageOutline), so that the view of the window
+										// changes only while the image is made and an export that
+										// comes in meanwhile does not find it changed (see
+										// Graph.waitForOutlines). The outlines are cached then, so
+										// the image is made at once after the wait. After maxRetries
+										// waits (eg. for more images than Graph.maxImageOutlines
+										// keeps) the export waits with the view of the image.
+										var maxRetries = 3;
+										var retries = 0;
 
-										// Set visible layers based on message setting
-										if (data.layerIds != null)
+										var exportGraphNow = mxUtils.bind(this, function()
 										{
-											var graphModel = graph.model;
-											var layers = graphModel.getChildCells(graphModel.getRoot());
-											var layerIdsMap = Object.create(null);
-											
-											for (var i = 0; i < data.layerIds.length; i++)
+											// The image goes to the host with the XML of the file, so
+											// it shows the cells as stored there, not as shown or
+											// styled only in this window (showGraphAsStored). The
+											// export renders the graph at once unless it waits for the
+											// outlines of images, so the window is restored after the
+											// call or else after the export.
+											var restoreStored = this.showGraphAsStored(graph);
+											var exportGraph = graph;
+											var exportBounds = null;
+											var restoreLayers = null;
+											var shown = null;
+
+											var restoreView = function()
 											{
-												layerIdsMap[data.layerIds[i]] = true;
-											}
-		
-											for (var i = 0; i < layers.length; i++)
+												var fn = restoreLayers;
+												restoreLayers = null;
+
+												if (exportGraph.fixedGraphBounds == exportBounds)
+												{
+													exportGraph.fixedGraphBounds = null;
+												}
+
+												if (fn != null)
+												{
+													fn();
+												}
+
+												restoreStored();
+											};
+
+											// Measures the formulas of the layers that are shown for
+											// the bounds of all layers typeset, as the window shows
+											// them, not as their source (see Graph.refreshMathBounds)
+											var typesetMath = function()
 											{
-												graphModel.setVisible(layers[i], layerIdsMap[layers[i].id] || false);
-											}
-										}
+												if (Editor.mathOutputSize && exportGraph.mathEnabled &&
+													typeof DrawioMathJax !== 'undefined' &&
+													typeof DrawioMathJax.typeset === 'function')
+												{
+													try
+													{
+														DrawioMathJax.typeset([exportGraph.container]);
+													}
+													catch (e)
+													{
+														// The bounds fall back to the source size
+													}
 
-										var theme = null;
+													exportGraph.refreshMathBounds();
+												}
+											};
 
-										if (data.keepTheme)
-										{
-											theme = Editor.isDarkMode() ? 'dark' : 'light';
-										}
-
-										// Reduces scale for very large diagrams so that the export
-										// stays within maxCanvasExportArea and generating the
-										// image cannot crash the browser tab by running out
-										// of memory
-										if (data.width == null && this.maxCanvasExportArea > 0)
-										{
-											var b = graph.getGraphBounds();
-											var border = (data.border != null) ? data.border : 0;
-											var w = Math.ceil(b.width / graph.view.scale) + 2 * border;
-											var h = Math.ceil(b.height / graph.view.scale) + 2 * border;
-											var s = (data.scale != null) ? data.scale : 1;
-
-											if (w * h * s * s > this.maxCanvasExportArea)
+											// Leaves the window as it was if the view cannot be
+											// changed (eg. a shape throws while it is painted)
+											try
 											{
-												data.scale = Math.sqrt(this.maxCanvasExportArea / (w * h));
-											}
-										}
+												// Keeps the bounds of all layers for images of different
+												// layers that have the same size and line up
+												exportBounds = (data.allLayersBounds == true) ?
+													exportGraph.getAllLayersBounds(typesetMath) : null;
 
-										try
-										{
-											this.editor.exportToCanvas(mxUtils.bind(this, function(canvas)
+												if (exportBounds != null)
+												{
+													exportGraph.fixedGraphBounds = exportBounds;
+												}
+
+												// Shows only the layers of the message in this view. The
+												// layers of the model must not change, as the host saves
+												// the file after a change and the cells of the temporary
+												// graph of another page are the cells of that page.
+												if (data.layerIds != null)
+												{
+													var graphModel = graph.model;
+													var layers = graphModel.getChildCells(graphModel.getRoot());
+													var layerIdsMap = Object.create(null);
+													shown = [];
+												
+													for (var i = 0; i < data.layerIds.length; i++)
+													{
+														layerIdsMap[data.layerIds[i]] = true;
+													}
+
+													for (var i = 0; i < layers.length; i++)
+													{
+														if (layerIdsMap[layers[i].id] == true)
+														{
+															shown.push(layers[i]);
+														}
+													}
+
+													restoreLayers = exportGraph.showOnlyLayersInView(shown);
+												}
+											}
+											catch (e)
 											{
 												restoreView();
-												processUri(canvas.toDataURL('image/png'));
-											}), data.width, null, data.background, mxUtils.bind(this, function()
-											{
-												restoreView();
-												processUri(null);
-											}), null, null, data.scale, data.transparent, data.shadow, null,
-												graph, data.border, null, data.grid, theme, data.size);
-										}
-										finally
-										{
-											if (!graph.hasPendingOutlines())
-											{
-												restoreView();
+
+												throw e;
 											}
+
+											if (graph.hasPendingOutlines() && retries < maxRetries)
+											{
+												retries++;
+												restoreView();
+												graph.waitForOutlines(exportGraphNow, 10000);
+
+												return;
+											}
+
+											if (exportGraph == this.editor.graph)
+											{
+												svgLayers = (restoreLayers != null) ? shown : null;
+												svgBounds = exportGraph.fixedGraphBounds;
+											}
+
+											var theme = null;
+
+											if (data.keepTheme)
+											{
+												theme = Editor.isDarkMode() ? 'dark' : 'light';
+											}
+
+											// Reduces scale for very large diagrams so that the export
+											// stays within maxCanvasExportArea and generating the
+											// image cannot crash the browser tab by running out
+											// of memory
+											if (data.width == null && this.maxCanvasExportArea > 0)
+											{
+												var b = graph.getGraphBounds();
+												var border = (data.border != null) ? data.border : 0;
+												var w = Math.ceil(b.width / graph.view.scale) + 2 * border;
+												var h = Math.ceil(b.height / graph.view.scale) + 2 * border;
+												var s = (data.scale != null) ? data.scale : 1;
+
+												if (w * h * s * s > this.maxCanvasExportArea)
+												{
+													data.scale = Math.sqrt(this.maxCanvasExportArea / (w * h));
+												}
+											}
+
+											try
+											{
+												this.editor.exportToCanvas(mxUtils.bind(this, function(canvas)
+												{
+													restoreView();
+													processUri(canvas.toDataURL('image/png'));
+												}), data.width, null, data.background, mxUtils.bind(this, function()
+												{
+													restoreView();
+													processUri(null);
+												}), null, null, data.scale, data.transparent, data.shadow, null,
+													graph, data.border, null, data.grid, theme, data.size);
+											}
+											finally
+											{
+												if (!graph.hasPendingOutlines())
+												{
+													restoreView();
+												}
+											}
+										});
+
+										if (graph.hasPendingOutlines())
+										{
+											graph.waitForOutlines(exportGraphNow, 10000);
+										}
+										else
+										{
+											exportGraphNow();
 										}
 									});
 
@@ -37958,8 +38340,9 @@
 							       	var req = new mxXmlRequest(EXPORT_URL, 'format=png&embedXml=' +
 							       		((data.format == 'xmlpng') ? '1' : '0') + 
 							       		(pageId != null? '&pageId=' + encodeURIComponent(pageId) : '') +
-							       		(data.layerIds != null && data.layerIds.length > 0?
-										'&extras=' + encodeURIComponent(JSON.stringify({layerIds: data.layerIds})) : '') +
+							       		((data.layerIds != null && data.layerIds.length > 0) || data.allLayersBounds == true ?
+										'&extras=' + encodeURIComponent(JSON.stringify({layerIds: data.layerIds,
+										allLayersBounds: data.allLayersBounds == true})) : '') +
 							       		(data.scale != null? '&scale=' + data.scale : '') +'&base64=1&xml=' +
 							       		encodeURIComponent(xml));
 	
@@ -38091,7 +38474,8 @@
 													data.embedImages, (data.allPages) ? data.background : bg, data.scale,
 													data.border, data.shadow, theme, data.embedCellMetadata, data.embedFonts,
 													data.allPages, (this.currentPage != null) ?
-													this.currentPage.getAlt() : null);
+													this.currentPage.getAlt() : null, null,
+													data.embedTagsAndLayers == true);
 											}
 											finally
 											{
@@ -38111,8 +38495,11 @@
 											// export as getSvg changes the image export for the graph
 											var getSvg = mxUtils.bind(this, function(graph, page)
 											{
+												// Tags and Layers (embedTagsAndLayers) only if
+												// the host asks for it, as in the SVG export
 												var imgExport = graph.createSvgImageExport(
-													(data.embedCellMetadata) ? true : false);
+													(data.embedCellMetadata) ? true : false, null, null,
+													data.embedTagsAndLayers == true);
 												var pageBg = (data.background != null) ? data.background : graph.background;
 
 												// Restricts font embedding to fonts used in rendered cells

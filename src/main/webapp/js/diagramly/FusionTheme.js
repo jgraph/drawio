@@ -17,10 +17,13 @@
  * other themes do not download, parse or run them.
  *
  * The theme is called Fusion (the driver, 9 November 2026). Its value is
- * fusion: the URL parameter ui=fusion or the stored theme (Theme ▸ Fusion
- * (Beta), listed on app.diagrams.net and preprod.diagrams.net and elsewhere
- * with test=1, see Editor.fusionThemeOffered below, and a stored Fusion
- * applies only there); modern, its value
+ * fusion: the URL parameter ui=fusion or the stored theme (Theme ▸ Fusion,
+ * listed on app.diagrams.net, preprod.diagrams.net, the previews of drawio-dev
+ * and in the desktop app and
+ * elsewhere with test=1, see Editor.fusionThemeOffered below, and a stored Fusion applies
+ * only there; there it is also the theme of new users and offered to the
+ * users of Classic and Simple, see Editor.fusionThemeDefault and
+ * Editor.fusionThemeOffer); modern, its value
  * before the name, is an alias (see Editor.isFusionTheme). The code keeps
  * the names of before (Simple*.js, Editor.modernTheme, isSimpleModern,
  * .geSimpleModern, --sm-). Inside the app
@@ -52,13 +55,15 @@ Editor.modernTheme = Editor.isFusionTheme(Editor.currentTheme);
  * The build of the theme: none where the scripts and the stylesheet of the
  * theme (js/fusion.min.js, the Simple*.js files but SimpleClassic.js,
  * styles/fusion.css and fusion.min.css) are not shipped, else a placeholder.
- * The public repository (jgraph/drawio, which the desktop app and the Docker
- * image use) does not ship them: github-deploy.xml leaves them out
- * (github_excludes) and writes none into this file, app.min.js and
+ * The public repository (jgraph/drawio, which the Docker image and the
+ * public sources of the desktop app use) does not ship them: github-deploy.xml
+ * leaves them out (github_excludes) and writes none into this file, app.min.js and
  * bootstrap.js of the public tree, so that its own builds have none as well
  * (github-build.xml builds no fusion.min.js without the sources). The value
  * is a property, not a literal in the comparison below, so that the Closure
- * Compiler keeps it in app.min.js. All other builds keep the placeholder.
+ * Compiler keeps it in app.min.js. All other builds keep the placeholder,
+ * also the release of the desktop app, whose CI copies the minified scripts
+ * of drawio-dev (app.min.js and fusion.min.js in js) over the public tree.
  */
 Editor.fusionThemeBuild = 'none';
 
@@ -115,27 +120,114 @@ Editor.modernAlias = urlParams['simple'] == 'new';
 Editor.fusionThemeHosts = ['app.diagrams.net', 'preprod.diagrams.net'];
 
 /**
+ * The previews of drawio-dev, hosts of the offer as Editor.fusionThemeHosts
+ * (the driver, 30 November 2026: "wenn ja müssen diese auch auf den
+ * *.drawio-dev.pages.dev subdomains laufen. wir brauchen das zum testen"):
+ * the Cloudflare Pages project drawio-dev.pages.dev and its subdomains, the
+ * previews of a branch or a commit, which only the branches of this
+ * repository deploy to. The pattern of Editor.isDrawioDevPreview: the host or
+ * a dotted suffix, never pages.dev itself or another Pages project, which
+ * every account can create. There a new user starts in Fusion and the users
+ * of Classic and Simple are offered it, as on app.diagrams.net, and
+ * fusionReset in the URL gives these starts again (bootstrap.js). The preload
+ * and fusionReset of bootstrap.js have the same pattern and must be changed
+ * together with it: null here alone takes the offer from the previews, but
+ * bootstrap.js would still preload the stylesheet of a new user there.
+ */
+Editor.fusionThemePreviewHosts = /(^|\.)drawio-dev\.pages\.dev$/;
+
+/**
  * Returns true if the given host name (window.location.hostname) is one of
- * Editor.fusionThemeHosts.
+ * Editor.fusionThemeHosts or a preview (Editor.fusionThemePreviewHosts).
  */
 Editor.isFusionThemeHost = function(hostname)
 {
-	return mxUtils.indexOf(Editor.fusionThemeHosts, hostname) >= 0;
+	return mxUtils.indexOf(Editor.fusionThemeHosts, hostname) >= 0 ||
+		(Editor.fusionThemePreviewHosts != null && typeof hostname === 'string' &&
+		Editor.fusionThemePreviewHosts.test(hostname));
+};
+
+/**
+ * THE DESKTOP APP (the driver, 30 November 2026: "same for desktop, for a new
+ * install"): true offers the theme Fusion in the desktop app (mxIsElectron,
+ * which bootstrap.js sets from the user agent of the app and Init.js turns
+ * off in embeds) as on Editor.fusionThemeHosts: the theme menu lists it, a
+ * stored Fusion applies, a new install starts in it (no stored settings in
+ * the localStorage of the app, see Editor.fusionThemeForNewUsers) and the
+ * users of Classic and Simple are offered it (Editor.fusionThemeOffer). Only
+ * where the app ships all of the theme: its scripts (Editor.fusionThemeSupported,
+ * the placeholder of Editor.fusionThemeBuild in app.min.js) and its
+ * stylesheet, which mxFusionThemeBuild of bootstrap.js tells (the placeholder
+ * where the files of the tree but its minified scripts are those of
+ * drawio-dev). The release of the desktop app of 30 November 2026 copies only
+ * the minified scripts of drawio-dev over the public tree, so it has them with
+ * the public bootstrap.js (none) and no styles/fusion.min.css, and stays as
+ * before until its CI copies these too; its developer mode on drawio-dev has
+ * them, and a desktop app built from the public jgraph/drawio-desktop alone
+ * has none in both. As mxFusionThemeBuild only tells that bootstrap.js is
+ * that of drawio-dev, the app also checks the stylesheet itself
+ * (SimpleUi.checkDesktopCss, App.leaveFusion): where it is not on disk, eg.
+ * a CI that copies bootstrap.js but not styles/fusion.min.css, the session
+ * is not offered the theme and a new install starts as before
+ * (Editor.fusionThemeDesktopFailed). The desktop app has no host name (file:), so it is a
+ * check of its own. The preload of bootstrap.js checks mxIsElectron and
+ * mxFusionThemeBuild as well and must be changed together with this switch. False
+ * keeps the desktop app as every other host (listed only with test=1, which
+ * the app adds with DRAWIO_ENV=dev).
+ */
+Editor.fusionThemeDesktop = true;
+
+/**
+ * False once the stylesheet of the theme failed to load in the desktop app
+ * (Editor.fusionThemeDesktopFailed), else null.
+ */
+Editor.fusionThemeDesktopCss = null;
+
+/**
+ * Returns true if this session is the desktop app where the theme Fusion is
+ * offered (see Editor.fusionThemeDesktop).
+ */
+Editor.isFusionThemeDesktop = function()
+{
+	return Editor.fusionThemeDesktop && window.mxIsElectron === true &&
+		window.mxFusionThemeBuild != null && window.mxFusionThemeBuild != 'none' &&
+		Editor.fusionThemeDesktopCss !== false;
+};
+
+/**
+ * Called where the stylesheet of the theme failed to load in the desktop app
+ * (Editor.isFusionThemeDesktop): its files are on disk, so its release does
+ * not ship it, eg. a CI that copies bootstrap.js of drawio-dev but not
+ * styles/fusion.min.css (Codex's review of #1920). The session is then not
+ * offered the theme: no offer, no Fusion in the theme menu, and a switch into
+ * it is not stored. Each start checks it again (SimpleUi.checkDesktopCss), so
+ * a release that ships the stylesheet offers it at once.
+ */
+Editor.fusionThemeDesktopFailed = function()
+{
+	if (Editor.isFusionThemeDesktop())
+	{
+		Editor.fusionThemeDesktopCss = false;
+		Editor.fusionThemeOffered = false;
+	}
 };
 
 /**
  * THE OFFER OF THE THEME, the one switch that decides whether the theme
  * Fusion is offered without a URL parameter. True only in the web app on
- * Editor.fusionThemeHosts (app.diagrams.net and preprod.diagrams.net) outside
- * embeds, Teams (extAuth=1) and chromeless views (the driver, 12 and 13
- * November 2026), so the
- * desktop app, the embeds (Confluence, Jira and the hosts of the embed
+ * Editor.fusionThemeHosts (app.diagrams.net and preprod.diagrams.net), on the
+ * previews of drawio-dev (Editor.fusionThemePreviewHosts, since 30 November
+ * 2026) and in
+ * the desktop app (Editor.isFusionThemeDesktop, since 30 November 2026)
+ * outside embeds, Teams (extAuth=1) and chromeless views (the driver, 12 and
+ * 13 November 2026), so the
+ * embeds (Confluence, Jira and the hosts of the embed
  * protocol), the viewer and every other host are not offered the theme
  * (the driver, 11 November 2026: "der direkte Link mit ?ui=fusion soll
  * weiter funktionieren, nur im Theme-Menü soll Fusion ausschliesslich mit
  * test=1 erscheinen"). Where it is true, the theme menu of every theme (and
  * the Theme select of Settings, which runs its items) lists Theme ▸ Fusion
- * (Beta) and a stored Fusion applies; where it is false, the menu lists it
+ * and a stored Fusion applies; where it is false, the menu lists it
  * only with test=1 and in a session where the theme is installed (a start
  * with ui=fusion, see isModernThemeListed), and a stored Fusion applies only
  * with test=1 (see below). The URL parameter ui=fusion opens the theme
@@ -144,9 +236,76 @@ Editor.isFusionThemeHost = function(hostname)
  * bootstrap.js checks test=1 and the hosts and must be changed together
  * with this switch. See "The offer of the theme" in docs/claude/fusion.md.
  */
-Editor.fusionThemeOffered = Editor.isFusionThemeHost(window.location.hostname) &&
-	urlParams['embed'] != '1' && urlParams['extAuth'] != '1' &&
+Editor.fusionThemeOffered = (Editor.isFusionThemeHost(window.location.hostname) ||
+	Editor.isFusionThemeDesktop()) && urlParams['embed'] != '1' && urlParams['extAuth'] != '1' &&
 	urlParams['lightbox'] != '1' && urlParams['chrome'] != '0';
+
+/**
+ * THE START OF NEW USERS, the one switch of the default (the driver, 30
+ * November 2026: "make fusion the new ui on app.diagrams.net for new users"
+ * and "same for desktop, for a new install"):
+ * where the theme is offered (Editor.fusionThemeOffered: the web app on
+ * app.diagrams.net, preprod.diagrams.net and the previews of drawio-dev
+ * outside embeds, Teams and chromeless views, and the desktop app) and the
+ * build ships it in a browser
+ * with light-dark (Editor.fusionThemeSupported, so not the public build,
+ * Docker or a desktop app built from the public tree alone), a start without
+ * any stored settings (.drawio-config; in the desktop app a new install, as
+ * an update or a new install over an old one keeps the localStorage of the
+ * app), storage
+ * choice or accepted terms (Editor.fusionUserMarks) and without a theme in
+ * the URL (ui=, sketch=1, atlas=1) opens Fusion, and the editor stores it
+ * (storeFusionThemeDefault below), so that the next starts open it too. The
+ * users of before have one of these stored: they keep their theme
+ * and are offered Fusion (EditorUi.showFusionOffer). The preload of
+ * bootstrap.js has the same conditions and must be changed together with
+ * them. False starts every new user in the theme of before (Automatic:
+ * Classic, or Simple on small screens, see App.isAutomaticThemeSimple).
+ */
+Editor.fusionThemeForNewUsers = true;
+
+/**
+ * The keys of localStorage that mark a user of before (see
+ * isFusionThemeDefaultStart): the settings, which every start stores (the
+ * open counter of a file), the storage choice (App.setMode with remember)
+ * and the accepted terms (App.termsKey), which also mark one whose settings
+ * are gone. The preload of bootstrap.js checks the same keys.
+ */
+Editor.fusionUserMarks = ['.drawio-config', '.mode', '.drawio-terms'];
+
+/**
+ * Returns true if this start is the first start of a new user that opens
+ * the theme Fusion (see Editor.fusionThemeForNewUsers).
+ */
+Editor.isFusionThemeDefaultStart = function()
+{
+	try
+	{
+		return Editor.fusionThemeForNewUsers && Editor.fusionThemeOffered && Editor.fusionThemeSupported &&
+			Editor.currentTheme == null && urlParams['ui'] == null && urlParams['sketch'] != '1' &&
+			urlParams['atlas'] != '1' && isLocalStorage && Editor.fusionUserMarks.every(function(key)
+			{
+				return localStorage.getItem(key) == null;
+			});
+	}
+	catch (e)
+	{
+		// Storage that cannot be read keeps the start of before
+		return false;
+	}
+};
+
+/**
+ * True if this start opens Fusion as the start of a new user (see above).
+ * The theme value of the start is then the one of a stored Fusion.
+ */
+Editor.fusionThemeDefault = Editor.isFusionThemeDefaultStart();
+
+if (Editor.fusionThemeDefault)
+{
+	Editor.modernTheme = true;
+	window.uiTheme = 'fusion';
+}
 
 if (Editor.modernTheme)
 {
@@ -155,7 +314,8 @@ if (Editor.modernTheme)
 
 // A stored Fusion (not ui=fusion or ui=modern in the URL) applies only with
 // test=1 where the theme is not offered (Editor.fusionThemeOffered, every
-// host but app.diagrams.net and preprod.diagrams.net): else it opens the
+// host but app.diagrams.net, preprod.diagrams.net, the previews of drawio-dev
+// and the desktop app): else it opens the
 // previous look of the Simple theme and the stored value is kept, so that
 // test=1 shows it again (as in browsers without light-dark below)
 if (Editor.modernTheme && !Editor.fusionThemeOffered && urlParams['test'] != '1' &&
@@ -212,7 +372,8 @@ Editor.isModernSession = function()
  * in the URL without test=1, or a switch into it), so that it shows as
  * chosen and a switch back to it after a switch to another theme needs no
  * restart, and where it is offered (Editor.fusionThemeOffered, the web app
- * on app.diagrams.net and preprod.diagrams.net). A stored Fusion does not
+ * on app.diagrams.net and preprod.diagrams.net and a desktop app that ships
+ * all of the theme). A stored Fusion does not
  * list it: without test=1 it
  * opens the previous look of the Simple theme, which the menu then shows as
  * chosen (see getThemeMenuValue), unless the theme is offered. Embeds (embed=1 with
@@ -256,13 +417,15 @@ Editor.getThemeMenuValue = function(theme)
 };
 
 /**
- * Returns the name of the theme Fusion in the theme menu and in Settings:
- * the name with the mark Beta, Fusion (Beta) (the resources fusion and
- * themeBeta).
+ * Returns the name of the theme Fusion in the theme menu, in Settings, in
+ * About and in the head of … of the theme: Fusion (the resource fusion).
+ * Without the mark Beta since it is the theme of new users on
+ * app.diagrams.net (30 November 2026, see Editor.fusionThemeDefault): a
+ * default is no beta. The resource themeBeta stays for the translations.
  */
 Editor.getFusionThemeTitle = function()
 {
-	return mxResources.get('themeBeta', [mxResources.get('fusion', null, 'Fusion')], '{1} (Beta)');
+	return mxResources.get('fusion', null, 'Fusion');
 };
 
 /**
@@ -462,6 +625,19 @@ SimpleUi.getEditorCssLink = function()
 };
 
 /**
+ * Returns the URL of the stylesheet of the theme: next to grapheditor.css in
+ * the page, else in STYLE_PATH.
+ */
+SimpleUi.getCssUrl = function()
+{
+	var base = SimpleUi.getEditorCssLink();
+
+	return (base != null) ? base.getAttribute('href').replace(
+		/grapheditor\.css(?=[?#]|$)/, SimpleUi.cssFile) :
+		STYLE_PATH + '/' + SimpleUi.cssFile;
+};
+
+/**
  * Loads the stylesheet of the theme once and calls the given optional
  * function with true when it is loaded, or false if it failed; at once if
  * it is loaded or failed, else in the order of the calls. The link goes
@@ -493,9 +669,7 @@ SimpleUi.loadCss = function(fn)
 		try
 		{
 			var base = SimpleUi.getEditorCssLink();
-			var url = (base != null) ? base.getAttribute('href').replace(
-				/grapheditor\.css(?=[?#]|$)/, SimpleUi.cssFile) :
-				STYLE_PATH + '/' + SimpleUi.cssFile;
+			var url = SimpleUi.getCssUrl();
 			var link = document.createElement('link');
 			link.setAttribute('rel', 'stylesheet');
 			link.setAttribute('type', 'text/css');
@@ -551,6 +725,95 @@ SimpleUi.loadCss = function(fn)
 		else
 		{
 			fn(SimpleUi.cssState == 'loaded');
+		}
+	}
+};
+
+/**
+ * The state of the check of the stylesheet in the desktop app
+ * (SimpleUi.checkDesktopCss): null before it, the functions that wait for it
+ * while it runs, then true.
+ */
+SimpleUi.desktopCssCheck = null;
+
+/**
+ * Checks once per session that the stylesheet of the theme is on disk in the
+ * desktop app where the theme is offered (Editor.isFusionThemeDesktop) and
+ * not loaded (a session of another theme), then calls the given optional
+ * function; at once elsewhere or once it is checked. The check is a preload
+ * of the file (rel=preload), which reads it without applying its rules to the
+ * session; a file that fails, or does not answer within SimpleUi.cssTimeout,
+ * leaves the offer (Editor.fusionThemeDesktopFailed). A read of a local file
+ * ends before the offer opens (fusionOfferWait after the first file), which
+ * waits for it; a choice in the theme menu before it ends tries the theme as
+ * before.
+ */
+SimpleUi.checkDesktopCss = function(fn)
+{
+	if (SimpleUi.desktopCssCheck == null && Editor.isFusionThemeDesktop() &&
+		SimpleUi.cssState == null)
+	{
+		SimpleUi.desktopCssCheck = [];
+
+		var done = function(loaded)
+		{
+			var waiting = SimpleUi.desktopCssCheck;
+
+			if (waiting !== true)
+			{
+				SimpleUi.desktopCssCheck = true;
+
+				if (!loaded)
+				{
+					Editor.fusionThemeDesktopFailed();
+				}
+
+				for (var i = 0; i < waiting.length; i++)
+				{
+					waiting[i]();
+				}
+			}
+		};
+
+		try
+		{
+			var link = document.createElement('link');
+			link.setAttribute('rel', 'preload');
+			link.setAttribute('as', 'style');
+
+			link.onload = function()
+			{
+				done(true);
+			};
+
+			link.onerror = function()
+			{
+				done(false);
+			};
+
+			link.setAttribute('href', SimpleUi.getCssUrl());
+			document.getElementsByTagName('head')[0].appendChild(link);
+
+			window.setTimeout(function()
+			{
+				done(false);
+			}, SimpleUi.cssTimeout);
+		}
+		catch (e)
+		{
+			done(false);
+		}
+	}
+
+	if (fn != null)
+	{
+		if (SimpleUi.desktopCssCheck != null && SimpleUi.desktopCssCheck !== true)
+		{
+			SimpleUi.desktopCssCheck.push(fn);
+		}
+		else
+		{
+			fn();
 		}
 	}
 };
@@ -884,7 +1147,7 @@ SimpleUi.getThemeNotice = function()
 
 	return {previous: (mxUtils.indexOf(SimpleUi.themeNoticeThemes, value.previous) >= 0) ?
 		value.previous : '', shown: number(value.shown), since: number(value.since),
-		closed: value.closed === true};
+		closed: value.closed === true, kind: (value.kind === 'new') ? 'new' : ''};
 };
 
 /**
@@ -915,20 +1178,241 @@ SimpleUi.setThemeNotice = function(value)
 
 /**
  * Stores the given theme of before a switch to the theme Fusion and the time
- * of the switch for the notice of the theme, Help ▸ Back to the previous
- * theme (SimpleHelp.js) and the count of the days in the theme
- * (logThemeSwitch). A notice that was closed stays closed: only the theme
- * and the time change, so it is not shown again.
+ * of the switch for the notice of the theme, … ▸ Switch to Classic UI
+ * (SimpleHelp.js) and the count of the days in the theme (logThemeSwitch).
+ * The notice starts again: it shows at once and on the next starts (see
+ * SimpleToast.js), also if it was closed before (the driver, 30 November
+ * 2026: an easy way back until the user has really changed to Fusion, no
+ * "Don't show again"; closed, which Close stored before, is no longer
+ * written).
  */
 SimpleUi.recordThemeNotice = function(before)
 {
-	var state = SimpleUi.getThemeNotice();
-	var closed = state != null && state.closed;
-
 	SimpleUi.setThemeNotice({previous: (mxUtils.indexOf(SimpleUi.themeNoticeThemes,
-		before) >= 0) ? before : '', shown: (closed) ? state.shown : 0,
-		since: Date.now(), closed: closed});
+		before) >= 0) ? before : '', shown: 0, since: Date.now(), closed: false});
 };
+
+/**
+ * Returns the name of the given theme in the theme menu (Automatic as the
+ * theme that it shows: Classic, or Simple on small screens and touch devices
+ * outside the desktop app and embeds, as at the start, see
+ * App.isAutomaticThemeSimple), for the notice of the theme and … ▸ Switch to
+ * Classic UI.
+ */
+SimpleUi.getThemeName = function(theme)
+{
+	if (theme == null || theme == '')
+	{
+		theme = (typeof App !== 'undefined' && App.isAutomaticThemeSimple()) ? 'simple' : 'kennedy';
+	}
+
+	return mxResources.get((theme == 'kennedy' || theme == 'dark' || theme == 'default') ? 'classic' :
+		((theme == 'min') ? 'minimal' : theme));
+};
+
+/**
+ * Stores the start of a new user in Fusion (Editor.fusionThemeDefault): the
+ * theme, so that the next starts open it, and the notice of the theme with
+ * the kind new and Automatic as the theme of before, so that its first
+ * starts offer the theme that Automatic gives (Use Classic, SimpleToast.js)
+ * and … ▸ Switch to Classic UI switches to it. Once, in the editor of the
+ * app, and only if nothing chose a theme in the meantime.
+ */
+EditorUi.prototype.storeFusionThemeDefault = function()
+{
+	if (Editor.fusionThemeDefault && Editor.modernTheme && !SimpleUi.defaultStored &&
+		Editor.isSettingsEnabled() && mxSettings.isMainSettings() && mxSettings.settings != null)
+	{
+		SimpleUi.defaultStored = true;
+
+		if (mxSettings.getUi() == null)
+		{
+			mxSettings.setUi('fusion');
+			SimpleUi.setThemeNotice({previous: '', shown: 0, since: Date.now(), closed: false, kind: 'new'});
+		}
+	}
+};
+
+/**
+ * THE OFFER TO THE USERS OF BEFORE (the driver, 30 November 2026: "for
+ * classic users show them a hint saying we have a new UI, do you want to
+ * test it"): where the theme Fusion is offered (Editor.fusionThemeOffered),
+ * the users of Classic (also Automatic and dark) and the previous look of
+ * Simple who never switched to Fusion see a hint on their first
+ * fusionOfferShows starts once a file is loaded: "We have a new UI. Want to
+ * try it?" with Try it, which switches to Fusion without a restart (the
+ * notice of the theme then offers the way back), and Close, which closes it
+ * for this session only. Not in Sketch, Minimal and Atlas (their own looks,
+ * which a switch to Fusion restarts), not with a theme in the URL, in embeds
+ * or chromeless views, not where the configuration hides the theme menu.
+ * False shows it nowhere.
+ */
+Editor.fusionThemeOffer = true;
+
+/**
+ * The number of starts that show the offer, the milliseconds after which it
+ * opens once the first file is loaded and after which it closes.
+ */
+SimpleUi.offerShows = 3;
+
+EditorUi.prototype.fusionOfferWait = 1000;
+
+EditorUi.prototype.fusionOfferDelay = 10000;
+
+/**
+ * Returns the number of starts that showed the offer (fusionOffer in the main
+ * settings, a checked number).
+ */
+SimpleUi.getThemeOfferShown = function()
+{
+	try
+	{
+		var settings = (mxSettings.isMainSettings()) ? mxSettings.settings :
+			((isLocalStorage) ? mxSettings.getMainSettings() : null);
+		var value = (settings != null) ? settings.fusionOffer : null;
+
+		return (value != null && typeof value === 'object' && typeof value.shown === 'number' &&
+			isFinite(value.shown)) ? value.shown : 0;
+	}
+	catch (e)
+	{
+		// Unreadable settings show no offer
+		return SimpleUi.offerShows;
+	}
+};
+
+/**
+ * Returns true if the offer is shown now (see Editor.fusionThemeOffer). Not
+ * in the start of a new user whose Fusion failed to load
+ * (Editor.fusionThemeDefault, App.leaveFusion), which offers nothing that
+ * just failed: its next start is that of a user of before, as every start
+ * stores the settings, and offers it.
+ */
+EditorUi.prototype.isFusionOfferDue = function()
+{
+	var menus = this.menus;
+
+	return Editor.fusionThemeOffer && !Editor.fusionThemeDefault && Editor.fusionThemeOffered &&
+		Editor.fusionThemeSupported &&
+		!Editor.modernTheme && !Editor.modernAlias && (this.isDefaultTheme(Editor.currentTheme) ||
+		Editor.currentTheme == 'simple') && urlParams['ui'] == null && urlParams['sketch'] != '1' &&
+		urlParams['atlas'] != '1' && urlParams['embed'] != '1' && this.editor != null &&
+		!this.editor.isChromelessView() &&
+		this.isThemeMenuVisible() && (menus == null || menus.hiddenMenuItems == null ||
+		!menus.hiddenMenuItems['theme']) && Editor.isSettingsEnabled() && mxSettings.isMainSettings() &&
+		!Editor.isFusionTheme(mxSettings.getUi()) && SimpleUi.getThemeNotice() == null &&
+		SimpleUi.getThemeOfferShown() < SimpleUi.offerShows && typeof UndoToast === 'function' &&
+		this.container != null && this.diagramContainer != null;
+};
+
+/**
+ * Shows the offer if it is due and returns its toast (else null), the toast
+ * of the other themes (UndoToast), which never opens over another toast and
+ * is replaced by the next one. Counts the start.
+ */
+EditorUi.prototype.showFusionOffer = function()
+{
+	// Never over an open toast, so an Undo of the first seconds keeps its
+	// action; this start is not counted then, and the next one offers it
+	if (!this.isFusionOfferDue() || (this.undoToast != null && this.undoToast.visible))
+	{
+		return null;
+	}
+
+	var ui = this;
+
+	if (this.undoToast == null)
+	{
+		this.undoToast = new UndoToast(this);
+	}
+
+	this.fusionOfferOptions = {
+		delay: this.fusionOfferDelay,
+		closable: true,
+		wrap: true,
+		action: {label: mxResources.get('tryNewUi', null, 'Try it'), funct: function()
+		{
+			ui.setCurrentTheme('fusion');
+		}}
+	};
+
+	this.undoToast.show(mxResources.get('newUiOffer', null, 'We have a new UI. Want to try it?'),
+		this.fusionOfferOptions);
+
+	mxSettings.settings.fusionOffer = {shown: SimpleUi.getThemeOfferShown() + 1};
+	mxSettings.save();
+
+	return this.undoToast;
+};
+
+/**
+ * Shows the offer once the first file of the session is loaded (see
+ * showFusionOffer, which checks it then), in the desktop app once its
+ * stylesheet of the theme is checked (SimpleUi.checkDesktopCss), so that no
+ * Try it is offered that cannot load the theme.
+ */
+EditorUi.prototype.scheduleFusionOffer = function()
+{
+	var ui = this;
+
+	var show = function()
+	{
+		window.setTimeout(function()
+		{
+			SimpleUi.checkDesktopCss(function()
+			{
+				if (ui.editor != null && ui.editor.graph != null && ui.getCurrentFile() != null)
+				{
+					ui.showFusionOffer();
+				}
+			});
+		}, ui.fusionOfferWait);
+	};
+
+	if (this.getCurrentFile() != null)
+	{
+		show();
+	}
+	else
+	{
+		var listener = function()
+		{
+			ui.editor.removeListener(listener);
+			show();
+		};
+
+		this.editor.addListener('fileLoaded', listener);
+	}
+};
+
+/**
+ * The editor of the app stores the start of a new user in Fusion, checks the
+ * stylesheet of the theme in the desktop app (SimpleUi.checkDesktopCss, so
+ * that the theme menu lists Fusion only where it loads) and schedules the
+ * offer to the users of the other themes once per session.
+ */
+(function()
+{
+	var editorUiInit = EditorUi.prototype.init;
+
+	EditorUi.prototype.init = function()
+	{
+		editorUiInit.apply(this, arguments);
+
+		if (typeof this.getCurrentFile === 'function' && this.editor != null &&
+			!this.editor.isChromelessView())
+		{
+			this.storeFusionThemeDefault();
+			SimpleUi.checkDesktopCss();
+
+			if (!SimpleUi.offerScheduled && this.isFusionOfferDue())
+			{
+				SimpleUi.offerScheduled = true;
+				this.scheduleFusionOffer();
+			}
+		}
+	};
+})();
 
 /**
  * The names of the themes (the values of the theme menu) in the counts of
@@ -1012,6 +1496,14 @@ SimpleUi.logThemeSwitch = function(value)
 		// Counts the switches to and from the theme (before the switch, which
 		// changes the theme)
 		SimpleUi.logThemeSwitch(value);
+
+		// Any switch closes the offer (Try it closed it before), which is the
+		// toast of the other themes and would else stay in Fusion
+		if (this.undoToast != null && this.fusionOfferOptions != null &&
+			this.undoToast.options === this.fusionOfferOptions)
+		{
+			this.undoToast.hide(true);
+		}
 
 		// Any switch drops a notice that waits (as in SimpleToast.js)
 		if (typeof this.recordSimpleThemeSwitch !== 'function')

@@ -4,10 +4,19 @@
 package com.mxgraph.online;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 
 public interface AbsComm
 {
     String getCookieValue(String name, Object request_p);
+
+	//The names of the cookies of the request, in the order of its Cookie
+	//header (GoogleAuth: the oldest token cookies first)
+	default List<String> getCookieNames(Object request_p)
+	{
+		return Collections.emptyList();
+	}
 	
 	void addCookie(String name, String val, int age, String cookiePath, Object response_p);
 	

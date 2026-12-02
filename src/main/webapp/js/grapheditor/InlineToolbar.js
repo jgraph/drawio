@@ -6647,8 +6647,17 @@ InlineToolbar.prototype.showShapeMenu = function(evt)
 				sidebar.fitThumbToLabel(temp);
 			}
 
-			sidebar.createThumb([temp], 24, 24, thumb, null, label, false,
-				null, null, null, 0);
+			// A thumbnail that throws is left empty and does not stop the
+			// other tiles and the menu
+			try
+			{
+				sidebar.createThumb([temp], 24, 24, thumb, null, label, false,
+					null, null, null, 0);
+			}
+			catch (e)
+			{
+				Graph.reportError(e, 'shapeMenu');
+			}
 		};
 
 		// The shapes found are few and shown at once

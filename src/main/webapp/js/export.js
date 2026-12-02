@@ -1340,9 +1340,12 @@ function render(data)
 		// (see imagePageVisible in renderPage, which installs the
 		// getBackgroundPageBounds override that getSvg uses)
 		// Cell Metadata in the export dialog: adds the properties of
-		// the cells as data-meta-* attributes (see createSvgImageExport)
-		var imgExport = (data.embedCellMetadata == '1') ?
-			graph.createSvgImageExport(true) : null;
+		// the cells as data-meta-* attributes, and Tags and Layers
+		// (embedTagsAndLayers, off if absent) the tags and the names of
+		// the layers as data-tags and data-layer (see createSvgImageExport)
+		var addTags = data.embedTagsAndLayers == '1';
+		var imgExport = (data.embedCellMetadata == '1' || addTags) ?
+			graph.createSvgImageExport(data.embedCellMetadata == '1', null, null, addTags) : null;
 
 		// getSvg adds the gradient of the page background only for
 		// the background color of the page (see
@@ -1884,6 +1887,9 @@ function render(data)
 	 */
 	function renderPage(currentPageId)
 	{
+		// The bounds of all layers of the previous page (see allLayersBounds)
+		graph.fixedGraphBounds = null;
+
 		// Configures math typesetting
 		math = xmlDoc.documentElement.getAttribute('math') == '1';
 		graph.mathEnabled = math;
@@ -1962,21 +1968,26 @@ function render(data)
 		// MathJax to load before reaching this point (see the math gate at the
 		// top of render), and typesetting is synchronous, so refresh the bounds
 		// from this typeset. [jgraph/drawio#5564]
-		if (Editor.mathOutputSize && graph.mathEnabled &&
-			typeof DrawioMathJax !== 'undefined' && typeof DrawioMathJax.typeset === 'function')
+		var typesetMath = function()
 		{
-			try
+			if (Editor.mathOutputSize && graph.mathEnabled &&
+				typeof DrawioMathJax !== 'undefined' && typeof DrawioMathJax.typeset === 'function')
 			{
-				DrawioMathJax.typeset([graph.container]);
-			}
-			catch (e)
-			{
-				// Bounds fall back to the source size and renderMath below
-				// typesets the final output
-			}
+				try
+				{
+					DrawioMathJax.typeset([graph.container]);
+				}
+				catch (e)
+				{
+					// Bounds fall back to the source size and renderMath below
+					// typesets the final output
+				}
 
-			graph.refreshMathBounds();
-		}
+				graph.refreshMathBounds();
+			}
+		};
+
+		typesetMath();
 
 		var bg;
 
@@ -2142,6 +2153,19 @@ function render(data)
 		graph.cellViewVisibility = null;
 		graph.cellViewStyles = null;
 		applyCellViewState(graph, (extras != null) ? extras.cellViewState : null, currentPageId);
+
+		// Keeps the bounds of all layers of the page while only some layers
+		// are shown, so that the images of different layers have the same
+		// size and line up (--size page included, as the pages under all
+		// layers are used). An app.min.js from before the option ignores it.
+		// The labels of the layers that the export shows or hides above and
+		// of the layers that are shown for the measure are drawn after the
+		// typeset above, so they are typeset again for the measure.
+		if (extras != null && extras.allLayersBounds == true &&
+			typeof graph.getAllLayersBounds === 'function')
+		{
+			graph.fixedGraphBounds = graph.getAllLayersBounds(typesetMath);
+		}
 
 		// Sets initial value for PDF page background
 		var gb = graph.getGraphBounds();
@@ -2678,13 +2702,8 @@ function render(data)
 						waitCounter++;
 					}
 
-					// The groups of the layers for their views (checks the
-					// function as this file can be newer than app.min.js)
-					var svg = getSvg();
-					svgPages.push({svg: svg, id: diagrams[i].getAttribute('id'),
-						name: diagrams[i].getAttribute('name'), layers:
-						(typeof Graph.getSvgLayers === 'function') ?
-						Graph.getSvgLayers(graph, svg) : null});
+					svgPages.push({svg: getSvg(), id: diagrams[i].getAttribute('id'),
+						name: diagrams[i].getAttribute('name')});
 				}
 
 				decrementWaitCounter();

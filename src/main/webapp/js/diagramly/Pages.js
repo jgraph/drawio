@@ -1279,11 +1279,10 @@ EditorUi.prototype.createPageGraph = function(page, index)
 
 /**
  * Returns an SVG with all pages and a view for each page that shows the
- * current page (see Graph.createSvgWithViews), and a view for each visible
- * layer of a page with more than one (see Graph.getSvgLayers). The
- * given function returns the SVG root for the graph and the page. Math and
- * the outlines of images in other pages are only in the SVG if MathJax is
- * loaded and the outlines are traced (see prepareOtherPages).
+ * current page (see Graph.createSvgWithViews). The given function returns
+ * the SVG root for the graph and the page. Math and the outlines of images
+ * in other pages are only in the SVG if MathJax is loaded and the outlines
+ * are traced (see prepareOtherPages).
  */
 EditorUi.prototype.getSvgWithViews = function(fn)
 {
@@ -1297,9 +1296,7 @@ EditorUi.prototype.getSvgWithViews = function(fn)
 
 		try
 		{
-			var svg = fn(graph, page);
-			pages.push({svg: svg, id: page.getId(), name: page.getName(),
-				layers: Graph.getSvgLayers(graph, svg)});
+			pages.push({svg: fn(graph, page), id: page.getId(), name: page.getName()});
 		}
 		finally
 		{

@@ -60,6 +60,7 @@ Toolbar.prototype.init = function()
 	var insertMenu = this.addMenu(this.editorUi.menus.get('insert'), null, Editor.plusImage);
 	insertMenu.setAttribute('data-min-width', minWidth - 420);
 	var shapesElt = insertMenu.cloneNode(true);
+	this.followInsertMenu(shapesElt);
 	shapesElt.setAttribute('data-min-width', minWidth - 390);
 	shapesElt.style.backgroundImage = 'url(' + Editor.shapesImage + ')';
 	this.editorUi.addShapePicker(shapesElt, true);
@@ -67,10 +68,19 @@ Toolbar.prototype.init = function()
 	var tableMenu = this.addTableDropDown();
 	tableMenu.setAttribute('data-min-width', minWidth - 360);
 	this.addSeparator(null, minWidth - 120);
-	this.addItems(['insertFreehand', 'generate'], null, null,
+	// Freehand, the sparkle of Generate (the action alone, where the
+	// application has it) and the Layout menu with its icon, which only
+	// lays out (the driver, 30 November 2026: "restore the layout icon in
+	// the classic UI and keep the sparkle button in the toolbar just for the
+	// generate function"). Generate is also an item of the menus, so the
+	// configuration that hides it there hides the button (hideMenuItems)
+	var hidden = this.editorUi.menus.hiddenMenuItems;
+	this.addItems((hidden != null && hidden['generate']) ? ['insertFreehand'] :
+		['insertFreehand', 'generate'], null, null,
 		[Editor.freehandImage, Editor.sparklesImage], minWidth - 120);
 	var layoutMenu = this.addMenu(this.editorUi.menus.get('layout'), null, Editor.layoutImage);
 	layoutMenu.setAttribute('data-min-width', minWidth - 120);
+	this.layoutMenuElt = layoutMenu;
 
 	this.editorUi.dependsOnLanguage(mxUtils.bind(this, function()
 	{
@@ -107,25 +117,55 @@ Toolbar.prototype.appendDropDownImageHtml = function(elt)
  */
 Toolbar.prototype.addTableDropDown = function()
 {
+	var graph = this.editorUi.editor.graph;
+	var insert = this.editorUi.menus.get('insert');
 	var menuElt = this.addMenu(new Menu(mxUtils.bind(this, function(menu)
 	{
 		this.editorUi.menus.addInsertTableCellItem(menu);
 	})), null, Editor.tableImage);
 
-	// Connects to insert menu enabled state
-	var menu = this.editorUi.menus.get('insert');
-	
-	// Workaround for possible not a function
-	// when extending HTML objects
-	if (menu != null && typeof menuElt.setEnabled === 'function')
+	// Enabled with Insert for the grid of a new table, and while the graph is
+	// enabled for a selected table or lane, whose menu has only the items for
+	// its rows and columns (addInsertTableCellItem), eg. on a layer that is
+	// not locked while the current one is; disabled in a locked diagram
+	// (jgraph/drawio#5865)
+	var update = function(elt)
 	{
-		menu.addListener('stateChanged', function()
-		{
-			menuElt.setEnabled(menu.enabled);
-		});
+		var cell = graph.getSelectionCell();
+
+		Menus.setElementEnabled(elt, (insert != null && insert.isEnabled()) ||
+			(graph.isEnabled() && cell != null && (graph.isTable(cell) ||
+			graph.isTableRow(cell) || graph.isTableCell(cell) ||
+			graph.isStack(cell) || graph.isStackChild(cell))), 'geButton');
+	};
+
+	if (insert != null)
+	{
+		Menus.addElementListener(insert, 'stateChanged', menuElt, update);
 	}
-	
+
+	Menus.addElementListener(graph.getSelectionModel(), mxEvent.CHANGE, menuElt, update);
+	update(menuElt);
+
 	return menuElt;
+};
+
+/**
+ * Shows the given button of the toolbar enabled or disabled with the menu
+ * Insert, eg. in a locked diagram, as its picker inserts shapes too (the
+ * button Shapes, jgraph/drawio#5865). The clicks of a disabled button show
+ * nothing (addMenuHandler, addShapePicker).
+ */
+Toolbar.prototype.followInsertMenu = function(elt)
+{
+	var menus = this.editorUi.menus;
+	var menu = menus.get('insert');
+
+	if (menu != null)
+	{
+		menus.menuCreated(menu, elt, 'geButton');
+		Menus.setElementEnabled(elt, menu.isEnabled(), 'geButton');
+	}
 };
 
 /**

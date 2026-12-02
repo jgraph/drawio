@@ -1916,6 +1916,14 @@ LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle)
 		return false;
 	}
 
+	// facingSides without resetConnectionPoints, eg. in the live layout of
+	// a layout container (see EditorUi.containerOneShotOptions), keeps the
+	// fixed connection points that the user sets
+	if (opts != null && (opts.resetConnectionPoints || opts.facingSides))
+	{
+		LibavoidRouting.resetRouteEnds(vertices, edges, opts.facingSides, !opts.resetConnectionPoints);
+	}
+
 	// Route via the configured strategy (independentRouting). Independent per-edge
 	// solves route competing edges deterministically (no live-preview oscillation) at
 	// the cost of edge-edge nudging; the multi-edge path nudges but is non-deterministic
@@ -1979,9 +1987,120 @@ LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle)
 		// a side midpoint, which is where a floating orthogonal endpoint connects.
 		graph.setCellStyles(mxConstants.STYLE_EDGE, 'orthogonalEdgeStyle', routedEdges);
 		graph.setCellStyles(mxConstants.STYLE_CURVED, '0', routedEdges);
+
+		// One corner style for all routed edges (opts.corners of the tile
+		// Connectors only of Arrange my diagram), else the corners stay
+		if (opts != null && (opts.corners == 'rounded' || opts.corners == 'sharp'))
+		{
+			graph.setCellStyles(mxConstants.STYLE_ROUNDED,
+				(opts.corners == 'rounded') ? '1' : '0', routedEdges);
+		}
+
+		// The routes ignored the fixed connection points (see resetRouteEnds)
+		if (opts != null && opts.resetConnectionPoints)
+		{
+			for (var i = 0; i < LibavoidRouting.connectionPointKeys.length; i++)
+			{
+				graph.setCellStyles(LibavoidRouting.connectionPointKeys[i], null, routedEdges);
+			}
+		}
 	}
 
 	return routedEdges.length > 0;
+};
+
+/**
+ * Style keys of the fixed connection points of an edge, which
+ * resetConnectionPoints removes (own list, as this file may run on an older
+ * app.min.js, see BalloonTreeLayout.connectionPointKeys).
+ */
+LibavoidRouting.connectionPointKeys = ['exitX', 'exitY', 'exitDx', 'exitDy',
+	'exitPerimeter', 'entryX', 'entryY', 'entryDx', 'entryDy', 'entryPerimeter'];
+
+/**
+ * Lets the ends of the given routing input (see createRouteEdges) attach
+ * anywhere instead of at their fixed connection points, which routeCells
+ * then removes (resetConnectionPoints), or keeps the fixed connection points
+ * if keepFixed is true. If facing is true then each end without a fixed
+ * connection point attaches on the side of its shape that faces the other
+ * end: the sides east and west if the gap between the boxes as drawn
+ * (turned shapes, see AvoidRouting.obstacleBounds) is wider horizontally
+ * than vertically, else south and north, so the ends no longer depend on
+ * where the connectors attached before. An end that snaps to the connection points of its shape
+ * (snapToPoint, sourcePoints and targetPoints), which the core prefers to
+ * the sides, keeps only the points on that side as drawn (see
+ * AvoidRouting.shapePin), or all of them if none is there, as the view
+ * snaps the end to one of them. Ends of a port constraint keep their sides,
+ * as do loops and dangling ends.
+ */
+LibavoidRouting.resetRouteEnds = function(vertices, edges, facing, keepFixed)
+{
+	var boxes = Object.create(null);
+	var drawn = Object.create(null);
+	var core = (typeof AvoidRouting !== 'undefined') ? AvoidRouting : {};
+	var bits = {N: 1, S: 2, W: 4, E: 8};
+
+	for (var i = 0; i < vertices.length; i++)
+	{
+		boxes[vertices[i].id] = vertices[i];
+		drawn[vertices[i].id] = (typeof core.obstacleBounds === 'function') ?
+			core.obstacleBounds(vertices[i]) : vertices[i];
+	}
+
+	// The snap points of an end on the given side of its shape as drawn
+	var facingPoints = function(v, points, side)
+	{
+		if (points == null || typeof core.shapePin !== 'function')
+		{
+			return points;
+		}
+
+		var result = points.filter(function(p)
+		{
+			var pin = core.shapePin(v, p);
+
+			return pin != null && pin.dir != null && (pin.dir & bits[side]) != 0;
+		});
+
+		return (result.length > 0) ? result : points;
+	};
+
+	for (var i = 0; i < edges.length; i++)
+	{
+		var e = edges[i];
+
+		if (!keepFixed)
+		{
+			e.sourceConstraint = null;
+			e.targetConstraint = null;
+		}
+
+		var s = (e.source != null) ? drawn[e.source] : null;
+		var t = (e.target != null) ? drawn[e.target] : null;
+
+		if (facing && s != null && t != null && e.source != e.target)
+		{
+			var dx = Math.max(t.x - (s.x + s.w), s.x - (t.x + t.w));
+			var dy = Math.max(t.y - (s.y + s.h), s.y - (t.y + t.h));
+			var horizontal = dx >= dy;
+			var after = (horizontal) ? (t.x + t.w / 2 >= s.x + s.w / 2) :
+				(t.y + t.h / 2 >= s.y + s.h / 2);
+			var sourceSide = (horizontal) ? ((after) ? 'E' : 'W') : ((after) ? 'S' : 'N');
+			var targetSide = (horizontal) ? ((after) ? 'W' : 'E') : ((after) ? 'N' : 'S');
+
+			if (e.sourceSides == null && e.sourceConstraint == null)
+			{
+				e.sourceSides = [sourceSide];
+				e.sourcePoints = facingPoints(boxes[e.source], e.sourcePoints, sourceSide);
+			}
+
+			if (e.targetSides == null && e.targetConstraint == null)
+			{
+				e.targetSides = [targetSide];
+				e.targetPoints = facingPoints(boxes[e.target], e.targetPoints, targetSide);
+			}
+		}
+	}
 };
 
 /**

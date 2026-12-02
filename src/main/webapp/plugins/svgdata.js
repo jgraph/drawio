@@ -20,12 +20,12 @@ Draw.loadPlugin(function(ui)
 {
 	var graphCreateSvgImageExport = Graph.prototype.createSvgImageExport;
 
-	Graph.prototype.createSvgImageExport = function(addSvgData, icons, iconLinkTarget)
+	Graph.prototype.createSvgImageExport = function(addSvgData, icons, iconLinkTarget, addTags)
 	{
 		// Don't enable the new core data-meta- mode — emit the legacy unprefixed
 		// data-{attr} so existing consumers of the plugin's output keep working.
-		// The tooltip, link and note icons are passed through.
-		var exp = graphCreateSvgImageExport.call(this, false, icons, iconLinkTarget);
+		// The tooltip, link and note icons and Tags and Layers are passed through.
+		var exp = graphCreateSvgImageExport.call(this, false, icons, iconLinkTarget, addTags);
 		var graph = this;
 
 		// Tag root and layer wrappers with id, content, data-{attr}, type

@@ -5,6 +5,8 @@ package com.mxgraph.online;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServlet;
@@ -33,6 +35,22 @@ public interface ServletComm extends AbsComm
 		}
 		
 		return val;
+	}
+	
+	default List<String> getCookieNames(Object request_p)
+	{
+		List<String> names = new ArrayList<>();
+		Cookie[] cookies = ((HttpServletRequest) request_p).getCookies();
+
+		if (cookies != null)
+		{
+			for (Cookie cookie : cookies)
+			{
+				names.add(cookie.getName());
+			}
+		}
+
+		return names;
 	}
 	
 	default void addCookie(String name, String val, int age, String cookiePath, Object response_p)

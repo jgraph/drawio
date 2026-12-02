@@ -195,6 +195,11 @@
 	UndoToast.prototype.openClass = 'geToastOpen';
 
 	/**
+	 * The class of a toast whose text may take two lines (the option wrap).
+	 */
+	UndoToast.prototype.wrapClass = 'geToastWrap';
+
+	/**
 	 * Creates the element and its listeners.
 	 */
 	UndoToast.prototype.init = function()
@@ -359,6 +364,9 @@
 	 *   of the editor UI by default).
 	 * - persistent: the next edit, undo, redo, page or file does not close
 	 *   the toast (hide, the action, Escape and Close still do).
+	 * - wrap: the text takes a second line where the toast has no room for
+	 *   it in one (wrapClass), instead of an ellipsis: the hints of the theme
+	 *   Fusion, whose sentence is the message (FusionTheme.js, SimpleToast.js).
 	 * The toast of the theme Fusion has more (see SimpleToast.js).
 	 */
 	UndoToast.prototype.show = function(text, options)
@@ -430,6 +438,7 @@
 		}
 
 		this.closeButton.style.display = (options.closable) ? '' : 'none';
+		elt.classList.toggle(this.wrapClass, options.wrap == true);
 		this.updateIcon(options);
 		this.text.textContent = '';
 		mxUtils.write(this.text, text);

@@ -2560,9 +2560,19 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 		document.body.appendChild(div);
 	}
 
+	// Content with dialogAutoHeight keeps the height of its content while it
+	// is shown (Dialog.isAutoHeight), else the frame takes the height that
+	// it measures now
 	if (h == null)
 	{
-		div.style.height = Dialog.getFrameHeight(div, elt.scrollHeight) + 'px';
+		if (Dialog.isAutoHeight(elt))
+		{
+			div.classList.add('geDialogAutoHeight');
+		}
+		else
+		{
+			div.style.height = Dialog.getFrameHeight(div, elt.scrollHeight) + 'px';
+		}
 	}
 	
 	if (closable)
@@ -3212,6 +3222,25 @@ Dialog.fitFrame = function(div)
 Dialog.getFrameHeight = function(div, height)
 {
 	return height + 48;
+};
+
+/**
+ * Returns true if the frame of the given content of a dialog that is shown
+ * without a height has the height of its content as long as it is shown
+ * (elt.dialogAutoHeight; the class geDialogAutoHeight of the frame, see
+ * grapheditor.css): no height of its own, at most its room in the visible
+ * area less its margin (max-height of .geDialog), where its content scrolls.
+ * A height that is measured once is cut where the content gets higher after
+ * that, eg. by a scrollbar that shows in it later or a text that gets a line
+ * more (the driver, 1 December 2026: a sideways scrollbar took 10 of the
+ * height of the access to a file of Google Drive in Simple, which cut the
+ * row of its links). For short content that does not change after a click
+ * (a frame that grows keeps its middle, not its top, see
+ * Dialog.setFrameHeight).
+ */
+Dialog.isAutoHeight = function(elt)
+{
+	return elt != null && elt.dialogAutoHeight == true;
 };
 
 /**

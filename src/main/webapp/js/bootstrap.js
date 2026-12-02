@@ -18,6 +18,7 @@
  * - pages=1: For developers only (see Pages.js)
  * - lic=email: For developers only (see LicenseServlet.java)
  * - htmlInCanvas=0|1: Image exports use no HTML-in-Canvas (0) or use it for testing (1), experimental (see Editor.experimentalHtmlInCanvasExport)
+ * - fusionReset=new|classic|simple: On the previews of drawio-dev only, after a confirmation, the start of a new user or of a user of Classic or Simple (see below)
  * --
  * - networkshapes=1: For testing network shapes (temporary)
  */
@@ -288,6 +289,114 @@ if (isLocalStorage && urlParams['channel'] != null)
     }
 }
 
+// The start of a new user, or of a user of Classic or Simple who never tried
+// Fusion, again on the previews of drawio-dev (drawio-dev.pages.dev and its
+// subdomains, Editor.fusionThemePreviewHosts of FusionTheme.js, whose pattern
+// this must equal), which are offered the theme as app.diagrams.net is, for
+// their tests (the driver, 30 November 2026: "wir brauchen das zum testen"):
+// fusionReset=new removes what marks a user of before
+// (Editor.fusionUserMarks: the settings, the storage choice and the accepted
+// terms); fusionReset=classic and fusionReset=simple keep the settings but
+// store kennedy or simple and remove the notice of the theme (modernNotice)
+// and the count of its offer (fusionOffer). It runs before the preload below
+// reads the settings, and the parameter leaves the URL and urlParams, so that
+// a reload is the next start and not another reset. Only the query of the
+// URL counts: a fusionReset in the #P fragment (the URL parameters as JSON
+// above), which stays in the URL on a reload, is ignored, as it would reset
+// every start (Codex's review). Every other host ignores it, and a preview is
+// its own origin, so it changes only the localStorage of that preview. A link
+// that someone else supplies must not change the settings of a visitor, so
+// the reset asks first (a confirm of the browser, as the reset of Preferences
+// asks; Codex's review): Cancel changes nothing, and the parameter leaves the
+// URL either way. The question is in English, as this runs before the
+// resources load and only testers of the previews see it; browsers that
+// block the dialog, as in a frame of another site, return false. A link
+// without dev=1 asks once: preview-dev.js of the previews
+// (etc/build/cf-pages/deploy.sh) redirects it before this file, and Chrome
+// and Firefox run no script of a page after its location.replace, so only
+// the start with dev=1 asks (test fusion-previews).
+(function()
+{
+    try
+    {
+        var value = null;
+        var query = window.location.search.substring(1).split('&');
+
+        for (var i = 0; i < query.length; i++)
+        {
+            if (query[i].substring(0, 12) == 'fusionReset=')
+            {
+                value = query[i].substring(12);
+            }
+        }
+
+        var host = window.location.hostname;
+
+        if (value != null && isLocalStorage && /(^|\.)drawio-dev\.pages\.dev$/.test(host))
+        {
+            var ui = (value == 'classic') ? 'kennedy' : ((value == 'simple') ? 'simple' : null);
+            // Unknown values ask nothing and change nothing
+            var confirmed = (value == 'new' || ui != null) && window.confirm((value == 'new') ?
+                'Reset ' + host + ' to the start of a new user?\n\nThis removes the settings, ' +
+                'the storage choice and the accepted terms of this preview.' :
+                'Reset ' + host + ' to the start of a user of ' + ((value == 'classic') ?
+                'Classic' : 'Simple') + ' who never tried Fusion?\n\nThis sets the theme and ' +
+                'removes the hints of Fusion. The other settings stay.');
+
+            if (confirmed && value == 'new')
+            {
+                localStorage.removeItem('.drawio-config');
+                localStorage.removeItem('.mode');
+                localStorage.removeItem('.drawio-terms');
+            }
+            else if (confirmed && ui != null)
+            {
+                var stored = localStorage.getItem('.drawio-config');
+                var config = (stored != null) ? JSON.parse(stored) : null;
+
+                // A stored value that is not an object of settings starts new
+                if (config == null || typeof config !== 'object' || Array.isArray(config))
+                {
+                    config = {};
+                }
+
+                config.ui = ui;
+                delete config.modernNotice;
+                delete config.fusionOffer;
+                localStorage.setItem('.drawio-config', JSON.stringify(config));
+            }
+
+            delete urlParams['fusionReset'];
+
+            if (window.history != null && typeof window.history.replaceState === 'function')
+            {
+                var search = query.filter(function(param)
+                {
+                    return param.length > 0 && param.substring(0, 12) != 'fusionReset=';
+                }).join('&');
+
+                window.history.replaceState(window.history.state, '', window.location.pathname +
+                    ((search.length > 0) ? '?' + search : '') + window.location.hash);
+            }
+        }
+    }
+    catch (e)
+    {
+        // ignored
+    }
+})();
+
+// The build of the theme Fusion of the files of this tree that are not
+// js/*.min.js (Editor.fusionThemeBuild of FusionTheme.js): none in the public
+// tree, which has no stylesheet of the theme (github-deploy.xml writes none
+// here as in FusionTheme.js and app.min.js), else a placeholder. The release
+// of the desktop app copies only js/*.min.js of drawio-dev over the public
+// tree, so its app.min.js ships the scripts of the theme while this file and
+// styles/ are public: the desktop app is offered the theme only where this
+// is not none (Editor.isFusionThemeDesktop), so that it does not start or
+// offer a theme whose stylesheet it does not have.
+var mxFusionThemeBuild = 'none';
+
 // Preloads the stylesheet of the theme Fusion if the URL or the stored theme
 // starts a session of it, so that it loads next to app.min.js instead of
 // after it ran. The scripts of the theme (js/fusion.min.js) are not
@@ -301,14 +410,22 @@ if (isLocalStorage && urlParams['channel'] != null)
 // and browsers without light-dark get no session of the theme). A stored
 // Fusion applies only with test=1 or where Editor.fusionThemeOffered is true,
 // the web app on the hosts of Editor.fusionThemeHosts (app.diagrams.net and
-// preprod.diagrams.net) outside embeds, Teams and chromeless views; the list
-// of hosts here (fusionHosts) must equal Editor.fusionThemeHosts in
-// FusionTheme.js. Init.js runs after this and changes the URL parameters
-// before uiTheme reads them: embedInline=1 sets ui=sketch and embed=1,
+// preprod.diagrams.net), the previews of drawio-dev
+// (Editor.fusionThemePreviewHosts) and the desktop app (mxIsElectron above,
+// where this tree ships the theme, Editor.isFusionThemeDesktop) outside
+// embeds, Teams and chromeless views; the list of hosts here (fusionHosts)
+// and the pattern of the previews must equal Editor.fusionThemeHosts and
+// Editor.fusionThemePreviewHosts in FusionTheme.js. Init.js runs after this
+// and changes the URL parameters before uiTheme reads them: embedInline=1 sets ui=sketch and embed=1,
 // extAuth=1 (Teams) chooses sketch and the viewer domain sets lightbox=1, so
-// these are checked here as well. Builds without the theme preload nothing:
-// fusionBuild is Editor.fusionThemeBuild of FusionTheme.js, which the public
-// repository sets to none in both files (github-deploy.xml).
+// these are checked here as well. The first start of a new user (no stored
+// settings, storage choice or accepted terms, Editor.fusionUserMarks, and no
+// theme in the URL: ui=, sketch=1, atlas=1) on those hosts and in the desktop
+// app (a new install) opens
+// Fusion (Editor.fusionThemeDefault in FusionTheme.js, whose conditions these
+// must equal). Builds without the theme preload nothing: fusionBuild is
+// Editor.fusionThemeBuild of FusionTheme.js, which the public repository sets
+// to none in both files (github-deploy.xml).
 (function()
 {
     try
@@ -318,10 +435,12 @@ if (isLocalStorage && urlParams['channel'] != null)
         var lightbox = urlParams['lightbox'] == '1' ||
             window.location.hostname == 'viewer.diagrams.net';
         var fusionHosts = ['app.diagrams.net', 'preprod.diagrams.net'];
-        var fusionBuild = 'none';
+        var fusionBuild = mxFusionThemeBuild;
+        var offered = fusionHosts.indexOf(window.location.hostname) >= 0 ||
+            /(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname) ||
+            (mxIsElectron && fusionBuild != 'none');
 
-        if (ui == null && (urlParams['test'] == '1' ||
-            fusionHosts.indexOf(window.location.hostname) >= 0) &&
+        if (ui == null && (urlParams['test'] == '1' || offered) &&
             isLocalStorage && urlParams['embed'] != '1' && !lightbox)
         {
             var value = localStorage.getItem('.drawio-config');
@@ -329,6 +448,13 @@ if (isLocalStorage && urlParams['channel'] != null)
             if (value != null)
             {
                 ui = JSON.parse(value).ui;
+            }
+            else if (offered &&
+                urlParams['sketch'] != '1' && urlParams['atlas'] != '1' &&
+                localStorage.getItem('.mode') == null &&
+                localStorage.getItem('.drawio-terms') == null)
+            {
+                ui = 'fusion';
             }
         }
 

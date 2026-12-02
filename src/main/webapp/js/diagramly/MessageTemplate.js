@@ -377,3 +377,327 @@ EditorUi.prototype.getPromptLayoutWidth = function()
 		return editorUiShowDialog.apply(this, args);
 	};
 })();
+
+/**
+ * About draw.io in every theme (the driver, 1 December 2026: "in den anderen
+ * themes, ebenfalls nur in der online app, auch den about dialog verwenden
+ * (mit dem neuen update feature)"): the version at the end of the Help menu
+ * opens it where the row aboutDialog of Editor.featureDefaults is on (online
+ * in Classic, Simple, Sketch, Minimal and Atlas; Fusion always has it). The
+ * dialog shows the logo, the name, the running version, the line of the
+ * update of the online app (createAboutStatus), the pages of getAboutLinks
+ * and Got it. One layout with a skin: the Classic skin below (its CSS in
+ * grapheditor.css under .geAboutDialog) and the skin of Fusion, which
+ * SimpleHelp.js adds (MessageTemplate.aboutSkins.fusion, its CSS in
+ * fusion.css under .geSmAbout). Every part has its class geAbout* in both
+ * skins, and the class of the skin beside it.
+ */
+MessageTemplate.aboutSkins = {};
+
+/**
+ * The icon of About draw.io: the glyph of Editor.js, kept when the script
+ * loads, as the dialog always has the name and the website of draw.io (a
+ * build that sets its own Editor.logoImage later would show its logo next to
+ * them).
+ */
+MessageTemplate.aboutImage = Editor.logoImage;
+
+/**
+ * Width of the content of About draw.io in the Classic skin (the frame adds
+ * 48), as the Message template.
+ */
+MessageTemplate.aboutWidth = 372;
+
+/**
+ * The Classic skin of About draw.io: the headline of the theme's dialogs,
+ * the logo next to the name, the version and the line of the update, the
+ * pages as links and Got it on the right.
+ */
+MessageTemplate.aboutSkins.classic = {
+	name: 'classic',
+	classes: {about: 'geAboutDialog', logo: null, text: null, name: null, version: null,
+		status: null, links: null, link: 'geBtn', footer: 'geAboutButtons'},
+	/**
+	 * Prepares the given content of the dialog (nothing to do).
+	 */
+	prepare: function(ui, div)
+	{
+		// The dialog is sized in show
+	},
+	/**
+	 * Adds the theme to the given text (Classic does not name it).
+	 */
+	addTheme: function(ui, text)
+	{
+		// The theme is named in Fusion only
+	},
+	/**
+	 * Shows the given content with the width of the template, limited to the
+	 * window, and the height of its content.
+	 */
+	show: function(ui, div)
+	{
+		ui.showDialog(div, Math.min(MessageTemplate.aboutWidth, ui.getPromptLayoutWidth()), null, true, true);
+	}
+};
+
+/**
+ * Returns the skin of About draw.io for the current theme: the skin of
+ * Fusion in Fusion (if its scripts are loaded), else the Classic skin.
+ */
+MessageTemplate.getAboutSkin = function()
+{
+	return (typeof Editor.isSimpleModern === 'function' && Editor.isSimpleModern() &&
+		MessageTemplate.aboutSkins.fusion != null) ? MessageTemplate.aboutSkins.fusion :
+		MessageTemplate.aboutSkins.classic;
+};
+
+/**
+ * Returns the given class of the part of About draw.io and the class of the
+ * skin, if it has one.
+ */
+MessageTemplate.getAboutClass = function(base, skinClass)
+{
+	return (skinClass != null && skinClass != '') ? base + ' ' + skinClass : base;
+};
+
+/**
+ * Returns true if the version at the end of the Help menu opens About
+ * draw.io: the row aboutDialog of Editor.featureDefaults (on online in every
+ * theme, fixed on in Fusion; the desktop app, embeds, Confluence and Jira
+ * and the public build keep the version).
+ */
+EditorUi.prototype.isAboutDialogEnabled = function()
+{
+	return Editor.isFeatureEnabled('aboutDialog');
+};
+
+/**
+ * Returns true if About draw.io checks for an update of the online app
+ * (App.prototype.isUpdateCheckEnabled): never here.
+ */
+EditorUi.prototype.isUpdateCheckEnabled = function()
+{
+	return false;
+};
+
+/**
+ * Checks for an update when About draw.io opens and calls the given
+ * function with the state (App.prototype.checkForUpdate): nothing here.
+ */
+EditorUi.prototype.checkForUpdate = function(callback)
+{
+	callback(null, null);
+};
+
+/**
+ * Reloads the page (a hook for the tests).
+ */
+EditorUi.prototype.reloadApp = function()
+{
+	window.location.reload();
+};
+
+/**
+ * The pages of About draw.io as tertiary actions: the website, the Terms of
+ * Use and the Privacy Policy (the pages of the notice of the start).
+ */
+EditorUi.prototype.getAboutLinks = function()
+{
+	var links = [{label: mxResources.get('website'), url: 'https://www.drawio.com'}];
+
+	if (typeof App !== 'undefined' && App.termsUrl != null && App.privacyUrl != null)
+	{
+		links.push({label: mxResources.get('termsOfUse'), url: App.termsUrl});
+		links.push({label: mxResources.get('privacyPolicy'), url: App.privacyUrl});
+	}
+
+	return links;
+};
+
+/**
+ * Shows About draw.io in the given skin (default is the skin of the theme):
+ * the headline, the logo, the name, the running version, the line of the
+ * update where the online app checks for one, the pages of getAboutLinks and
+ * Got it. The check runs only here, when the dialog opens.
+ */
+EditorUi.prototype.showAboutDialog = function(skin)
+{
+	skin = (skin != null) ? skin : MessageTemplate.getAboutSkin();
+	var cls = skin.classes;
+	var ui = this;
+
+	var div = document.createElement('div');
+	div.className = MessageTemplate.getAboutClass('geAbout', cls.about);
+	skin.prepare(this, div);
+
+	var h3 = document.createElement('h3');
+	mxUtils.write(h3, mxResources.get('aboutDrawio'));
+	div.appendChild(h3);
+
+	// The glyph of the app on its orange, as the icon of the app
+	var logo = document.createElement('img');
+	logo.className = MessageTemplate.getAboutClass('geAboutLogo', cls.logo);
+	logo.setAttribute('src', MessageTemplate.aboutImage);
+	logo.setAttribute('alt', '');
+	div.appendChild(logo);
+
+	// The name and the version in the text of the message
+	var text = document.createElement('div');
+	text.className = MessageTemplate.getAboutClass('geAboutText', cls.text);
+	var name = document.createElement('div');
+	name.className = MessageTemplate.getAboutClass('geAboutName', cls.name);
+	mxUtils.write(name, 'draw.io');
+	text.appendChild(name);
+
+	var version = document.createElement('div');
+	version.className = MessageTemplate.getAboutClass('geAboutVersion', cls.version);
+	mxUtils.write(version, mxResources.get('cfgVersion') + ' ' + EditorUi.VERSION);
+	text.appendChild(version);
+	skin.addTheme(this, text);
+
+	var status = this.createAboutStatus(skin);
+
+	if (status != null)
+	{
+		text.appendChild(status.elt);
+	}
+
+	div.appendChild(text);
+
+	var links = document.createElement('div');
+	links.className = MessageTemplate.getAboutClass('geAboutLinks', cls.links);
+	var entries = this.getAboutLinks();
+
+	for (var i = 0; i < entries.length; i++)
+	{
+		(function(entry)
+		{
+			var btn = mxUtils.button(entry.label, function()
+			{
+				ui.openLink(entry.url);
+			});
+
+			btn.className = cls.link;
+			links.appendChild(btn);
+		})(entries[i]);
+	}
+
+	div.appendChild(links);
+
+	var footer = document.createElement('div');
+	footer.className = cls.footer;
+	var close = mxUtils.button(mxResources.get('gotIt'), function()
+	{
+		ui.hideDialog();
+	});
+
+	close.className = 'geBtn gePrimaryBtn';
+	footer.appendChild(close);
+	div.appendChild(footer);
+
+	skin.show(this, div);
+
+	if (status != null)
+	{
+		status.start();
+	}
+};
+
+/**
+ * The text of the line of the update for the given state: Updating… while
+ * About draw.io checks or a new version installs, the version that a reload
+ * starts, or that draw.io is up to date.
+ */
+EditorUi.prototype.getAboutStatusText = function(state, version)
+{
+	return (state == 'ready') ? mxResources.get('aboutUpdateReady', [version]) :
+		((state == 'current') ? mxResources.get('aboutUpToDate') :
+		mxResources.get('aboutUpdating'));
+};
+
+/**
+ * Returns the line of the update of About draw.io in the given skin, or null
+ * where the app checks for none (isUpdateCheckEnabled: the online app with
+ * its service worker): {elt, start}. The line keeps its size in every state,
+ * so nothing moves when the answer comes: the text of the longest state
+ * (the version that a reload starts, with a version one character longer
+ * than the running one; a longer version may wrap once more) is laid out
+ * hidden under the text, and Reload keeps its place while it is hidden.
+ * start checks once; an answer for a dialog that is closed or opened again
+ * changes nothing (aboutStatusRequest).
+ */
+EditorUi.prototype.createAboutStatus = function(skin)
+{
+	if (!this.isUpdateCheckEnabled())
+	{
+		return null;
+	}
+
+	var ui = this;
+	var elt = document.createElement('div');
+	elt.className = MessageTemplate.getAboutClass('geAboutStatus', skin.classes.status);
+
+	var stack = document.createElement('div');
+	stack.className = 'geAboutStatusStack';
+	var label = document.createElement('div');
+	label.className = 'geAboutStatusText';
+	label.setAttribute('role', 'status');
+	label.setAttribute('aria-live', 'polite');
+	stack.appendChild(label);
+
+	var sizer = document.createElement('div');
+	sizer.className = 'geAboutStatusSizer';
+	sizer.setAttribute('aria-hidden', 'true');
+	mxUtils.write(sizer, this.getAboutStatusText('ready', EditorUi.VERSION + '0'));
+	stack.appendChild(sizer);
+	elt.appendChild(stack);
+
+	var newVersion = null;
+	var set = null;
+	var btn = mxUtils.button(mxResources.get('aboutReload'), function()
+	{
+		if (newVersion != null)
+		{
+			// A worker that went back meanwhile (a rollback) offers nothing new:
+			// up to date, or no line if it does not answer
+			ui.reloadForUpdate(newVersion, function(state)
+			{
+				if (elt.isConnected)
+				{
+					set(state);
+				}
+			});
+		}
+	});
+
+	btn.className = 'geBtn geAboutReload';
+	elt.appendChild(btn);
+
+	set = function(state, version)
+	{
+		newVersion = (state == 'ready') ? version : null;
+		elt.setAttribute('data-state', (state != null) ? state : 'none');
+		elt.style.visibility = (state != null) ? '' : 'hidden';
+		label.textContent = (state != null) ? ui.getAboutStatusText(state, version) : '';
+		btn.style.visibility = (newVersion != null) ? '' : 'hidden';
+		btn.disabled = newVersion == null;
+		btn.setAttribute('aria-hidden', (newVersion != null) ? 'false' : 'true');
+	};
+
+	set('checking');
+
+	return {elt: elt, start: function()
+	{
+		var request = {};
+		ui.aboutStatusRequest = request;
+
+		ui.checkForUpdate(function(state, version)
+		{
+			if (ui.aboutStatusRequest == request && elt.isConnected)
+			{
+				set(state, version);
+			}
+		});
+	}};
+};

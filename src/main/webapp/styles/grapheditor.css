@@ -1643,6 +1643,21 @@ div.geFormatContainer {
 	text-overflow: ellipsis;
 }
 
+/* The offer of the theme Fusion (the option wrap of UndoToast.js): its
+   sentence is the message, so it takes a second line where the toast has no
+   room for it in one (the phones) instead of an ellipsis */
+.geEditor .geToast.geToastOpen.geToastWrap {
+	height: auto;
+	min-height: 40px;
+}
+
+.geEditor .geToast.geToastWrap .geToastText {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	white-space: normal;
+}
+
 .geEditor .geToast .geToastBtn {
 	flex: none;
 	height: 32px;
@@ -1687,6 +1702,10 @@ div.geFormatContainer {
 	.geEditor .geToast .geToastBtn {
 		height: 44px;
 		min-width: 44px;
+	}
+
+	.geEditor .geToast.geToastOpen.geToastWrap {
+		min-height: 56px;
 	}
 }
 
@@ -3027,16 +3046,34 @@ a.geStatus>div {
 	box-sizing: border-box;
 }
 
+/* Frames with the height of their content while they are shown
+   (Dialog.isAutoHeight: the access to a file of Google Drive): no height
+   of their own, at most the room of .geDialog (the visible area less its
+   margin), as a column, so the content gets smaller than the room where it
+   is higher and scrolls (the text of CustomDialog above its buttons, which
+   stay in view) */
+.geDialog.geDialogAutoHeight {
+	display: flex;
+	flex-direction: column;
+}
+
+.geDialog.geDialogAutoHeight > :first-child {
+	flex: 0 1 auto;
+	min-height: 0;
+}
+
 /* The content scrolls, and overflow-y auto makes overflow-x auto too: a
    part that bleeds past its side for the focus rings (margin -4, padding 4:
    the tiles of New, Insert > Template and More Shapes, the rules of Style
-   Rules, the body of Drafts on phones) made the whole dialog scroll sideways
-   by 4, a scrollbar below the buttons (the driver, 25 November 2026). The
-   templates of the Classic skin take the room for the bleed from the
-   padding of the frame, as the content of Fusion's dialogs does
-   (fusion.css); their content box stays as it was. Test 37-dialog-sideways
-   of test/classic-simple */
-.geDialog > :is(.geBrowser, .geRules, .geDraftLayout) {
+   Rules, the body of Drafts on phones, the text of the access to a file of
+   Google Drive) made the whole dialog scroll sideways by 4, a scrollbar
+   below the buttons (the driver, 25 November 2026), which took the access
+   to Google Drive 10 of the height that it measured, so its links were cut
+   (the driver, 1 December 2026). The templates of the Classic skin take the
+   room for the bleed from the padding of the frame, as the content of
+   Fusion's dialogs does (fusion.css); their content box stays as it was.
+   Test 38-dialog-sideways of test/classic-simple */
+.geDialog > :is(.geBrowser, .geRules, .geDraftLayout, .geAuthDriveAccess) {
 	margin-right: -4px;
 	margin-left: -4px;
 	padding-right: 4px;
@@ -3840,6 +3877,118 @@ button.gePreviewFormat[aria-checked="true"] {
 
 .geMessageTemplate .geMessageSubtitle {
 	overflow-wrap: anywhere;
+}
+
+/* About draw.io in the Classic skin (MessageTemplate.js,
+   EditorUi.showAboutDialog; the driver, 1 December 2026): the headline of
+   the dialogs, the logo of 48 on the orange of the app next to the name
+   16/24 600, the version 13/20 (selectable) and the line of the update of
+   the online app with Reload on its right, the pages as links and Got it on
+   the right. The colors are those of the dialogs of the theme light and
+   dark. Fusion has its own skin in fusion.css (.geSmAbout) */
+.geAboutDialog {
+	--about-text: light-dark(var(--strong-text-color), var(--dark-strong-text-color));
+	--about-text-2: light-dark(#5f5f63, var(--dark-secondary-text-color));
+	--about-accent: light-dark(var(--focus-color), var(--dark-focus-color));
+	display: grid;
+	grid-template-columns: 48px minmax(0, 1fr);
+	column-gap: 16px;
+	align-items: start;
+	line-height: 20px;
+	white-space: normal;
+	text-align: left;
+	color: var(--about-text-2);
+}
+
+.geAboutDialog > h3,
+.geAboutDialog > .geAboutLinks,
+.geAboutDialog > .geAboutButtons {
+	grid-column: 1 / span 2;
+}
+
+.geAboutDialog > img.geAboutLogo {
+	display: block;
+	width: 48px;
+	height: 48px;
+	border-radius: 10px;
+	background-color: #F08705;
+}
+
+.geAboutDialog .geAboutName {
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 24px;
+	color: var(--about-text);
+}
+
+.geAboutDialog .geAboutVersion {
+	font-size: 13px;
+	user-select: text;
+}
+
+.geAboutDialog .geAboutStatus {
+	margin-top: 8px;
+	font-size: 13px;
+	color: var(--about-text);
+}
+
+.geAboutDialog .geAboutLinks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin-top: 16px;
+}
+
+.geDialog .geAboutDialog .geAboutLinks > button.geBtn {
+	min-width: 0;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--about-accent);
+	font-weight: normal;
+	line-height: 20px;
+}
+
+.geDialog .geAboutDialog .geAboutLinks > button.geBtn:hover {
+	text-decoration: underline;
+}
+
+.geAboutDialog .geAboutButtons {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 20px;
+}
+
+.geDialog .geAboutDialog .geAboutButtons > .geBtn,
+.geDialog .geAboutDialog .geAboutStatus > .geAboutReload {
+	margin: 0;
+}
+
+/* The line of the update in every skin: the text with Reload on its right,
+   which keeps its place while it is hidden; the text of the longest state
+   lies hidden under the text (.geAboutStatusSizer), so the line keeps its
+   height when the answer comes and nothing moves in the dialog */
+.geAboutStatus {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 12px;
+}
+
+.geAboutStatusStack {
+	display: grid;
+}
+
+.geAboutStatusStack > div {
+	grid-area: 1 / 1;
+	overflow-wrap: anywhere;
+}
+
+.geAboutStatusSizer {
+	visibility: hidden;
 }
 
 /* Edit Link and Save as of Simple: the Form template in the Classic skin
@@ -9517,17 +9666,19 @@ a.geFormRemove:focus-visible, .geFormMarkupBar a.geMarkupTbBtn:focus-visible {
 	line-height: normal;
 }
 
-/* The spacing goes below the hint in narrow dialogs (phones) */
-.geLayoutPickerTop > .geDialogHint {
-	flex: 1 1 260px;
-}
-
 .geLayoutPickerSpacing {
 	display: flex;
 	align-items: center;
 	column-gap: 8px;
 	flex-shrink: 0;
 	margin-left: auto;
+}
+
+/* The line between the spacing and the tiles for a selection that arranges
+   the whole page (EditorUi.createLayoutPageNote) */
+.geLayoutPickerScopeNote {
+	margin-bottom: 12px;
+	line-height: normal;
 }
 
 .geLayoutPickerGrid {
@@ -9613,10 +9764,17 @@ button.geLayoutTile.geLayoutTileSuggested {
 	line-height: normal;
 }
 
-/* How Tidy up differs from the layouts, between the hint and the tiles */
-.geLayoutPickerTidyNote {
-	margin-bottom: 12px;
-	line-height: normal;
+/* The tile of the dialog with an info button (Tidy up, see
+   .geLayoutTileInfo) */
+.geLayoutTileWrap {
+	position: relative;
+	display: flex;
+	min-width: 0;
+}
+
+.geLayoutTileWrap > .geLayoutTile {
+	flex: 1 1 auto;
+	min-width: 0;
 }
 
 .geLayoutSegments {
@@ -9671,6 +9829,19 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 /* One column for the long labels of the form */
 .geLayoutForm .geDialogFormLabel {
 	min-width: 130px;
+}
+
+/* Arrange as and Spacing of the dialog Layout Settings put their choices
+   below the label where they do not fit beside it (phones), as the rows
+   below do, so no choice is cut off; Fusion has its own rows (fusion.css) */
+.geLayoutForm:not(.geSmLayoutSettings *) > .geDialogSection > .geDialogFormRow {
+	flex-wrap: wrap;
+	row-gap: 4px;
+}
+
+.geLayoutForm:not(.geSmLayoutSettings *) > .geDialogSection > .geDialogFormRow > .geLayoutTypes {
+	flex: 1 1 0;
+	min-width: 240px;
 }
 
 .geLayoutFormNumber {
@@ -9873,7 +10044,8 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	background: light-dark(var(--card-color), var(--dark-card-color));
 }
 
-/* Touch: the tile and its eye, which previews (no chosen tile, a tap applies) */
+/* Touch: the tile and its eye, which previews (no chosen tile, a tap applies);
+   the tile Tidy up and its info button (.geLayoutTileInfo) */
 .geLayoutPanelTileWrap, .geTidyTileWrap {
 	position: relative;
 	display: flex;
@@ -9914,6 +10086,30 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	cursor: default;
 }
 
+/* The info button of a tile of Arrange my diagram (Tidy up, addLayoutTileInfo
+   in LayoutPicker.js; the driver, 30 November 2026), a .geOptionInfo of 20
+   at the end of the line of the name: the line starts 1 + 6 + 100 + 5 below
+   the top of the tile of the panel (border, padding, picture, the margin of
+   the name) and is about 15 high (13px, line-height normal), so the button
+   is centered on it at 110; in the dialog 1 + 6 + 100 + 6 and about 19
+   (the font of the dialog), so at 112 (the tests allow 2 px). The glyph of
+   16 ends at the inset of the tile (7) and the name keeps 4 from the
+   button */
+.geLayoutTileInfoWrap > .geLayoutTileInfo {
+	position: absolute;
+	top: 110px;
+	right: 5px;
+	margin: 0;
+}
+
+.geLayoutTileWrap.geLayoutTileInfoWrap > .geLayoutTileInfo {
+	top: 112px;
+}
+
+.geLayoutTileInfoWrap .geLayoutPanelName, .geLayoutTileInfoWrap .geLayoutTileName {
+	padding-right: 22px;
+}
+
 .geLayoutPanelEyeIcon, .geTidyTileEyeIcon {
 	width: 18px;
 	height: 18px;
@@ -9931,6 +10127,12 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 .geLayoutPanel button:focus-visible {
 	outline: 2px solid light-dark(var(--focus-color), var(--dark-focus-color));
 	outline-offset: -2px;
+}
+
+/* The info button of a tile keeps its ring outside its circle, as the info
+   buttons of the dialogs (.geOptionInfo:focus-visible) */
+.geLayoutPanel .geOptionInfo:focus-visible {
+	outline-offset: 1px;
 }
 
 .geLayoutPanelThumb {
@@ -10034,6 +10236,62 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 .geLayoutPanelButton:disabled {
 	opacity: 0.5;
 	cursor: default;
+}
+
+/* The settings of a tile below the tiles (More options, the rows of Layout
+   Settings, LayoutPanel.initSettings in LayoutPicker.js): they scroll on
+   their own, and the tiles keep a row above them */
+.geLayoutPanelSettings {
+	flex: 0 1 auto;
+	min-height: 0;
+	max-height: 60%;
+	overflow-y: auto;
+	margin-top: 10px;
+	padding: 0 2px;
+	border-top: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+}
+
+.geLayoutPanelSettingsOpen .geLayoutPanelGrid {
+	min-height: 140px;
+}
+
+/* The same in the dialog (showLayoutPickerDialog) */
+.geLayoutPickerSettings {
+	margin-top: 12px;
+	border-top: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+}
+
+.geLayoutPanelSettingsOptions {
+	padding: 4px 0 8px;
+}
+
+/* The rows wrap their controls below the label in narrow panels, and the
+   choices wrap as separate buttons (Fusion has its chips, fusion.css) */
+.geLayoutSettings:not(.geSmLayoutSettings) .geDialogFormRow {
+	flex-wrap: wrap;
+	row-gap: 4px;
+	padding: 2px 0;
+}
+
+.geLayoutSettings:not(.geSmLayoutSettings) .geLayoutSegments:not(.geLayoutDirections) {
+	flex-wrap: wrap;
+	gap: 4px;
+	border: none;
+	overflow: visible;
+}
+
+.geLayoutSettings:not(.geSmLayoutSettings) .geLayoutSegments:not(.geLayoutDirections) > .geLayoutSegment {
+	border: 1px solid light-dark(var(--field-border-color), var(--dark-field-border-color));
+	border-radius: 6px;
+	font-size: 12px;
+}
+
+.geLayoutSettings:not(.geSmLayoutSettings) .geLayoutSegments:not(.geLayoutDirections) > .geLayoutSegment + .geLayoutSegment {
+	border-left: 1px solid light-dark(var(--field-border-color), var(--dark-field-border-color));
+}
+
+.geLayoutSettingsRows {
+	margin-bottom: 6px;
 }
 
 /* Picture of a layout on the canvas, over the diagram, which gets all
@@ -10331,6 +10589,24 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 	background: none;
 }
 
+/* Generate in the empty last column of Sketch, whose Format panel is a
+   window (geSidePanelColumn, isSidePanelColumnFree in PanelHost.js; the
+   driver, 30 November 2026: "no theme should now use the generate dialog"):
+   the floating toolbar of the pages and the zoom at the bottom right stays
+   on the canvas, left of the card, so it does not cover the composer */
+.geEditor.geSketch:has(>.geSidePanel.geSidePanelColumn:not(.geSidePanelSheet))>.geFooterToolbar:not(.geEmbedInline *) {
+	right: calc(min(500px, 50vw) + 12px);
+}
+
+/* The card starts below the menubar of Sketch at the top right (top 10px,
+   height 44px, SimpleClassic.js), which the panel would otherwise cover with
+   the buttons of Format and Share: the panel 54px from the top, the card 8px
+   below it */
+.geEditor.geSketch>.geSidePanel.geSidePanelColumn:not(.geSidePanelSheet) {
+	margin-top: 54px;
+	padding-top: 8px;
+}
+
 .geSidePanelSheet>.geToolPanelCard {
 	min-height: 0;
 	padding: 10px 12px 0 12px;
@@ -10363,8 +10639,9 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 /* A short editor (a phone across, an embed) keeps the head and the foot of
    the tool sheets in reach (Claude's and Codex's review of #1690: the sheet
    of half the height cut its foot, Undo and Done): the sheet is at least
-   320px high (the head, the hints and the foot of Arrange my diagram take
-   270px on a phone, those of Style my diagram 302px), but leaves at least a
+   320px high (the head, the hints and the foot of Arrange my diagram took
+   270px on a phone, less since its hints went on 30 November 2026, those
+   of Style my diagram 302px), but leaves at least a
    quarter of the editor to the canvas below the bar (Codex's review of
    #1723: in an editor of 260px it was as high as the full sheet, so the
    eye of a tile, a layout and Collapse showed no diagram), the tiles keep
@@ -12338,6 +12615,12 @@ html div.mxRubberband {
 		color-mix(in srgb, var(--dark-focus-color) 30%, var(--dark-field-color)));
 	color: light-dark(var(--focus-color), #ffffff);
 	font-weight: 600;
+}
+
+/* A switch with its info button (Keep my arrangement) */
+.geTidyToggleRow {
+	display: flex;
+	align-items: center;
 }
 
 /* A switch: the checkbox stays the control for keyboards and screen readers */

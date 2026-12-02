@@ -1377,11 +1377,19 @@ mxStencilRegistry.allowEval = false;
 				
 				if (fileInfo != null)
 				{
-					file.fileObject = {
-						name: fileInfo.name,
-						path: fileInfo.path,
-						type: fileInfo.type || 'utf-8'
-					};
+					// Electron 32 and later give a dropped or picked File no
+					// path (File.path was removed), and the main process saves
+					// only to paths chosen in its dialogs, so such a file opens
+					// as a new file and Save asks where [jgraph/drawio#5863]
+					if (typeof fileInfo.path === 'string' && fileInfo.path.length > 0)
+					{
+						file.fileObject = {
+							name: fileInfo.name,
+							path: fileInfo.path,
+							type: fileInfo.type || 'utf-8'
+						};
+					}
+
 					//delete it such that it is not used again incorrectly
 					delete openFilesMap[fname];
 				}

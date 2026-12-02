@@ -328,6 +328,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'settingsDialog' },
 			{ key: 'propertiesDialog' },
 			{ key: 'styleRulesDialog' },
+			{ key: 'aboutDialog' },
 			{ key: 'geometryDialog' },
 			{ key: 'connectionPointsDialog' },
 			{ key: 'polygonDialog' },
@@ -447,7 +448,8 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'useInternalClipboard' }
 		],
 		'ai-toggles': [
-			{ key: 'enableAi' }
+			{ key: 'enableAi' },
+			{ key: 'enableAiClipboard' }
 		],
 		'confluence-cloud-toggles': [
 			{ key: 'simpleViewer' },

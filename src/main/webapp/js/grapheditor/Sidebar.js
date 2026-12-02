@@ -63,7 +63,7 @@ function Sidebar(editorUi, container)
 		}
 		// Closes closable tooltips on pointer events outside of the tooltip
 		else if (this.tooltip != null && this.tooltip.style.display != 'none' &&
-			!mxUtils.isAncestorNode(this.tooltip, mxEvent.getSource(evt)))
+			!this.isEventSourceInside(this.tooltip, evt))
 		{
 			this.hideTooltip();
 		}
@@ -72,20 +72,9 @@ function Sidebar(editorUi, container)
 	this.pointerMoveHandler = mxUtils.bind(this, function(evt)
 	{
 		if (Date.now() - this.lastCreated > 300 && (this.tooltipCloseImage == null ||
-			this.tooltipCloseImage.style.display == 'none'))
+			this.tooltipCloseImage.style.display == 'none') &&
+			!this.isEventSourceInside(this.currentElt, evt))
 		{
-			var src = mxEvent.getSource(evt);
-			
-			while (src != null)
-			{
-				if (src == this.currentElt)
-				{
-					return;
-				}
-				
-				src = src.parentNode;
-			}
-			
 			this.hideTooltip();
 		}
 	});
@@ -822,16 +811,29 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 	mxClient.NO_FO = Editor.prototype.originalNoForeignObject;
 	
 	// Applies current style for preview
-	if (cells != null)
+	try
 	{
-		var temp = this.graph2.cloneCells(cells);
-		this.graph2.pasteCellStyles(graph.includeDescendants(temp),
-			(!applyAllStyles) ? graph.defaultVertexStyle : graph.currentVertexStyle,
-			(!applyAllStyles) ? ((edgeStyle != null) ? edgeStyle :
-				graph.defaultEdgeStyle) : graph.currentEdgeStyle,
-			null, graph.pasteEdgeStyle, (applyAllStyles) ?
-				graph.pasteStylesToText : false);
-		this.graph2.addCells(temp);
+		if (cells != null)
+		{
+			var temp = this.graph2.cloneCells(cells);
+			this.graph2.pasteCellStyles(graph.includeDescendants(temp),
+				(!applyAllStyles) ? graph.defaultVertexStyle : graph.currentVertexStyle,
+				(!applyAllStyles) ? ((edgeStyle != null) ? edgeStyle :
+					graph.defaultEdgeStyle) : graph.currentEdgeStyle,
+				null, graph.pasteEdgeStyle, (applyAllStyles) ?
+					graph.pasteStylesToText : false);
+			this.graph2.addCells(temp);
+		}
+	}
+	catch (e)
+	{
+		// Hides a tooltip whose cells cannot be painted
+		mxClient.NO_FO = fo;
+		this.graph2.model.clear();
+		this.hideTooltip();
+		Graph.reportError(e, 'tooltip');
+
+		return;
 	}
 
 	mxClient.NO_FO = fo;
@@ -1069,6 +1071,40 @@ Sidebar.prototype.showTooltip = function(elt, cells, w, h, title, showLabel, off
 			}
 
 			this.currentElt = elt;
+		}
+	}
+};
+
+/**
+ * Returns true if the source of the given event is the given element or a
+ * node inside it. Firefox gives anonymous content of the browser (eg. in a
+ * scrollbar or a text input) as the source of some events and denies access
+ * to its properties ("Permission denied to access property parentNode"):
+ * for such a source the element under the pointer decides, which
+ * elementFromPoint gives as an element of the page (eg. the zoomed preview
+ * for its own scrollbar). Without a position the source is not inside.
+ */
+Sidebar.prototype.isEventSourceInside = function(elt, evt)
+{
+	try
+	{
+		return mxUtils.isAncestorNode(elt, mxEvent.getSource(evt));
+	}
+	catch (e)
+	{
+		try
+		{
+			var x = mxEvent.getClientX(evt);
+			var y = mxEvent.getClientY(evt);
+
+			return typeof x === 'number' && typeof y === 'number' &&
+				isFinite(x) && isFinite(y) && mxUtils.isAncestorNode(
+					elt, document.elementFromPoint(x, y));
+		}
+		catch (e2)
+		{
+			// Never throws from the pointer handlers of the sidebar
+			return false;
 		}
 	}
 };
@@ -3191,7 +3227,9 @@ Sidebar.prototype.addSearchPalette = function(expand)
 			input.value = '';
 		}), parent);
 		
-		if (Editor.enableAi &&
+		// Only with the action Generate, which is missing where the chat has
+		// no backend (no model, no hosted service and Clipboard off)
+		if (Editor.enableAi && editorUi.actions.get('generate') != null &&
 			!editorUi.isOffline() &&
 			editorUi.isOwnGDriveDomain() &&
 			editorUi.isExternalDataComms() &&
@@ -4926,38 +4964,46 @@ Sidebar.prototype.createThumb = function(cells, width, height, parent, title, sh
 	this.graph.shapeForegroundColor = 'light-dark(#000000, #ffffff)';
 	this.graph.shapeBackgroundColor = (bg != null) ? bg :
 		'light-dark(var(--ge-panel-color), var(--ge-dark-panel-color))';
-	this.graph.view.scaleAndTranslate((scale != null) ? scale : 1, 0, 0);
-	this.graph.addCells(cells);
-	var bounds = this.graph.getGraphBounds();
-
-	if (scale == null)
-	{
-		var fit = this.getThumbFitBounds(cells, bounds, width, height);
-		var s = Math.floor(Math.min((width - 2 * this.thumbBorder) / fit.width,
-			(height - 2 * this.thumbBorder) / fit.height) * 100) / 100;
-		this.graph.view.scaleAndTranslate(s,
-			(width - fit.width * s) / 2 / s - fit.x,
-			(height - fit.height * s) / 2 / s - fit.y);
-	}
-
+	var bounds = null;
 	var node = null;
-	
-	// For supporting HTML labels in IE9 standards mode the container is cloned instead
-	if (this.graph.dialect == mxConstants.DIALECT_SVG && !mxClient.NO_FO &&
-		this.graph.view.getCanvas().ownerSVGElement != null)
+
+	// Restores the graph of the sidebar also if painting throws, as the
+	// cells left in it would show in the next thumbnail
+	try
 	{
-		node = this.graph.view.getCanvas().ownerSVGElement.cloneNode(true);
+		this.graph.view.scaleAndTranslate((scale != null) ? scale : 1, 0, 0);
+		this.graph.addCells(cells);
+		bounds = this.graph.getGraphBounds();
+
+		if (scale == null)
+		{
+			var fit = this.getThumbFitBounds(cells, bounds, width, height);
+			var s = Math.floor(Math.min((width - 2 * this.thumbBorder) / fit.width,
+				(height - 2 * this.thumbBorder) / fit.height) * 100) / 100;
+			this.graph.view.scaleAndTranslate(s,
+				(width - fit.width * s) / 2 / s - fit.x,
+				(height - fit.height * s) / 2 / s - fit.y);
+		}
+
+		// For supporting HTML labels in IE9 standards mode the container is cloned instead
+		if (this.graph.dialect == mxConstants.DIALECT_SVG && !mxClient.NO_FO &&
+			this.graph.view.getCanvas().ownerSVGElement != null)
+		{
+			node = this.graph.view.getCanvas().ownerSVGElement.cloneNode(true);
+		}
+		else
+		{
+			node = this.graph.container.cloneNode(false);
+			node.innerHTML = this.graph.container.innerHTML;
+		}
 	}
-	else
+	finally
 	{
-		node = this.graph.container.cloneNode(false);
-		node.innerHTML = this.graph.container.innerHTML;
+		this.graph.getModel().clear();
+		this.graph.view.scaleAndTranslate(1, 0, 0);
+		mxClient.NO_FO = fo;
 	}
 
-	this.graph.getModel().clear();
-	this.graph.view.scaleAndTranslate(1, 0, 0);
-	mxClient.NO_FO = fo;
-	
 	node.style.position = 'relative';
 	node.style.overflow = (scale != null) ? 'visible' : 'hidden';
 	node.style.left = ((border != null) ? border : this.thumbBorder - 1) + 'px';
@@ -5505,10 +5551,20 @@ Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, widt
 						this.sidebarTitleSize + 8) + 'px';
 				}
 
+				// A thumbnail that throws is left empty and does not stop the
+				// callers, which paint many thumbnails in one batch (the
+				// observer, the preparation of the shapes of Fusion)
 				elt.renderThumbFn = mxUtils.bind(this, function()
 				{
-					this.createThumb(originalCells, thumbWidth, thumbHeight,
-						elt, title, showLabel, showTitle, width, height);
+					try
+					{
+						this.createThumb(originalCells, thumbWidth, thumbHeight,
+							elt, title, showLabel, showTitle, width, height);
+					}
+					catch (e)
+					{
+						Graph.reportError(e, 'thumbnail');
+					}
 				});
 				this.getThumbObserver().observe(elt);
 			}
@@ -6544,8 +6600,22 @@ Sidebar.prototype.deferPaletteInit = function(content, title, onInit)
 
 		var fo = mxClient.NO_FO;
 		mxClient.NO_FO = Editor.prototype.originalNoForeignObject;
-		onInit(content, title);
-		mxClient.NO_FO = fo;
+
+		// A palette that throws does not stop the callers, which create
+		// many palettes in one batch (the observer, the preparation of the
+		// shapes of Fusion)
+		try
+		{
+			onInit(content, title);
+		}
+		catch (e)
+		{
+			Graph.reportError(e, 'palette');
+		}
+		finally
+		{
+			mxClient.NO_FO = fo;
+		}
 	});
 
 	this.getPaletteObserver().observe(content);
@@ -7584,7 +7654,14 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 
 	// Tab continues in the diagram, not from the clicked shape (see getTabStart)
 	this.editorUi.tabStart = null;
-	
+
+	// Every branch changes the diagram, so nothing while the graph is disabled
+	// (eg. a locked diagram with a selection of a plugin, jgraph/drawio#5865)
+	if (!graph.isEnabled())
+	{
+		return;
+	}
+
 	// Alt+Click inserts and connects
 	if (mxEvent.isAltDown(evt) && graph.getSelectionCount() == 1)
 	{

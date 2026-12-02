@@ -7,12 +7,15 @@
 	// Overrides color inversion if disabled
 	// TODO
 
-	// Sanitizes text for HTML string size measure
+	// Sanitizes text for HTML string size measure and scopes its style elements,
+	// as the text is measured in an element of the page (scoped labels of cells
+	// keep their rules, see Graph.prefixSvgIds)
 	var getSizeForString = mxUtils.getSizeForString;
 
 	mxUtils.getSizeForString = function(text, fontSize, fontFamily, textWidth, fontStyle)
 	{
-		return getSizeForString(Graph.sanitizeHtml(text), fontSize, fontFamily, textWidth, fontStyle);
+		return getSizeForString(Graph.scopeHtmlStyles(Graph.sanitizeHtml(text)),
+			fontSize, fontFamily, textWidth, fontStyle);
 	}
 })();
 
@@ -951,9 +954,6 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 	
 	this.cellRenderer.minSvgStrokeWidth = 0.1;
 
-	// Element for parsing HTML labels and implementing dark mode colors
-	var tempDiv = document.createElement('div');
-
 	// Labels sanitized in the current task, as sanitizing takes ~0.3 ms
 	// for a label with styles and diagrams often repeat labels. Dropped
 	// at the end of the task so that changes of the configuration or the
@@ -962,9 +962,17 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 
 	var sanitizeLabel = function(value)
 	{
-		if (sanitizedLabels == null)
+		// Local reference, as Safari can run the microtask that drops the
+		// cache while Graph.sanitizeHtml runs (client error log groups
+		// g73e2ffe70186 and g6404d8564496). The result then goes into the
+		// dropped map, which is never read again, and the next label starts
+		// a new map that is dropped at the end of the task.
+		var cache = sanitizedLabels;
+
+		if (cache == null)
 		{
-			sanitizedLabels = new Map();
+			cache = new Map();
+			sanitizedLabels = cache;
 
 			Promise.resolve().then(function()
 			{
@@ -972,12 +980,12 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 			});
 		}
 
-		var result = sanitizedLabels.get(value);
+		var result = cache.get(value);
 
 		if (result == null)
 		{
 			result = Graph.sanitizeHtml(value);
-			sanitizedLabels.set(value, result);
+			cache.set(value, result);
 		}
 
 		return result;
@@ -996,23 +1004,75 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 			}
 			else
 			{
-				// Skips sanitizeHtml for unchanged labels
+				// Skips sanitizeHtml for unchanged labels. The label is processed
+				// while the view is updated, eg. at the end of a change of the
+				// model, so it must not throw: a throw would leave the rest of
+				// the view and the events of the change (undo, save) undone.
 				if (state.lastLabelValue != result)
 				{
-					state.lastLabelValue = result;
-					state.lastSanitizedLabelValue = sanitizeLabel(result);
+					var sanitized = null;
+
+					try
+					{
+						sanitized = sanitizeLabel(result);
+					}
+					catch (e)
+					{
+						// A label that cannot be sanitized is not shown, and as
+						// nothing is kept, it is sanitized again on the next paint
+						// (eg. after an error in one task as in sanitizeLabel)
+						Graph.reportError(e, 'label');
+
+						return '';
+					}
 
 					// Scopes style elements and replaces simple colors in HTML
 					// labels. The editor, the viewer and the exports all render
-					// the label from here and the result is never stored.
-					tempDiv.innerHTML = state.lastSanitizedLabelValue;
-					var scoped = Graph.scopeStyleElements(tempDiv);
+					// the label from here and the result is never stored. A new
+					// element for each label, as the processing of one label
+					// must not see another label.
+					var div = document.createElement('div');
+					div.innerHTML = sanitized;
 
-					if (Graph.addLightDarkColors(tempDiv, null,
-						state.view.graph.getAdaptiveColors() == 'simple') || scoped)
+					try
 					{
-						state.lastSanitizedLabelValue = tempDiv.innerHTML;
+						var scoped = Graph.scopeStyleElements(div);
+
+						if (Graph.addLightDarkColors(div, null,
+							state.view.graph.getAdaptiveColors() == 'simple') || scoped)
+						{
+							sanitized = div.innerHTML;
+						}
 					}
+					catch (e)
+					{
+						// Fails closed: a label whose style elements cannot be
+						// scoped or whose colors cannot be replaced is shown as
+						// sanitized without its style elements, as their rules
+						// would apply to the whole page. Starts again from the
+						// sanitized label, as the scoping or the colors may have
+						// changed it in part before they threw. The result is
+						// kept, as the error would repeat on every paint.
+						Graph.reportError(e, 'scope');
+
+						try
+						{
+							div = document.createElement('div');
+							div.innerHTML = sanitized;
+							Graph.removeStyleElements(div);
+							sanitized = div.innerHTML;
+						}
+						catch (e2)
+						{
+							sanitized = '';
+						}
+					}
+
+					// Only a complete result is kept, so a label whose sanitizing
+					// throws is done again on the next paint instead of showing
+					// the previous label
+					state.lastSanitizedLabelValue = sanitized;
+					state.lastLabelValue = result;
 				}
 
 				result = state.lastSanitizedLabelValue;
@@ -1021,6 +1081,23 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 		
 		return result;
 	};
+
+	// Scopes style elements as tooltips are shown in the document, also in
+	// graphs without the handlers below, eg. in viewers
+	if (this.tooltipHandler != null)
+	{
+		var tooltipHandlerScope = this.tooltipHandler.show;
+
+		this.tooltipHandler.show = function(tip)
+		{
+			if (typeof tip === 'string')
+			{
+				arguments[0] = Graph.scopeHtmlStyles(tip);
+			}
+
+			tooltipHandlerScope.apply(this, arguments);
+		};
+	}
 
 	// All code below not available and not needed in embed mode
 	if (typeof mxVertexHandler !== 'undefined')
@@ -1484,12 +1561,6 @@ Graph = function(container, model, renderHint, stylesheet, themes, standalone)
 		var tooltipHandlerShow = this.tooltipHandler.show;
 		this.tooltipHandler.show = function(tip)
 		{
-			// Scopes style elements as the tooltip is shown in the document
-			if (typeof tip === 'string')
-			{
-				arguments[0] = Graph.scopeHtmlStyles(tip);
-			}
-
 			tooltipHandlerShow.apply(this, arguments);
 			
 			if (this.div != null)
@@ -2566,47 +2637,18 @@ Graph.addSvgTitle = function(root, text)
 Graph.svgViewSpacing = 20;
 
 /**
- * Most visible layers of a page that get views in an SVG with views (see
- * Graph.getSvgLayerViewIds). A page with more gets no views of layers, as
- * the size of their rules grows with the square of the layers of a page
- * (about 80 KB for 200 layers).
- */
-Graph.svgMaxLayerViews = 200;
-
-/**
- * Returns the rule that resets the custom properties of the views in nested
- * SVGs and uses of the given selector of the root (see
- * Graph.createSvgWithViews), so that an SVG with views in a layer (eg. an
- * image that Embed Images inlines, which has the same classes and
- * properties) shows all its layers in each view of a layer (--ge-layer) and
- * an SVG of all pages its default page (--ge-default-page, which the root
- * of an SVG of all pages sets while any of its views is the target, Codex
- * on the pull request). Its own rules of the root are more specific
- * (an ID and :has), so its pages and layers are unchanged.
- */
-Graph.getSvgLayerResetRule = function(root, nested)
-{
-	return root + ' svg' + ((nested) ? ' svg' : '') + ',' + root +
-		' use{--ge-layer:initial;--ge-default-page:initial;}';
-};
-
-/**
  * Returns an SVG with the given pages below each other and an SVG view for
  * each page. The pages are objects with the SVG root (svg), the ID (id) and
- * the name (name) of a page and optionally its layers (layers, see
- * Graph.getSvgLayers). The SVG shows the page with the given index,
- * and the fragment of a link to the SVG selects the page of a view, eg.
+ * the name (name) of a page. The SVG shows the page with the given index, and
+ * the fragment of a link to the SVG selects the page of a view, eg.
  * diagram.svg#Page-2 in an image, without JavaScript (see
  * Graph.getSvgViewIds). As a view is shown in the size of the SVG, the other
- * pages are hidden while a view is the target of the link. Each layer of a
- * page with more than one layer has a view that shows the page with only
- * that layer, eg. diagram.svg#Page-2--Notes (see Graph.getSvgLayerViewIds).
- * Viewers that do not support views show the page with the given index.
+ * pages are hidden while a view is the target of the link. Viewers that do
+ * not support views show the page with the given index.
  */
 Graph.createSvgWithViews = function(pages, index)
 {
 	var ids = Graph.getSvgViewIds(pages);
-	var layerIds = Graph.getSvgLayerViewIds(pages, ids);
 	var bounds = [];
 	var y = 0;
 
@@ -2637,11 +2679,6 @@ Graph.createSvgWithViews = function(pages, index)
 		{
 			used[ids[i][j]] = true;
 		}
-
-		for (var j = 0; layerIds[i] != null && j < layerIds[i].length; j++)
-		{
-			used[layerIds[i][j]] = true;
-		}
 	}
 
 	// The other pages are hidden without a view, so that screen readers and
@@ -2655,7 +2692,13 @@ Graph.createSvgWithViews = function(pages, index)
 	// the number of pages to show the image (4.5 s for 8000 pages), rules for
 	// the other pages of each view took time with the cube and :nth-of-type
 	// is slow in WebKit. Viewers without :has show the default page next to
-	// the page of a view.
+	// the page of a view. The custom property is reset in nested SVGs and
+	// uses, so that an SVG of all pages in a page (eg. an image that Embed
+	// Images inlines, which has the same classes and properties) shows its
+	// default page while a view of this root is the target (Claude on
+	// jgraph/drawio-dev#1962: until #1906 the rule of the views of layers did
+	// this, only for pages with such views). The pages are SVGs in the root,
+	// not in another SVG, so they read the property of the root as before.
 	var style = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'style');
 	root.appendChild(style);
 	var shown = [];
@@ -2665,58 +2708,25 @@ Graph.createSvgWithViews = function(pages, index)
 		shown.push('#' + id + '>view:target+' + new Array(i + 1).join('view+') + 'svg');
 	}
 
-	var rules = ['#' + id + '>svg:not(.gePage' + index + '){display:none;}',
+	style.appendChild(svgDoc.createTextNode([
+		'#' + id + '>svg:not(.gePage' + index + '){display:none;}',
 		'#' + id + ':has(>view:target){--ge-default-page:none;}',
 		'#' + id + '>.gePage' + index + '{display:var(--ge-default-page,inline);}',
-		shown.join(',') + '{display:inline;}'];
-
-	var layers = false;
-
-	var addView = function(viewId, bounds, cls)
-	{
-		var view = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'view');
-		view.setAttribute('id', viewId);
-
-		if (cls != null)
-		{
-			view.setAttribute('class', cls);
-		}
-
-		view.setAttribute('viewBox', bounds.x + ' ' + bounds.y +
-			' ' + bounds.width + ' ' + bounds.height);
-		root.appendChild(view);
-	};
+		shown.join(',') + '{display:inline;}',
+		'#' + id + ' svg svg,#' + id + ' use{--ge-default-page:initial;}'].join('\n')));
 
 	// Pages are nested SVGs that clip their content. Moves the pages as the
 	// callers keep references to elements, eg. the trusted icons of exports.
 	for (var i = 0; i < pages.length; i++)
 	{
-		// The views of the layers precede the views of their page, so that the
-		// rules above show the page of a view of a page. The rules of a view
-		// of a layer show its page and set the custom properties of the layers
-		// on the page, which the rule of each layer reads: each group of a
-		// layer is tested with its own rule only and each page with the rules
-		// of its own views (via the classes of the indices), the rules are
-		// linear in the number of pages and layers. Each rule lists the views
-		// between its view and the page (*+, the views precede the page), so
-		// their length grows with the layers of the page.
-		for (var j = 0; layerIds[i] != null && j < layerIds[i].length; j++)
-		{
-			var cls = i + '-' + j;
-			layers = true;
-			addView(layerIds[i][j], bounds[i], 'geV' + cls);
-			Graph.addSvgClass(pages[i].layers[j].node, 'geL' + cls);
-			rules.push('#' + id + '>view.geV' + cls + ':target+' + new Array(
-				layerIds[i].length - j + ids[i].length).join('*+') + '.gePage' + i +
-				'{display:inline;--ge-layer:none;--ge-l' + cls + ':inline;}');
-			rules.push('#' + id + ' g.geL' + cls + '{display:var(--ge-l' + cls +
-				',var(--ge-layer,inline));}');
-		}
-
 		// Views directly precede their page for the rules
 		for (var j = 0; j < ids[i].length; j++)
 		{
-			addView(ids[i][j], bounds[i]);
+			var view = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'view');
+			view.setAttribute('id', ids[i][j]);
+			view.setAttribute('viewBox', bounds[i].x + ' ' + bounds[i].y +
+				' ' + bounds[i].width + ' ' + bounds[i].height);
+			root.appendChild(view);
 		}
 
 		Graph.renameSvgPageIds(pages[i].svg, '-' + id + '-' + i, used);
@@ -2727,170 +2737,7 @@ Graph.createSvgWithViews = function(pages, index)
 		root.appendChild(svg);
 	}
 
-	// Nested SVGs in the pages, not the pages
-	if (layers)
-	{
-		rules.push(Graph.getSvgLayerResetRule('#' + id, true));
-	}
-
-	style.appendChild(svgDoc.createTextNode(rules.join('\n')));
-
 	return root;
-};
-
-/**
- * Adds a view to the given SVG root of one page (see Graph.prototype.getSvg)
- * for each layer of the given page if it has more than one layer: the
- * fragment of a view shows the page with only that layer, as in an SVG with
- * views (see Graph.createSvgWithViews), eg. diagram.svg#Page-1--Notes. The
- * page has the ID (id), the name (name) and the layers (layers) as in
- * Graph.createSvgWithViews, and the IDs of the views are those of an SVG of
- * this page alone (see Graph.getSvgLayerViewIds). The views are the first
- * children after the title, the root gets an ID for the rules if it has none
- * and IDs in the root that a view or the root uses are renamed (see
- * Graph.renameSvgPageIds). As the views do not precede the cells, the rules
- * test the root with :has (one root, so linear in the number of layers), and
- * viewers without :has show all layers. Returns the root.
- */
-Graph.addSvgLayerViews = function(root, page)
-{
-	var layerIds = Graph.getSvgLayerViewIds([page], Graph.getSvgViewIds([page]))[0];
-	var id = root.getAttribute('id');
-
-	if (layerIds != null && (id == null || /^[\w-]+$/.test(id)))
-	{
-		var svgDoc = root.ownerDocument;
-		var used = Object.create(null);
-
-		if (id == null)
-		{
-			id = 'ge-svg-' + Editor.guid();
-			root.setAttribute('id', id);
-		}
-
-		used[id] = true;
-
-		for (var i = 0; i < layerIds.length; i++)
-		{
-			used[layerIds[i]] = true;
-		}
-
-		Graph.renameSvgPageIds(root, '-' + id, used);
-		var next = root.firstChild;
-
-		while (next != null && next.nodeName == 'title')
-		{
-			next = next.nextSibling;
-		}
-
-		var style = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'style');
-		root.insertBefore(style, next);
-		var rules = [];
-
-		for (var i = 0; i < layerIds.length; i++)
-		{
-			var cls = '0-' + i;
-			var view = mxUtils.createElementNs(svgDoc, mxConstants.NS_SVG, 'view');
-			view.setAttribute('id', layerIds[i]);
-			view.setAttribute('class', 'geV' + cls);
-
-			if (root.getAttribute('viewBox') != null)
-			{
-				view.setAttribute('viewBox', root.getAttribute('viewBox'));
-			}
-
-			root.insertBefore(view, next);
-			Graph.addSvgClass(page.layers[i].node, 'geL' + cls);
-			rules.push('#' + id + ':has(>view.geV' + cls + ':target){--ge-layer:none;--ge-l' +
-				cls + ':inline;}');
-			rules.push('#' + id + ' g.geL' + cls + '{display:var(--ge-l' + cls +
-				',var(--ge-layer,inline));}');
-		}
-
-		rules.push(Graph.getSvgLayerResetRule('#' + id, false));
-		style.appendChild(svgDoc.createTextNode(rules.join('\n')));
-	}
-
-	return root;
-};
-
-/**
- * Adds the given class to the given element.
- */
-Graph.addSvgClass = function(elt, cls)
-{
-	var value = mxUtils.trim(elt.getAttribute('class') || '');
-	elt.setAttribute('class', (value.length > 0) ? value + ' ' + cls : cls);
-};
-
-/**
- * Returns the layers of the given graph that have a group in the given SVG
- * root of Graph.prototype.getSvg as an array of objects with the group
- * (node), the ID (id) and the name (name, the label) of each layer, for the
- * views of the layers (see Graph.createSvgWithViews). The groups of the
- * layers are those of their cell IDs (data-cell-id, see
- * createSvgImageExport) in the group of the root of the model in a group of
- * the SVG root, where no label or image of a cell can be. Layers that are
- * not visible have no group (they are not exported). Returns an empty array
- * if the SVG has no such groups or shows another root than the root of the
- * model (view.currentRoot).
- */
-Graph.getSvgLayers = function(graph, svg)
-{
-	var model = graph.model;
-	var cellRoot = model.getRoot();
-	var result = [];
-
-	if (svg != null && cellRoot != null && cellRoot.id != null && graph.view.currentRoot == null)
-	{
-		var layers = Object.create(null);
-		var found = Object.create(null);
-
-		for (var i = 0; i < model.getChildCount(cellRoot); i++)
-		{
-			var layer = model.getChildAt(cellRoot, i);
-
-			if (layer.id != null)
-			{
-				layers[layer.id] = layer;
-			}
-		}
-
-		// Visits the groups in the given element
-		var groups = function(elt, fn)
-		{
-			for (var node = elt.firstChild; node != null; node = node.nextSibling)
-			{
-				if (node.nodeType == mxConstants.NODETYPE_ELEMENT && node.nodeName == 'g')
-				{
-					fn(node);
-				}
-			}
-		};
-
-		groups(svg, function(canvas)
-		{
-			groups(canvas, function(group)
-			{
-				if (group.getAttribute('data-cell-id') == cellRoot.id)
-				{
-					groups(group, function(node)
-					{
-						var id = node.getAttribute('data-cell-id');
-
-						if (id != null && layers[id] != null && !found[id])
-						{
-							found[id] = true;
-							result.push({node: node, id: id, name: String(
-								graph.convertValueToString(layers[id]) || '')});
-						}
-					});
-				}
-			});
-		});
-	}
-
-	return result;
 };
 
 /**
@@ -3020,6 +2867,14 @@ Graph.renameSvgPageIds = function(svg, suffix, used)
 
 			for (var j = 0; j < attrs.length; j++)
 			{
+				// The tags and the name of the layer of a cell are text that only
+				// selectors compare (see Graph.getSvgDataTags and addCellData of
+				// createSvgImageExport), never a reference, eg. url(#a) as a tag
+				if (attrs[j].name == 'data-tags' || attrs[j].name == 'data-layer')
+				{
+					continue;
+				}
+
 				var value = attrs[j].value;
 
 				// Also xlink:href set without a namespace (see Editor.js)
@@ -4149,11 +4004,8 @@ Graph.removeCssCommentsAndStrings = function(css)
  * root that select only by its children, such as those of the views of all
  * pages (see Graph.createSvgWithViews), are left out: the root and at most
  * one of its children and their siblings, with pseudo-classes without
- * arguments (not :empty), :has(>view:target) and :has(>view.geV1-2:target)
- * (the views of layers, see Graph.addSvgLayerViews) on the root and
- * :not(.gePage0) on its children. The rules of the groups of layers
- * (#root g.geL1-2) select by a class, which they keep. An
- * approximation on the safe side: comments, strings (see
+ * arguments (not :empty), :has(>view:target) on the root and :not(.gePage0)
+ * on its children. An approximation on the safe side: comments, strings (see
  * Graph.removeCssCommentsAndStrings) and the contents of other parentheses
  * are left out, the preludes of at-rules and keyframes are no selectors, and
  * CSS with an escape outside strings may match anything, as an escape may
@@ -4173,13 +4025,12 @@ Graph.isTreeCss = function(css, rootId)
 	}
 
 	// Contents of parentheses (innermost first), \u0002 for :has(>view:target)
-	// and :has(>view.geV0-1:target) of the root and \u0003 for :not(.gePage0)
-	// of its children, the arguments of the rules of the views, which look
-	// only at the children of the root (Codex on #1800: #root>g:has(>g) looks
-	// at the groups in a page)
+	// of the root and \u0003 for :not(.gePage0) of its children, the
+	// arguments of the rules of the views, which look only at the children of
+	// the root (Codex on #1800: #root>g:has(>g) looks at the groups in a page)
 	var hide = function(match)
 	{
-		return (/^\(>view(\.geV\d+-\d+)?:target\)$/.test(match)) ? '\u0002' :
+		return (match == '(>view:target)') ? '\u0002' :
 			((/^\(\.gePage\d+\)$/.test(match)) ? '\u0003' : '\u0001');
 	};
 
@@ -5188,13 +5039,25 @@ Graph.augmentedSvgMaxXmlLength = 64 * 1024 * 1024;
 /**
  * Returns the ID of the format for the given base64 data of an image of an
  * augmented SVG: Graph.augmentedSvgImagePrefix and the hash of the data as 8
- * hexadecimal digits, plus the given number of collisions.
+ * hexadecimal digits, plus the given number of collisions. The data may also
+ * be its hash, a number (see Graph.getAugmentedSvgImageHash), so that a
+ * caller that tries the collisions in turn hashes the data once.
  */
 Graph.getAugmentedSvgImageId = function(data, collisions)
 {
-	var h = (parseInt(mxUtils.hashCode(data), 36) + (collisions || 0)) >>> 0;
+	var hash = (typeof data === 'number') ? data : Graph.getAugmentedSvgImageHash(data);
+	var h = (hash + (collisions || 0)) >>> 0;
 
 	return Graph.augmentedSvgImagePrefix + ('0000000' + h.toString(16)).slice(-8);
+};
+
+/**
+ * Returns the hash of the given base64 data of an image of an augmented SVG
+ * as a number (see Graph.getAugmentedSvgImageId).
+ */
+Graph.getAugmentedSvgImageHash = function(data)
+{
+	return parseInt(mxUtils.hashCode(data), 36);
 };
 
 /**
@@ -5509,11 +5372,14 @@ Graph.addAugmentedSvgData = function(root, xml)
 
 					if (id == null)
 					{
+						// Hashes the data once: a crafted label with the IDs
+						// that the loop tries hashed it for each of them
+						var hash = Graph.getAugmentedSvgImageHash(data);
 						var collisions = 0;
 
 						do
 						{
-							id = Graph.getAugmentedSvgImageId(data, collisions++);
+							id = Graph.getAugmentedSvgImageId(hash, collisions++);
 						}
 						while (references.ids[id] != null);
 
@@ -5812,7 +5678,7 @@ Graph.getSvgFileXml = function(root)
 };
 
 /**
- * Returns the given name of a page or layer for the ID of a view (see
+ * Returns the given name of a page for the ID of a view (see
  * Graph.getSvgViewIds): runs of spaces and other characters than ASCII
  * letters, digits, underscores, dashes and the non-ASCII characters of XML
  * (without surrogates) replaced by a dash, without dashes at the ends.
@@ -5826,126 +5692,13 @@ Graph.getSvgViewName = function(name)
 };
 
 /**
- * Returns the given ID of a page or layer for the ID of a view (see
+ * Returns the given ID of a page for the ID of a view (see
  * Graph.getSvgViewIds): each character other than ASCII letters, digits,
  * underscores and dashes replaced by a dash.
  */
 Graph.getSvgViewIdOfId = function(id)
 {
 	return String(id || '').replace(/[^\w-]/g, '-');
-};
-
-/**
- * Returns the IDs of the views of the layers of the given pages (see
- * Graph.createSvgWithViews) for the given IDs of the views of the pages (see
- * Graph.getSvgViewIds) as an array with null for each page with less than
- * two layers (see Graph.getSvgLayers) or more than Graph.svgMaxLayerViews,
- * and else the ID of each
- * layer: the first ID of the page, two dashes and the name of the layer as
- * in the IDs of the pages (Graph.getSvgViewName), eg. Page-2--Notes, where
- * it is not empty and unique in the page, else the ID of the layer instead
- * of its name (Graph.getSvgViewIdOfId), and layer-n for the n-th layer if
- * neither is unique. Names come first in all pages, and the IDs of the views
- * of pages are never used, so they do not depend on the layers. Where layers
- * of two pages give the same ID (page A with a layer B--Notes and page A--B
- * with a layer Notes), the page whose first view ID comes first in the order
- * of code units gets it (A), so that moving a page does not move a fragment
- * to the layer of another page (Codex on the pull request).
- */
-Graph.getSvgLayerViewIds = function(pages, ids)
-{
-	var used = Object.create(null);
-	var result = [];
-	var names = [];
-	var order = [];
-
-	for (var i = 0; i < ids.length; i++)
-	{
-		for (var j = 0; j < ids[i].length; j++)
-		{
-			used[ids[i][j]] = true;
-		}
-	}
-
-	var add = function(i, j, name)
-	{
-		var id = ids[i][0] + '--' + name;
-
-		if (result[i][j] == null && name.length > 0 && !used[id])
-		{
-			used[id] = true;
-			result[i][j] = id;
-		}
-	};
-
-	for (var i = 0; i < pages.length; i++)
-	{
-		var layers = pages[i].layers;
-		result.push((layers != null && layers.length > 1 && layers.length <=
-			Graph.svgMaxLayerViews && ids[i] != null && ids[i].length > 0) ?
-			new Array(layers.length) : null);
-		names.push(null);
-
-		if (result[i] != null)
-		{
-			var count = Object.create(null);
-			names[i] = [];
-			order.push(i);
-
-			for (var j = 0; j < layers.length; j++)
-			{
-				names[i].push(Graph.getSvgViewName(layers[j].name));
-				count[names[i][j]] = (count[names[i][j]] || 0) + 1;
-			}
-
-			// Names that are not unique in the page are not used
-			for (var j = 0; j < layers.length; j++)
-			{
-				if (count[names[i][j]] > 1)
-				{
-					names[i][j] = '';
-				}
-			}
-		}
-	}
-
-	// The first view IDs of the pages are unique, so the order is total
-	order.sort(function(a, b)
-	{
-		return (ids[a][0] < ids[b][0]) ? -1 : ((ids[a][0] > ids[b][0]) ? 1 : 0);
-	});
-
-	// Calls the given function for each layer of the pages in that order
-	var each = function(fn)
-	{
-		for (var k = 0; k < order.length; k++)
-		{
-			for (var j = 0; j < result[order[k]].length; j++)
-			{
-				fn(order[k], j);
-			}
-		}
-	};
-
-	each(function(i, j)
-	{
-		add(i, j, names[i][j]);
-	});
-
-	each(function(i, j)
-	{
-		add(i, j, Graph.getSvgViewIdOfId(pages[i].layers[j].id));
-	});
-
-	each(function(i, j)
-	{
-		for (var k = 0; result[i][j] == null; k++)
-		{
-			add(i, j, 'layer-' + (j + 1) + ((k > 0) ? '-' + k : ''));
-		}
-	});
-
-	return result;
 };
 
 /**
@@ -7953,6 +7706,42 @@ Graph.getUrlScheme = function(url)
 };
 
 /**
+ * Returns the given tags of a cell for the data-tags attribute of its group
+ * in the SVG export: split on whitespace as CSS splits the value for ~=
+ * (space, tab, line feed, carriage return and form feed, so a no-break
+ * space stays in its tag), without duplicates (in the order of their first
+ * occurrence, case-sensitive like ~=) and joined by single spaces, or null
+ * if there are none.
+ */
+Graph.getSvgDataTags = function(tags)
+{
+	var result = null;
+
+	if (typeof tags === 'string')
+	{
+		var tokens = tags.split(/[ \t\n\r\f]+/);
+		var seen = Object.create(null);
+		var list = [];
+
+		for (var i = 0; i < tokens.length; i++)
+		{
+			if (tokens[i] != '' && !seen[tokens[i]])
+			{
+				seen[tokens[i]] = true;
+				list.push(tokens[i]);
+			}
+		}
+
+		if (list.length > 0)
+		{
+			result = list.join(' ');
+		}
+	}
+
+	return result;
+};
+
+/**
  * Sanitizes the given DOM node in-place.
  */
 Graph.sanitizeNode = function(value)
@@ -8900,6 +8689,80 @@ Graph.prefixAttributeUrls = function(name, value, prefix)
 };
 
 /**
+ * Returns the items of the given serialized CSS list (eg. a font-family or
+ * animation-name) as an array: the runs of strings in double or single
+ * quotes, escapes and other characters between the commas outside of strings
+ * and escapes. A quote without its end, a backslash at the end and empty
+ * items are left out, as with the regular expression of nested repetitions
+ * that split the lists before and overflowed the stack of V8 on long items.
+ * Takes linear time: a search for the end of a string that fails means that
+ * no later quote of that kind starts a string, so such a search fails at most
+ * once for each kind of quote.
+ */
+Graph.splitCssList = function(value)
+{
+	var items = [];
+	var n = value.length;
+	var start = -1;
+	var i = 0;
+
+	while (i < n)
+	{
+		var c = value.charAt(i);
+		var next = -1;
+
+		if (c == '"' || c == '\'')
+		{
+			for (var j = i + 1; j < n; j++)
+			{
+				var d = value.charAt(j);
+
+				if (d == '\\')
+				{
+					j++;
+				}
+				else if (d == c)
+				{
+					next = j + 1;
+					break;
+				}
+			}
+		}
+		else if (c == '\\')
+		{
+			next = (i + 1 < n) ? i + 2 : -1;
+		}
+		else if (c != ',')
+		{
+			next = i + 1;
+		}
+
+		if (next >= 0)
+		{
+			start = (start < 0) ? i : start;
+			i = next;
+		}
+		else
+		{
+			if (start >= 0)
+			{
+				items.push(value.substring(start, i));
+				start = -1;
+			}
+
+			i++;
+		}
+	}
+
+	if (start >= 0)
+	{
+		items.push(value.substring(start));
+	}
+
+	return items;
+};
+
+/**
  * Prefixes all IDs, local references and CSS class names in the given
  * SVG element with the given prefix, to avoid collisions when the
  * content is inlined into another document. The optional scope is a
@@ -8919,6 +8782,14 @@ Graph.prefixAttributeUrls = function(name, value, prefix)
 Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 {
 	var refAttrs = Graph.svgReferenceAttributes;
+
+	// The selector of the ID of a root that is processed, as it is renamed
+	// below, which is the scope like a leading svg type selector (see
+	// scopeSelectors), eg. for an SVG that was scoped before. Only names that
+	// the selectors are renamed for (see prefixRule).
+	var rootId = (includeRoot && scope != null) ? root.getAttribute('id') : null;
+	var rootSelector = (rootId != null && /^-?[A-Za-z_][\w-]*$/.test(rootId)) ?
+		'#' + prefix + rootId : null;
 
 	// Only CSS whitespace separates tokens, eg. U+00A0 is part of a name
 	var trim = function(value)
@@ -8984,21 +8855,18 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 	// prefixed, or null if it contains none of them
 	var renameList = function(value, lookup, keywords, ignoreCase)
 	{
-		var items = value.match(/("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\\[\s\S]|[^,"'\\])+/g);
+		var items = Graph.splitCssList(value);
 		var changed = false;
 
-		if (items != null)
+		for (var i = 0; i < items.length; i++)
 		{
-			for (var i = 0; i < items.length; i++)
-			{
-				items[i] = trim(items[i]);
-				var name = getName(items[i], keywords);
+			items[i] = trim(items[i]);
+			var name = getName(items[i], keywords);
 
-				if (name != null && lookup[(ignoreCase) ? name.toLowerCase() : name])
-				{
-					items[i] = CSS.escape(prefix + name);
-					changed = true;
-				}
+			if (name != null && lookup[(ignoreCase) ? name.toLowerCase() : name])
+			{
+				items[i] = CSS.escape(prefix + name);
+				changed = true;
 			}
 		}
 
@@ -9122,12 +8990,13 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 	};
 
 	// Scopes each selector in the given list to the container. A leading
-	// svg type selector maps to the scope itself (the source root becomes
-	// the container), except before a sibling combinator, which would
-	// reach the siblings of the container. Matching the originals under
-	// the scope in defs also styles their use-instances, like the
-	// prefixed class selectors. Only CSS whitespace separates tokens, eg.
-	// U+00A0 is part of an identifier and would extend the scope's ID.
+	// svg type selector or ID selector of the root maps to the scope itself
+	// (the source root becomes the container), except before a sibling
+	// combinator, which would reach the siblings of the container. Matching
+	// the originals under the scope in defs also styles their use-instances,
+	// like the prefixed class selectors. Only CSS whitespace separates
+	// tokens, eg. U+00A0 is part of an identifier and would extend the
+	// scope's ID.
 	var scopeSelectors = function(sel)
 	{
 		var parts = sel.split(',');
@@ -9135,14 +9004,16 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
 		for (var i = 0; i < parts.length; i++)
 		{
 			var part = trim(parts[i]);
+			var lead = (part.substring(0, 3) == 'svg') ? 3 : ((rootSelector != null &&
+				part.substring(0, rootSelector.length) == rootSelector) ? rootSelector.length : 0);
 
-			if (part == 'svg')
+			if (lead > 0 && part.length == lead)
 			{
 				parts[i] = scope;
 			}
-			else if (/^svg([ \t\n\r\f]*>|[ \t\n\r\f]+[^ \t\n\r\f~+])/.test(part))
+			else if (lead > 0 && /^([ \t\n\r\f]*>|[ \t\n\r\f]+[^ \t\n\r\f~+])/.test(part.substring(lead)))
 			{
-				parts[i] = scope + part.substring(3);
+				parts[i] = scope + part.substring(lead);
 			}
 			else if (part != '')
 			{
@@ -9415,12 +9286,14 @@ Graph.prefixSvgIds = function(root, prefix, scope, includeRoot)
  * foreignObject, are removed as their CSS is raw text: mxSvgCanvas2D.convertHtml
  * and the XML of exports escape it, which changes the CSS when it is parsed as
  * HTML again, eg. &gt; for > adds a semicolon that ends a scoped rule early.
+ * Fails closed: if the scoping throws, the element is restored as it was given
+ * without its style elements, as their rules would apply to the whole document,
+ * and the error is reported (see Graph.reportError).
  */
 Graph.scopeStyleElements = function(node)
 {
 	var elts = node.getElementsByTagName('*');
 	var styles = [];
-	var roots = [];
 
 	for (var i = 0; i < elts.length; i++)
 	{
@@ -9429,6 +9302,88 @@ Graph.scopeStyleElements = function(node)
 			styles.push(elts[i]);
 		}
 	}
+
+	if (styles.length > 0)
+	{
+		var html = node.innerHTML;
+
+		try
+		{
+			Graph.scopeStyles(node, styles);
+		}
+		catch (e)
+		{
+			Graph.reportError(e, 'scope');
+			node.innerHTML = html;
+			Graph.removeStyleElements(node);
+		}
+	}
+
+	return styles.length > 0;
+};
+
+/**
+ * Removes all style elements in the given element.
+ */
+Graph.removeStyleElements = function(node)
+{
+	// A copy of the live list, which would be walked again after each removal
+	var elts = Array.prototype.slice.call(node.getElementsByTagName('*'));
+
+	for (var i = elts.length - 1; i >= 0; i--)
+	{
+		if (elts[i].nodeName.toLowerCase() == 'style' && elts[i].parentNode != null)
+		{
+			elts[i].parentNode.removeChild(elts[i]);
+		}
+	}
+};
+
+/**
+ * Kinds of errors that were reported (see Graph.reportError).
+ */
+Graph.reportedErrors = Object.create(null);
+
+/**
+ * Reports an error that was caught so that the app keeps working, eg. a label
+ * that is shown without its style elements, once for each kind of error, as
+ * the same error may happen on every paint. Graph.logError reports it.
+ */
+Graph.reportError = function(e, kind)
+{
+	try
+	{
+		if (Graph.reportedErrors[kind] == null)
+		{
+			Graph.reportedErrors[kind] = true;
+			Graph.logError(e, kind);
+		}
+	}
+	catch (e2)
+	{
+		// ignore
+	}
+};
+
+/**
+ * Logs the given error of the given kind (see Graph.reportError). This
+ * implementation writes it to the console. The app sends it to its log.
+ */
+Graph.logError = function(e, kind)
+{
+	if (window.console != null)
+	{
+		console.error('Error in ' + kind + ':', e);
+	}
+};
+
+/**
+ * Scopes the given style elements in the given element (see
+ * Graph.scopeStyleElements).
+ */
+Graph.scopeStyles = function(node, styles)
+{
+	var roots = [];
 
 	for (var i = 0; i < styles.length; i++)
 	{
@@ -9481,8 +9436,6 @@ Graph.scopeStyleElements = function(node)
 			}
 		}
 	}
-
-	return styles.length > 0;
 };
 
 /**
@@ -18900,6 +18853,15 @@ Graph.prototype.createLayouts = function(list, elkOptions, container)
 				{
 					layout.parentChildSpacing = Graph.getOrgChartSpacing(layout.parentChildSpacing);
 					layout.siblingSpacing = Graph.getOrgChartSpacing(layout.siblingSpacing);
+
+					if (config.resetConnectionPoints === true)
+					{
+						Graph.addOrgChartConnectorReset(layout);
+					}
+				}
+				else if (layoutName == 'mxCircleLayout' && config.resetConnectionPoints === true)
+				{
+					Graph.addConnectionPointReset(layout);
 				}
 			}
 
@@ -18912,6 +18874,219 @@ Graph.prototype.createLayouts = function(list, elkOptions, container)
 	}
 
 	return layouts;
+};
+
+/**
+ * Lets the given layout, eg. mxCircleLayout with resetConnectionPoints in
+ * its config (the tile Circle of Arrange my diagram), remove the fixed
+ * connection points of the connectors that it lays out (the children of
+ * the parent that it does not ignore) after each run, so that its straight
+ * connectors point at the centres of their terminals instead of where they
+ * attached in the layout before (see BalloonTreeLayout.connectionPointKeys).
+ * A run that changes nothing changes no style.
+ */
+Graph.addConnectionPointReset = function(layout)
+{
+	var execute = layout.execute;
+
+	layout.execute = function(parent)
+	{
+		var model = this.graph.getModel();
+		model.beginUpdate();
+
+		try
+		{
+			execute.apply(this, arguments);
+			var edges = [];
+
+			for (var i = 0; i < model.getChildCount(parent); i++)
+			{
+				var cell = model.getChildAt(parent, i);
+
+				if (model.isEdge(cell) && !this.isEdgeIgnored(cell))
+				{
+					edges.push(cell);
+				}
+			}
+
+			for (var i = 0; i < BalloonTreeLayout.connectionPointKeys.length && edges.length > 0; i++)
+			{
+				this.graph.setCellStyles(BalloonTreeLayout.connectionPointKeys[i], null, edges);
+			}
+		}
+		finally
+		{
+			model.endUpdate();
+		}
+	};
+};
+
+/**
+ * Lets the given mxOrgChartLayout with resetConnectionPoints in its config
+ * (the tiles Org Chart of Arrange my diagram) route every connector between
+ * the shapes that it lays out after each run (see resetOrgChartConnectors).
+ * The run of the org chart itself is executeLayout, which runs first and
+ * which keepSimpleLayoutOrigin of Fusion wraps, so the routes are made for
+ * the places where the shapes end up.
+ */
+Graph.addOrgChartConnectorReset = function(layout)
+{
+	layout.executeLayout = layout.execute;
+
+	layout.execute = function(parent)
+	{
+		var model = this.graph.getModel();
+		model.beginUpdate();
+
+		try
+		{
+			this.executeLayout.apply(this, arguments);
+			this.graph.resetOrgChartConnectors(this, parent);
+		}
+		finally
+		{
+			model.endUpdate();
+		}
+	};
+};
+
+/**
+ * Routes the connectors between the shapes that the given org chart layout
+ * laid out in the given parent (the visible vertex children that it does
+ * not ignore, as RPOrgChart.generateData) without the routes of before (the
+ * driver's diagram of 30 November 2026, test panel-orgchart-edges of
+ * test/layout-picker). The org chart routes the connectors of its tree, the
+ * first incoming connector of each shape from another shape, so the others
+ * (from a second manager, across the tree) kept their waypoints and fixed
+ * connection points for the places of before and went around the shapes.
+ * These lose their waypoints and fixed connection points, get
+ * orthogonalEdgeStyle as the connectors of the tree and are routed around
+ * the shapes by libavoid, as Connectors only routes them, if it is loaded,
+ * else by the orthogonal edge style (as the connectors outside the tree of
+ * ELK's mrtree, see ElkLayout.js). All connectors between the shapes lose
+ * libavoid's auto-routing (libavoidRouting=1, as with ELK's layouts, see
+ * LibavoidRouting.releaseEdges), which routed them again at the end of the
+ * layout and on the next change of a shape, unlike the picture, and the
+ * points of their connected ends, which are not painted and were kept from
+ * where the ends were once. Their other styles (colors, corners, curves) and
+ * connectors that the layout ignores (eg. outside a selection) stay, and
+ * only what changes is written.
+ */
+Graph.prototype.resetOrgChartConnectors = function(layout, parent)
+{
+	var model = this.getModel();
+	var vertices = this.getChildVertices(parent);
+	var boxes = new mxDictionary();
+	var tree = new mxDictionary();
+	var seen = new mxDictionary();
+	var shapes = [];
+	var edges = [];
+	var others = [];
+
+	for (var i = 0; i < vertices.length; i++)
+	{
+		if (model.getGeometry(vertices[i]) != null && !layout.isVertexIgnored(vertices[i]))
+		{
+			boxes.put(vertices[i], true);
+			shapes.push(vertices[i]);
+		}
+	}
+
+	for (var i = 0; i < shapes.length; i++)
+	{
+		// The connector of the tree, as the org chart finds the parent
+		var incoming = this.getIncomingEdges(shapes[i]);
+
+		for (var j = 0; j < incoming.length; j++)
+		{
+			var source = model.getTerminal(incoming[j], true);
+
+			if (source != null && source != shapes[i] && boxes.get(source))
+			{
+				tree.put(incoming[j], true);
+				break;
+			}
+		}
+	}
+
+	for (var i = 0; i < shapes.length; i++)
+	{
+		var connected = model.getEdges(shapes[i]);
+
+		for (var j = 0; j < connected.length; j++)
+		{
+			var edge = connected[j];
+			var source = model.getTerminal(edge, true);
+			var target = model.getTerminal(edge, false);
+
+			if (seen.get(edge) == null && source != target && boxes.get(source) &&
+				boxes.get(target) && !layout.isEdgeIgnored(edge))
+			{
+				seen.put(edge, true);
+				edges.push(edge);
+
+				if (tree.get(edge) == null)
+				{
+					others.push(edge);
+				}
+			}
+		}
+	}
+
+	var release = [];
+
+	for (var i = 0; i < edges.length; i++)
+	{
+		var geo = model.getGeometry(edges[i]);
+		var other = tree.get(edges[i]) == null;
+
+		if (geo != null && (geo.sourcePoint != null || geo.targetPoint != null ||
+			(other && geo.points != null && geo.points.length > 0)))
+		{
+			geo = geo.clone();
+			geo.sourcePoint = null;
+			geo.targetPoint = null;
+
+			if (other)
+			{
+				geo.points = null;
+			}
+
+			model.setGeometry(edges[i], geo);
+		}
+
+		if (mxUtils.getValue(this.getCellStyle(edges[i]), 'libavoidRouting', null) == '1')
+		{
+			release.push(edges[i]);
+		}
+	}
+
+	if (release.length > 0)
+	{
+		this.setCellStyles('libavoidRouting', '0', release);
+	}
+
+	if (others.length > 0)
+	{
+		for (var i = 0; i < BalloonTreeLayout.connectionPointKeys.length; i++)
+		{
+			this.setCellStyles(BalloonTreeLayout.connectionPointKeys[i], null, others);
+		}
+
+		this.setCellStyles(mxConstants.STYLE_EDGE, 'orthogonalEdgeStyle', others);
+
+		// Without noEdgeStyle=1, eg. of an earlier Circle (setEdgeStyleEnabled),
+		// which painted them straight, diagonal, without libavoid (Codex's
+		// review of #1933)
+		this.setCellStyles(mxConstants.STYLE_NOEDGESTYLE, null, others);
+
+		if (typeof LibavoidRouting !== 'undefined' && typeof LibavoidRouting.routeCells === 'function' &&
+			typeof window !== 'undefined' && window.Avoid != null)
+		{
+			LibavoidRouting.routeCells(this, window.Avoid, others,
+				{resetConnectionPoints: true, facingSides: true}, false);
+		}
+	}
 };
 
 /**
@@ -21008,6 +21183,165 @@ Graph.prototype.showLayersAsStored = function()
 	}
 
 	return restore;
+};
+
+/**
+ * Shows only the given layers in this view for a rendering, eg. an export of
+ * some layers, and hides the other layers without changing the model, the
+ * undo history or the file (see <cellViewVisibility>), as the host of an
+ * embed can save the file after each change. The visibility of the cells in
+ * the layers is kept. The view is updated without events, as the caller
+ * restores it right after the rendering. Returns a function that shows the
+ * layers as before on its first call and does nothing after, or if the
+ * visibility in this view was changed in the meantime. It fires a refresh
+ * event unless its argument is true, as the cells of the layers that were
+ * hidden get new states (eg. their math is typeset again). If the view
+ * cannot be updated (eg. a shape throws while it is painted), the layers
+ * are shown as before and the error is thrown.
+ */
+Graph.prototype.showOnlyLayersInView = function(layers)
+{
+	var all = this.model.getChildCells(this.model.getRoot());
+	var previous = this.cellViewVisibility;
+	var visibility = new mxDictionary();
+	var shown = new mxDictionary();
+
+	for (var i = 0; i < layers.length; i++)
+	{
+		shown.put(layers[i], true);
+	}
+
+	if (previous != null)
+	{
+		var entries = previous.getValues();
+
+		for (var i = 0; i < entries.length; i++)
+		{
+			visibility.put(entries[i].cell, entries[i]);
+		}
+	}
+
+	for (var i = 0; i < all.length; i++)
+	{
+		visibility.put(all[i], {cell: all[i], visible: shown.get(all[i]) == true});
+	}
+
+	this.cellViewVisibility = visibility;
+
+	try
+	{
+		this.validateCellViewVisibility(all);
+	}
+	catch (e)
+	{
+		// The caller gets no function that restores the layers
+		this.cellViewVisibility = previous;
+		this.validateCellViewVisibility(all);
+
+		throw e;
+	}
+
+	return mxUtils.bind(this, function(noRefresh)
+	{
+		if (visibility != null && this.cellViewVisibility == visibility)
+		{
+			this.cellViewVisibility = previous;
+			this.validateCellViewVisibility(all);
+
+			if (!noRefresh)
+			{
+				this.fireEvent(new mxEventObject(mxEvent.REFRESH));
+			}
+		}
+
+		visibility = null;
+	});
+};
+
+/**
+ * Bounds of this graph in model units (unscaled and untranslated) that
+ * <getGraphBounds> returns instead of the bounds of the visible cells, or
+ * null. Exports of some layers set it to the bounds of all layers (see
+ * <getAllLayersBounds>), so that the images of different layers have the
+ * same size and line up. Default is null.
+ */
+Graph.prototype.fixedGraphBounds = null;
+
+/**
+ * Returns <fixedGraphBounds> in the scale and translate of the view if it is
+ * set, or else the bounds of the visible cells.
+ */
+Graph.prototype.getGraphBounds = function()
+{
+	var b = this.fixedGraphBounds;
+
+	if (b != null)
+	{
+		var s = this.view.scale;
+		var t = this.view.translate;
+
+		return new mxRectangle((b.x + t.x) * s, (b.y + t.y) * s,
+			b.width * s, b.height * s);
+	}
+
+	return mxGraph.prototype.getGraphBounds.apply(this, arguments);
+};
+
+/**
+ * Returns the bounds of the cells of all layers in model units (unscaled and
+ * untranslated), as if all layers were visible in this view, or null if
+ * there are no cells to show. Layers that are hidden in the model or in this
+ * view are shown in this view for the measure, without events, and then
+ * hidden again; the model does not change. Cells that are hidden inside
+ * their layer stay hidden. The optional prepare function is invoked while
+ * all layers are shown, before they are measured (eg. to typeset the math
+ * of the labels that are shown for the measure).
+ */
+Graph.prototype.getAllLayersBounds = function(prepare)
+{
+	var layers = this.model.getChildCells(this.model.getRoot());
+	var hidden = false;
+
+	for (var i = 0; i < layers.length && !hidden; i++)
+	{
+		hidden = !this.isCellVisible(layers[i]);
+	}
+
+	var previous = this.fixedGraphBounds;
+	var restore = null;
+	var result = null;
+	this.fixedGraphBounds = null;
+
+	try
+	{
+		restore = (hidden) ? this.showOnlyLayersInView(layers) : null;
+
+		if (prepare != null)
+		{
+			prepare();
+		}
+
+		var b = this.getGraphBounds();
+
+		if (b != null && (b.width > 0 || b.height > 0))
+		{
+			var s = this.view.scale;
+			var t = this.view.translate;
+			result = new mxRectangle(b.x / s - t.x, b.y / s - t.y,
+				b.width / s, b.height / s);
+		}
+	}
+	finally
+	{
+		this.fixedGraphBounds = previous;
+
+		if (restore != null)
+		{
+			restore(true);
+		}
+	}
+
+	return result;
 };
 
 /**
@@ -47061,11 +47395,20 @@ if (typeof mxVertexHandler !== 'undefined')
 		 * Returns an mxImageExport for SVG output that wraps each cell in a group
 		 * with its cell ID and adds links and tooltips. If icons is true, tooltip,
 		 * link and note icons are added. If addSvgData is true, the attributes of
-		 * the cell values are added as data-meta attributes.
+		 * the cell values are added as data-meta attributes. If addTags is true,
+		 * the tags of the cells and the names of the layers are added as data-tags
+		 * and data-layer for CSS (Tags and Layers of the SVG export, off by
+		 * default as they can be private, see addCellData).
 		 */
-		Graph.prototype.createSvgImageExport = function(addSvgData, icons, iconLinkTarget)
+		Graph.prototype.createSvgImageExport = function(addSvgData, icons, iconLinkTarget, addTags)
 		{
 			var exp = new mxImageExport();
+			var exportGraph = this;
+
+			// Whether the export writes tags and layers, so that the SVG images
+			// that getSvg inlines with the picture of a background page rename
+			// theirs (Graph.prototype.getSvg in Editor.js, EditorUi.getSvgSubtree)
+			exp.addTags = addTags == true;
 
 			// Writes the tooltip of a cell with children that paints no element,
 			// eg. a group, as the title of the group of the cell (cellGroup, see
@@ -47255,6 +47598,41 @@ if (typeof mxVertexHandler !== 'undefined')
 			{
 				group.setAttribute('data-cell-id', cell.id);
 
+				// Writes the tags of the cell (Graph.getSvgDataTags) on its
+				// group, so that the CSS of a viewer or of a page that embeds
+				// the SVG can show or hide cells with attribute selectors, eg.
+				// g[data-tags~="a"]:not([data-tags~="b"]). The tags are
+				// untrusted text: setAttribute escapes them in the markup and
+				// a selector can only compare them. The tags of the page (on
+				// the root) and of the group that the export paints from after
+				// Enter Group (view.currentRoot) are left out: their group
+				// contains the whole drawing, which a rule that hides one of
+				// them would hide (the editor never filters by the tags of the
+				// page either). Only with addTags, as the tags and the names of
+				// the layers can be private (the driver on #1906).
+				var tags = (addTags && mxUtils.isNode(cell.value) &&
+					cell != exportGraph.model.getRoot() &&
+					cell != exportGraph.view.currentRoot) ?
+					Graph.getSvgDataTags(cell.value.getAttribute('tags')) : null;
+
+				if (tags != null)
+				{
+					group.setAttribute('data-tags', tags);
+				}
+
+				// Writes the name of a layer (as the Layers dialog shows it, empty
+				// for a layer without a name) on its group, so that the CSS of a
+				// viewer or of a page that embeds the SVG can show, hide and
+				// combine layers, also with tags, eg. g[data-layer="Notes"]. Only
+				// the pages have views: rules of the export for the layers would
+				// win over the CSS of the page. The name is untrusted text that
+				// setAttribute escapes in the markup and a selector only compares.
+				if (addTags && exportGraph.model.isLayer(cell))
+				{
+					group.setAttribute('data-layer', String(
+						exportGraph.convertValueToString(cell) || ''));
+				}
+
 				if (includeValue)
 				{
 					if (mxUtils.isNode(cell.value))
@@ -47418,7 +47796,20 @@ if (typeof mxVertexHandler !== 'undefined')
 				// mxImageExport.getSvgShapeOffset) so that they are not
 				// clipped at the right and bottom edge of the crop, except
 				// for fixed size page output [jgraph/drawio#4938]
-				if (exportType != 'page')
+				if (exportType != 'page' && this.fixedGraphBounds != null &&
+					((ignoreSelection && lookup == null) || nocrop ||
+					exportType == 'diagram'))
+				{
+					// The bounds of all layers (see Graph.getAllLayersBounds)
+					// get the largest offset, as the cells of hidden layers that
+					// may need it have no states, so that the exports of
+					// different layers keep the same size (at most 1 pixel
+					// wider and higher than an export of all layers)
+					var dt = 0.5 * vs / scale;
+					bounds = new mxRectangle(bounds.x, bounds.y,
+						bounds.width + dt, bounds.height + dt);
+				}
+				else if (exportType != 'page')
 				{
 					imgExport = (imgExport != null) ? imgExport :
 						this.createSvgImageExport();

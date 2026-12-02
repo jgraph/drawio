@@ -1838,12 +1838,13 @@
 			// Exports with the values of the dialog. The size estimate of the
 			// dialog passes a saveFn that gets the SVG, an errorFn, which
 			// export without the spinner, and the function that says when the
-			// estimate is no longer wanted (see EditorUi.installSvgSizeEstimate)
+			// estimate is no longer wanted (see EditorUi.installSvgSizeEstimate),
+			// after Tags and Layers, the last argument of the dialog
 			var exportSvg = function(scale, transparentBackground, ignoreSelection,
 				addShadow, editable, embedImages, border, cropImage, currentPage,
 				linkTarget, grid, theme, exportType, embedFonts, embedCellMetadata,
-				dpi, icons, allPages, optimize, augmented, imageSize, saveFn, errorFn,
-				cancelled)
+				dpi, icons, allPages, optimize, augmented, imageSize, tags, saveFn,
+				errorFn, cancelled)
 			{
 				// The zoom can have decimals, eg. for a width typed in the dialog
 				var val = parseFloat(scale);
@@ -1856,7 +1857,7 @@
 							addShadow, editable, embedImages, border, !cropImage, currentPage,
 							linkTarget, theme, exportType, embedFonts, saveFn, embedCellMetadata,
 							grid, icons, allPages, null, optimize, augmented, imageSize, errorFn,
-							cancelled);
+							cancelled, tags);
 					};
 
 					if (allPages)
@@ -1879,13 +1880,13 @@
 				mxUtils.bind(this, function(scale, transparentBackground, ignoreSelection,
 					addShadow, editable, embedImages, border, cropImage, currentPage,
 					linkTarget, grid, theme, exportType, embedFonts, embedCellMetadata,
-					dpi, icons, allPages, optimize, augmented, imageSize)
+					dpi, icons, allPages, optimize, augmented, imageSize, tags)
 				{
 					editorUi.lastExportSvgEditable = editable;
 					exportSvg(scale, transparentBackground, ignoreSelection, addShadow,
 						editable, embedImages, border, cropImage, currentPage, linkTarget,
 						grid, theme, exportType, embedFonts, embedCellMetadata, dpi, icons,
-						allPages, optimize, augmented, imageSize);
+						allPages, optimize, augmented, imageSize, tags);
 				}), true, editorUi.lastExportSvgEditable, 'svg', true, exportSvg);
 		}));
 
@@ -1978,9 +1979,16 @@
 		action.setToggleAction(true);
 		action.setSelectedCallback(function() { return graph.shadowVisible; });
 
+		// The version at the end of the Help menu: About draw.io where the
+		// row aboutDialog is on (isAboutDialogEnabled, MessageTemplate.js),
+		// Shift switches the debug output
 		editorUi.actions.put('about', new Action('v' + EditorUi.VERSION, function(arg1, evt)
 		{
-			if (mxEvent.isShiftDown(evt) && (EditorUi.isElectronApp ||
+			if (!mxEvent.isShiftDown(evt) && editorUi.isAboutDialogEnabled())
+			{
+				editorUi.showAboutDialog();
+			}
+			else if (mxEvent.isShiftDown(evt) && (EditorUi.isElectronApp ||
 				editorUi.isOwnGDriveDomain()))
 			{
 				if (urlParams['test'] == '1')
@@ -2226,7 +2234,11 @@
 		action.setSelectedCallback(mxUtils.bind(this, function() { return this.animationWindow != null && this.animationWindow.window.isVisible(); }));
 
 		// Shown on aj/ac domains and in the desktop app unless
-		// AI is explicitly disabled in the configuration
+		// AI is explicitly disabled in the configuration, and only with a
+		// backend of the chat (EditorUi.getGenerateBackends): the desktop app
+		// and offline have none without a model with its key or the key
+		// enableAiClipboard, whose Clipboard is off by default (the driver,
+		// 30 November 2026)
 		if (((EditorUi.isElectronApp && (Editor.enableAi ||
 			Editor.config == null || (Editor.config.enableAi == null &&
 			Editor.config.enableChatGpt == null))) ||
@@ -2238,7 +2250,8 @@
 			Editor.aiActions.length > 0 &&
 			editorUi.isExternalDataComms())) &&
 			editorUi.getServiceName() == 'draw.io' &&
-			EditorUi.isMermaidSupported())
+			EditorUi.isMermaidSupported() &&
+			editorUi.getGenerateBackends().length > 0)
 		{
 			var generateAction = editorUi.actions.put('generate', new Action('generate', function()
 			{
@@ -2264,6 +2277,24 @@
 			{
 				return isGraphEnabled();
 			};
+
+			// The button Generate of the toolbar of Classic and Atlas shows and
+			// runs the flag of the action (Toolbar.addItem), so the flag follows
+			// the graph: disabled while no file is open (setGraphEnabled), as
+			// the menus have no Generate then (Codex's review, 30 November 2026),
+			// and while the diagram is read-only or the file is locked, where
+			// the chat would insert into the locked diagram. The current
+			// isEnabled of the graph, as read-only and locked files replace it
+			// after isGraphEnabled was bound, and they fire lockedChanged
+			// (Codex's review of #1915)
+			var updateGenerateEnabled = function()
+			{
+				generateAction.setEnabled(graph.isEnabled());
+			};
+
+			graph.addListener('enabledChanged', updateGenerateEnabled);
+			editorUi.addListener('lockedChanged', updateGenerateEnabled);
+			updateGenerateEnabled();
 
 			generateAction.setToggleAction(true);
 
@@ -2584,11 +2615,25 @@
 				Action.prototype.getTitle.apply(this, arguments);
 		};
 
+		// The dialog Layout Settings next to Arrange my diagram in every theme
+		// (the driver, 1 December 2026: "dann layout einstellungen den alten
+		// dialog wieder zurückbringen, wir behalten den neben arrange my
+		// diagram", first for Fusion, then in Classic, Sketch, Minimal, Atlas
+		// and Simple too), in the look of the theme (showLayoutSettingsDialog,
+		// LayoutForms.js); the section Settings of the panel of Arrange my
+		// diagram stays (showLayoutSettings)
 		editorUi.actions.addAction('layoutSettings...', function()
 		{
 			if (isLayoutPickerEnabled())
 			{
-				editorUi.showLayoutSettings();
+				if (typeof editorUi.showLayoutSettingsDialog === 'function')
+				{
+					editorUi.showLayoutSettingsDialog();
+				}
+				else
+				{
+					editorUi.showLayoutSettings();
+				}
 			}
 		}).isEnabled = isLayoutPickerEnabled;
 
@@ -2658,38 +2703,30 @@
 		
 		var menus = this;
 
-		// The menu of the sparkle in the top bar of Simple (simpleLayoutElt
-		// in SimpleClassic.js; the driver, 25 November 2026): Generate where
-		// the editor has it enabled, in a section of its own (27 November
-		// 2026), then Arrange my diagram... and Style my diagram..., then the
-		// layout menu as Layout ▸ without the two (simpleLayoutSubmenu).
+		// The menu of the Layout button in the top bar of Simple (simpleLayoutElt
+		// in SimpleClassic.js): Arrange my diagram... and Style my diagram...,
+		// then the layout menu as Layout ▸ without the two (simpleLayoutSubmenu).
+		// No Generate (the driver, 1 December 2026: "im layout button sollte
+		// dann "erzeugen" fehlen, der rest bleibt wie im sparkle button"),
+		// which Insert has; it was the first item, in a section of its own,
+		// while the button was the sparkle (25 November to 1 December 2026).
+		// The toolbar of Classic and Atlas had this menu from 28 to 30 November
+		// 2026; since then it has the button Generate and the Layout menu again
+		// (grapheditor/Toolbar.js).
 		// Where the theme has neither of the two (the layout picker and tidy
-		// are off, as in the desktop app) it is the layout menu itself, after
-		// the separator below Generate. It is enabled as the layout menu is.
+		// are off, as in the desktop app) or the configuration hides Layout ▸
+		// it is the layout menu itself. It is enabled as the layout menu is.
 		var layoutMenu = this.get('layout');
 		var simpleLayoutMenu = this.put('simpleLayout', new Menu(function(menu, parent)
 		{
-			// Generate first (the driver, 25 November 2026: "hier im simple
-			// noch generate anzeigen"): the item of Insert › Generate, the
-			// same action with its label, state and checkmark of the chat, so
-			// it is missing where the action is (no AI, not draw.io, offline,
-			// hideMenuItems) and asks for the approval of an admin where it
-			// does, as everywhere else. Only while it is enabled ("wenn es
-			// enabled ist"): hidden, not grayed out, where the graph is
-			// disabled and the menu still opens (no file, setGraphEnabled)
-			var generateAction = menus.editorUi.actions.get('generate');
+			// Where the configuration hides Layout ▸ (hideMenuItems: ['layout'],
+			// eg. Arrange › Layout ▸ of Classic) the menu has the layouts
+			// itself, as without the two items, so it never drops them
+			// (Codex's review of #1867, when the toolbar of Classic had this
+			// menu). Simple shows no Layout button then (isSimpleLayoutMenuShown)
+			var submenu = menus.hiddenMenuItems == null || !menus.hiddenMenuItems['layout'];
 
-			// Generate is a section of its own (the driver, 27 November 2026:
-			// "erzeugen bitte noch in ein separate section"); the separator
-			// goes with it, and the smart separators of the menu never show
-			// one first, last or two in a row
-			if (generateAction != null && generateAction.isEnabled() &&
-				menus.addMenuItem(menu, 'generate', parent) != null)
-			{
-				menu.addSeparator(parent);
-			}
-
-			if (menus.addLayoutStartItems(menu, parent) > 0)
+			if (submenu && menus.addLayoutStartItems(menu, parent) > 0)
 			{
 				menus.simpleLayoutSubmenu = true;
 
@@ -2723,8 +2760,10 @@
 			if (typeof Editor.isSimpleModern === 'function' && Editor.isSimpleModern())
 			{
 				// Fusion: Choose Layout first, so every menu with this submenu
-				// can apply a layout (… › Arrange has them above Layout ▸, see
-				// SimpleMenus.js)
+				// can apply a layout, and Layout Settings... with its dialog
+				// next to it (… › Arrange has them above Layout ▸, see
+				// SimpleMenus.js; the driver, 1 December 2026: "wir behalten
+				// den neben arrange my diagram")
 				if (simple && !menus.simpleArrangeLayout)
 				{
 					menus.addMenuItems(menu, ['chooseLayout', 'layoutSettings', '-'], parent);
@@ -2741,10 +2780,17 @@
 					menus.addLayoutStartItems(menu, parent);
 				}
 
-				// Layout Settings is More options... of the panel of Classic (a
-				// button of its dialog on phones), an item of the menu next to
-				// the panel of Simple
-				if (simple)
+				// Layout Settings... is the first item below them in Simple and,
+				// since 28 November 2026, in Classic, Sketch, Minimal and Atlas
+				// too, wherever the layout picker is on (the driver: "noch das
+				// "Layout Einstellungen" von simple theme ins classic layout menu
+				// nehmen, aber im classic die "alten" layout menu einträge noch
+				// lassen, einfach layout einstellungen oben hineinnehmen"), and
+				// the first of Layout ▸ of the menu simpleLayout. It opens the
+				// dialog Layout Settings (since 1 December 2026); More options...
+				// of the panel of Classic (a button of its dialog on phones)
+				// shows the section Settings. No separator below it, as in Simple
+				if (picker)
 				{
 					menus.addMenuItems(menu, ['layoutSettings'], parent);
 				}
@@ -4759,8 +4805,9 @@
 					if (key == 'simple')
 					{
 						// The theme Fusion (formerly Simple Modern, see FusionTheme.js),
-						// listed as Beta on app.diagrams.net and preprod.diagrams.net
-						// (Editor.fusionThemeOffered), with test=1 and in its sessions
+						// listed where it is offered (app.diagrams.net, preprod.diagrams.net,
+						// the previews of drawio-dev and a desktop app that ships all of the theme, see
+						// Editor.fusionThemeOffered), with test=1 and in its sessions
 						if (typeof Editor.isModernThemeListed === 'function' &&
 							Editor.isModernThemeListed(theme))
 						{

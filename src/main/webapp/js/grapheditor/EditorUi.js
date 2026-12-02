@@ -3140,7 +3140,19 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 				// the browser type the character (see insertShapeForTyping)
 				var click = mxUtils.bind(this, function(evt, typed)
 				{
-					if (typed || !mxEvent.isAltDown(evt) || graph.getSelectionCount() != 1)
+					// A picker shown before the graph was disabled (eg. a locked
+					// diagram) closes and inserts nothing, and the click does not
+					// reach Sidebar.itemClicked (jgraph/drawio#5865)
+					if (!graph.isEnabled())
+					{
+						this.hideShapePicker();
+
+						if (!typed)
+						{
+							mxEvent.consume(evt);
+						}
+					}
+					else if (typed || !mxEvent.isAltDown(evt) || graph.getSelectionCount() != 1)
 					{
 						this.sidebar.addRecentShapes([cell]);
 
@@ -10259,6 +10271,9 @@ EditorUi.prototype.updateActionStates = function()
 		this.actions.get(actions[i]).setEnabled(ss.cells.length > 0);
 	}
 
+	// Not for a selection that starts while the graph is disabled (eg. a
+	// locked diagram, jgraph/drawio#5865)
+	this.actions.get('delete').setEnabled(ss.cells.length > 0 && graph.isEnabled());
 	this.actions.get('grid').setEnabled(editable);
 	this.actions.get('undo').setEnabled(this.canUndo() && editable);
 	this.actions.get('redo').setEnabled(this.canRedo() && editable);
@@ -14021,7 +14036,10 @@ EditorUi.prototype.addShapePicker = function(elt, vertical)
 		{
 			this.hideShapePicker();
 		}
-		else
+		// Not while the graph is disabled (eg. a locked diagram, where Simple
+		// and Sketch only grey the button out) or the button is disabled with
+		// Insert (Toolbar.followInsertMenu, jgraph/drawio#5865)
+		else if (graph.isEnabled() && elt.enabled !== false)
 		{
 			var off = mxUtils.getOffset(elt);
 			

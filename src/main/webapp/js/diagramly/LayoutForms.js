@@ -787,6 +787,11 @@ Editor.isLayoutSettingsDialogEnabled = function()
 		mxUtils.write(sub, (scope != null) ? mxUtils.trim(scope.textContent) : skin.getPageSubtitle(this));
 		head.appendChild(sub);
 
+		// A subtitle that its skin cuts with an ellipsis (Fusion on desktop)
+		// shows its whole text on hover, eg. the note of the whole page
+		// (arrangePageNote) or a long file name
+		EditorUi.addEllipsisTitle(sub);
+
 		if (scope != null)
 		{
 			scope.parentNode.removeChild(scope);

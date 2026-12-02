@@ -4641,8 +4641,13 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 			var png = preview || (TEMPLATE_PATH + '/' + url.substring(0, url.length - 4) + '.png');
 			var svg = (preview == null && svgPreview) ? TEMPLATE_PATH + '/' +
 				url.substring(0, url.length - 4) + '.svg' : null;
-			var preview = generatePreview.cloneNode(false);
-			preview.style.display = '';
+			// An element of its own, not a clone of the preview of Generate
+			// (generatePreview), whose inline style is the spinner of a run
+			// at 12 × 12 px while it runs (startGenerating), so the tiles of
+			// a category shown then drew their pictures at that size
+			// (Claude's review of #1862)
+			var preview = document.createElement('div');
+			preview.className = 'geTemplatePreview geAdaptiveAsset';
 			elt.appendChild(preview);
 			NewDialog.setTemplatePreview(preview, png, svg);
 			
@@ -4828,10 +4833,15 @@ var NewDialog = function(editorUi, compact, showName, callback, createOnly, canc
 	categories['basic'] = noBlank? [] : [{title: 'blankDiagram'}];
 	var templates = categories['basic'];
 
+	// The tile sends its prompt to the hosted service of draw.io only
+	// (generateOpenAiMermaidDiagram in generateDiagram), so it is offered
+	// where the chat offers that service: not where aiActions leaves out
+	// createPublic or a model with its own key is set up, nor where Generate
+	// has no backend at all (Codex's review of #1916; the links that
+	// generate check the same in App.js)
 	if (Editor.enableAi &&
-		editorUi.isExternalDataComms() &&
 		editorUi.getServiceName() == 'draw.io' &&
-		EditorUi.isMermaidSupported())
+		editorUi.isPublicGenerateEnabled())
 	{
 		categories['basic'].push({title: 'generate', type: 'generative'});
 	}
@@ -5738,8 +5748,11 @@ NewDialog.tagsList = Object.create(null);
  * Returns true if this browser draws the SVG pictures of templates in the
  * color scheme of the page. Their light-dark() colors (the theme auto of the
  * export, see etc/xmltosvg) need light-dark(), and Safari (WebKit, also
- * every browser on iOS) draws SVG images in their light colors only
- * (web-platform-tests/interop#1058), so it inverts them as the PNG pictures
+ * every browser on iOS) draws SVG images in the color scheme of the system,
+ * not in the one of the element that shows them (WebKit bugs 283489 and
+ * 199134, web-platform-tests/interop#1058): dark pictures in light mode
+ * with a dark system (Kym, 27 November 2026, on 32.7.9). So it gets them in
+ * their light colors (getLightSvgUrl) and inverts them as the PNG pictures
  * (Chrome and Firefox follow the color scheme of the element, as does the
  * WebKit 27.2 of Playwright of November 2026, so this can follow the
  * version of Safari that ships it).
@@ -5768,6 +5781,34 @@ NewDialog.isAdaptivePreviewSupported = function()
  */
 NewDialog.setTemplatePreview = function(elt, png, svg)
 {
+	var showPng = function()
+	{
+		elt.classList.remove('geAdaptivePreview', 'geSvgPreview');
+		elt.classList.add('geAdaptiveAsset');
+		elt.style.backgroundImage = 'url(' + png + ')';
+	};
+
+	// With failed, which is called if the SVG does not decode
+	var showSvg = function(url, failed)
+	{
+		var img = new Image();
+
+		img.onerror = function()
+		{
+			showPng();
+
+			if (failed != null)
+			{
+				failed();
+			}
+		};
+
+		img.src = url;
+		elt.style.backgroundImage = 'url(' + url + ')';
+		elt.style.backgroundImage = 'image-set(url(' + url + ') 1x, url(' +
+			url + '#ge-svg-template) 2x)';
+	};
+
 	if (svg != null && mxUtils.lightDarkColorSupported)
 	{
 		elt.classList.add('geSvgPreview');
@@ -5776,26 +5817,171 @@ NewDialog.setTemplatePreview = function(elt, png, svg)
 		{
 			elt.classList.remove('geAdaptiveAsset');
 			elt.classList.add('geAdaptivePreview');
+			showSvg(svg);
 		}
-
-		var img = new Image();
-
-		img.onerror = function()
+		else
 		{
-			elt.classList.remove('geAdaptivePreview', 'geSvgPreview');
-			elt.classList.add('geAdaptiveAsset');
-			elt.style.backgroundImage = 'url(' + png + ')';
-		};
-
-		img.src = svg;
-		elt.style.backgroundImage = 'url(' + svg + ')';
-		elt.style.backgroundImage = 'image-set(url(' + svg + ') 1x, url(' +
-			svg + '#ge-svg-template) 2x)';
+			// The SVG in its light colors, which dark mode inverts
+			// (geAdaptiveAsset). Each tile has an element of its own for
+			// one template, so a late answer paints the element it was
+			// asked for (one that is no longer shown after a close). No
+			// picture until it answers, whatever the element showed before.
+			// An SVG that does not decode is not kept, so that the next tile
+			// asks for it again (removeLightSvgUrl)
+			elt.style.backgroundImage = 'none';
+			NewDialog.getLightSvgUrl(svg, function(url)
+			{
+				if (url != null)
+				{
+					showSvg(url, function()
+					{
+						NewDialog.removeLightSvgUrl(svg, url);
+					});
+				}
+				else
+				{
+					showPng();
+				}
+			});
+		}
 	}
 	else
 	{
 		elt.style.backgroundImage = 'url(' + png + ')';
 	}
+};
+
+/**
+ * The SVG pictures of templates in their light colors for the browsers that
+ * draw SVG images in the color scheme of the system (see
+ * isAdaptivePreviewSupported): by the URL of the SVG, its blob URL (url) or
+ * the callbacks that wait for it (waiting). The blob URLs stay for the
+ * session, as the tiles of every New dialog show them, which bounds them by
+ * the bundled SVGs (155 templates, about 5 MB); a failed load is not kept,
+ * nor one that takes longer than lightSvgTimeout or does not decode
+ * (removeLightSvgUrl), so that the next tile tries again.
+ */
+NewDialog.lightSvgUrls = Object.create(null);
+
+/**
+ * The time limit in ms of a request of getLightSvgUrl, after which the tiles
+ * that wait for it show the PNG and the next tile asks again (Codex's review
+ * of #1862: a request that never answered left them without a picture, in
+ * every later New dialog too). The largest SVG of a template has 640 KB
+ * (about 60 KB compressed), so the limit is far above the time of a
+ * category of tiles also on a slow connection; on a slower one a tile shows
+ * its PNG, as where the SVG fails.
+ */
+NewDialog.lightSvgTimeout = 10000;
+
+/**
+ * Removes the given blob URL of the given SVG of a template (getLightSvgUrl)
+ * if it is still the one kept for it, where the SVG does not decode (Codex's
+ * review of #1862: a broken answer was kept for the session, so every later
+ * tile showed the PNG without asking for the SVG again).
+ */
+NewDialog.removeLightSvgUrl = function(svg, url)
+{
+	var entry = NewDialog.lightSvgUrls[svg];
+
+	if (entry != null && entry.url == url)
+	{
+		delete NewDialog.lightSvgUrls[svg];
+		URL.revokeObjectURL(url);
+	}
+};
+
+/**
+ * Calls fn with the URL of the given SVG of a template in its light colors
+ * (getLightSvg), or with null if it cannot be loaded or has no color scheme
+ * of light and dark mode, for which the tile shows the PNG.
+ */
+NewDialog.getLightSvgUrl = function(svg, fn)
+{
+	var entry = NewDialog.lightSvgUrls[svg];
+
+	if (entry != null && entry.url != null)
+	{
+		fn(entry.url);
+	}
+	else if (entry != null)
+	{
+		entry.waiting.push(fn);
+	}
+	else
+	{
+		entry = {url: null, waiting: [fn]};
+		NewDialog.lightSvgUrls[svg] = entry;
+		var answered = false;
+
+		// Once: a request that takes too long also ends in its onload
+		var done = function(text)
+		{
+			if (answered)
+			{
+				return;
+			}
+
+			answered = true;
+			var light = (text != null) ? NewDialog.getLightSvg(text) : null;
+
+			if (light != null)
+			{
+				entry.url = URL.createObjectURL(new Blob([light], {type: 'image/svg+xml'}));
+			}
+			else if (NewDialog.lightSvgUrls[svg] == entry)
+			{
+				delete NewDialog.lightSvgUrls[svg];
+			}
+
+			var waiting = entry.waiting;
+			entry.waiting = [];
+
+			for (var i = 0; i < waiting.length; i++)
+			{
+				waiting[i](entry.url);
+			}
+		};
+
+		mxUtils.get(svg, function(req)
+		{
+			done((req.getStatus() >= 200 && req.getStatus() <= 299) ? req.getText() : null);
+		}, function()
+		{
+			done(null);
+		}, null, NewDialog.lightSvgTimeout, function()
+		{
+			done(null);
+		});
+	}
+};
+
+/**
+ * Returns the given SVG of a template (svg="1", etc/xmltosvg/export.js) with
+ * the color scheme of its root fixed to light, so that its light-dark()
+ * colors are the light ones whatever color scheme the browser draws it in,
+ * or null if its root has no color-scheme: light dark. Only the style of the
+ * root changes: the root is the first <svg tag, and its embedded diagram
+ * (the attribute content) is escaped, so it has no quotes and no > that
+ * could end the tag or the style early (then this returns null).
+ */
+NewDialog.getLightSvg = function(text)
+{
+	var start = (text != null) ? text.indexOf('<svg') : -1;
+	var end = (start >= 0) ? text.indexOf('>', start) : -1;
+
+	if (end > start)
+	{
+		var tag = text.substring(start, end);
+		var light = tag.replace(/(\sstyle="[^"]*?)color-scheme:\s*light\s+dark\b/, '$1color-scheme: light');
+
+		if (light != tag)
+		{
+			return text.substring(0, start) + light + text.substring(end);
+		}
+	}
+
+	return null;
 };
 
 /**
@@ -14857,31 +15043,13 @@ var ChatWindow = function(editorUi, x, y, w, h)
 	var graph = editorUi.editor.graph;
 
 	// Backends selectable in the model dropdown: the configured BYO-key
-	// models, the hosted draw.io service and a manual clipboard transport
-	// that copies the request for use with an external AI and pastes the
-	// response back. There is no mode dropdown - the action is derived
-	// from the attachment (context attached -> update, otherwise create).
-	var backends = [];
-	var models = editorUi.getAiModels();
-
-	for (var i = 0; i < models.length; i++)
-	{
-		backends.push({id: 'model-' + models[i].name, kind: 'model',
-			label: models[i].name, model: models[i]});
-	}
-
-	// The hosted service pays draw.io's API bill so it is only listed when
-	// no BYO model is configured (or in test mode, see
-	// isPublicGenerateEnabled) and its requests are capped at
-	// Editor.maxPublicPromptLength characters
-	if (editorUi.isPublicGenerateEnabled())
-	{
-		backends.push({id: 'public', kind: 'public',
-			label: mxResources.get('draw.io')});
-	}
-
-	backends.push({id: 'clipboard', kind: 'clipboard',
-		label: mxResources.get('clipboard')});
+	// models, the hosted draw.io service and, with the key
+	// enableAiClipboard, a manual clipboard transport that copies the
+	// request for use with an external AI and pastes the response back
+	// (EditorUi.getGenerateBackends). There is no mode dropdown - the action
+	// is derived from the attachment (context attached -> update, otherwise
+	// create).
+	var backends = editorUi.getGenerateBackends();
 
 	var div = document.createElement('div');
 	div.className = 'geChatWindow';
@@ -15437,9 +15605,21 @@ var ChatWindow = function(editorUi, x, y, w, h)
 		modelSelect.appendChild(option);
 	}
 
-	modelSelect.value = backends[0].id;
+	// A list of one backend (or none) has nothing to choose, so it is hidden
+	// in the window and in the panels that take its controls (PanelHost.js,
+	// SimpleGenerate.js; the driver, 30 November 2026: "don't show the
+	// dropdown in the generate dialog/panel if there is only one option")
+	if (backends.length < 2)
+	{
+		modelSelect.style.display = 'none';
+	}
+
+	modelSelect.value = (backends.length > 0) ? backends[0].id : '';
 	controls.appendChild(modelSelect);
 
+	// The chosen backend, or null if there is none (Generate has no action
+	// then, see Menus.js, but the search of the Shapes panel and the New
+	// dialog open the chat with their own checks)
 	var currentBackend = function()
 	{
 		for (var i = 0; i < backends.length; i++)
@@ -15450,12 +15630,13 @@ var ChatWindow = function(editorUi, x, y, w, h)
 			}
 		}
 
-		return backends[backends.length - 1];
+		return (backends.length > 0) ? backends[backends.length - 1] : null;
 	};
 
 	var updateControls = function()
 	{
-		pasteBtn.style.display = (currentBackend().kind == 'clipboard') ?
+		var backend = currentBackend();
+		pasteBtn.style.display = (backend != null && backend.kind == 'clipboard') ?
 			'' : 'none';
 		updateCounter();
 		notifyChange();
@@ -15772,8 +15953,9 @@ var ChatWindow = function(editorUi, x, y, w, h)
 	var updateCounter = function()
 	{
 		var maxLen = Editor.maxPublicPromptLength;
+		var backend = currentBackend();
 
-		if (currentBackend().kind != 'public' || maxLen <= 0)
+		if (backend == null || backend.kind != 'public' || maxLen <= 0)
 		{
 			counter.style.display = 'none';
 			hidePopover();
@@ -17048,8 +17230,9 @@ var ChatWindow = function(editorUi, x, y, w, h)
 		var backend = currentBackend();
 
 		// A bare attachment can be sent to the clipboard (copies the
-		// diagram for an external chat), all other backends need a prompt
-		if (prompt == '' && !(backend.kind == 'clipboard' && pendingChip != null))
+		// diagram for an external chat), all other backends need a prompt;
+		// nothing is sent without a backend
+		if (backend == null || (prompt == '' && !(backend.kind == 'clipboard' && pendingChip != null)))
 		{
 			return;
 		}
@@ -17133,6 +17316,27 @@ var ChatWindow = function(editorUi, x, y, w, h)
 		isEmpty: function()
 		{
 			return currentConv == null || currentConv.el.firstChild == null;
+		},
+		// True if the chat holds what a reload of the page would lose, as it
+		// keeps it in memory only: a conversation with an exchange (also one
+		// whose request is on its way), a typed prompt, an attachment or a
+		// dictation (App.handleUpdateReload, review of #1871)
+		hasContent: function()
+		{
+			if (mxUtils.trim(inp.value) != '' || pendingChip != null || recognition != null)
+			{
+				return true;
+			}
+
+			for (var i = 0; i < conversations.length; i++)
+			{
+				if (conversations[i].el.firstChild != null)
+				{
+					return true;
+				}
+			}
+
+			return false;
 		},
 		selectConversation: function(conv)
 		{
@@ -24858,12 +25062,21 @@ var LibraryDialog = function(editorUi, name, library, initialImages, file, mode,
 						
 						if (cells.length > 0)
 						{
-							editorUi.sidebar.createThumb(cells, ew, eh, wrapper, null,
-								true, false, null, null, graph.shapeBackgroundColor);
-							
-							// Needs inline block on SVG for delete icon to appear on same line
-							wrapper.firstChild.style.display = 'inline-block';
-							wrapper.firstChild.style.cursor = '';
+							// Keeps a shape whose thumbnail cannot be painted, as
+							// the library would be saved without it
+							try
+							{
+								editorUi.sidebar.createThumb(cells, ew, eh, wrapper, null,
+									true, false, null, null, graph.shapeBackgroundColor);
+
+								// Needs inline block on SVG for delete icon to appear on same line
+								wrapper.firstChild.style.display = 'inline-block';
+								wrapper.firstChild.style.cursor = '';
+							}
+							catch (e)
+							{
+								Graph.reportError(e, 'library');
+							}
 						}
 					}
 					

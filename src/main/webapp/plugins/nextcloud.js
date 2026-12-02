@@ -208,14 +208,85 @@ Draw.loadPlugin(function(ui)
             {
                 this.beginSave();
 
+                var saveError = mxUtils.bind(this, function(err)
+                {
+                    try
+                    {
+                        this.savingFile = false;
+
+                        if (this.isConflict(err))
+                        {
+                            EditorUi.debug('EmbedFile.saveFile.conflict', [this],
+                                'err', err, 'overwrite', overwrite);
+
+                            // Overwrite was chosen against the other version: no
+                            // catchup, the conflict dialog comes back instead
+                            if (overwrite)
+                            {
+                                this.setConflict();
+
+                                if (error != null)
+                                {
+                                    error(err);
+                                }
+                            }
+                            else
+                            {
+                                this.handleSaveConflict(null, doSave, error);
+                            }
+                        }
+                        else if (error != null)
+                        {
+                            error(err);
+                        }
+                    }
+                    catch (e)
+                    {
+                        this.savingFile = false;
+
+                        if (error != null)
+                        {
+                            error(e);
+                        }
+                        else
+                        {
+                            throw e;
+                        }
+                    }
+                });
+
+                // The app answers 409 for an etag that is not the one of the
+                // stored file and 400 for none, so Overwrite sends the etag
+                // that the stored file has now (jgraph/drawio#5862)
                 var doSave = mxUtils.bind(this, function()
+                {
+                    if (overwrite)
+                    {
+                        this.loadDescriptor(mxUtils.bind(this, function(desc)
+                        {
+                            try
+                            {
+                                writeFile(this.getDescriptorEtag(desc));
+                            }
+                            catch (e)
+                            {
+                                saveError(e);
+                            }
+                        }), saveError);
+                    }
+                    else
+                    {
+                        writeFile(this.getCurrentEtag());
+                    }
+                });
+
+                var writeFile = mxUtils.bind(this, function(etag)
                 {
                     try
                     {
                         var lastDesc = this.desc;
                         var savedData = this.getData();
-                        var etag = this.getCurrentEtag();
-                        
+
                         if (this.sync != null)
                         {
                             this.sync.fileSaving();
@@ -253,37 +324,7 @@ Draw.loadPlugin(function(ui)
                                     throw e;
                                 }
                             }
-                        }),
-                        mxUtils.bind(this, function(err)
-                        {
-                            try
-                            {
-                                this.savingFile = false;
-                            
-                                if (this.isConflict(err))
-                                {
-                                    EditorUi.debug('EmbedFile.saveFile.conflict', [this], 'err', err);
-                                    this.handleSaveConflict(null, doSave, error);
-                                }
-                                else if (error != null)
-                                {
-                                    error(err);
-                                }
-                            }
-                            catch (e)
-                            {
-                                this.savingFile = false;
-                                
-                                if (error != null)
-                                {
-                                    error(e);
-                                }
-                                else
-                                {
-                                    throw e;
-                                }
-                            }
-                        }));
+                        }), saveError);
                     }
                     catch (e)
                     {

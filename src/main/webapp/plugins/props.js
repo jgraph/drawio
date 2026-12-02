@@ -103,7 +103,8 @@ Draw.loadPlugin(function(ui) {
 	
 			if (attrs != null)
 			{
-				var label = Graph.sanitizeHtml(graph.getLabel(cell));
+				// Scopes style elements as the label is shown in the page
+				var label = Graph.scopeHtmlStyles(Graph.sanitizeHtml(graph.getLabel(cell)));
 				
 				if (label != null && label.length > 0)
 				{
@@ -135,7 +136,7 @@ Draw.loadPlugin(function(ui) {
 				
 				if (label != '')
 				{
-					div.innerHTML = '<h1>' + Graph.sanitizeHtml(label) + '</h1>';
+					div.innerHTML = '<h1>' + Graph.scopeHtmlStyles(Graph.sanitizeHtml(label)) + '</h1>';
 				}
 				else
 				{
