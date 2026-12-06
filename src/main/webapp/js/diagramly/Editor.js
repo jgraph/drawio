@@ -1253,8 +1253,9 @@
 		// The adaptive grid of the canvas (mxGraphView.isAdaptiveGrid below,
 		// variant C of Fusion, #1708): crisp lines of one pixel, at 100 % only
 		// the major lines, the lines between them fading in from 100 to 200 %,
-		// the major lines doubled when zoomed out, the PNG export at the grid of
-		// its scale; on in Fusion on every platform, off in Classic, Simple,
+		// the major lines doubled when zoomed out, for the canvas only (every
+		// export draws the grid of Classic, jgraph/drawio-desktop#2617); on in
+		// Fusion on every platform, off in Classic, Simple,
 		// Sketch, Minimal and Atlas, which keep their grid unless the URL or the
 		// configuration turn it on (the driver, 27 November 2026: "die neue
 		// grid-rendering option im fusion theme, ist das ein config switch, so
@@ -1263,18 +1264,6 @@
 		// draws Classic's defaults in its colors, also with the row off)
 		adaptiveGrid: {url: 'adaptiveGrid', config: 'adaptiveGrid',
 			kennedy: false, simple: false, fusion: true},
-		// The option Store images once of Export as SVG, which writes an
-		// augmented SVG (.drawiox.svg, Graph.addAugmentedSvgData), a new file
-		// format whose copy of the diagram shares the images of the SVG:
-		// off in every theme and on every platform, so that only the URL
-		// (augmentedSvg=1) or the configuration (enableAugmentedSvg) offer it
-		// while the versions that read it spread (draw.io before this format
-		// opens such a file as a picture). Every version with this row reads
-		// augmented SVGs and saves a file with that extension in its format,
-		// whatever the switch says
-		augmentedSvg: {url: 'augmentedSvg', config: 'enableAugmentedSvg',
-			kennedy: false, simple: false, fusion: false, sketch: false, min: false,
-			atlas: false, publicBuild: 'optIn'},
 		// About draw.io as the version at the end of the Help menu, one dialog
 		// for every theme with the line of the update of the online app
 		// (EditorUi.showAboutDialog in MessageTemplate.js; the driver, 1
@@ -1578,16 +1567,6 @@
 	Editor.isExportDialogEnabled = function()
 	{
 		return Editor.isFeatureEnabled('exportDialog');
-	};
-
-	/**
-	 * Returns true if Export as SVG offers Store images once, which writes an
-	 * augmented SVG (see Graph.addAugmentedSvgData): the feature augmentedSvg
-	 * of Editor.featureDefaults, off by default.
-	 */
-	Editor.isAugmentedSvgEnabled = function()
-	{
-		return Editor.isFeatureEnabled('augmentedSvg');
 	};
 
 	/**
@@ -4133,8 +4112,7 @@
 		
 		if (node != null && node.nodeName == 'svg')
 		{
-			// The content attribute of editable SVGs, else the XML of augmented SVGs
-			var tmp = Graph.getSvgFileXml(node);
+			var tmp = node.getAttribute('content');
 			
 			if (tmp != null && tmp.charAt(0) != '<' && tmp.charAt(0) != '%')
 			{
@@ -6491,9 +6469,7 @@
 		try
 		{
 			var svgRoot = mxUtils.parseXml(svg).documentElement;
-
-			// The content attribute of editable SVGs, else the XML of augmented SVGs
-			var tmp = Graph.getSvgFileXml(svgRoot);
+			var tmp = svgRoot.getAttribute('content');
 			
 			if (tmp != null)
 			{
@@ -9355,6 +9331,38 @@
 	};
 
 	/**
+	 * The most images of the grid that a PNG export draws, with the rows and
+	 * the columns at its edges: at small scales a tile of the grid holds more
+	 * tiles of the pattern, so that the export does not freeze the editor (the
+	 * tile of 40 units is 0.4 px at 1 %, 6.25 million images for 1000 x 1000
+	 * px took 25 s; 65,536 take about a quarter of a second in Chrome).
+	 */
+	Editor.exportGridMaxTiles = 65536;
+
+	/**
+	 * Returns the smallest distance in pixels between the images of the grid
+	 * of a PNG export of w x h pixels at which it draws at most
+	 * exportGridMaxTiles images. Each loop starts at most a tile and half a
+	 * pixel before the edge (the rounded phase of the origin) and draws less
+	 * than (w + 0.5) / d + 2 images at a distance of d, so the rows and the
+	 * columns at the edges count too, which a thin image has as many of as
+	 * tiles inside it (16,384 x 1 px at 0.5 px drew 131,080 images where its
+	 * area allowed 65,536, review of jgraph/drawio-dev#2007). Tolerance: half
+	 * a pixel more on each side (w + 1) for the sums of the loops. 0 if the
+	 * maximum is infinite.
+	 */
+	Editor.getExportGridMinStep = function(w, h)
+	{
+		var max = Math.max(16, Editor.exportGridMaxTiles);
+		var a = w + 1;
+		var b = h + 1;
+
+		// The positive root d of (a / d + 2) * (b / d + 2) = max, in the form
+		// that does not subtract two large numbers in its numerator
+		return a * b / (Math.sqrt((a + b) * (a + b) + (max - 4) * a * b) - (a + b));
+	};
+
+	/**
 	 *
 	 */
 	Editor.prototype.exportToCanvas = function(callback, width, imageCache, background, error, limitHeight,
@@ -9519,15 +9527,27 @@
 						    {
 							    var view = graph.view;
 							    var curViewScale = view.scale;
-								// The tile is drawn at scale 1 and scaled with the image, or
-								// at the scale of the export where the grid depends on the zoom
-								var gridScale = view.getExportGridScale(scale);
-							    view.scale = gridScale; //Reset the scale temporary to generate unscaled grid image which is then scaled
-								var gridImage = btoa(unescape(encodeURIComponent(view.createSvgGrid(view.gridColor))));
+								// The grid of before at scale 1 in the color of the grid as it
+								// is, scaled with the image, in every theme and also where the
+								// editor draws the adaptive grid or the colors of its theme, so
+								// that the export does not depend on the theme of the editor
+								// [jgraph/drawio-desktop#2617]
+							    view.scale = 1; //Reset the scale temporary to generate unscaled grid image which is then scaled
 								// Steps by the size of the tile, which is the grid size if
-								// it is at least minGridSize (the loop ends as it is positive)
-								var tile = view.getGridLineDistance() * view.gridSteps;
-								var phase = tile * scale / gridScale;
+								// it is at least minGridSize (the loop ends as it is positive),
+								// with repeat tiles of the pattern in each direction so that
+								// the loop draws at most exportGridMaxTiles images
+								var tile = view.getGridLineDistance(null, true) * view.gridSteps;
+								var repeat = Math.max(1, Math.ceil(Editor.getExportGridMinStep(w, h) /
+									(tile * scale)));
+								tile *= repeat;
+								// In the colors of the theme of the export, as the background,
+								// not of the system or the editor (the tile is an image of its
+								// own, see createSvgGrid)
+								var gridImage = btoa(unescape(encodeURIComponent(view.createSvgGrid(
+									view.gridColor, null, true, repeat, (theme == 'dark' &&
+									graph.getAdaptiveColors() != 'none') ? 'dark' : 'light'))));
+								var phase = tile * scale;
 								view.scale = curViewScale;
 								gridImage = 'data:image/svg+xml;base64,' + gridImage;
 				                
@@ -9559,17 +9579,9 @@
 										{
 											for (var j = y; j < h; j += phase)
 											{
-												if (gridScale == 1)
-												{
-													ctx.drawImage(background, i / scale, j / scale);
-												}
-												else
-												{
-													// The tile of the scale of the export, one pixel of it
-													// on one pixel of the image (the context is scaled)
-													ctx.drawImage(background, i / scale, j / scale,
-														tile / gridScale, tile / gridScale);
-												}
+												// With the size of the tile, which Firefox would round
+												// (a tile of 40.5 units at 41, gridSize 10.125)
+												ctx.drawImage(background, i / scale, j / scale, tile, tile);
 											}
 										}
 									

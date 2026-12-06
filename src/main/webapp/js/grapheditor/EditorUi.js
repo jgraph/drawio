@@ -2658,8 +2658,14 @@ EditorUi.prototype.installShapePicker = function()
 		this.hoverIcons.execute = function(state, dir, me)
 		{
 			var evt = me.getEvent();
-			
-			if (!this.graph.isCloneEvent(evt) && !mxEvent.isShiftDown(evt))
+
+			// Nothing for arrows shown before the icons were suspended (eg. a
+			// locked diagram, see HoverIcons.execute)
+			if (this.isSuspended())
+			{
+				this.reset();
+			}
+			else if (!this.graph.isCloneEvent(evt) && !mxEvent.isShiftDown(evt))
 			{
 				this.graph.connectVertex(state.cell, dir, this.graph.defaultEdgeLength, evt, null, null, mxUtils.bind(this, function(x, y, execute)
 				{
@@ -2786,7 +2792,9 @@ EditorUi.prototype.installShapePicker = function()
 			var state = graph.connectHandleClickState;
 			graph.connectHandleClickState = null;
 
-			if (state != null && !connectHandleDragged)
+			// Not if the graph was disabled between the press and the release
+			// (eg. a locked diagram, jgraph/drawio#5865)
+			if (state != null && !connectHandleDragged && graph.isEnabled())
 			{
 				var evt = me.getEvent();
 

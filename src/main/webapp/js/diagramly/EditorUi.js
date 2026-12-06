@@ -4731,12 +4731,10 @@
 	 * Returns the file data for the given XML node, which is wrapped in an
 	 * mxfile node if needed. The data is written as HTML or SVG with the
 	 * embedded XML if forced or if the title of the given file has that
-	 * extension, otherwise as XML. An SVG is an augmented SVG if augmented is
-	 * true (eg. a forced SVG of a new file named .drawiox.svg) or if it is not
-	 * forced and the title of the file has that extension.
+	 * extension, otherwise as XML.
 	 */
 	EditorUi.prototype.createFileData = function(node, graph, file, url, forceXml, forceSvg, forceHtml,
-		embeddedCallback, ignoreSelection, compact, uncompressed, scale, border, augmented)
+		embeddedCallback, ignoreSelection, compact, uncompressed, scale, border)
 	{
 		graph = (graph != null) ? graph : this.editor.graph;
 		forceXml = (forceXml != null) ? forceXml : false;
@@ -4889,8 +4887,7 @@
 				{
 					xml = this.getEmbeddedSvg(xml, graph, url, null, embeddedCallback, ignoreSelection,
 						redirect, null, null, props.scale, props.border, null, Editor.svgFileTheme,
-						null, props.embedFonts, null, alt, augmented == true || (!forceSvg &&
-						file != null && Graph.isAugmentedSvgFilename(file.getTitle())));
+						null, props.embedFonts, null, alt);
 				}
 				finally
 				{
@@ -5432,29 +5429,16 @@
 	/**
 	 * Returns the data of the current file, or the given node, as XML, SVG or
 	 * HTML depending on the force flags and the title of the given or current
-	 * file. SVG data is created for the first page. If augmented is true then
-	 * an SVG is an augmented SVG (see createFileData), eg. for a new file whose
-	 * name ends with .drawiox.svg.
+	 * file. SVG data is created for the first page.
 	 */
 	EditorUi.prototype.getFileData = function(forceXml, forceSvg, forceHtml, embeddedCallback,
 		ignoreSelection, currentPage, node, compact, file, uncompressed, resolveReferences,
-		scale, border, augmented)
+		scale, border)
 	{
 		ignoreSelection = (ignoreSelection != null) ? ignoreSelection : true;
 		currentPage = (currentPage != null) ? currentPage : false;
 		uncompressed = (uncompressed != null) ? uncompressed : !Editor.defaultCompressed;
 		var graph = this.editor.graph;
-		var target = (file != null) ? file : this.getCurrentFile();
-
-		// The diagram of an augmented SVG is uncompressed, so that it can
-		// share the images of the SVG (see Graph.addAugmentedSvgData). A forced
-		// SVG (eg. the embed format xmlsvg, whose hosts read the content
-		// attribute) or HTML is written as before (see createFileData).
-		if (!forceXml && !forceHtml && (augmented == true || (!forceSvg &&
-			target != null && Graph.isAugmentedSvgFilename(target.getTitle()))))
-		{
-			uncompressed = true;
-		}
 		
 		// Forces compression of embedded XML
 		if (forceSvg || (!forceXml && file != null && /(\.svg)$/i.test(file.getTitle())))
@@ -5510,7 +5494,7 @@
 
 		var result = this.createFileData(node, graph, file, window.location.href,
 			forceXml, forceSvg, forceHtml, embeddedCallback, ignoreSelection, compact,
-			uncompressed, scale, border, augmented);
+			uncompressed, scale, border);
 		
 		// Removes temporary graph from DOM
 		if (graph != this.editor.graph)
@@ -5966,13 +5950,6 @@
 	{
 		var file = this.getCurrentFile();
 		var basename = (file != null && file.getTitle() != null) ? file.getTitle() : this.defaultFilename;
-
-		// The extension of augmented SVGs as a whole, as that of editable SVGs
-		if (Graph.isAugmentedSvgFilename(basename))
-		{
-			basename = basename.substring(0, basename.length -
-				Graph.augmentedSvgExtension.length) + '.drawio.svg';
-		}
 		
 		if (/(\.xml)$/i.test(basename) || /(\.html)$/i.test(basename) ||
 			/(\.svg)$/i.test(basename) || /(\.png)$/i.test(basename))
@@ -12373,9 +12350,7 @@
 	 * (where it is opaque), if that is shorter than its data. Never scales up
 	 * and changes nothing else: vectors, GIF images, the other elements and
 	 * the diagram in the content attribute stay as they are. One image at a
-	 * time, which keeps one decoded bitmap in memory. Callers must not use it
-	 * where the diagram shares the images of the SVG (an augmented SVG, see
-	 * Graph.addAugmentedSvgData), as the diagram would lose them.
+	 * time, which keeps one decoded bitmap in memory.
 	 */
 	EditorUi.resampleSvgImages = function(svgRoot, imageSize, done)
 	{
@@ -12532,15 +12507,11 @@
 	 * If optimize is true then the SVG is smaller without a visible change: no
 	 * fallback text for viewers without foreignObject, relative path data and
 	 * no cell IDs and unused definitions (see Graph.getSvg and
-	 * Graph.optimizeSvg), with the diagram if editable is true. If augmented
-	 * and editable are true then the file is an augmented SVG (.drawiox.svg)
-	 * whose diagram shares the images of the SVG (see
-	 * Graph.addAugmentedSvgData) instead of an editable SVG (.drawio.svg).
+	 * Graph.optimizeSvg), with the diagram if editable is true.
 	 * The optional imageSize (see EditorUi.svgImageSizes) draws the embedded
 	 * bitmaps of the SVG again at the size that it shows them (actual) or at
 	 * the size of a thumbnail (small), while the diagram keeps them as they
-	 * are (see resampleSvgImages). It is ignored for an augmented SVG, whose
-	 * diagram shares the images of the SVG and would lose them.
+	 * are (see resampleSvgImages).
 	 * If errorFn is a function then the export shows no spinner and no
 	 * error, has no timeout and loads no image or font through the proxy: it
 	 * passes errors to errorFn, also for an image or a font that only the
@@ -12555,7 +12526,7 @@
 	 */
 	EditorUi.prototype.exportSvg = function(scale, transparentBackground, ignoreSelection, addShadow,
 		editable, embedImages, border, noCrop, currentPage, linkTarget, theme, exportType,
-		embedFonts, saveFn, addSvgData, grid, icons, allPages, timeout, optimize, augmented,
+		embedFonts, saveFn, addSvgData, grid, icons, allPages, timeout, optimize,
 		imageSize, errorFn, cancelled, tags)
 	{
 		var quiet = typeof errorFn === 'function';
@@ -12577,8 +12548,7 @@
 			return;
 		}
 
-		augmented = augmented == true && editable == true;
-		imageSize = (!augmented && (imageSize == 'actual' || imageSize == 'small')) ? imageSize : null;
+		imageSize = (imageSize == 'actual' || imageSize == 'small') ? imageSize : null;
 
 		// An export that finishes after its timeout keeps its result, which
 		// Retry saves. Before that, Retry replaces the export.
@@ -12619,7 +12589,7 @@
 						this.exportSvg(scale, transparentBackground, ignoreSelection, addShadow,
 							editable, embedImages, border, noCrop, currentPage, linkTarget,
 							theme, exportType, embedFonts, saveFn, addSvgData, grid, icons,
-							allPages, this.exportRetryTimeout, optimize, augmented, imageSize,
+							allPages, this.exportRetryTimeout, optimize, imageSize,
 							null, null, tags);
 					}
 				}));
@@ -12726,8 +12696,7 @@
 					this.getSvgWithViews(getSvg) :
 					getSvg(this.editor.graph, this.currentPage);
 
-				var filename = this.getBaseFilename() + ((augmented) ? Graph.augmentedSvgExtension :
-					(((editable) ? '.drawio' : '') + '.svg'));
+				var filename = this.getBaseFilename() + ((editable) ? '.drawio' : '') + '.svg';
 
 				saveFn = (saveFn != null) ? saveFn : mxUtils.bind(this, function(svg)
 				{
@@ -12764,14 +12733,7 @@
 							Graph.optimizeSvg(svgRoot, addSvgData);
 						}
 
-						if (augmented)
-						{
-							// Uncompressed, so that the images can be shared
-							Graph.addAugmentedSvgData(svgRoot, this.getFileData(true, null, null,
-								null, ignoreSelection, currentPage, null, null, null, true,
-								null, scale, border));
-						}
-						else if (editable)
+						if (editable)
 						{
 							svgRoot.setAttribute('content', this.getFileData(true, null, null,
 								null, ignoreSelection, currentPage, null, null, null, null,
@@ -16339,13 +16301,6 @@
 		cb10.setAttribute('type', 'checkbox');
 		cb10.id = 'geCheckbox-' + Editor.guid();
 
-		// Store images once: an augmented SVG (see Graph.addAugmentedSvgData)
-		var augmentedVisible = embedOption && format == 'svg' &&
-			Editor.isAugmentedSvgEnabled();
-		var cb11 = document.createElement('input');
-		cb11.setAttribute('type', 'checkbox');
-		cb11.id = 'geCheckbox-' + Editor.guid();
-
 		// The size of the embedded bitmaps (see EditorUi.resampleSvgImages),
 		// only where a page of the file has bitmaps; the pages that were not
 		// shown are read once while the dialog is open (bitmapSources)
@@ -16875,45 +16830,17 @@
 				advSection.appendChild(sizeEstimate);
 			}
 
-			// A new file format (.drawiox.svg) whose copy of the diagram shares
-			// the images of the SVG, only with the feature augmentedSvg, off by
-			// default and only with Include a copy of my diagram
-			if (augmentedVisible)
-			{
-				cb11.checked = this.lastExportAugmentedSvg == true;
-
-				var augmentedRow = document.createElement('div');
-				augmentedRow.className = 'geDialogCheckRow';
-				augmentedRow.setAttribute('title', mxResources.get('augmentedSvgHint'));
-				augmentedRow.appendChild(cb11);
-				var lbl = document.createElement('label');
-				mxUtils.write(lbl, mxResources.get('augmentedSvg'));
-				lbl.setAttribute('for', cb11.id);
-				augmentedRow.appendChild(lbl);
-				advSection.appendChild(augmentedRow);
-
-				var updateAugmented = function()
-				{
-					EditorUi.setOptionDisabledReason(cb11, (include.checked) ? null :
-						mxResources.get('onlyWithOption', [mxResources.get('includeCopyOfMyDiagram')]));
-				};
-
-				mxEvent.addListener(include, 'change', updateAugmented);
-				updateAugmented();
-			}
-
 			// The size of the embedded bitmaps. The driver, 26 November 2026: "bei
 			// diagramm einbetten und wenn wir das bild vom XML im SVG nutzen dann
 			// keine option für die bildverkleinerung macht sinn. ausblenden oder
 			// ausgrauen wenn keine bilder". Hidden where no page of the file has
 			// bitmaps, as nothing in the dialog can change that; grayed out with
 			// Original where a choice of the dialog leaves no bitmaps to resize,
-			// so that no row comes and goes under the pointer: Store images once
-			// (the diagram shares the images of the SVG, a smaller picture would
-			// lose them), images by URL without Embed Images (they stay links), a
-			// page or a selection without bitmaps. With Include a copy of my
-			// diagram in an editable SVG the diagram has its own copy of each
-			// image, so the choice applies there and the diagram stays lossless.
+			// so that no row comes and goes under the pointer: images by URL
+			// without Embed Images (they stay links), a page or a selection
+			// without bitmaps. With Include a copy of my diagram in an editable
+			// SVG the diagram has its own copy of each image, so the choice
+			// applies there and the diagram stays lossless.
 			if (imageSizeVisible)
 			{
 				var imageSizeRow = document.createElement('div');
@@ -16931,11 +16858,6 @@
 				// pages have bitmaps where the row is shown, see imageSizeVisible)
 				var getImageSizeReason = mxUtils.bind(this, function()
 				{
-					if (augmentedVisible && cb11.checked && include.checked)
-					{
-						return mxResources.get('notWithOption', [mxResources.get('augmentedSvg')]);
-					}
-
 					var cells = selection.checked && !graph.isSelectionEmpty();
 					var skipped = {};
 					var source = (cells) ? this.getSvgBitmapSource(graph.getSelectionCells(),
@@ -16986,7 +16908,7 @@
 					}
 				});
 
-				var imageSizeInputs = [selection, exportSelect, pagesSelect, cb5, cb11, include];
+				var imageSizeInputs = [selection, exportSelect, pagesSelect, cb5];
 
 				for (var i = 0; i < imageSizeInputs.length; i++)
 				{
@@ -17119,13 +17041,6 @@
 				{
 					include.checked = values.include;
 					updateIncludeReason();
-
-					// Store images once follows Include a copy of my diagram, whose
-					// change event is not fired here
-					if (augmentedVisible)
-					{
-						updateAugmented();
-					}
 				}
 
 				if (values.includePages != null && (format == 'png' || format == 'svg'))
@@ -17249,7 +17164,6 @@
 			embedTags: (embedOption) ? cb12 : null,
 			embedIcons: (embedOption) ? cb9 : null,
 			optimize: (embedOption) ? cb10 : null,
-			augmentedSvg: (augmentedVisible) ? cb11 : null,
 			imageSize: (imageSizeVisible) ? imageSizeSelect : null, presets: presetsRow};
 
 		// The arguments of the callback, with the given value of Optimize for
@@ -17266,7 +17180,6 @@
 					parseInt(customDpi.value) != 100) ? parseInt(customDpi.value) : null,
 				cb9.checked && embedOption, pagesVisible && pagesSelect.value == 'allPages',
 				((optimize != null) ? optimize : cb10.checked) && embedOption,
-				augmentedVisible && cb11.checked && include.checked,
 				(imageSizeVisible && !imageSizeSelect.disabled) ? imageSizeSelect.value : null,
 				cb12.checked && embedOption];
 		};
@@ -17347,11 +17260,6 @@
 				{
 					this.lastExportImageSize = (imageSizeSelect.value != 'original') ?
 						imageSizeSelect.value : null;
-				}
-
-				if (augmentedVisible)
-				{
-					this.lastExportAugmentedSvg = (cb11.checked) ? true : null;
 				}
 			}
 
@@ -18303,7 +18211,7 @@
 	 */
 	EditorUi.prototype.getEmbeddedSvg = function(xml, graph, url, noHeader, callback, ignoreSelection,
 		redirect, embedImages, background, scale, border, shadow, theme, addSvgData, embedFonts,
-		allPages, alt, augmented, tags)
+		allPages, alt, tags)
 	{
 		embedImages = (embedImages != null) ? embedImages : true;
 		border = (border != null) ? border : 0;
@@ -18351,8 +18259,7 @@
 		var svgRoot = (allPages && this.pages != null) ?
 			this.getSvgWithViews(getSvg) : getSvg(graph);
 
-		// The diagram of an augmented SVG is added last, once its images are embedded
-		if (xml != null && !augmented)
+		if (xml != null)
 		{
 			svgRoot.setAttribute('content', xml);
 		}
@@ -18372,11 +18279,6 @@
 
 		var done = mxUtils.bind(this, function(svgRoot)
 		{
-			if (xml != null && augmented)
-			{
-				Graph.addAugmentedSvgData(svgRoot, xml);
-			}
-
 			var result = ((!noHeader) ? Graph.xmlDeclaration + '\n' + Graph.svgFileComment +
 				'\n' + Graph.svgDoctype + '\n' : '') + mxUtils.getXml(svgRoot);
 
@@ -22543,7 +22445,7 @@
 											if (file.type.substring(0, 9) == 'image/svg')
 											{
 												// Checks if SVG contains content attribute
-												var data = Graph.clipSvgDataUri(e.target.result);
+												var data = Graph.clipSvgDataUri(e.target.result, true);
 												var comma = data.indexOf(',');
 												var svgText = decodeURIComponent(escape(atob(data.substring(comma + 1))));
 												var root = mxUtils.parseXml(svgText);
@@ -22552,30 +22454,7 @@
 												if (svgs.length > 0)
 												{
 													var svgRoot = svgs[0];
-													var cont = (ignoreEmbeddedXml) ? null : Graph.getSvgFileXml(svgRoot);
-
-													// The sanitizer of clipSvgDataUri removes the metadata of augmented
-													// SVGs, so only that is read from the text of the file (a content
-													// attribute that the sanitizer removed stays removed)
-													if (cont == null && !ignoreEmbeddedXml)
-													{
-														try
-														{
-															var uri = e.target.result;
-															var comma = uri.indexOf(',');
-															var raw = (comma > 0 && /;base64$/i.test(uri.substring(0, comma))) ?
-																decodeURIComponent(escape(atob(uri.substring(comma + 1)))) : null;
-
-															if (raw != null && raw.indexOf(Graph.augmentedSvgNamespace) >= 0)
-															{
-																cont = Graph.getAugmentedSvgXml(mxUtils.parseXml(raw).documentElement);
-															}
-														}
-														catch (err)
-														{
-															// imports the SVG as an image
-														}
-													}
+													var cont = (ignoreEmbeddedXml) ? null : svgRoot.getAttribute('content');
 			
 													if (cont != null && cont.charAt(0) != '<' && cont.charAt(0) != '%')
 													{
@@ -34753,7 +34632,7 @@
 			{
 				if (svgData != null)
 				{
-					xml = Graph.getSvgFileXml(mxUtils.parseXml(svgData).documentElement);
+					xml = mxUtils.parseXml(svgData).documentElement.getAttribute('content');
 				}
 			}
 			catch (e)
@@ -34911,7 +34790,7 @@
 
 							try
 							{
-								var content = Graph.getSvgFileXml(mxUtils.parseXml(svg).documentElement);
+								var content = mxUtils.parseXml(svg).documentElement.getAttribute('content');
 
 								if (this.isCompatibleString(content))
 								{
@@ -38474,7 +38353,7 @@
 													data.embedImages, (data.allPages) ? data.background : bg, data.scale,
 													data.border, data.shadow, theme, data.embedCellMetadata, data.embedFonts,
 													data.allPages, (this.currentPage != null) ?
-													this.currentPage.getAlt() : null, null,
+													this.currentPage.getAlt() : null,
 													data.embedTagsAndLayers == true);
 											}
 											finally
@@ -51525,6 +51404,36 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 		actionsDiv.style.display = 'none';
 		commentTxt.style.display = 'none';
 		textArea.focus();
+		placeCommentCursorAtEnd(textArea);
+	};
+
+	// Puts the cursor at the end of the text of a comment editor, so that what
+	// the user types follows it (Edit of a comment, the reply of Reopen that
+	// starts with "Reopened: "): the focus of the editable div of mentions
+	// puts it at its start; a textarea has it at the end already. Only an
+	// editor that took the focus: one that is put back while the window is
+	// hidden (the answer of a refresh, renderComments) leaves the cursor
+	// where the user is, eg. in a label
+	function placeCommentCursorAtEnd(elt)
+	{
+		if (document.activeElement != elt)
+		{
+			return;
+		}
+		else if (elt.nodeName == 'TEXTAREA')
+		{
+			elt.selectionStart = elt.value.length;
+			elt.selectionEnd = elt.value.length;
+		}
+		else if (window.getSelection != null && document.createRange != null)
+		{
+			var range = document.createRange();
+			range.selectNodeContents(elt);
+			range.collapse(false);
+			var sel = window.getSelection();
+			sel.removeAllRanges();
+			sel.addRange(range);
+		}
 	};
 	
 	function writeCommentDate(comment, dateDiv)

@@ -626,9 +626,7 @@ mxStencilRegistry.allowEval = false;
 										if (svgs.length > 0)
 										{
 											var svgRoot = svgs[0];
-
-											// The content attribute of editable SVGs, else the XML of augmented SVGs
-											var cont = Graph.getSvgFileXml(svgRoot);
+											var cont = svgRoot.getAttribute('content');
 
 											if (cont != null && cont.charAt(0) != '<' && cont.charAt(0) != '%')
 											{
@@ -676,7 +674,8 @@ mxStencilRegistry.allowEval = false;
 											editorUi.handleError();
 										};
 										
-										var format = path.substring(path.lastIndexOf('.') + 1);
+										// The extension in any case, as the import accepts it so
+										var format = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
 										img.src = (format == 'svg') ? Editor.createSvgDataUri(data) :
 											'data:image/' + format + ';base64,' + data;
 									}
@@ -1698,13 +1697,6 @@ mxStencilRegistry.allowEval = false;
 	{
 		var file = this.getCurrentFile();
 		var basename = (file != null && file.getTitle() != null) ? file.getTitle() : this.defaultFilename;
-
-		// The extension of augmented SVGs as a whole, as that of editable SVGs
-		if (Graph.isAugmentedSvgFilename(basename))
-		{
-			basename = basename.substring(0, basename.length -
-				Graph.augmentedSvgExtension.length) + '.drawio.svg';
-		}
 
 		if (/(\.xml)$/i.test(basename) || /(\.html)$/i.test(basename) ||
 			/(\.svg)$/i.test(basename) || /(\.png)$/i.test(basename) ||
@@ -3015,6 +3007,28 @@ mxStencilRegistry.allowEval = false;
 	};
 	
 	/**
+	 * Returns a DesktopLibrary of the file that a save has written the given
+	 * new library to (File > New Library), or the given library if it has no
+	 * file. libraryLoaded stores only libraries that are not a LocalLibrary in
+	 * the custom libraries, which App.loadLibraries opens at the next start,
+	 * so that a new library was gone after a restart. A new library has no
+	 * palette before its save, so nothing in the sidebar must be replaced.
+	 */
+	App.prototype.getSavedDesktopLibrary = function(file)
+	{
+		if (file.fileObject == null || typeof file.fileObject.path !== 'string' ||
+			file.fileObject.path.length == 0)
+		{
+			return file;
+		}
+
+		var library = new DesktopLibrary(this, file.getData(), file.fileObject);
+		library.stat = file.stat;
+
+		return library;
+	};
+
+	/**
 	 * Saves the given images as a library with the given name to the given file,
 	 * or to a new local library if file is null. The library is renamed if the
 	 * name has changed. Invokes fn after saving or on error.
@@ -3043,7 +3057,9 @@ mxStencilRegistry.allowEval = false;
 		});
 	
 		// Handles special case for local libraries
-		if (file == null)
+		var created = file == null;
+
+		if (created)
 		{
 			file = new LocalLibrary(this, xml, name);
 		}
@@ -3061,7 +3077,11 @@ mxStencilRegistry.allowEval = false;
 					
 					if (!noReload)
 					{
-						this.libraryLoaded(file, images)
+						// A new library saved to a file is loaded as a
+						// DesktopLibrary of that file, like one from Open
+						// Library, so that it is stored for the next start
+						this.libraryLoaded((created) ?
+							this.getSavedDesktopLibrary(file) : file, images)
 					}
 					
 					if (fn != null)

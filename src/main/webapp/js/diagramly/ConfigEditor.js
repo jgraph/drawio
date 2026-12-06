@@ -419,7 +419,6 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'compressXml' },
 			{ key: 'compressStyles', experimental: true, helpLink: 'https://www.drawio.com/docs/reference/style-compression/' },
 			{ key: 'includeDiagram' },
-			{ key: 'enableAugmentedSvg', experimental: true },
 			{ key: 'enableExportUrl' },
 			{ key: 'lockdown' },
 			{ key: 'restrictExport' },

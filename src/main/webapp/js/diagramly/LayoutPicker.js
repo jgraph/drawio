@@ -1185,6 +1185,56 @@
 	};
 
 	/**
+	 * Returns the given list of a tile of Arrange my diagram or its settings
+	 * for the dialog Layout Settings of layout containers (More options...):
+	 * a copy without the options that the tiles apply once
+	 * (containerTileOneShotOptions), as the childLayout of the containers has
+	 * them not (getContainerLayoutSpec) and the Apply of the dialog keeps the
+	 * switches it shows in the childLayout (applyLayoutList with
+	 * keepSwitches). Else an Apply without a change made Mind map and Balloon
+	 * tree drop the connection points and the style of the waypoints of the
+	 * connectors again after every edit in the container (Codex's pre-review
+	 * of the merge of dev-ga into dev, 2 December 2026). The user can turn
+	 * them on in the dialog. Other entries stay as they are, and so does a
+	 * list that is no array.
+	 */
+	EditorUi.getContainerTileDialogList = function(list)
+	{
+		if (!Array.isArray(list))
+		{
+			return list;
+		}
+
+		return list.map(function(entry)
+		{
+			var keys = (entry != null && entry.config != null && typeof entry.config === 'object' &&
+				typeof entry.layout === 'string' && Object.prototype.hasOwnProperty.call(
+				EditorUi.containerTileOneShotOptions, entry.layout)) ?
+				EditorUi.containerTileOneShotOptions[entry.layout] : null;
+
+			if (keys != null)
+			{
+				var config = {};
+
+				for (var key in entry.config)
+				{
+					// The list can be untrusted JSON (see createContainerChildLayout)
+					if (Object.prototype.hasOwnProperty.call(entry.config, key) &&
+						mxUtils.indexOf(keys, key) < 0 && key != '__proto__' &&
+						key != 'constructor' && key != 'prototype')
+					{
+						config[key] = entry.config[key];
+					}
+				}
+
+				entry = {layout: entry.layout, config: config};
+			}
+
+			return entry;
+		});
+	};
+
+	/**
 	 * Returns the given list as layout containers run it, for the picture of
 	 * the dialog Layout Settings (showLayoutSettingsDialog): an ELK layout
 	 * without resizeNodes keeps the sizes of the shapes, as Apply writes
@@ -3709,7 +3759,9 @@
 		mxUtils.write(this.example, mxResources.get('layoutExampleHint'));
 		card.appendChild(this.example);
 
-		// The settings of a tile, below the tiles (More options)
+		// The settings of a tile, below the tiles, which only the API
+		// showLayoutSettings shows since 1 December 2026 (More options...
+		// opens the dialog Layout Settings in every theme)
 		this.initSettings(card);
 
 		var footer = document.createElement('div');
@@ -3755,32 +3807,22 @@
 		var more = document.createElement('button');
 		more.setAttribute('type', 'button');
 		more.className = 'geLayoutPanelButton geLayoutPanelMore';
-		more.setAttribute('aria-expanded', 'false');
-		more.setAttribute('aria-controls', this.settingsSection.getAttribute('id'));
+		more.setAttribute('aria-haspopup', 'dialog');
 		mxUtils.write(more, mxResources.get('moreOptions') + '...');
 		actions.appendChild(more);
 		this.moreButton = more;
 
-		// Shows or hides the settings of the tile that was applied last, else
-		// of the suggestion, below the tiles (the driver, 30 November 2026:
-		// one panel instead of the dialog Layout Settings). Where they show on
-		// open, they show what opening shows (showOpenSettings)
+		// Opens the dialog Layout Settings with what the layout of the scope
+		// is now (the tile applied last while its scope keeps that tile's
+		// layout, else the layout of the selected container or the last
+		// layout, else the suggestion; see showSettingsDialog), as in
+		// production before #1911 (the driver, 1 December 2026: "Bitte wie in
+		// Produktion wiederherstellen: "More options..." öffnet den
+		// Layout-Einstellungen-Dialog, in allen Themes")
 		mxEvent.addListener(more, 'click', mxUtils.bind(this, function()
 		{
 			this.endPreview();
-
-			if (this.isSettingsVisible())
-			{
-				this.hideSettings();
-			}
-			else if (this.settingsOnOpen)
-			{
-				this.showOpenSettings(true);
-			}
-			else
-			{
-				this.showSettings(null, true);
-			}
+			this.showSettingsDialog();
 		}));
 
 		// Changes of the diagram and of the selection update the pictures and
@@ -4090,72 +4132,16 @@
 	LayoutPanel.prototype.settingsList = null;
 
 	/**
-	 * What the settings were loaded from for their scope (see
-	 * getSettingsSource and showOpenSettings), or null: when they show the
-	 * tile that the panel applied to it, what the layout left (see
-	 * setAppliedSource). A reload of the same content for the same scope
-	 * keeps it (see loadSettings), so a change of the layout of the scope
-	 * since then (undo, Edit layout) loads them again.
-	 */
-	LayoutPanel.prototype.settingsSource = null;
-
-	/**
-	 * True if the settings below the tiles are part of the panel when it
-	 * opens, by every way that opens it (the action, the rail, Tidy up,
-	 * Layout Settings), as Layout Settings shows them (see showOpenSettings):
-	 * their title is their header, which shows while they are folded and
-	 * folds and unfolds them (see initSettingsHeader). They are folded in a
-	 * new session and keep the fold of the user for every way of the session
-	 * (EditorUi.layoutSettingsFolded), and Layout Settings unfolds them. The
-	 * host of Fusion sets it (createSimpleArrangeHost), where the settings are
-	 * in the flow below the tiles (the driver, 30 November 2026: Arrange and
-	 * Layout Settings should look the same; "die einstellungen gut sichtbar
-	 * aber eingeklappt"). The panel of Simple and Classic gives them up to
-	 * 60 % of its height and shrinks the tiles, so they wait for More options
-	 * there.
-	 */
-	LayoutPanel.prototype.settingsOnOpen = false;
-
-	/**
-	 * Makes the title of the settings below the tiles their header (Fusion,
-	 * see settingsOnOpen): while they are folded it is the first row of the
-	 * footer, which stays at the bottom of the card and the side sheet, so
-	 * it shows without a scroll however many tiles there are, and a click,
-	 * Enter or Space on it unfolds them in the flow above the footer (see
-	 * setSettingsVisible). It replaces More options, which goes.
-	 */
-	LayoutPanel.prototype.initSettingsHeader = function()
-	{
-		this.settingsOnOpen = true;
-
-		if (this.moreButton != null)
-		{
-			var actions = this.moreButton.parentNode;
-			actions.removeChild(this.moreButton);
-			this.moreButton = null;
-
-			// Offline there is no Help either
-			if (actions.firstChild == null)
-			{
-				actions.style.display = 'none';
-			}
-		}
-	};
-
-	/**
-	 * True once the settings of the panel were shown or folded, so that the
-	 * first refresh leaves them as they are (see refresh).
-	 */
-	LayoutPanel.prototype.settingsDecided = false;
-
-	/**
-	 * Counter of the IDs of the settings (aria-controls of More options).
+	 * Counter of the IDs of the sections of the settings.
 	 */
 	LayoutPanel.settingsCount = 0;
 
 	/**
 	 * Creates the settings of a tile below the tiles in the given parent,
-	 * hidden until More options shows them (see showSettings): the title
+	 * hidden until EditorUi.showLayoutSettings shows them (see showSettings;
+	 * no way of the UI since 1 December 2026: More options... opens the
+	 * dialog Layout Settings, the driver: "der dialog war besser, die more
+	 * options eingebettet im panel sind zu klein"): the title
 	 * Settings: <name of the tile>, which hides them again, and the rows of
 	 * Layout Settings (EditorUi.LayoutSettings), whose changes apply at once
 	 * (see settingsChanged). A tile with options of its own (Org chart in
@@ -4176,9 +4162,7 @@
 		this.settingsSection = section;
 
 		// The title of a section that is open, as Edit as JSON below it (see
-		// addAdvancedSection): a click closes it. In Fusion it is also the
-		// header of the folded section, which a click opens (see
-		// initSettingsHeader)
+		// addAdvancedSection): a click closes it
 		var title = document.createElement('div');
 		title.className = 'geCollapsibleTitle geExpanded geLayoutPanelSettingsTitle';
 		title.setAttribute('id', id + 'Title');
@@ -4189,16 +4173,7 @@
 
 		mxEvent.addListener(title, 'click', mxUtils.bind(this, function()
 		{
-			if (this.settingsOnOpen && !this.isSettingsVisible())
-			{
-				this.endPreview();
-				this.showOpenSettings(false);
-				this.revealSettings();
-			}
-			else
-			{
-				this.hideSettings(true);
-			}
+			this.hideSettings(true);
 		}));
 
 		var options = document.createElement('div');
@@ -4236,8 +4211,7 @@
 	 */
 	LayoutPanel.prototype.isSettingsVisible = function()
 	{
-		return this.settingsSection != null && this.settingsSection.style.display != 'none' &&
-			!this.settingsSection.classList.contains('geLayoutPanelSettingsFolded');
+		return this.settingsSection != null && this.settingsSection.style.display != 'none';
 	};
 
 	/**
@@ -4300,17 +4274,15 @@
 	};
 
 	/**
-	 * Shows the settings below the tiles (More options and Layout Settings):
+	 * Shows the settings below the tiles (EditorUi.showLayoutSettings):
 	 * of the given tile, else of the tile of the given list (see
 	 * EditorUi.findLayoutSettingsEntry), which they show until the user
 	 * changes it, else of the tile applied last or the suggestion (see
-	 * getDefaultSettingsTile). Focus moves the focus into them. Hidden
-	 * loads them and keeps them folded (see showOpenSettings).
+	 * getDefaultSettingsTile). Focus moves the focus into them.
 	 */
-	LayoutPanel.prototype.showSettings = function(list, focus, tile, hidden)
+	LayoutPanel.prototype.showSettings = function(list, focus, tile)
 	{
 		var shown = null;
-		this.settingsDecided = true;
 
 		if (tile == null && Array.isArray(list))
 		{
@@ -4344,7 +4316,7 @@
 		this.endPreview();
 		this.loadSettings(tile, shown);
 
-		if (this.settingsTile != null && !hidden)
+		if (this.settingsTile != null)
 		{
 			this.setSettingsVisible(true);
 
@@ -4359,18 +4331,14 @@
 	 * Shows the settings of the given tile, or of the default tile if the
 	 * given one is gone (see getDefaultSettingsTile), with the given list
 	 * instead of the list of the tile (see showSettings). Hides the settings
-	 * if there is no such tile (eg. Org chart could not be loaded). Keep is
-	 * true for the same content of the same scope again (eg. a refresh),
-	 * which keeps what it was loaded from (see settingsSource).
+	 * if there is no such tile (eg. Org chart could not be loaded).
 	 */
-	LayoutPanel.prototype.loadSettings = function(tile, list, keep)
+	LayoutPanel.prototype.loadSettings = function(tile, list)
 	{
 		tile = (this.canShowSettings(tile)) ? tile : this.getDefaultSettingsTile(Array.isArray(list));
-		var same = keep && tile == this.settingsTile && LayoutPanel.isSameScope(this.settingsScope, this.scope);
 		this.settingsTile = tile;
 		this.settingsList = (tile != null && Array.isArray(list)) ? list : null;
 		this.settingsScope = this.scope;
-		this.settingsSource = (same) ? this.settingsSource : this.getSettingsSource();
 		this.settingsContainer = this.isContainerScope();
 		this.settingsTitle.textContent = '';
 
@@ -4391,12 +4359,6 @@
 				this.settings.load((this.settingsList != null) ? this.settingsList :
 					this.getApplyList(tile), this.settingsContainer);
 			}
-
-			// The header of folded settings shows (see initSettingsHeader)
-			if (this.settingsOnOpen && this.settingsSection.style.display == 'none')
-			{
-				this.setSettingsVisible(false);
-			}
 		}
 	};
 
@@ -4416,7 +4378,7 @@
 		{
 			var focused = document.activeElement == this.settingsTitle;
 			this.loadSettings(tile, (this.settingsList != null &&
-				LayoutPanel.isSameScope(this.settingsScope, this.scope)) ? this.settingsList : null, true);
+				LayoutPanel.isSameScope(this.settingsScope, this.scope)) ? this.settingsList : null);
 
 			if (focused && this.isSettingsVisible())
 			{
@@ -4427,204 +4389,26 @@
 
 	/**
 	 * Shows or hides the settings below the tiles. The panel has the class
-	 * geLayoutPanelSettingsOpen while they are shown. Where their title is
-	 * their header (see initSettingsHeader), hidden settings of a tile are
-	 * folded (the class geLayoutPanelSettingsFolded, which hides all but the
-	 * title) at the top of the footer, and shown ones are above the footer;
-	 * the focus stays on the header.
+	 * geLayoutPanelSettingsOpen while they are shown.
 	 */
 	LayoutPanel.prototype.setSettingsVisible = function(visible)
 	{
 		if (this.settingsSection != null)
 		{
-			var section = this.settingsSection;
 			var title = this.settingsTitle;
-			var header = this.settingsOnOpen && this.settingsTile != null;
-			var focused = document.activeElement == title;
-			section.style.display = (visible || header) ? '' : 'none';
-			section.classList.toggle('geLayoutPanelSettingsFolded', !visible);
+			this.settingsSection.style.display = (visible) ? '' : 'none';
 			this.container.classList.toggle('geLayoutPanelSettingsOpen', visible);
 			title.classList.toggle('geExpanded', visible);
 			title.setAttribute('aria-expanded', (visible) ? 'true' : 'false');
-
-			if (this.settingsOnOpen && this.footer != null && this.footer.parentNode != null)
-			{
-				if (visible && section.parentNode == this.footer)
-				{
-					this.footer.parentNode.insertBefore(section, this.footer);
-				}
-				else if (!visible && section.parentNode != this.footer)
-				{
-					this.footer.insertBefore(section, this.footer.firstChild);
-				}
-
-				// Moving the header takes the focus from it
-				if (focused && document.activeElement != title && section.style.display != 'none')
-				{
-					title.focus();
-				}
-			}
-
-			if (this.moreButton != null)
-			{
-				this.moreButton.setAttribute('aria-expanded', (visible) ? 'true' : 'false');
-			}
 		}
 	};
 
 	/**
-	 * Scrolls the panel to the settings that the header unfolded above the
-	 * footer (see initSettingsHeader), so the header and as many rows as fit
-	 * show: the end of the panel, where they are, unless they are higher than
-	 * the part of the panel above the footer, then their header at its top.
-	 * The scroller is the first element above them that scrolls (the body of
-	 * the host, the sheet on phones), not one that only clips, and a head
-	 * that sticks to its top (the title of the panel) is not room. It runs in the
-	 * next frame, when the rows have their height, and again in the task
-	 * after it, as a skin may fit its labels in a timeout once the rows show
-	 * (fitLabels of Fusion in SimpleLayouts.js widens the column, which
-	 * wraps a row of chips), and only while the settings still show (a
-	 * second click folds them meanwhile).
-	 */
-	LayoutPanel.prototype.revealSettings = function()
-	{
-		var reveal = mxUtils.bind(this, function()
-		{
-			var section = this.settingsSection;
-			var scroller = section.parentNode;
-
-			while (scroller != null && scroller.nodeType == mxConstants.NODETYPE_ELEMENT)
-			{
-				var overflow = mxUtils.getCurrentStyle(scroller).overflowY;
-
-				if ((overflow == 'auto' || overflow == 'scroll') &&
-					scroller.scrollHeight > scroller.clientHeight + 1)
-				{
-					break;
-				}
-
-				scroller = scroller.parentNode;
-			}
-
-			if (this.isSettingsVisible() && scroller != null && scroller.nodeType == mxConstants.NODETYPE_ELEMENT)
-			{
-				var view = scroller.getBoundingClientRect();
-				var rect = section.getBoundingClientRect();
-				var footer = (this.footer != null) ? this.footer.getBoundingClientRect() : null;
-				// The footer covers the end of the panel where it sticks
-				var bottom = (footer != null && footer.top > view.top && footer.top < view.bottom) ?
-					Math.min(view.bottom, footer.top) : view.bottom;
-				var top = view.top;
-
-				// A head that sticks to the top of the scroller (the title of
-				// the panel, eg. the header of the sheet on phones) covers its
-				// start
-				for (var child = scroller.firstElementChild; child != null; child = child.nextElementSibling)
-				{
-					if (!child.contains(section) && mxUtils.getCurrentStyle(child).position == 'sticky')
-					{
-						var head = child.getBoundingClientRect();
-
-						if (head.height > 0 && head.top <= view.top + 1 && head.bottom > top && head.bottom < bottom)
-						{
-							top = head.bottom;
-						}
-					}
-				}
-
-				// One pixel of rounding (fractional zoom) is not a scroll
-				if (rect.bottom > bottom + 1 || rect.top < top - 1)
-				{
-					scroller.scrollTop += (rect.height > bottom - top) ?
-						rect.top - top : rect.bottom - bottom;
-				}
-			}
-		});
-
-		if (typeof window.requestAnimationFrame === 'function')
-		{
-			window.requestAnimationFrame(function()
-			{
-				reveal();
-				window.setTimeout(reveal, 0);
-			});
-		}
-		else
-		{
-			reveal();
-			window.setTimeout(reveal, 0);
-		}
-	};
-
-	/**
-	 * Shows the settings below the tiles as Layout Settings shows them: of the
-	 * list of getLayoutSettingsList (the layout of the selected layout
-	 * container, the last layout, the custom layout), else of the suggestion
-	 * (see showSettings). A tile with settings (see canShowSettings, not Tidy
-	 * up, which leaves them as they were, Claude review of that branch, round
-	 * 3) applied in this panel to the scope it shows
-	 * keeps its settings with the spacing that the panel shows now (see
-	 * setPreset), not the spacing it was applied with, while the layout of
-	 * the scope is what it left (see setAppliedSource; after undo or Edit
-	 * layout the layout as it is now, Claude review of that branch, round
-	 * 2, so a change never applies the tile over it); settings that were
-	 * folded for the same scope show again as they were, with that spacing
-	 * too, not the list of the last layout with the spacing it was applied
-	 * with (Codex review of the branch voice/arrange-same-panel), unless
-	 * what they were loaded from changed meanwhile (see getSettingsSource,
-	 * eg. the layout of the container after Edit layout or undo), so that
-	 * their next change never applies an older list over it. A refresh that
-	 * waits for its delay runs first, so a selection of a moment ago is the
-	 * scope (round 2 of that review). Where they show on open
-	 * (settingsOnOpen), every way that opens the panel shows them again.
-	 * Focus moves the focus into them. Folded loads them and keeps them
-	 * folded, so a spacing chosen before they unfold is theirs (see
-	 * setPreset and refresh).
-	 */
-	LayoutPanel.prototype.showOpenSettings = function(focus, folded)
-	{
-		this.flushRefresh();
-
-		if (!folded)
-		{
-			this.editorUi.layoutSettingsFolded = false;
-		}
-
-		// A tile without settings (Tidy up) keeps what they show without it
-		var applied = this.applied != null && this.canShowSettings(this.applied.tile) &&
-			LayoutPanel.isSameScope(this.applied.scope, this.scope) &&
-			this.applied.source != null && this.applied.source == this.getSettingsSource();
-
-		if (!applied && this.settingsTile != null && LayoutPanel.isSameScope(this.settingsScope, this.scope) &&
-			this.settingsSource == this.getSettingsSource())
-		{
-			this.settingsDecided = true;
-			this.endPreview();
-			this.loadSettings(this.settingsTile, this.settingsList);
-
-			if (this.settingsTile != null && !folded)
-			{
-				this.setSettingsVisible(true);
-
-				if (focus)
-				{
-					this.focusSettings();
-				}
-			}
-		}
-		else
-		{
-			this.showSettings((applied) ? null : this.editorUi.getLayoutSettingsList(null, this.scope),
-				focus, null, folded);
-		}
-	};
-
-	/**
-	 * Returns what the settings below the tiles are loaded from for the scope
-	 * of the panel, as JSON: the list of Layout Settings (see
-	 * EditorUi.getLayoutSettingsList), eg. the layout of the selected layout
-	 * container or the last layout (see showOpenSettings). Scope is the scope
-	 * of the panel if it is missing.
+	 * Returns the layout of the scope of the panel as JSON: the list of
+	 * Layout Settings (see EditorUi.getLayoutSettingsList), eg. the layout of
+	 * the selected layout container or the last layout (see setAppliedSource
+	 * and showSettingsDialog). Scope is the scope of the panel if it is
+	 * missing.
 	 */
 	LayoutPanel.prototype.getSettingsSource = function(scope)
 	{
@@ -4634,20 +4418,13 @@
 
 	/**
 	 * Records what the given layout of the panel left for its scope (see
-	 * getSettingsSource), when it is done, so its tile shows in the settings
-	 * only while the layout of the scope is still that (see showOpenSettings).
-	 * Settings that show its tile for its scope (eg. after a click on the
-	 * tile, see applyTile) were loaded for it.
+	 * getSettingsSource), when it is done, so More options... shows its tile
+	 * only while the layout of the scope is still that (see
+	 * showSettingsDialog).
 	 */
 	LayoutPanel.prototype.setAppliedSource = function(applied)
 	{
 		applied.source = this.getSettingsSource(applied.scope);
-
-		if (this.settingsTile == applied.tile && this.settingsList == null &&
-			LayoutPanel.isSameScope(this.settingsScope, applied.scope))
-		{
-			this.settingsSource = applied.source;
-		}
 	};
 
 	/**
@@ -4665,34 +4442,18 @@
 	};
 
 	/**
-	 * Hides the settings below the tiles (their title and More options), or
-	 * folds them to their header (see initSettingsHeader). The focus goes to
-	 * More options, else to the header, if it was in the settings or if focus
-	 * is true. Where they show on open (settingsOnOpen), every way that opens
-	 * the panel keeps them folded for the session, until Layout Settings or
-	 * their header shows them again.
+	 * Hides the settings below the tiles (their title). The focus goes to
+	 * More options if it was in the settings or if focus is true.
 	 */
 	LayoutPanel.prototype.hideSettings = function(focus)
 	{
 		var focused = this.settingsSection != null &&
 			this.settingsSection.contains(document.activeElement);
-		this.settingsDecided = true;
 		this.setSettingsVisible(false);
 
-		if (this.settingsOnOpen)
+		if ((focus || focused) && this.moreButton != null)
 		{
-			this.editorUi.layoutSettingsFolded = true;
-		}
-
-		if (focus || focused)
-		{
-			var elt = (this.moreButton != null) ? this.moreButton :
-				((this.settingsSection.style.display != 'none') ? this.settingsTitle : null);
-
-			if (elt != null)
-			{
-				elt.focus();
-			}
+			this.moreButton.focus();
 		}
 	};
 
@@ -4746,7 +4507,7 @@
 			else
 			{
 				this.loadSettings(this.settingsTile, (this.settingsList != null && same) ?
-					this.settingsList : null, true);
+					this.settingsList : null);
 			}
 		}
 	};
@@ -4886,14 +4647,7 @@
 			this.loadSettings(this.settingsTile, (this.settingsList != null &&
 				LayoutPanel.isSameScope(this.settingsScope, this.scope)) ?
 				EditorUi.getLayoutPresetList(this.settingsList, value, this.settingsContainer,
-					markers.size, markers.span) : null, true);
-		}
-		else if (this.settingsOnOpen && this.settingsList != null &&
-			LayoutPanel.isSameScope(this.settingsScope, this.scope))
-		{
-			// Folded settings show again with this spacing (see showOpenSettings)
-			this.settingsList = EditorUi.getLayoutPresetList(this.settingsList,
-				value, this.settingsContainer, markers.size, markers.span);
+					markers.size, markers.span) : null);
 		}
 	};
 
@@ -4913,6 +4667,108 @@
 		}
 
 		return null;
+	};
+
+	/**
+	 * More options... of the footer: opens the dialog Layout Settings (see
+	 * EditorUi.showLayoutSettingsDialog) for the scope of the panel, as in
+	 * production before #1911 (the driver, 1 December 2026: "Bitte wie in
+	 * Produktion wiederherstellen: "More options..." öffnet den
+	 * Layout-Einstellungen-Dialog, in allen Themes"), with what the layout of
+	 * the scope is now (Codex's and Opus's reviews of the branch
+	 * voice/more-options-layout-dialog): what the settings below the tiles
+	 * show where they show for the scope, else the tile that was applied last
+	 * while the layout of its scope is still that tile's (see
+	 * setAppliedSource), else the layout of
+	 * the selected layout container or the last layout (see
+	 * EditorUi.getLayoutSettingsList), else the suggestion. The list of a
+	 * tile is that with its settings (see getApplyList), so the dialog shows
+	 * what the tile applies, in layout containers without the options that
+	 * the tiles apply once (getContainerTileDialogList). A tile with options
+	 * of its own shows them (Org chart in Fusion, showOptions), and one
+	 * without a layout of its own (Tidy up) opens the dialog without a list.
+	 * A change of the settings that waits for its delay (a number, the JSON)
+	 * is passed on first, so the dialog shows it and nothing changes behind
+	 * the dialog; an invalid JSON in shown settings (one that waited, or whose
+	 * error shows) keeps its text and error and opens no dialog, as the type
+	 * and the spacing of the dialog do (flushJson). Only the own layout of a
+	 * single layout container goes to the dialog as it is, with the switches
+	 * that the user set in its dialog; every other list (of a tile, its
+	 * settings or the last layout) goes to layout containers without the
+	 * options that the tiles apply once. The panel stays open and nothing
+	 * else changes before Apply of the dialog.
+	 */
+	LayoutPanel.prototype.showSettingsDialog = function()
+	{
+		// A selection of a moment ago is the scope of the dialog
+		this.flushRefresh();
+
+		// An invalid JSON keeps its text and shows its error, also after its
+		// delay (reviews of jgraph/drawio-dev#1979 and #1998)
+		var flushed = this.settings == null || this.settings.flush();
+
+		if (this.isSettingsVisible() && (!flushed || this.settings.isInvalid()))
+		{
+			return;
+		}
+
+		var tile = null;
+		var list = null;
+		// A list that is not the own layout of the container (of a tile, its
+		// settings or the last layout), which containers get without the
+		// options that the tiles apply once
+		var strip = false;
+
+		if (this.isSettingsVisible() && this.settings != null && this.settings.list != null &&
+			this.hasSettings(this.settingsTile) && LayoutPanel.isSameScope(this.settingsScope, this.scope))
+		{
+			list = this.settings.list;
+
+			// A list of their own (eg. the layout of the container with the
+			// switches of its dialog) is not the list of the tile (review of
+			// jgraph/drawio-dev#1979); a change of the settings makes it the
+			// tile's (settingsChanged)
+			strip = this.settingsList == null;
+		}
+		else if (this.applied != null && this.canShowSettings(this.applied.tile) &&
+			LayoutPanel.isSameScope(this.applied.scope, this.scope) &&
+			this.applied.source != null && this.applied.source == this.getSettingsSource())
+		{
+			tile = this.applied.tile;
+		}
+		else
+		{
+			list = this.editorUi.getLayoutSettingsList(null, this.scope);
+			tile = (list == null) ? this.getSuggestedTile() : null;
+
+			// The last layout is not the own layout of the containers (eg. a
+			// balloon tree on the page with several containers selected;
+			// review of jgraph/drawio-dev#1998)
+			strip = list != null && this.editorUi.getLayoutContainerList(this.scope) == null;
+		}
+
+		if (tile != null && typeof tile.entry.showOptions === 'function')
+		{
+			tile.entry.showOptions(this, tile);
+		}
+		else
+		{
+			if (tile != null && typeof tile.entry.layout !== 'function' &&
+				typeof tile.entry.apply !== 'function')
+			{
+				list = this.getApplyList(tile);
+				strip = true;
+			}
+
+			// Layout containers keep the options that the tiles apply once
+			// out of their childLayout, and so does the dialog
+			if (strip && this.isContainerScope())
+			{
+				list = EditorUi.getContainerTileDialogList(list);
+			}
+
+			this.editorUi.showLayoutSettingsDialog(list, this.scope);
+		}
 	};
 
 	/**
@@ -5305,29 +5161,7 @@
 		}
 
 		this.render();
-
-		// The first refresh knows the scope and the suggestion: the settings
-		// show as Layout Settings shows them where they show on open, unless
-		// a way that opened the panel showed or folded them already. Folded
-		// (a new session or the fold of the user), they load folded, so the
-		// spacing of the footer is theirs until their header shows them (see
-		// setPreset)
-		if (this.settingsOnOpen && !this.settingsDecided)
-		{
-			this.settingsDecided = true;
-			this.showOpenSettings(false, editorUi.layoutSettingsFolded);
-		}
-		else if (this.settingsOnOpen && !this.isSettingsVisible() && !this.settings.isPending())
-		{
-			// The header of folded settings names what they show when they
-			// unfold, eg. the tile applied last or the layout of the
-			// container selected now (see showOpenSettings)
-			this.showOpenSettings(false, true);
-		}
-		else
-		{
-			this.refreshSettings();
-		}
+		this.refreshSettings();
 	};
 
 	/**
@@ -6582,11 +6416,12 @@
 
 	/**
 	 * Shows the dialog Arrange my diagram (see showLayoutPicker) with the
-	 * tiles, the spacing and, under More options, the settings of a tile
-	 * below the tiles as in the panel (see LayoutPanel.showSettings): of the
-	 * tile of the given list, which they show until the user changes it,
-	 * else of the suggestion, open if settings is true (Layout Settings,
-	 * see showLayoutSettings). A tile applies its layout and closes the
+	 * tiles, the spacing, More options... (the dialog Layout Settings, see
+	 * showLayoutSettingsDialog) and, if settings is true (see
+	 * showLayoutSettings), the settings of a tile below the tiles as in the
+	 * panel (see LayoutPanel.showSettings): of the tile of the given list,
+	 * which they show until the user changes it, else of the suggestion. A
+	 * tile applies its layout and closes the
 	 * dialog; while the settings are open it applies in place of the layout
 	 * before (as a second tile in the panel), the dialog stays open and the
 	 * settings show the tile. Changes of the settings apply at once in place
@@ -6606,6 +6441,19 @@
 		var preset = (EditorUi.layoutSpacings[this.layoutPickerSpacing] != null) ?
 			this.layoutPickerSpacing : 'normal';
 		var current = null;
+		// True while the dialog focuses its first tile as it opens, which is no
+		// choice of the user (see the focus of the tiles and More options...)
+		var opening = false;
+		// The element that had the focus as the window lost it: the browser
+		// focuses it again, without a related target, as the window comes
+		// back, which is no choice of the user either (review of
+		// jgraph/drawio-dev#1998; see Dialog.checkRadioOnInput)
+		var refocus = null;
+		var windowBlurred = function()
+		{
+			refocus = document.activeElement;
+		};
+		mxEvent.addListener(window, 'blur', windowBlurred);
 		var entries = [];
 		var destroyed = false;
 
@@ -6961,10 +6809,18 @@
 
 				// The focused or clicked tile is the one of More options, not
 				// the one under the mouse: the way to the button crosses other
-				// tiles (w94m S1)
-				mxEvent.addListener(tile, 'focus', function()
+				// tiles (w94m S1), nor the one that the dialog focuses as it
+				// opens or the window focuses again as it comes back (reviews
+				// of jgraph/drawio-dev#1979 and #1998)
+				mxEvent.addListener(tile, 'focus', function(evt)
 				{
-					current = entry;
+					var back = refocus == tile && evt.relatedTarget == null;
+					refocus = null;
+
+					if (!opening && !back)
+					{
+						current = entry;
+					}
 				});
 
 				mxEvent.addListener(tile, 'click', function()
@@ -7183,7 +7039,6 @@
 		{
 			section.style.display = (visible) ? '' : 'none';
 			div.classList.toggle('geLayoutPickerSettingsOpen', visible);
-			settingsBtn.setAttribute('aria-expanded', (visible) ? 'true' : 'false');
 			EditorUi.updateDialogHeight(div);
 		};
 
@@ -7266,28 +7121,86 @@
 		mxEvent.addListener(title, 'click', hideSettings);
 
 		// More options... as the button of the panel (Kym, 27 November 2026:
-		// Sketch and Minimal said Layout Settings...) shows the settings below
-		// the tiles (the driver, 30 November 2026)
+		// Sketch and Minimal said Layout Settings...) closes this dialog and
+		// opens the dialog Layout Settings, as in production before #1911 (the
+		// driver, 1 December 2026: "Bitte wie in Produktion wiederherstellen:
+		// "More options..." öffnet den Layout-Einstellungen-Dialog, in allen
+		// Themes"; see LayoutPanel.showSettingsDialog), with what the section
+		// Settings shows where it is open (a change that waits is passed on
+		// first; an invalid JSON keeps its text and error and opens nothing),
+		// else the tile that the user focused or clicked: the list of the
+		// tile with its settings (Tidy up has no layout of its own: the dialog
+		// without a list). Without one, what the layout of the scope is now,
+		// as in the panel: the layout of the selected layout container or the
+		// last layout (see getLayoutSettingsList), else the suggested tile
+		// among the tiles that are left (Org Chart is gone if it could not be
+		// loaded). Only the own layout of a single container goes to the
+		// dialog as it is; every other list goes to containers without the
+		// options that the tiles apply once (reviews of jgraph/drawio-dev#1979
+		// and #1998)
 		var settingsBtn = mxUtils.button(mxResources.get('moreOptions') + '...', function()
 		{
-			if (isSettingsVisible())
+			var flushed = layoutSettings.flush();
+
+			if (isSettingsVisible() && (!flushed || layoutSettings.isInvalid()))
 			{
-				hideSettings();
+				return;
+			}
+
+			var entry = null;
+			var list = null;
+			var strip = false;
+
+			if (isSettingsVisible() && settingsEntry != null && layoutSettings.list != null)
+			{
+				list = layoutSettings.list;
+				strip = settingsList == null;
+			}
+			else if (current != null)
+			{
+				entry = current;
 			}
 			else
 			{
-				showSettings(null, true);
+				var own = editorUi.getLayoutContainerList(scope);
+				list = (own != null) ? own : editorUi.getLayoutSettingsList(null, scope);
+				strip = own == null;
+
+				for (var i = 0; i < tiles.length && entry == null && list == null; i++)
+				{
+					if (tiles[i].entry.id == suggested)
+					{
+						entry = tiles[i].entry;
+					}
+				}
 			}
+
+			if (entry != null)
+			{
+				list = (typeof entry.layout !== 'function' && typeof entry.apply !== 'function') ?
+					getApplyList(entry) : null;
+				strip = true;
+			}
+
+			// Layout containers keep the options that the tiles apply once
+			// out of their childLayout, and so does the dialog
+			if (container && strip)
+			{
+				list = EditorUi.getContainerTileDialogList(list);
+			}
+
+			editorUi.hideDialog();
+			editorUi.showLayoutSettingsDialog(list, scope);
 		});
 		settingsBtn.className = 'geBtn geLayoutPickerMore';
-		settingsBtn.setAttribute('aria-expanded', 'false');
-		settingsBtn.setAttribute('aria-controls', sectionId);
+		settingsBtn.setAttribute('aria-haspopup', 'dialog');
 
 		var dlg = new CustomDialog(this, div, null, null, mxResources.get('close'),
 			EditorUi.arrangeMyDiagramHelpUrl, settingsBtn, true);
 		this.showDialog(dlg.container, 600, null, true, true, function()
 		{
 			destroyed = true;
+			mxEvent.removeListener(window, 'blur', windowBlurred);
 			closeRun(last);
 			layoutSettings.destroy();
 			previews.destroy();
@@ -7311,7 +7224,16 @@
 
 			if (first != null)
 			{
-				first.focus();
+				opening = true;
+
+				try
+				{
+					first.focus();
+				}
+				finally
+				{
+					opening = false;
+				}
 			}
 		}
 	};
@@ -7752,11 +7674,23 @@
 	LayoutSettings.prototype.setError = function(message)
 	{
 		this.jsonError.textContent = '';
+		this.invalid = message != null;
 
 		if (message != null)
 		{
 			mxUtils.write(this.jsonError, message);
 		}
+	};
+
+	/**
+	 * Returns true while Edit as JSON shows the error of a JSON that does not
+	 * parse (see setError), eg. after its delay ran out: More options...
+	 * stops then, as it stops for a JSON that waits (flush; review of
+	 * jgraph/drawio-dev#1998).
+	 */
+	LayoutSettings.prototype.isInvalid = function()
+	{
+		return this.invalid === true;
 	};
 
 	/**
@@ -7807,7 +7741,8 @@
 	 * overwritten by the values of before (eg. the spacing presets of the
 	 * dialog Layout Settings; Codex on the branch
 	 * voice/layout-settings-dialog). A JSON whose error shows already waits
-	 * no more: the next change of the values replaces it, as before.
+	 * no more: the next change of the values replaces it, as before. The
+	 * JSON of before again (eg. a typo undone) clears the error.
 	 */
 	LayoutSettings.prototype.flushJson = function()
 	{
@@ -7834,6 +7769,13 @@
 					this.setError(e.message);
 					result = false;
 				}
+			}
+			else
+			{
+				// The JSON of before again (eg. a typo undone) is valid: its
+				// error goes, so More options... opens again (isInvalid; review
+				// of jgraph/drawio-dev#1998)
+				this.setError(null);
 			}
 		}
 
@@ -8053,6 +7995,24 @@
 	};
 
 	/**
+	 * Passes on a change that waits for its delay at once (see changed and
+	 * flushJson), eg. before More options... of Arrange my diagram opens the
+	 * dialog Layout Settings (see LayoutPanel.showSettingsDialog). Returns
+	 * false if a JSON that waited is invalid (its error shows).
+	 */
+	LayoutSettings.prototype.flush = function()
+	{
+		if (this.changeThread != null)
+		{
+			window.clearTimeout(this.changeThread);
+			this.changeThread = null;
+			this.fire(false);
+		}
+
+		return this.flushJson();
+	};
+
+	/**
 	 * Returns true while a change waits for its delay (see changed and
 	 * scheduleJson).
 	 */
@@ -8133,16 +8093,6 @@
 	};
 
 	/**
-	 * True while the settings below the tiles of Arrange my diagram are
-	 * folded where their header shows on open (LayoutPanel.settingsOnOpen,
-	 * Fusion): in a new session (the driver, 30 November 2026: "die
-	 * einstellungen gut sichtbar aber eingeklappt") and after the user folded
-	 * them, for every way that opens the panel, until Layout Settings or their
-	 * header shows them again.
-	 */
-	EditorUi.prototype.layoutSettingsFolded = true;
-
-	/**
 	 * The section Settings of Arrange my diagram (Layout settings... of the
 	 * menus and the omnibox from 30 November to 1 December 2026, now the
 	 * dialog, see showLayoutSettingsDialog): shows Arrange my diagram with
@@ -8154,29 +8104,21 @@
 	 * first in Fusion, then in every theme, see showLayoutSettingsDialog). A
 	 * list that no tile can show (eg. more
 	 * than one layout) shows the settings of the tile applied last or of the
-	 * suggestion, whose Edit as JSON writes any list.
+	 * suggestion, whose Edit as JSON writes any list. No way of the UI calls
+	 * it since 1 December 2026: More options... of Arrange my diagram opens
+	 * the dialog Layout Settings too, and no settings are embedded in the
+	 * panel (the driver: "der dialog war besser, die more options eingebettet
+	 * im panel sind zu klein").
 	 */
 	EditorUi.prototype.showLayoutSettings = function(list)
 	{
-		var given = list != null;
 		list = this.getLayoutSettingsList(list);
-
-		// The settings show again for every way that opens the panel where
-		// they show on open (LayoutPanel.settingsOnOpen)
-		this.layoutSettingsFolded = false;
 
 		if (this.isLayoutPanelSupported())
 		{
 			this.showLayoutPanel();
 
-			// Where they show on open, the settings show as their header shows
-			// them, also in a panel that is open already, eg. at the spacing
-			// of its footer (Codex review of the branch voice/arrange-same-panel)
-			if (this.layoutPanel != null && this.layoutPanel.settingsOnOpen && !given)
-			{
-				this.layoutPanel.showOpenSettings(true);
-			}
-			else if (this.layoutPanel != null)
+			if (this.layoutPanel != null)
 			{
 				this.layoutPanel.showSettings(list, true);
 			}
@@ -8259,6 +8201,20 @@
 		// is cleared while Org Chart loads (Codex's review of #1956, 1)
 		var pageNote = this.isLayoutPageScopeOfSelection(scope);
 
+		// The layout of a single container as the given list was taken (eg.
+		// More options... of Arrange my diagram, Edit layout... of Fusion), the
+		// base of Apply for a change of a collaborator while Org Chart loads
+		// (Codex's review of #1966, 4); without a list the dialog takes both
+		// as it shows (see doShowLayoutSettingsDialog)
+		var opened = undefined;
+
+		if (list != null)
+		{
+			opened = (scope.containers != null && scope.containers.length == 1) ?
+				this.getLayoutContainerList(scope) : null;
+			opened = (opened != null) ? JSON.stringify(opened) : null;
+		}
+
 		var show = mxUtils.bind(this, function()
 		{
 			// No dialog in a file that can no longer be edited (Codex's review
@@ -8283,7 +8239,7 @@
 					}
 					else
 					{
-						this.doShowLayoutSettingsDialog(list, scope, pageNote);
+						this.doShowLayoutSettingsDialog(list, scope, pageNote, opened);
 					}
 				}));
 			}
@@ -8353,9 +8309,10 @@
 	 * Shows the dialog Layout Settings once Org Chart is loaded (see
 	 * showLayoutSettingsDialog). pageNote is true if the note that the layout
 	 * arranges the whole page shows (default isLayoutPageScopeOfSelection of
-	 * the selection now).
+	 * the selection now). opened is the layout of a single container as JSON
+	 * as the given list was taken, or null (default: as the dialog shows).
 	 */
-	EditorUi.prototype.doShowLayoutSettingsDialog = function(list, scope, pageNote)
+	EditorUi.prototype.doShowLayoutSettingsDialog = function(list, scope, pageNote, opened)
 	{
 		var editorUi = this;
 		var graph = this.editor.graph;
@@ -8364,11 +8321,15 @@
 		var container = scope.containers != null;
 		list = this.getLayoutSettingsList(list, scope);
 
-		// The layout of a container as the dialog opened, for the changes of a
-		// collaborator meanwhile (see rebaseLayoutList)
-		var opened = (container && scope.containers.length == 1) ?
-			this.getLayoutContainerList(scope) : null;
-		opened = (opened != null) ? JSON.stringify(opened) : null;
+		// The layout of a container as the given list was taken (see
+		// showLayoutSettingsDialog), else as the dialog opens, for the changes
+		// of a collaborator meanwhile (see rebaseLayoutList)
+		if (opened === undefined)
+		{
+			opened = (container && scope.containers.length == 1) ?
+				this.getLayoutContainerList(scope) : null;
+			opened = (opened != null) ? JSON.stringify(opened) : null;
+		}
 
 		// The arrows of the scope, which the spacing presets make room for
 		// between the levels as on the tiles (getLayoutPresetList)

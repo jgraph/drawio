@@ -1012,6 +1012,10 @@ mxVertexHandler.prototype.rotateVertex = function(me)
 		this.currentAlpha = this.roundAngle(this.currentAlpha);
 	}
 
+	// The angle above starts at the handle, so it is negative past the point
+	// below the center or counterclockwise: the same turn between 0 and 360
+	// for the hint and the stored rotation
+	this.currentAlpha = mxUtils.normalizeAngle(this.currentAlpha);
 	this.selectionBorder.rotation = this.currentAlpha;
 	this.selectionBorder.redraw();
 					
@@ -1343,7 +1347,11 @@ mxVertexHandler.prototype.mouseUp = function(sender, me)
 			{
 				if (this.currentAlpha != null)
 				{
-					var delta = this.currentAlpha - (this.state.style[mxConstants.STYLE_ROTATION] || 0);
+					// Against the same turn between 0 and 360 as currentAlpha, so that
+					// a negative angle of a file of before turned back to where it
+					// started (eg. 330 for -30) changes nothing
+					var delta = this.currentAlpha - mxUtils.normalizeAngle(
+						this.state.style[mxConstants.STYLE_ROTATION] || 0);
 					
 					if (delta != 0)
 					{
@@ -1441,7 +1449,7 @@ mxVertexHandler.prototype.rotateCell = function(cell, angle, parent)
 			if (!model.isEdge(cell))
 			{
 				var style = this.graph.getCurrentCellStyle(cell);
-				var total = (style[mxConstants.STYLE_ROTATION] || 0) + angle;
+				var total = mxUtils.normalizeAngle((style[mxConstants.STYLE_ROTATION] || 0) + angle);
 				this.graph.setCellStyles(mxConstants.STYLE_ROTATION, total, [cell]);
 			}
 			

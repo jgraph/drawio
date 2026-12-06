@@ -3617,7 +3617,10 @@ ArrangePanel.prototype.addAngle = function(div)
 			{
 				ss = ui.getSelectionState();
 				var tmp = parseFloat(mxUtils.getValue(ss.style, mxConstants.STYLE_ROTATION, 0));
-				input.value = (isNaN(tmp)) ? '' : tmp  + '°';
+
+				// A stored negative angle (eg. of an older file) as the same
+				// turn between 0 and 360, as the field stores it
+				input.value = (isNaN(tmp)) ? '' : mxUtils.normalizeAngle(tmp)  + '°';
 			}
 		});
 	

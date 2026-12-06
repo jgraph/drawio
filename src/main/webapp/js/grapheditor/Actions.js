@@ -1173,12 +1173,24 @@ Actions.prototype.init = function()
     	if (state != null)
     	{
     		value = state.style[mxConstants.STYLE_ROTATION] || value;
+
+			// A stored negative angle as the same turn between 0 and 360
+			if (!isNaN(parseFloat(value)))
+			{
+				value = String(mxUtils.normalizeAngle(parseFloat(value)));
+			}
     	}
 
 		var dlg = new FilenameDialog(ui, value, mxResources.get('apply'), function(newValue)
 		{
 			if (newValue != null && newValue.length > 0)
 			{
+				// Stored between 0 and 360 (see setCellRotation)
+				if (!isNaN(parseFloat(newValue)))
+				{
+					newValue = mxUtils.normalizeAngle(parseFloat(newValue));
+				}
+
 				// Rotates group children as a rigid body (see setCellRotation)
 				var cells = graph.getSelectionCells();
 

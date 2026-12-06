@@ -6761,8 +6761,14 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		{
 			window.clearTimeout(this.updateThread);
 		}
+
+		// Replaces and connects nothing while the graph is disabled (eg. a
+		// locked diagram, also if the lock started during the drag), and the
+		// drop handler inserts nothing then (createDropHandler,
+		// jgraph/drawio#5865)
+		var enabled = graph.isEnabled();
 		
-		if (cells != null && currentStyleTarget != null && activeArrow == styleTarget)
+		if (enabled && cells != null && currentStyleTarget != null && activeArrow == styleTarget)
 		{
 			// Replaces the shape of the edge label under the mouse
 			if (styleTargetLabel)
@@ -6777,7 +6783,7 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 				graph.setSelectionCells(tmp);
 			}
 		}
-		else if (cells != null && activeArrow != null && currentTargetState != null && activeArrow != styleTarget)
+		else if (enabled && cells != null && activeArrow != null && currentTargetState != null && activeArrow != styleTarget)
 		{
 			var index = (graph.model.isEdge(currentTargetState.cell) || freeSourceEdge == null) ? firstVertex : freeSourceEdge;
 			graph.setSelectionCells(this.dropAndConnect(currentTargetState.cell, cells, direction, index, evt, firstVertex, freeSourceEdge));
@@ -7187,8 +7193,10 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			}
 		}
 		
-		// Ignores locked cells
-		if (graph.isCellLocked(cell))
+		// Ignores locked cells, and all cells while the graph is disabled (eg.
+		// a locked diagram), so there is no replace icon and no arrow
+		// (jgraph/drawio#5865)
+		if (!graph.isEnabled() || graph.isCellLocked(cell))
 		{
 			cell = null;
 		}
@@ -7286,8 +7294,10 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 				checkArrow(x, y, tmp, styleTarget);
 			}
 		}
-		// Does not reset on ignored edges or inside the icon bounds
-		else if (currentStyleTarget == null || !(mxUtils.contains(currentStyleTarget, x, y) ||
+		// Does not reset on ignored edges or inside the icon bounds, but at
+		// once while the graph is disabled (eg. a lock during the drag)
+		else if (!graph.isEnabled() || currentStyleTarget == null ||
+			!(mxUtils.contains(currentStyleTarget, x, y) ||
 			(styleTargetBounds != null && mxUtils.contains(styleTargetBounds, x, y))) ||
 			(timeOnTarget > 1500 && !mxEvent.isShiftDown(evt)))
 		{
@@ -7393,8 +7403,9 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			((graph.model.isEdge(cell) && firstVertex != null) ||
 			(graph.model.isVertex(cell) && graph.isCellConnectable(cell)));
 		
-		// Drop arrows shown after this.dropTargetDelay, hidden after 5 secs, switches arrows after 500ms
-		if ((currentTargetState != null && timeOnTarget >= 5000) ||
+		// Drop arrows shown after this.dropTargetDelay, hidden after 5 secs, switches arrows after 500ms,
+		// hidden at once while the graph is disabled (eg. a lock during the drag)
+		if ((currentTargetState != null && (timeOnTarget >= 5000 || !graph.isEnabled())) ||
 			(currentTargetState != state &&
 			(bbox == null || !mxUtils.contains(bbox, x, y) ||
 			(timeOnTarget > 500 && activeArrow == null && validTarget))))

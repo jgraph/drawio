@@ -824,8 +824,11 @@ EditorUi.prototype.getNewDialogSize = function(dlg, width, height)
 		// addNewDialogResize), not on phones
 		var size = (ww < 640) ? null : this.getNewDialogFrameSize();
 
-		width = Math.max(Math.min((size != null) ? size.width - 48 : TemplateBrowser.size.width, ww - margin), 240);
-		height = Math.max(Math.min((size != null) ? size.height - 48 : TemplateBrowser.size.height, wh - margin), 240);
+		// The content of that frame: the frame less the padding and border it
+		// had, which the Dialog adds again (Dialog.getFrameInsets: 50 with
+		// high contrast, where 48 gave the frame 2 more than the user gave it)
+		width = Math.max(Math.min((size != null) ? size.width - size.insetsX : TemplateBrowser.size.width, ww - margin), 240);
+		height = Math.max(Math.min((size != null) ? size.height - size.insetsY : TemplateBrowser.size.height, wh - margin), 240);
 	}
 
 	return {width: width, height: height};
@@ -842,12 +845,16 @@ TemplateBrowser.minFrameSize = {width: 860, height: 600};
 /**
  * Returns the size of the frame of the New dialog on the Browser template
  * that the user gave it in this session ({width, height}, see
- * addNewDialogResize), or null.
+ * addNewDialogResize) with the padding and border that the frame had then
+ * (insetsX, insetsY, see Dialog.getFrameInsets), or null.
  */
 EditorUi.prototype.getNewDialogFrameSize = function()
 {
-	return (this.newDialogFrameSize != null) ? {width: this.newDialogFrameSize.width,
-		height: this.newDialogFrameSize.height} : null;
+	var size = this.newDialogFrameSize;
+
+	return (size != null) ? {width: size.width, height: size.height,
+		insetsX: (size.insetsX != null) ? size.insetsX : 48,
+		insetsY: (size.insetsY != null) ? size.insetsY : 48} : null;
 };
 
 /**
@@ -889,7 +896,9 @@ EditorUi.prototype.addNewDialogResize = function(dlg)
 				h = Math.min(h, div.offsetHeight);
 				div.style.width = w + 'px';
 				div.style.height = h + 'px';
-				ui.newDialogFrameSize = {width: w, height: h};
+				ui.newDialogFrameSize = {width: w, height: h,
+					insetsX: Dialog.getFrameInsets(div, true),
+					insetsY: Dialog.getFrameInsets(div)};
 			}
 		};
 

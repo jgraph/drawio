@@ -245,17 +245,19 @@ OUTPUT FILES (in src/main/webapp/js/):
 	<target name="app" depends="merge, extensions">
 		<!-- Step 1: Create runtime configuration -->
 		<delete file="${basedir}/.tmp0.js"/>
-		<echo file="${basedir}/.tmp0.js">
-			window.PROXY_URL = window.PROXY_URL || 'https://viewer.diagrams.net/proxy';
-			window.STYLE_PATH = window.STYLE_PATH || 'https://viewer.diagrams.net/styles';
-			window.SHAPES_PATH = window.SHAPES_PATH || 'https://viewer.diagrams.net/shapes';
-			window.STENCIL_PATH = window.STENCIL_PATH || 'https://viewer.diagrams.net/stencils';
-			window.DRAW_MATH_URL = window.DRAW_MATH_URL || 'https://viewer.diagrams.net/math4/es5';
-			window.GRAPH_IMAGE_PATH  = window.GRAPH_IMAGE_PATH || 'https://viewer.diagrams.net/img';
-			window.mxImageBasePath = window.mxImageBasePath || 'https://viewer.diagrams.net/mxgraph/images';
-			window.mxBasePath = window.mxBasePath || 'https://viewer.diagrams.net/mxgraph/';
+		<!-- The URLs and paths of the viewer bundles: only a string that a script of the page
+			assigned is kept, not an element of the page of that id or name (see js/diagramly/Init.js) -->
+		<echo file="${basedir}/.tmp0.js"><![CDATA[
+			window.PROXY_URL = (typeof window.PROXY_URL === 'string' && window.PROXY_URL) || 'https://viewer.diagrams.net/proxy';
+			window.STYLE_PATH = (typeof window.STYLE_PATH === 'string' && window.STYLE_PATH) || 'https://viewer.diagrams.net/styles';
+			window.SHAPES_PATH = (typeof window.SHAPES_PATH === 'string' && window.SHAPES_PATH) || 'https://viewer.diagrams.net/shapes';
+			window.STENCIL_PATH = (typeof window.STENCIL_PATH === 'string' && window.STENCIL_PATH) || 'https://viewer.diagrams.net/stencils';
+			window.DRAW_MATH_URL = (typeof window.DRAW_MATH_URL === 'string' && window.DRAW_MATH_URL) || 'https://viewer.diagrams.net/math4/es5';
+			window.GRAPH_IMAGE_PATH = (typeof window.GRAPH_IMAGE_PATH === 'string' && window.GRAPH_IMAGE_PATH) || 'https://viewer.diagrams.net/img';
+			window.mxImageBasePath = (typeof window.mxImageBasePath === 'string' && window.mxImageBasePath) || 'https://viewer.diagrams.net/mxgraph/images';
+			window.mxBasePath = (typeof window.mxBasePath === 'string' && window.mxBasePath) || 'https://viewer.diagrams.net/mxgraph/';
 			window.mxLoadStylesheets = window.mxLoadStylesheets || false;
-		</echo>
+		]]></echo>
 
 		<!-- Step 2: Generate Graph-Stylesheet.js from default.xml -->
 		<delete file="${basedir}/.tmp1.js"/>

@@ -1764,8 +1764,13 @@ mxConnectionHandler.prototype.mouseUp = function(sender, me)
 			target = this.currentState.cell;
 		}
 		
+		// Inserts nothing if the graph was disabled during the gesture
+		if (!this.graph.isEnabled())
+		{
+			// Ignores the connection
+		}
 		// Inserts the edge if no validation error exists and if constraints differ
-		if (this.error == null && (source == null || target == null ||
+		else if (this.error == null && (source == null || target == null ||
 			source != target || this.checkConstraints(c1, c2)))
 		{
 			this.connect(source, target, me.getEvent(), me.getCell());

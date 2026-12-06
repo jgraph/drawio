@@ -2558,6 +2558,26 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 	if (document.body != null)
 	{
 		document.body.appendChild(div);
+
+		// The width and height above have the 48 of padding of the style of the
+		// editor; where another style gives the frame more (the viewer's, see
+		// Dialog.getFrameInsets), its content keeps the size it asked for
+		if (!transparent)
+		{
+			var insetsX = Dialog.getFrameInsets(div, true);
+
+			if (insetsX != 48 && typeof w === 'number')
+			{
+				div.style.width = (w + insetsX) + 'px';
+			}
+
+			var insetsY = Dialog.getFrameInsets(div);
+
+			if (insetsY != 48 && h != null)
+			{
+				div.style.height = (h + insetsY) + 'px';
+			}
+		}
 	}
 
 	// Content with dialogAutoHeight keeps the height of its content while it
@@ -3221,7 +3241,52 @@ Dialog.fitFrame = function(div)
  */
 Dialog.getFrameHeight = function(div, height)
 {
-	return height + 48;
+	return height + Dialog.getFrameInsets(div);
+};
+
+/**
+ * Returns the padding and border of the given frame of a dialog (.geDialog)
+ * above and below its content, or left and right of it if horizontal is true:
+ * the 48 of the style of the editor (24 of padding on each side, see
+ * grapheditor.css), more where another style applies to the frame, eg. the
+ * style of the viewer (GraphViewer.getCss: 30 of padding and a border of 1,
+ * 62) in a page that has the viewer and the style of the editor (the lightbox
+ * of a viewer, as in Confluence), where a frame with 48 cut 14 of its
+ * content, or high contrast (high-contrast.css: a border of 1, 50). 48 for
+ * a frame that is not in the page yet or not a .geDialog. Themes that size
+ * their frames from 48 themselves override this (SimpleDialogs.js).
+ */
+Dialog.getFrameInsets = function(div, horizontal)
+{
+	var insets = 48;
+
+	try
+	{
+		if (div != null && div.parentNode != null && div.classList.contains('geDialog'))
+		{
+			var style = window.getComputedStyle(div);
+
+			if (style.boxSizing == 'border-box')
+			{
+				var value = (horizontal) ?
+					parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
+					parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) :
+					parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+					parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+
+				if (isFinite(value))
+				{
+					insets = value;
+				}
+			}
+		}
+	}
+	catch (e)
+	{
+		// The 48 of the style of the editor
+	}
+
+	return insets;
 };
 
 /**
@@ -6161,19 +6226,12 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			((factor != null) ? factor : 1);
 	};
 
-	// Returns the scale at which the PNG export with a grid draws the tile of
-	// its grid for an export of the given scale: 1, the tile of 100 % scaled
-	// with the image, or the scale of the export for the adaptive grid, which
-	// depends on the zoom.
-	mxGraphView.prototype.getExportGridScale = function(scale)
-	{
-		return (this.isAdaptiveGrid() && scale > 0) ? scale : 1;
-	};
-
 	// Returns the distance between the minor lines of the background grid. The
 	// adaptive grid doubles it until its major lines are at least
 	// adaptiveGridMajorMin apart, so the canvas is calmest where it was busiest.
-	mxGraphView.prototype.getGridLineDistance = function(factor)
+	// If classic is true it returns the distance of the grid of before, also
+	// where the grid is adaptive (the grid of exports, see createSvgGrid).
+	mxGraphView.prototype.getGridLineDistance = function(factor, classic)
 	{
 		var tmp = this.graph.gridSize * this.scale * ((factor != null) ? factor : 1);
 
@@ -6188,7 +6246,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			tmp *= 2;
 		}
 
-		if (this.gridSteps > 0 && this.isAdaptiveGrid())
+		if (!classic && this.gridSteps > 0 && this.isAdaptiveGrid())
 		{
 			while (tmp * this.gridSteps < this.adaptiveGridMajorMin)
 			{
@@ -6274,15 +6332,27 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 	};
 
 	// Returns the SVG required for painting the background grid (the adaptive
-	// grid where isAdaptiveGrid is true).
-	mxGraphView.prototype.createSvgGrid = function(color, factor)
+	// grid where isAdaptiveGrid is true). If classic is true it returns the grid
+	// of before in the given color as it is (not in the colors of the theme of
+	// getGridCssColor), also where the grid is adaptive: the grid of the PNG
+	// export, which does not depend on the theme, as the grid of the SVG export
+	// (Graph.getSvg) and of print and PDF (mxPrintPreview)
+	// [jgraph/drawio-desktop#2617]. Repeat is the number of tiles of the
+	// pattern in each direction of the grid of before (default 1), for the
+	// PNG export at small scales, which draws fewer images of the tile. Theme
+	// is the color scheme of the PNG export for its grid (dark, else light):
+	// the tile then has the plain color of that side and that color-scheme.
+	// The tile is an image of its own, so its light-dark colors would resolve
+	// in the scheme of the system (Chrome, Electron) or of the editor (the
+	// workaround of Safari below), not in that of the export.
+	mxGraphView.prototype.createSvgGrid = function(color, factor, classic, repeat, theme)
 	{
-		if (this.isAdaptiveGrid())
+		if (!classic && this.isAdaptiveGrid())
 		{
 			return this.createAdaptiveSvgGrid(color, factor);
 		}
 
-		var tmp = this.getGridLineDistance(factor);
+		var tmp = this.getGridLineDistance(factor, classic);
 		var tmp2 = this.gridSteps * tmp;
 		
 		// Small grid lines
@@ -6301,12 +6371,19 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 
 		// KNOWN: Rounding errors for certain scales (eg. 144%, 121% in Chrome, FF and Safari). Workaround
 		// in Chrome is to use 100% for the svg size, but this results in blurred grid for large diagrams.
-		var size = tmp2;
-		var cssColor = this.getGridCssColor(color);
+		var size = tmp2 * ((repeat > 1) ? repeat : 1);
+		var cssColor = (classic) ? mxUtils.getLightDarkColor(color) :
+			this.getGridCssColor(color);
 		var scheme = 'color-scheme: light dark;';
 
+		if (theme != null)
+		{
+			var side = (theme == 'dark') ? cssColor.dark : cssColor.light;
+			cssColor = {light: side, dark: side, cssText: side};
+			scheme = 'color-scheme: ' + ((theme == 'dark') ? 'dark' : 'light') + ';';
+		}
 		// Workaround for ignored parent scheme in Safari
-		if (mxClient.IS_SF)
+		else if (mxClient.IS_SF)
 		{
 			scheme =  'color-scheme: ' +
 				(this.graph.getAdaptiveColors() != 'none' &&
@@ -6318,10 +6395,10 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			'" viewBox="0 0 ' + size + ' ' + size + '" xmlns="' + mxConstants.NS_SVG + '">' +
 		    '<defs><pattern id="grid" width="' + tmp2 + '" height="' + tmp2 + '" patternUnits="userSpaceOnUse">' +
 		    '<path d="' + d.join(' ') + '" fill="none" style="stroke:' + mxUtils.htmlEntities(cssColor.cssText) +
-			';" stroke="' + cssColor.light + '" opacity="0.2" stroke-width="1"/>' +
+			';" stroke="' + mxUtils.htmlEntities(cssColor.light) + '" opacity="0.2" stroke-width="1"/>' +
 		    '<path d="' + major + '" fill="none" style="stroke:' +
 			mxUtils.htmlEntities(cssColor.cssText) + ';" stroke="' +
-			cssColor.light + '" stroke-width="1"/>' +
+			mxUtils.htmlEntities(cssColor.light) + '" stroke-width="1"/>' +
 		    '</pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>';
 
 		return svg;

@@ -4996,688 +4996,6 @@ Graph.optimizeSvg = function(root, keepCellIds)
 };
 
 /**
- * Augmented SVG: a plain SVG without the content attribute of the editable
- * SVG (.drawio.svg) whose diagram rides along in its metadata, as the text of
- * the element file in this namespace, and shares the images of the SVG: the
- * base64 data of each image that is also in the SVG is written as a reference
- * to that image (see Graph.addAugmentedSvgData). Readers that do not know it
- * (draw.io before this format, the content attribute only) see a plain SVG;
- * browsers, GitHub and other viewers show it as any SVG.
- */
-Graph.augmentedSvgNamespace = 'https://www.drawio.com/augmented-svg';
-
-/**
- * Extension of augmented SVG files (see Graph.isAugmentedSvgFilename).
- */
-Graph.augmentedSvgExtension = '.drawiox.svg';
-
-/**
- * Version of the augmented SVG format that Graph.addAugmentedSvgData writes.
- */
-Graph.augmentedSvgVersion = '1';
-
-/**
- * Shortest base64 data of an image that is shared, as a reference has 22
- * characters (#drawio-image- and 8 hexadecimal digits).
- */
-Graph.augmentedSvgMinImageData = 256;
-
-/**
- * Prefix of the IDs of the shared images of augmented SVGs, followed by 8
- * hexadecimal digits.
- */
-Graph.augmentedSvgImagePrefix = 'drawio-image-';
-
-/**
- * Longest XML of the file of an augmented SVG with the data of its shared
- * images (64 MiB of characters): the reader refuses a file whose references
- * make a longer XML (a small crafted file could otherwise make gigabytes), and
- * the writer shares no images of a longer XML, which is then read as it is.
- */
-Graph.augmentedSvgMaxXmlLength = 64 * 1024 * 1024;
-
-/**
- * Returns the ID of the format for the given base64 data of an image of an
- * augmented SVG: Graph.augmentedSvgImagePrefix and the hash of the data as 8
- * hexadecimal digits, plus the given number of collisions. The data may also
- * be its hash, a number (see Graph.getAugmentedSvgImageHash), so that a
- * caller that tries the collisions in turn hashes the data once.
- */
-Graph.getAugmentedSvgImageId = function(data, collisions)
-{
-	var hash = (typeof data === 'number') ? data : Graph.getAugmentedSvgImageHash(data);
-	var h = (hash + (collisions || 0)) >>> 0;
-
-	return Graph.augmentedSvgImagePrefix + ('0000000' + h.toString(16)).slice(-8);
-};
-
-/**
- * Returns the hash of the given base64 data of an image of an augmented SVG
- * as a number (see Graph.getAugmentedSvgImageId).
- */
-Graph.getAugmentedSvgImageHash = function(data)
-{
-	return parseInt(mxUtils.hashCode(data), 36);
-};
-
-/**
- * Returns true if the given file name has the extension of augmented SVG
- * files (Graph.augmentedSvgExtension).
- */
-Graph.isAugmentedSvgFilename = function(name)
-{
-	return name != null && /\.drawiox\.svg$/i.test(name);
-};
-
-/**
- * Returns the base64 data of the given data URI, or null if it is not a
- * base64 data URI.
- */
-Graph.getBase64Data = function(src)
-{
-	var result = null;
-
-	if (src != null && src.substring(0, 5) == 'data:')
-	{
-		var comma = src.indexOf(',');
-
-		if (comma > 0 && /;base64$/i.test(src.substring(0, comma)))
-		{
-			var data = src.substring(comma + 1);
-
-			if (/^[A-Za-z0-9+\/]*={0,2}$/.test(data))
-			{
-				result = data;
-			}
-		}
-	}
-
-	return result;
-};
-
-/**
- * Returns the indices of the data of the data URIs in the given XML (after
- * "data:<type>[;<parameters>],", at most 200 characters, up to where the
- * base64 data of the URI ends) by data, for the data that the given
- * candidates have as keys. One pass over the XML.
- */
-Graph.findAugmentedSvgData = function(xml, candidates)
-{
-	var result = Object.create(null);
-	var re = /data:[A-Za-z0-9.+\/-]{0,200}(?:;[A-Za-z0-9.=_-]{1,200}){0,20},/g;
-	var match = re.exec(xml);
-
-	while (match != null)
-	{
-		var start = match.index + match[0].length;
-		var end = start;
-		var c = xml.charCodeAt(end);
-
-		// The base64 alphabet, then up to two = (as Graph.getBase64Data)
-		while ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) ||
-			(c >= 48 && c <= 57) || c == 43 || c == 47)
-		{
-			c = xml.charCodeAt(++end);
-		}
-
-		for (var i = 0; i < 2 && xml.charAt(end) == '='; i++)
-		{
-			end++;
-		}
-
-		if (match[0].length < 200 && end > start &&
-			!/[A-Za-z0-9+\/=%]/.test(xml.charAt(end)))
-		{
-			var data = xml.substring(start, end);
-
-			if (candidates[data] != null)
-			{
-				if (result[data] == null)
-				{
-					result[data] = [];
-				}
-
-				result[data].push(start);
-			}
-		}
-
-		re.lastIndex = Math.max(end, match.index + 1);
-		match = re.exec(xml);
-	}
-
-	return result;
-};
-
-/**
- * Characters that end an ID after # in Graph.getAugmentedSvgReferences.
- */
-Graph.augmentedSvgIdDelimiters = /[\s"'()<>,;#\\]/;
-
-/**
- * Returns the IDs of the given root of an SVG and all its references (each #
- * in an attribute or the text of a style element, followed by the ID): the
- * number of elements of each ID, the use elements that link to each ID with
- * (xlink:)href="#id" and the IDs that anything else refers to, such as
- * url(#id) in a style, fill="#id" or a link in a label. One pass over the
- * SVG. A reference with an escape (\) in it blocks all IDs (escaped).
- */
-Graph.getAugmentedSvgReferences = function(root)
-{
-	var result = {ids: Object.create(null), links: Object.create(null),
-		blocked: Object.create(null), escaped: false};
-
-	var addRefs = function(value, link)
-	{
-		var i = value.indexOf('#');
-
-		while (i >= 0)
-		{
-			var end = i + 1;
-
-			while (end < value.length && !Graph.augmentedSvgIdDelimiters.test(value.charAt(end)))
-			{
-				end++;
-			}
-
-			var token = value.substring(i + 1, end);
-
-			if (value.charAt(end) == '\\')
-			{
-				result.escaped = true;
-			}
-
-			if (link != null && i == 0 && end == value.length)
-			{
-				var links = result.links[token];
-
-				if (links == null)
-				{
-					links = [];
-					result.links[token] = links;
-				}
-
-				if (links[links.length - 1] != link)
-				{
-					links.push(link);
-				}
-			}
-			else
-			{
-				result.blocked[token] = true;
-
-				// An ID selector of CSS ends at the first character that is not
-				// in an identifier, so #a.b selects a (url(#a.b) refers to a.b)
-				var css = /[^A-Za-z0-9_\-\u0080-\uffff]/.exec(token);
-
-				if (css != null)
-				{
-					result.blocked[token.substring(0, css.index)] = true;
-				}
-			}
-
-			i = value.indexOf('#', end);
-		}
-	};
-
-	var nodes = root.getElementsByTagName('*');
-
-	for (var i = -1; i < nodes.length; i++)
-	{
-		var node = (i < 0) ? root : nodes[i];
-		var id = node.getAttribute('id');
-		var attrs = node.attributes;
-
-		if (id != null)
-		{
-			result.ids[id] = (result.ids[id] || 0) + 1;
-		}
-
-		for (var j = 0; j < attrs.length; j++)
-		{
-			if (attrs[j].value.indexOf('#') >= 0)
-			{
-				// Editor.convertImages sets xlink:href without its namespace
-				var link = node.namespaceURI == mxConstants.NS_SVG && node.localName == 'use' &&
-					((attrs[j].localName == 'href' && (attrs[j].namespaceURI == null ||
-					attrs[j].namespaceURI == mxConstants.NS_XLINK)) ||
-					(attrs[j].name == 'xlink:href' && attrs[j].namespaceURI == null));
-				addRefs(attrs[j].value, (link) ? node : null);
-			}
-		}
-	}
-
-	// The text of a style element can refer to an ID, too
-	var styles = root.getElementsByTagName('style');
-
-	for (var i = 0; i < styles.length; i++)
-	{
-		addRefs(mxUtils.getTextContent(styles[i]) || '', null);
-	}
-
-	return result;
-};
-
-/**
- * Returns the use elements in the given root of an SVG that link to the given
- * ID, or an empty array if anything else refers to it, such as url(#id) in a
- * style or a link in a label, or if the ID is not unique. The optional
- * references are those of Graph.getAugmentedSvgReferences for the root.
- */
-Graph.getAugmentedSvgImageRefs = function(root, id, references)
-{
-	references = (references != null) ? references : Graph.getAugmentedSvgReferences(root);
-
-	return (!references.escaped && references.ids[id] == 1 && references.blocked[id] == null &&
-		!Graph.augmentedSvgIdDelimiters.test(id) && references.links[id] != null) ?
-		references.links[id].slice() : [];
-};
-
-/**
- * Adds the given XML of the file to the given root of an SVG as an augmented
- * SVG and removes its content attribute. The base64 data of each image of the
- * SVG of at least Graph.augmentedSvgMinImageData characters that is the data
- * of a data URI in the XML is replaced with # and the ID of the image, which
- * gets an ID of Graph.augmentedSvgImagePrefix and 8 hexadecimal digits. The
- * IDs of the shared images are listed in the attribute images of the file
- * element, so that Graph.getAugmentedSvgXml restores exactly the given XML.
- * An XML that contains the prefix of the references already keeps all its
- * images. Replaces the data of an earlier call. Returns the number of shared
- * images.
- */
-Graph.addAugmentedSvgData = function(root, xml)
-{
-	var doc = root.ownerDocument;
-	var ns = Graph.augmentedSvgNamespace;
-	var prefix = Graph.augmentedSvgImagePrefix;
-	root.removeAttribute('content');
-
-	// Removes the data of an earlier call
-	var old = root.getElementsByTagNameNS(ns, 'file');
-
-	for (var i = old.length - 1; i >= 0; i--)
-	{
-		var parent = old[i].parentNode;
-		parent.removeChild(old[i]);
-
-		if (parent.nodeName == 'metadata' && parent.firstChild == null &&
-			parent.parentNode != null)
-		{
-			parent.parentNode.removeChild(parent);
-		}
-	}
-
-	var shared = [];
-
-	// A crafted or unusual file that contains a reference keeps its images, and
-	// so does an XML that is longer than the reader reads with shared images
-	if (xml.indexOf('#' + prefix) < 0 && xml.length <= Graph.augmentedSvgMaxXmlLength)
-	{
-		var images = root.getElementsByTagNameNS(mxConstants.NS_SVG, 'image');
-		var candidates = Object.create(null);
-		var datas = [];
-
-		for (var i = 0; i < images.length; i++)
-		{
-			var data = Graph.getBase64Data(images[i].getAttributeNS(mxConstants.NS_XLINK, 'href') ||
-				images[i].getAttribute('href'));
-			datas.push(data);
-
-			if (data != null && data.length >= Graph.augmentedSvgMinImageData)
-			{
-				candidates[data] = true;
-			}
-		}
-
-		var found = Graph.findAugmentedSvgData(xml, candidates);
-		var references = null;
-		var replace = [];
-		var done = Object.create(null);
-
-		for (var i = 0; i < images.length; i++)
-		{
-			var img = images[i];
-			var data = datas[i];
-
-			if (data != null && found[data] != null && done[data] == null)
-			{
-				references = (references != null) ? references : Graph.getAugmentedSvgReferences(root);
-				var id = img.getAttribute('id');
-				var refs = null;
-
-				// An image with an ID of its own, such as the shared data of images
-				// with more than one aspect (mx-data-), gets a new ID if it is only
-				// the target of links of use elements, which then use the new ID.
-				// An ID of the format is kept if it is unique.
-				if (id != null)
-				{
-					if (id.substring(0, prefix.length) != prefix ||
-						!/^[0-9a-f]{8}$/.test(id.substring(prefix.length)))
-					{
-						refs = Graph.getAugmentedSvgImageRefs(root, id, references);
-					}
-					else if (references.ids[id] != 1)
-					{
-						refs = [];
-					}
-				}
-
-				if (refs == null || refs.length > 0)
-				{
-					var link = (refs != null) ? '#' + id : null;
-
-					if (refs != null)
-					{
-						id = null;
-					}
-
-					if (id == null)
-					{
-						// Hashes the data once: a crafted label with the IDs
-						// that the loop tries hashed it for each of them
-						var hash = Graph.getAugmentedSvgImageHash(data);
-						var collisions = 0;
-
-						do
-						{
-							id = Graph.getAugmentedSvgImageId(hash, collisions++);
-						}
-						while (references.ids[id] != null);
-
-						references.ids[id] = 1;
-						img.setAttribute('id', id);
-
-						for (var j = 0; refs != null && j < refs.length; j++)
-						{
-							var attrs = refs[j].attributes;
-
-							for (var k = 0; k < attrs.length; k++)
-							{
-								// Other attributes, such as fill="#123456", stay
-								if (attrs[k].value == link)
-								{
-									attrs[k].value = '#' + id;
-								}
-							}
-						}
-					}
-
-					done[data] = id;
-					shared.push(id);
-
-					for (var j = 0; j < found[data].length; j++)
-					{
-						replace.push({index: found[data][j], length: data.length, id: id});
-					}
-				}
-			}
-		}
-
-		// Writes the XML once with the references (the payloads do not overlap)
-		if (replace.length > 0)
-		{
-			replace.sort(function(a, b)
-			{
-				return a.index - b.index;
-			});
-
-			var parts = [];
-			var last = 0;
-
-			for (var i = 0; i < replace.length; i++)
-			{
-				parts.push(xml.substring(last, replace[i].index), '#', replace[i].id);
-				last = replace[i].index + replace[i].length;
-			}
-
-			parts.push(xml.substring(last));
-			xml = parts.join('');
-		}
-	}
-
-	var metadata = doc.createElementNS(mxConstants.NS_SVG, 'metadata');
-	var file = doc.createElementNS(ns, 'drawio:file');
-	file.setAttribute('version', Graph.augmentedSvgVersion);
-
-	if (shared.length > 0)
-	{
-		file.setAttribute('images', shared.join(' '));
-	}
-
-	// CDATA keeps the XML readable, split where it contains ]]>. Linefeeds are
-	// text nodes between the sections, as mxUtils.getXml writes them as &#xa;,
-	// which is a linefeed in a text node but five characters in CDATA.
-	var lines = xml.split('\n');
-
-	for (var l = 0; l < lines.length; l++)
-	{
-		if (l > 0)
-		{
-			file.appendChild(doc.createTextNode('\n'));
-		}
-
-		var parts = lines[l].split(']]>');
-
-		for (var i = 0; i < parts.length; i++)
-		{
-			var text = ((i > 0) ? '>' : '') + parts[i] + ((i < parts.length - 1) ? ']]' : '');
-
-			if (text.length > 0)
-			{
-				try
-				{
-					file.appendChild(doc.createCDATASection(text));
-				}
-				catch (e)
-				{
-					// HTML documents have no CDATA sections
-					file.appendChild(doc.createTextNode(text));
-				}
-			}
-		}
-	}
-
-	metadata.appendChild(file);
-	root.appendChild(metadata);
-
-	return shared.length;
-};
-
-/**
- * Returns the file element of the given root of an augmented SVG: the first
- * file element of the namespace of the format in a metadata element that is a
- * child of the root (as Graph.addAugmentedSvgData writes it), or null. The
- * metadata of a nested SVG, such as an augmented SVG that another editor
- * embedded, is not that of the file.
- */
-Graph.getAugmentedSvgFile = function(root)
-{
-	var child = (root != null) ? root.firstChild : null;
-
-	while (child != null)
-	{
-		if (child.nodeType == mxConstants.NODETYPE_ELEMENT &&
-			child.namespaceURI == mxConstants.NS_SVG &&
-			child.localName == 'metadata')
-		{
-			var node = child.firstChild;
-
-			while (node != null)
-			{
-				if (node.nodeType == mxConstants.NODETYPE_ELEMENT &&
-					node.namespaceURI == Graph.augmentedSvgNamespace &&
-					node.localName == 'file')
-				{
-					return node;
-				}
-
-				node = node.nextSibling;
-			}
-		}
-
-		child = child.nextSibling;
-	}
-
-	return null;
-};
-
-/**
- * Returns true if the given root of an SVG is an augmented SVG.
- */
-Graph.isAugmentedSvg = function(root)
-{
-	return Graph.getAugmentedSvgFile(root) != null;
-};
-
-/**
- * Returns the XML of the file of the given root of an augmented SVG with the
- * data of the shared images (see Graph.addAugmentedSvgData), without the
- * whitespace before it (eg. of an XML formatter), or null if it is not an
- * augmented SVG or has no XML. An image whose ID is missing (eg. removed or
- * shortened by an SVG optimizer as unused) is found by the hash of its data
- * (Graph.getAugmentedSvgImageId). Throws an error if a shared image of the XML
- * is missing (invalidOrMissingFile), so that the file is not opened with
- * broken images and saved so, or if the XML with the data of the images would
- * be longer than Graph.augmentedSvgMaxXmlLength (drawingTooLarge). A reference
- * to an image that the list of the file does not have is left as it is.
- */
-Graph.getAugmentedSvgXml = function(root)
-{
-	var result = null;
-	var file = Graph.getAugmentedSvgFile(root);
-
-	if (file != null)
-	{
-		result = (mxUtils.getTextContent(file) || '').replace(/^[ \t\r\n]+/, '');
-		var ids = (file.getAttribute('images') || '').split(' ');
-
-		// The IDs come from the file (no prototype)
-		var shared = Object.create(null);
-		var count = 0;
-
-		for (var i = 0; i < ids.length; i++)
-		{
-			if (ids[i].length > 0)
-			{
-				shared[ids[i]] = null;
-				count++;
-			}
-		}
-
-		if (count > 0 && result.length > 0)
-		{
-			var images = root.getElementsByTagNameNS(mxConstants.NS_SVG, 'image');
-			var getData = function(img)
-			{
-				return Graph.getBase64Data(img.getAttributeNS(mxConstants.NS_XLINK,
-					'href') || img.getAttribute('href'));
-			};
-
-			for (var i = 0; i < images.length; i++)
-			{
-				var id = images[i].getAttribute('id');
-
-				if (id != null && id in shared && shared[id] == null)
-				{
-					shared[id] = getData(images[i]);
-				}
-			}
-
-			var re = new RegExp('#' + Graph.augmentedSvgImagePrefix + '[0-9a-f]{8}', 'g');
-			var length = result.length;
-			var hashed = null;
-			var missing = false;
-			var match = re.exec(result);
-
-			// The length of the result before it is built
-			while (match != null)
-			{
-				var id = match[0].substring(1);
-
-				if (id in shared)
-				{
-					if (shared[id] == null && hashed == null)
-					{
-						// Finds the images whose IDs are missing by their data
-						hashed = Object.create(null);
-
-						for (var i = 0; i < images.length; i++)
-						{
-							var data = getData(images[i]);
-
-							if (data != null && data.length >= Graph.augmentedSvgMinImageData)
-							{
-								hashed[Graph.getAugmentedSvgImageId(data)] = data;
-							}
-						}
-
-						for (var key in shared)
-						{
-							if (shared[key] == null && hashed[key] != null)
-							{
-								shared[key] = hashed[key];
-							}
-						}
-					}
-
-					if (shared[id] != null)
-					{
-						length += shared[id].length - match[0].length;
-					}
-					else
-					{
-						missing = true;
-					}
-				}
-
-				match = re.exec(result);
-			}
-
-			if (missing)
-			{
-				throw {message: mxResources.get('invalidOrMissingFile')};
-			}
-			else if (length > Math.max(Graph.augmentedSvgMaxXmlLength, result.length))
-			{
-				throw {message: mxResources.get('drawingTooLarge')};
-			}
-
-			result = result.replace(re, function(ref)
-			{
-				var data = shared[ref.substring(1)];
-
-				return (data != null) ? data : ref;
-			});
-		}
-
-		if (result.length == 0)
-		{
-			result = null;
-		}
-	}
-
-	return result;
-};
-
-/**
- * Returns the XML of the diagram of the given root of an SVG: the content
- * attribute of an editable SVG, else the XML of an augmented SVG (see
- * Graph.getAugmentedSvgXml), or null. The content attribute is returned as
- * it is written (callers decode base64 and URI encoded values).
- */
-Graph.getSvgFileXml = function(root)
-{
-	var result = (root != null && root.getAttribute != null) ?
-		root.getAttribute('content') : null;
-
-	if (result == null)
-	{
-		result = Graph.getAugmentedSvgXml(root);
-	}
-
-	return result;
-};
-
-/**
  * Returns the given name of a page for the ID of a view (see
  * Graph.getSvgViewIds): runs of spaces and other characters than ASCII
  * letters, digits, underscores, dashes and the non-ASCII characters of XML
@@ -8380,9 +7698,13 @@ Graph.domPurify = function(value, inPlace)
 /**
  * Updates the viewbox, width and height in the given SVG data URI
  * and returns the updated data URI with all script tags and event
- * handlers removed.
+ * handlers removed. The viewBox is the bounds of the drawing, so that
+ * shapes with clipSvg=1 show only their drawing (the Gliffy converters
+ * write it for symbols drawn in a corner of a page). If keepViewBox is
+ * true then the viewBox of the file is the lower bound, so that imported
+ * files keep their space and borders (jgraph/drawio#5534).
  */
-Graph.clipSvgDataUri = function(dataUri)
+Graph.clipSvgDataUri = function(dataUri, keepViewBox)
 {
 	if (dataUri != null && dataUri.substring(0, 26) == 'data:image/svg+xml;base64,')
 	{
@@ -8455,10 +7777,113 @@ Graph.clipSvgDataUri = function(dataUri)
 							var maxStrokeWidth = 0;
 							var maxStrokeWidths = svgs[0].querySelectorAll('[stroke-width]');
 
+							// Stroke widths are in the units of their element, so the scale of
+							// the transform attributes of the element and its ancestors up to
+							// the root is applied (Inkscape scales groups from px to mm). The
+							// scale of each element is computed once, so the work is linear in
+							// the number of elements however deep they are nested. The scale
+							// of a transform is its largest scale in any direction, so that
+							// strokes are not cut on the axis that is stretched the most.
+							// Non-scaling strokes keep their width. KNOWN: Ignores CSS
+							// transforms and the viewBox of nested svg elements.
+							var scales = new Map();
+
+							var getTransformScale = function(elt)
+							{
+								var s = 1;
+								var list = (elt.transform != null) ? elt.transform.baseVal : null;
+
+								if (list != null)
+								{
+									for (var j = 0; j < list.numberOfItems; j++)
+									{
+										// Largest singular value of the 2x2 part of the matrix,
+										// divided by its largest entry so the squares cannot overflow
+										var m = list.getItem(j).matrix;
+										var k = Math.max(Math.abs(m.a), Math.abs(m.b),
+											Math.abs(m.c), Math.abs(m.d));
+
+										if (k > 0)
+										{
+											var ma = m.a / k, mb = m.b / k, mc = m.c / k, md = m.d / k;
+											var sum = ma * ma + mb * mb + mc * mc + md * md;
+											var det = ma * md - mb * mc;
+											s *= k * Math.sqrt((sum + Math.sqrt(Math.max(0,
+												sum * sum - 4 * det * det))) / 2);
+										}
+										else
+										{
+											s = 0;
+										}
+									}
+								}
+
+								return s;
+							};
+
+							var getStrokeScale = function(elt)
+							{
+								var s = 1;
+
+								try
+								{
+									var path = [];
+
+									while (elt != null && elt != svgs[0] && !scales.has(elt))
+									{
+										path.push(elt);
+										elt = elt.parentNode;
+									}
+
+									s = (elt != null && scales.has(elt)) ? scales.get(elt) : 1;
+
+									for (var j = path.length - 1; j >= 0; j--)
+									{
+										s *= getTransformScale(path[j]);
+										scales.set(path[j], s);
+									}
+								}
+								catch (e)
+								{
+									s = 1;
+								}
+
+								return (isFinite(s) && s > 0) ? s : 1;
+							};
+
+							// Width of a stroke in the units of the page. A width that is not
+							// a finite number (such as inherit or an overflow) is 0.
+							var getStrokeWidth = function(elt, value, style)
+							{
+								var w = parseFloat(value);
+
+								if (!isFinite(w) || w <= 0)
+								{
+									return 0;
+								}
+
+								try
+								{
+									style = (style != null) ? style : window.getComputedStyle(elt);
+
+									if (style.vectorEffect != 'non-scaling-stroke' &&
+										elt.getAttribute('vector-effect') != 'non-scaling-stroke')
+									{
+										w *= getStrokeScale(elt);
+									}
+								}
+								catch (e)
+								{
+									// ignore
+								}
+
+								return isFinite(w) ? w : 0;
+							};
+
 							for (var i = 0; i < maxStrokeWidths.length; i++)
 							{
-								maxStrokeWidth = Math.max(maxStrokeWidth, parseFloat(
-									maxStrokeWidths[i].getAttribute('stroke-width')));
+								maxStrokeWidth = Math.max(maxStrokeWidth, getStrokeWidth(
+									maxStrokeWidths[i], maxStrokeWidths[i].getAttribute('stroke-width')));
 							}
 
 							// Also checks CSS-defined stroke-width
@@ -8474,7 +7899,7 @@ Graph.clipSvgDataUri = function(dataUri)
 									if (cs.stroke && cs.stroke !== 'none')
 									{
 										maxStrokeWidth = Math.max(maxStrokeWidth,
-											parseFloat(cs.strokeWidth) || 0);
+											getStrokeWidth(visualElts[i], cs.strokeWidth, cs));
 									}
 								}
 								catch (e)
@@ -8487,7 +7912,7 @@ Graph.clipSvgDataUri = function(dataUri)
 							size.grow(maxStrokeWidth / 2);
 
 							// Uses the original viewBox as a lower bound
-							if (vb != null)
+							if (keepViewBox && vb != null)
 							{
 								var tokens = vb.split(' ');
 
@@ -30406,7 +29831,14 @@ HoverIcons.prototype.createArrow = function(img, tooltip, direction)
 
 	mxEvent.addGestureListeners(arrow, mxUtils.bind(this, function(evt)
 	{
-		if (this.currentState != null && !this.isResetEvent(evt))
+		// Arrows shown before the icons were suspended (eg. when the diagram
+		// was locked, jgraph/drawio#5865) are removed and add no shape
+		if (this.isSuspended())
+		{
+			this.reset();
+			mxEvent.consume(evt);
+		}
+		else if (this.currentState != null && !this.isResetEvent(evt))
 		{
 			this.mouseDownPoint = mxUtils.convertPoint(this.graph.container,
 					mxEvent.getClientX(evt), mxEvent.getClientY(evt));
@@ -30615,6 +30047,13 @@ HoverIcons.prototype.execute = function(state, dir, me)
 {
 	var evt = me.getEvent();
 
+	if (this.isSuspended())
+	{
+		this.reset();
+
+		return;
+	}
+
 	this.graph.selectCellsForConnectVertex(this.graph.connectVertex(
 		state.cell, dir, this.graph.defaultEdgeLength, evt, this.graph.isCloneEvent(evt),
 		this.graph.isCloneEvent(evt)), evt, this);
@@ -30627,9 +30066,10 @@ HoverIcons.prototype.execute = function(state, dir, me)
  */
 HoverIcons.prototype.isSuspended = function()
 {
-	// No hover arrows in the Hand tool, as they would add shapes
-	return this.graph != null && this.graph.isHandTool != null &&
-		this.graph.isHandTool();
+	// No hover arrows in the Hand tool or while the graph is disabled (eg. a
+	// locked diagram, jgraph/drawio#5865), as they would add shapes
+	return this.graph != null && (!this.graph.isEnabled() ||
+		(this.graph.isHandTool != null && this.graph.isHandTool()));
 };
 
 /**
@@ -43519,19 +42959,29 @@ if (typeof mxVertexHandler !== 'undefined')
 		 * routed through rotateCell with the delta to their current rotation
 		 * so the children rotate as a rigid body like the rotation handle;
 		 * all other cells (and non-numeric values) get the plain style write.
+		 * A number is stored as the same turn between 0 and 360 (eg. 330
+		 * for -30, see mxUtils.normalizeAngle).
 		 */
 		Graph.prototype.setCellRotation = function(cell, value)
 		{
 			var angle = parseFloat(value);
 
+			if (!isNaN(angle))
+			{
+				angle = mxUtils.normalizeAngle(angle);
+			}
+
 			if (!isNaN(angle) && this.isRotatableGroup(cell))
 			{
-				this.rotateCell(cell, angle - (parseFloat(this.getCurrentCellStyle(
-					cell)[mxConstants.STYLE_ROTATION]) || 0));
+				// Against the same turn between 0 and 360, so that the angle of
+				// the cell applied unchanged (eg. 330 for -30 of a file of before)
+				// does not turn the children by 360
+				this.rotateCell(cell, angle - mxUtils.normalizeAngle(parseFloat(
+					this.getCurrentCellStyle(cell)[mxConstants.STYLE_ROTATION]) || 0));
 			}
 			else
 			{
-				this.setCellStyles(mxConstants.STYLE_ROTATION, value, [cell]);
+				this.setCellStyles(mxConstants.STYLE_ROTATION, (isNaN(angle)) ? value : angle, [cell]);
 			}
 		};
 
@@ -43559,7 +43009,9 @@ if (typeof mxVertexHandler !== 'undefined')
 					{
 						if (!model.isEdge(cell))
 						{
-							var total = (this.getCurrentCellStyle(cell)[mxConstants.STYLE_ROTATION] || 0) + angle;
+							// The same turn between 0 and 360 (see mxUtils.normalizeAngle)
+							var total = mxUtils.normalizeAngle((this.getCurrentCellStyle(
+								cell)[mxConstants.STYLE_ROTATION] || 0) + angle);
 							this.setCellStyles(mxConstants.STYLE_ROTATION, total, [cell]);
 						}
 
@@ -44468,8 +43920,8 @@ if (typeof mxVertexHandler !== 'undefined')
 						{
 							var total = this.getMultiSelectionRotation(
 								this.getCurrentCellStyle(cell)) + angle;
-							this.setCellStyles(mxConstants.STYLE_ROTATION, mxUtils.mod(
-								Math.round(total * 100) / 100, 360), [cell]);
+							this.setCellStyles(mxConstants.STYLE_ROTATION, mxUtils.normalizeAngle(
+								Math.round(total * 100) / 100), [cell]);
 
 							// Turns the children as a rigid body (see rotateCell)
 							var childCount = model.getChildCount(cell);
@@ -58115,7 +57567,7 @@ if (typeof mxVertexHandler !== 'undefined')
 				}
 				else
 				{
-					var angle = mxUtils.mod(mxUtils.getValue(this.state.style, mxConstants.STYLE_ROTATION, 0) + 90, 360);
+					var angle = mxUtils.normalizeAngle(mxUtils.getValue(this.state.style, mxConstants.STYLE_ROTATION, 0) + 90);
 					graph.setCellStyles(mxConstants.STYLE_ROTATION, angle, [this.state.cell]);
 				}
 			}
@@ -61618,7 +61070,9 @@ if (typeof mxVertexHandler !== 'undefined')
 
 			if (this.index == mxEvent.ROTATION_HANDLE)
 			{
-				text = this.currentAlpha + '\u00B0';
+				// The turn between 0 and 360 as for the rotation handle of a
+				// shape (330 for -30, see mxUtils.normalizeAngle)
+				text = mxUtils.normalizeAngle(this.currentAlpha) + '\u00B0';
 			}
 			else if (this.currentBounds != null)
 			{

@@ -3229,8 +3229,18 @@ var mxUtils =
 			if (constraintRotationEnabled == 1)
 			{
 				rotation = mxUtils.getValue(terminal.style, mxConstants.STYLE_ROTATION, 0);
+
+				// The same turn between -180 (exclusive) and 180, so that eg. 270
+				// (stored by the rotation handle) gives the side of -90: unchanged
+				// for every angle in that range, as the quadrants below expect
+				rotation = mxUtils.mod(rotation, 360);
+
+				if (rotation > 180)
+				{
+					rotation -= 360;
+				}
 			}
-			
+
 			var quad = 0;
 
 			if (rotation > 45)
@@ -4103,6 +4113,27 @@ var mxUtils =
 	},
 
 	/**
+	 * Function: normalizeAngle
+	 *
+	 * Returns the given angle in degrees as the same turn between 0
+	 * (inclusive) and 360 (exclusive), eg. 145 for -215 and 0 for 360. The
+	 * result is rounded to 10 decimals, which removes the error of the
+	 * floating point sum (-241.3 + 360 is 118.69999999999999) and keeps
+	 * every angle that a gesture or a field gives. Returns NaN for NaN.
+	 *
+	 * Parameters:
+	 *
+	 * angle - Number that specifies the angle in degrees.
+	 */
+	normalizeAngle: function(angle)
+	{
+		var result = Math.round(mxUtils.mod(angle, 360) * 1e10) / 1e10;
+
+		// Rounding can give 360 (eg. for -1e-12) and -0 (for -0)
+		return (result >= 360 || result == 0) ? 0 : result;
+	},
+
+	/**
 	 * Function: unscale
 	 *
 	 * Returns the given scaled coordinate in model units, that is, divided by
@@ -4763,7 +4794,9 @@ var mxUtils =
 	 * Function: parseColor
 	 * 
 	 * Returns an object with r, g, b and a properties in the range 0-255, or
-	 * 0-1 for a with 1 being the default if alpha was not specified.
+	 * 0-1 for a with 1 being the default if alpha was not specified. Hex colors
+	 * may have 3, 4, 6 or 8 digits as in CSS (#RGB, #RGBA, #RRGGBB or #RRGGBBAA),
+	 * so parseColor('#333') is parseColor('#333333').
 	 */
 	parseColor: function(color, alpha)
 	{
@@ -4795,6 +4828,19 @@ var mxUtils =
 				}
 
 				color = color.substring(1);
+
+				// Expands the short forms #RGB and #RGBA as in CSS
+				if (color.length == 3 || color.length == 4)
+				{
+					var digits = color;
+					color = '';
+
+					for (var i = 0; i < digits.length; i++)
+					{
+						color += digits.charAt(i) + digits.charAt(i);
+					}
+				}
+
 				var r = parseInt(color.substr(0, 2), 16);
 				var g = parseInt(color.substr(2, 2), 16);
 				var b = parseInt(color.substr(4, 2), 16);

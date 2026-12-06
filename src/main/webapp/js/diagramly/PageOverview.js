@@ -1125,7 +1125,12 @@
 				{
 					action.funct();
 					refresh();
-					ui.pageOverview.focusCard(ui.currentPage);
+
+					// The overview can be closed by then (cause not known)
+					if (ui.pageOverview != null)
+					{
+						ui.pageOverview.focusCard(ui.currentPage);
+					}
 				}
 
 				mxEvent.consume(evt);

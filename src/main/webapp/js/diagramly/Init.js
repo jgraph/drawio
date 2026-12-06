@@ -22,38 +22,62 @@ window.isSvgBrowser = true;
 window.isMermaidEnabled = typeof structuredClone === 'function';
 
 // CUSTOM_PARAMETERS - URLs for save and export
+// A page that shows the viewer can set these globals without a script: until a
+// script assigns a global, window[name] is the element of the page whose id or
+// name is name, or a collection or frame of that name (DOM clobbering, see
+// DOM_PURIFY_CONFIG in grapheditor/Init.js), and an <a> converts to its href.
+// An <a id="DRAWIO_LIGHTBOX_URL" href="https://..."> in a wiki page would send
+// the diagram to that host when the reader opens the lightbox, and one named
+// DRAW_MATH_URL or SHAPES_PATH would load a script from there. So a URL or path
+// is kept only if a script assigned a string (an empty string gets the default,
+// as before), and the assignment makes it a property of the window, which an
+// element parsed after this file does not replace.
 // Base URL defines cases where an absolute URL is needed (eg. embedding)
-window.DRAWIO_BASE_URL = window.DRAWIO_BASE_URL || ((/.*\.draw\.io$/.test(window.location.hostname)) ||
+window.DRAWIO_BASE_URL = (typeof window.DRAWIO_BASE_URL === 'string' && window.DRAWIO_BASE_URL) ||
+	((/.*\.draw\.io$/.test(window.location.hostname)) ||
 	(/.*\.diagrams\.net$/.test(window.location.hostname)) ?
 	window.location.protocol + '//' + window.location.hostname : 'https://app.diagrams.net');
-window.DRAWIO_SERVER_URL = window.DRAWIO_SERVER_URL || window.location.origin +
-	window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')) + '/';
-window.DRAWIO_LIGHTBOX_URL = window.DRAWIO_LIGHTBOX_URL || 'https://viewer.diagrams.net';
+window.DRAWIO_SERVER_URL = (typeof window.DRAWIO_SERVER_URL === 'string' && window.DRAWIO_SERVER_URL) ||
+	window.location.origin + window.location.pathname.substring(0,
+	window.location.pathname.lastIndexOf('/')) + '/';
+window.DRAWIO_LIGHTBOX_URL = (typeof window.DRAWIO_LIGHTBOX_URL === 'string' && window.DRAWIO_LIGHTBOX_URL) ||
+	'https://viewer.diagrams.net';
 // Defaults only if unset so that a pre-configuration can set null to disable
-// server-side export (see EditorUi.isRemoteExportEnabled)
-window.EXPORT_URL = (typeof window.EXPORT_URL === 'undefined') ?
+// server-side export (see EditorUi.isRemoteExportEnabled); an object (an
+// element, a collection or a frame) is no value of a script
+window.EXPORT_URL = (typeof window.EXPORT_URL === 'undefined' || typeof window.EXPORT_URL === 'function' ||
+	(window.EXPORT_URL !== null && typeof window.EXPORT_URL === 'object')) ?
 	'https://convert.diagrams.net/node/export' : window.EXPORT_URL;
-window.DRAW_MATH_URL = window.DRAW_MATH_URL || 'math4/es5';
-window.REALTIME_URL = window.REALTIME_URL || window.DRAWIO_SERVER_URL + 'cache';
-window.DRAWIO_GITLAB_URL = window.DRAWIO_GITLAB_URL || 'https://gitlab.com';
-window.DRAWIO_GITLAB_ID = window.DRAWIO_GITLAB_ID || '2b14debc5feeb18ba65358d863ec870e4cc9294b28c3c941cb3014eb4af9a9b4';
-window.DRAWIO_GITHUB_URL = window.DRAWIO_GITHUB_URL || 'https://github.com';
-window.DRAWIO_GITHUB_API_URL = window.DRAWIO_GITHUB_API_URL || 'https://api.github.com';
-window.DRAWIO_GITHUB_ID = window.DRAWIO_GITHUB_ID || 'Iv1.98d62f0431e40543';
-window.SAVE_URL = window.SAVE_URL || window.DRAWIO_SERVER_URL + 'save';
-window.PROXY_URL = window.PROXY_URL || window.DRAWIO_SERVER_URL + 'proxy';
-window.DRAWIO_VIEWER_URL = window.DRAWIO_VIEWER_URL || null;
+window.DRAW_MATH_URL = (typeof window.DRAW_MATH_URL === 'string' && window.DRAW_MATH_URL) || 'math4/es5';
+window.REALTIME_URL = (typeof window.REALTIME_URL === 'string' && window.REALTIME_URL) ||
+	window.DRAWIO_SERVER_URL + 'cache';
+window.DRAWIO_GITLAB_URL = (typeof window.DRAWIO_GITLAB_URL === 'string' && window.DRAWIO_GITLAB_URL) ||
+	'https://gitlab.com';
+window.DRAWIO_GITLAB_ID = (typeof window.DRAWIO_GITLAB_ID === 'string' && window.DRAWIO_GITLAB_ID) ||
+	'2b14debc5feeb18ba65358d863ec870e4cc9294b28c3c941cb3014eb4af9a9b4';
+window.DRAWIO_GITHUB_URL = (typeof window.DRAWIO_GITHUB_URL === 'string' && window.DRAWIO_GITHUB_URL) ||
+	'https://github.com';
+window.DRAWIO_GITHUB_API_URL = (typeof window.DRAWIO_GITHUB_API_URL === 'string' &&
+	window.DRAWIO_GITHUB_API_URL) || 'https://api.github.com';
+window.DRAWIO_GITHUB_ID = (typeof window.DRAWIO_GITHUB_ID === 'string' && window.DRAWIO_GITHUB_ID) ||
+	'Iv1.98d62f0431e40543';
+window.SAVE_URL = (typeof window.SAVE_URL === 'string' && window.SAVE_URL) || window.DRAWIO_SERVER_URL + 'save';
+window.PROXY_URL = (typeof window.PROXY_URL === 'string' && window.PROXY_URL) || window.DRAWIO_SERVER_URL + 'proxy';
+window.DRAWIO_VIEWER_URL = (typeof window.DRAWIO_VIEWER_URL === 'string' && window.DRAWIO_VIEWER_URL) || null;
 // The page that the app icon opens for files on the device or in the browser and
 // with no file open, instead of the draw.io website (see App.appIconClicked)
-window.DRAWIO_APP_ICON_URL = window.DRAWIO_APP_ICON_URL || null;
-window.NOTIFICATIONS_URL = window.NOTIFICATIONS_URL || ((/.*\.draw\.io$/.test(window.location.hostname)) ||
+window.DRAWIO_APP_ICON_URL = (typeof window.DRAWIO_APP_ICON_URL === 'string' && window.DRAWIO_APP_ICON_URL) || null;
+window.NOTIFICATIONS_URL = (typeof window.NOTIFICATIONS_URL === 'string' && window.NOTIFICATIONS_URL) ||
+	((/.*\.draw\.io$/.test(window.location.hostname)) ||
 	(/.*\.diagrams\.net$/.test(window.location.hostname)) ?
 	window.DRAWIO_SERVER_URL + 'notifications' : null);
-window.RT_WEBSOCKET_URL = window.RT_WEBSOCKET_URL || ('wss://' + ((window.location.hostname == 'test.draw.io') ?
+window.RT_WEBSOCKET_URL = (typeof window.RT_WEBSOCKET_URL === 'string' && window.RT_WEBSOCKET_URL) ||
+	('wss://' + ((window.location.hostname == 'test.draw.io') ?
 	'app.diagrams.net' : window.location.hostname) + '/rt');
 // AI diagram generation (generate/v3 worker), on the own origin of the hosts
 // that route it and on www.draw.io for all others
-window.GENERATE_URL = window.GENERATE_URL || (((/^(www|ac|aj)\.draw\.io$/.test(window.location.hostname) ||
+window.GENERATE_URL = (typeof window.GENERATE_URL === 'string' && window.GENERATE_URL) ||
+	(((/^(www|ac|aj)\.draw\.io$/.test(window.location.hostname) ||
 	window.location.hostname == 'app.diagrams.net') ? window.location.origin :
 	'https://www.draw.io') + '/generate/v3');
 // Maximum AI prompt length on the Atlassian deployments (applied to
@@ -63,27 +87,31 @@ window.GENERATE_URL = window.GENERATE_URL || (((/^(www|ac|aj)\.draw\.io$/.test(w
 window.DRAWIO_ATLASSIAN_PROMPT_LENGTH = (window.DRAWIO_ATLASSIAN_PROMPT_LENGTH != null) ?
 	window.DRAWIO_ATLASSIAN_PROMPT_LENGTH : 100000;
 
-// Paths and files
-window.SHAPES_PATH = window.SHAPES_PATH || 'shapes';
+// Paths and files (strings as the URLs above)
+window.SHAPES_PATH = (typeof window.SHAPES_PATH === 'string' && window.SHAPES_PATH) || 'shapes';
 // Path for images inside the diagram
-window.GRAPH_IMAGE_PATH = window.GRAPH_IMAGE_PATH || 'img';
-window.ICONSEARCH_PATH = window.ICONSEARCH_PATH || (urlParams['dev'] && window.location.protocol != 'file:' ?
+window.GRAPH_IMAGE_PATH = (typeof window.GRAPH_IMAGE_PATH === 'string' && window.GRAPH_IMAGE_PATH) || 'img';
+window.ICONSEARCH_PATH = (typeof window.ICONSEARCH_PATH === 'string' && window.ICONSEARCH_PATH) ||
+	(urlParams['dev'] && window.location.protocol != 'file:' ?
 	'iconSearch2' : window.DRAWIO_SERVER_URL + 'iconSearch2');
 // Grouped icon search service (v3): returns icon sets alongside results
 // and supports server-side data URI inlining. Takes precedence over
 // ICONSEARCH_PATH in the sidebar search when defined.
-window.ICON_SERVICE_PATH = window.ICON_SERVICE_PATH || (urlParams['dev'] && window.location.protocol != 'file:' ?
+window.ICON_SERVICE_PATH = (typeof window.ICON_SERVICE_PATH === 'string' && window.ICON_SERVICE_PATH) ||
+	(urlParams['dev'] && window.location.protocol != 'file:' ?
 	'api/icons' : window.DRAWIO_SERVER_URL + 'api/icons');
-window.TEMPLATE_PATH = window.TEMPLATE_PATH || 'templates';
-window.NEW_DIAGRAM_CATS_PATH = window.NEW_DIAGRAM_CATS_PATH || 'newDiagramCats';
-window.PLUGINS_BASE_PATH = window.PLUGINS_BASE_PATH || '';
+window.TEMPLATE_PATH = (typeof window.TEMPLATE_PATH === 'string' && window.TEMPLATE_PATH) || 'templates';
+window.NEW_DIAGRAM_CATS_PATH = (typeof window.NEW_DIAGRAM_CATS_PATH === 'string' &&
+	window.NEW_DIAGRAM_CATS_PATH) || 'newDiagramCats';
+window.PLUGINS_BASE_PATH = (typeof window.PLUGINS_BASE_PATH === 'string' && window.PLUGINS_BASE_PATH) || '';
 
 // Allows third-party plugins to run
 window.ALLOW_CUSTOM_PLUGINS = window.ALLOW_CUSTOM_PLUGINS || false;
 
 // Directory for i18 files and basename for main i18n file
-window.RESOURCES_PATH = window.RESOURCES_PATH || 'resources';
-window.RESOURCE_BASE = window.RESOURCE_BASE || RESOURCES_PATH + '/dia';
+window.RESOURCES_PATH = (typeof window.RESOURCES_PATH === 'string' && window.RESOURCES_PATH) || 'resources';
+window.RESOURCE_BASE = (typeof window.RESOURCE_BASE === 'string' && window.RESOURCE_BASE) ||
+	RESOURCES_PATH + '/dia';
 
 // Specifies global configuration via variable
 window.DRAWIO_CONFIG = window.DRAWIO_CONFIG || null;
@@ -96,7 +124,7 @@ window.DRAWIO_CONFIG = window.DRAWIO_CONFIG || null;
 // save a GET request. This requires that all resources be present in
 // the special bundle.
 window.mxLoadResources = window.mxLoadResources || false;
-window.mxLanguage = window.mxLanguage || (function() 
+window.mxLanguage = (typeof window.mxLanguage === 'string' && window.mxLanguage) || (function() 
 {
 	var lang = urlParams['lang'];
 	
@@ -194,7 +222,8 @@ window.mxLanguageMap = window.mxLanguageMap ||
 	'zh-tw' : '繁體中文'
 };
 
-if (typeof window.mxBasePath === 'undefined')
+// (A string as the URLs above, else the defaults of both paths.)
+if (typeof window.mxBasePath !== 'string')
 {
 	window.mxBasePath = 'mxgraph';
 	window.mxImageBasePath = 'mxgraph/images';
@@ -449,7 +478,7 @@ window.uiTheme = window.uiTheme || (function()
 	}
 
 	// URL for logging
-	window.DRAWIO_LOG_URL = window.DRAWIO_LOG_URL || '';
+	window.DRAWIO_LOG_URL = (typeof window.DRAWIO_LOG_URL === 'string' && window.DRAWIO_LOG_URL) || '';
 
 	//Adds hard-coded logging domain for draw.io domains
 	var host = window.location.host;

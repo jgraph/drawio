@@ -929,6 +929,14 @@ function render(data)
 		// canonical edge treatment.
 		var layouts = [];
 
+		// The desktop CLI has a limit of its own (--timeout, none by default),
+		// so ELK's limit of 60 s (drawio-elk since 0.1.0+commit.fe0e3f2) must
+		// not end a layout there. timeLimit 0 is no limit. It reaches the ELK
+		// layouts alone (createLayouts passes elkOptions to nothing else) and
+		// never comes from the layout JSON (elkConfigToOptions drops it). An
+		// export service keeps ELK's limit.
+		var elkRunOptions = (mxIsElectron) ? {timeLimit: 0} : null;
+
 		if (data.normalize)
 		{
 			layouts.push({execute: function()
@@ -942,9 +950,9 @@ function render(data)
 			if (data.layout != null)
 			{
 				layouts = layouts.concat(layoutIsJson ?
-					layoutGraph.createLayouts(layoutList) :
-					[new ElkLayout(layoutGraph, elkPreset.algorithm,
-						elkPreset.options, ElkLayout.CANONICAL_EDGE)]);
+					layoutGraph.createLayouts(layoutList, elkRunOptions) :
+					[new ElkLayout(layoutGraph, elkPreset.algorithm, elkPreset.options,
+						Object.assign({}, ElkLayout.CANONICAL_EDGE, elkRunOptions))]);
 			}
 		}
 		catch (e)

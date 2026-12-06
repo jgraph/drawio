@@ -24674,6 +24674,12 @@ var EditGeometryDialog = function(editorUi, vertices)
 	rotInput.setAttribute('type', 'text');
 	rotInput.value = (vertices.length == 1) ? mxUtils.getValue(graph.getCellStyle(vertices[0]),
 			mxConstants.STYLE_ROTATION, 0) : '';
+
+	// A stored negative angle as the same turn between 0 and 360
+	if (rotInput.value.length > 0 && !isNaN(parseFloat(rotInput.value)))
+	{
+		rotInput.value = mxUtils.normalizeAngle(parseFloat(rotInput.value));
+	}
 	rotRow.appendChild(rotInput);
 
 	rotSection.appendChild(rotRow);

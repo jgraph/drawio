@@ -3463,7 +3463,7 @@ App.termsHosts = ['app.diagrams.net', 'preprod.diagrams.net'];
  * The version of the Terms of Use, the number at the end of the page
  * (App.termsUrl), the same as the ws worker's TERMS_VERSION.
  */
-App.termsVersion = '1.3';
+App.termsVersion = '1.4';
 
 /**
  * The pages the Terms of Use notice links to.
@@ -7323,12 +7323,9 @@ App.prototype.saveFile = function(forceDialog, success)
 									var replace = this.mode == null || (currentFile == null ||
 											currentFile.mode == null);
 
-									// A name that ends with .drawiox.svg creates an augmented SVG
 									this.createFile(name, this.getFileData(/(\.xml)$/i.test(name) ||
 										name.indexOf('.') < 0 || /(\.drawio)$/i.test(name),
-										/(\.svg)$/i.test(name), /(\.html)$/i.test(name), null, null,
-										null, null, null, null, null, null, null, null,
-										Graph.isAugmentedSvgFilename(name)), null,
+										/(\.svg)$/i.test(name), /(\.html)$/i.test(name)), null,
 										mode, done, replace, folderId, null, null,
 										mxUtils.bind(this, function()
 										{

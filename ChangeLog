@@ -1,3 +1,94 @@
+06-DEC-2026: 32.8.2
+
+- Updates the vendored drawio-plantuml bundle to commit 733144d4, drawio-elk bundle to 0.1.0+commit.1ad0235 (#2011)
+- Updates drawio-elk bundle to 0.1.0+commit.879e2bf: a route moved with an anchor with an offset stays out of the nodes (Codex on #2011) (#2013)
+- Updates drawio-elk bundle to 0.1.0+commit.7cd4fac: a route moved to an anchor with an offset stays out of every shape beside it, also those outside the container of the connector's cell (Claude on #2019) (#2020)
+- Updates drawio-elk bundle to 0.1.0+commit.d88b7eb: routes keep their shapes in transparent groups with a stored origin, and a run moved to an anchor with an offset checks every shape of the layout (Codex on #2020) (#2022)
+- Raises the Terms of Use version to 1.4 for draw.io for Azure DevOps
+- Drops the duplicate version test; the existing one already compares App.js with the worker
+- Updates drawio-elk bundle to 0.1.0+commit.5830042: built from drawio-elk dev (#149, #150) (#2027)
+- embed2 and the well-known worker take the last GAE servlet paths (plan phase 5, step 2)
+- embed2: edge-cache the version's files, keep a script when one stencil fails, HEAD as GET
+- Remembers a library from File > New Library in the desktop app
+- Converts only libraries from File > New Library to DesktopLibrary
+- Dialogs take the padding and border their frame has (Print in the lightbox of a viewer was cut by 14), and the comment editor starts with its cursor at the end of its text (Reopen saved "againReopened: ")
+- Squares the inner corners of the joined Spacing and Direction segments in Layout Settings (#2034)
+- Keeps the angle of a rotation between 0 and 360 [jgraph/drawio-desktop#2619] (#2035)
+- Fusion frames keep 48 with high contrast, the resized New dialog reopens at its size, and a composer put back while the comments window is hidden leaves the cursor where the user is (review of #2033)
+
+04-DEC-2026: 32.8.1
+
+- Fixes dark mode of the hpe_aruba rack stencils (3-digit hex colours)
+- Drops from the sidebar and the hover arrows change nothing in read-only windows and locked files (jgraph/drawio#5865)
+- Arrange my diagram: More options... opens the dialog Layout Settings again, as in production, in every theme (#1966)
+- Removes the drop targets shown when a lock starts during a drag, and the connect handle inserts nothing after a lock (review of jgraph/drawio-dev#1968)
+- Reads 3- and 4-digit hex colors in mxUtils.parseColor, so their dark colors are no longer black (review of jgraph/drawio-dev#1925)
+- dialog-layouts, layout-forms-fusion: Edit layout of a container is the dialog Layout settings in Fusion since #1947 (night's check bwkk of dev) (#1973)
+- Merge-Test, the shortest day form: night-only sweeps and budgets, --day without the tests that never found anything, classic-simple in Classic alone (extends #1771; merge after #1646) (#1775)
+- Log hub design: Google Workspace sharing is on in both accounts (2 Dec 2026)
+- Trims the pictures of clipSvg=1 shapes to their drawing again, and keeps the viewBox lower bound for imported SVG files (DID-21286)
+- Ignores empty strings posted to the Confluence Cloud message listeners
+- Records client error log group g62586f3cb721 as fixed
+- Records client error log groups gb355d8157da4, g4428c5ac4716 and gb5303b6fbfa8 as noise
+- Counts stroke widths in the units of the page when it trims SVG pictures
+- release-monitor: the watchdog's served read is version.json (plan phase 5)
+- release-monitor: withhold the heartbeat while nothing can decide
+- dev-ga into dev (2 December): #1966 More options... opens Layout Settings, #1775 Merge-Test day form (#1975)
+- Adds log-ingest: the GitHub organization webhook into the central log hub, with its setup script and tests
+- log-ingest: no email address is stored (review of #1980)
+- Points icon search at drawio-icons-v5 for the 2026-12-01 reindex
+- Counts the larger scale of stretched groups and ignores non-scaling and invalid stroke widths when it trims SVG pictures
+- Declares shared and private channel support in the Teams V2 manifest, so Teams admin center accepts the upload
+- layout-picker: label-case brings its page to the front, as the More options tests of #1966 leave the page of Simple in front and focus() in a tab behind it fires no focus event (night's check bhsa of dev, label-case-classic red in the whole suite) (#1983)
+- Remove the augmented SVG format (.drawiox.svg) of #1805 and its augmented parts of #1818 and #1907 (#1984)
+- Pre-existing fixes: desktop import of .SVG as a picture, client-log-notify children on nodeArgs (test-detail-memory green) (#1996)
+- no-flag: declares the toggle of the augmented SVG that #1984 removed from the Configuration dialog (bundles bpr7 and b6qk of #1988) (#1997)
+- More options...: the dialog of Arrange my diagram shows the layout of a selected container, the panel keeps a section's own switches and stops on an invalid JSON; day-form.js rejects a suite without a day form (review of jgraph/drawio-dev#1979)
+- More options...: last layout without the one-shot switches for several containers, the dialog's section passed on first, a window refocus is no choice, an invalid JSON stops every click (review of jgraph/drawio-dev#1998)
+- Layout settings: the JSON of before again clears its error, so More options... opens after a typo is undone (review of jgraph/drawio-dev#1998)
+- Source Checks: perf-budget and shape-loops run on pushes only, not on pull requests
+- Auto Review PR (dev -> reviewed) runs by hand only, no longer hourly
+- Keeps an element of the page from becoming the sanitizer config of the viewer
+- Sends a signed copy of the release monitor's evidence records to the central log hub
+- log-ingest verify signs its ping with the key in use; the README's rotation steps keep the key out of gcloud's log (review of jgraph/drawio-dev#2001)
+- test-map: no words of removed functions, PanelHost.js for #1916's Generate panel words, pre-push.md runs pre-push (#1990)
+- Docs: history keeps the augmented SVG docs that #1984 removed; testing.md lists ai-eu-processing and browser-slot (#1991)
+- Fusion without Beta: the unread themeBeta and themeInUse out of every resource file, and the comments and guides that still said Fusion (Beta) (#1992)
+- Layout settings: remove the dead folded header of the section Settings (initSettingsHeader, settingsOnOpen, showOpenSettings) and its tests, map words and docs (#1995)
+- Lets the token checks follow the key's algorithm and pins GitHub's host key in the release build
+- Checks the signature length before an EdDSA or ES256 verify and pins GitHub's host key in github-deploy.yml (security review)
+- Lets a change to github-deploy.yml run gae-version: the root test map ignored all of .github/ but deploy-gae.yml (review of #2003)
+- Weekly update routine for the ELK and PlantUML bundles (#1993)
+- Updates the vendored drawio-plantuml bundle to commit 8ca57e06, drawio-elk bundle to 0.1.0+commit.fe0e3f2 (#1994)
+- export.js: --layout of the desktop CLI runs ELK without its limit of 60 s (#2004)
+- Bundle-update routine: a bundle skipped in step 1 closes its open routine pull request (Codex on #2005) (#2006)
+- export-images: --list prints the names that --filter chooses, without a browser, so that test-select's map-only can check the entry of layout-no-limit (#2004) (#2008)
+- Exports draw the grid of Classic in every theme, the adaptive grid is for the canvas only [jgraph/drawio-desktop#2617] (#2007)
+- Skips the menu sheet of phones when the document has no body
+- Stops the Confluence Cloud Connect pages logging opaque script errors
+- Focuses the new page card only while the page overview is shown
+- Records the groups of the client error log pass of 2026-12-04
+- Shows WebP, AVIF and Wikimedia thumbnails of other widths through the proxy worker (DID-21296)
+- Takes the first width in a Wikimedia thumbnail's name and fetches at most 1920 px (review of #2010)
+- Sends the AWS account's security events to the central log hub through the Lambda logForwarder
+- Keeps checklist notes out of the log hub whatever the shape of items (review of #2002)
+- PNG export: the grid in the colors of the Appearance of the export, not of the system or the editor
+- AWS log forwarding: the replay keeps what still fails; padded policies, other sign-ins and the function's ping (review of jgraph/drawio-dev#2012)
+- Keeps elements of the page from becoming the URLs and paths of the viewer
+- Gives the Teams app V2 the id of the published app, so it ships as an update of the existing store listing
+- Posts GitHub commits and releases to Slack from the org webhook, without write access
+- Hides the SharePoint sites in the picker of the Teams app V1 pages when their sign-in token is for the V2 Entra app (review of jgraph/drawio-dev#2017)
+- github-notify: memory follows the bytes received, first lines cut between characters
+- github-notify deploys stamp no CI deploy window
+- Takes BetterStack's incident log drain into the central log hub
+- Lets one consent to the V2 Entra app sign in the Teams app V1 pages, so the Authorize button does not come back on every load after the store update
+- log-ingest verify names every refusal of BetterStack's drain, not only the key (review of jgraph/drawio-dev#2023)
+- Falls back to the V1 sign-in popup when the consent of the V2 Entra app did not help, and keeps the email out of the consent URL (review of jgraph/drawio-dev#2024)
+- github-notify deploys from preprod only, dispatched by build-preprod
+- github-notify-deploy: a test-only change on preprod deploys nothing
+- Keeps a sanitizer config that a host script made without the page's own Object.prototype
+- Replaces a sanitizer config whose settings DOMPurify would not see
+
 01-DEC-2026: 32.8.0
 
 - Template pictures in Safari follow draw.io's appearance, not the system's (Kym's feedback) (#1862)

@@ -9800,6 +9800,14 @@ button.geLayoutTile.geLayoutTileSuggested {
 	border-left: 1px solid light-dark(var(--field-border-color), var(--dark-field-border-color));
 }
 
+/* Square where segments of a joined group meet (the group rounds the outer
+   corners): the radius of every button of the editor let the background
+   show through as a shade at the edge of the chosen segment (Kym, 1 December
+   2026). Groups of separate buttons set their own radius below */
+.geLayoutSegments > .geLayoutSegment {
+	border-radius: 0;
+}
+
 .geLayoutSegment[aria-pressed="true"],
 button.geLayoutSegment[aria-pressed="true"]:hover {
 	background: light-dark(color-mix(in srgb, var(--focus-color) 14%, var(--field-color)),

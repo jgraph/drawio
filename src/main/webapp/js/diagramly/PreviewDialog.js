@@ -3062,7 +3062,7 @@ EditorUi.lastExportSettings = {lastExportSelectionOnly: 'boolean', lastExportZoo
 	lastExportPages: ['allPages'], lastEmbedInclude: ['allPages', 'currentPage'],
 	lastEmbedImages: 'boolean', lastEmbedFonts: 'boolean', lastEmbedCellMetadata: 'boolean',
 	lastEmbedTagsAndLayers: 'boolean',
-	lastEmbedIcons: 'boolean', lastExportOptimize: 'boolean', lastExportAugmentedSvg: 'boolean',
+	lastEmbedIcons: 'boolean', lastExportOptimize: 'boolean',
 	lastExportImageSize: ['actual', 'small'],
 	lastExportPngEditable: 'boolean',
 	lastExportSvgEditable: 'boolean',

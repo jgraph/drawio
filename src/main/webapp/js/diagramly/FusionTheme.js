@@ -421,7 +421,9 @@ Editor.getThemeMenuValue = function(theme)
  * About and in the head of … of the theme: Fusion (the resource fusion).
  * Without the mark Beta since it is the theme of new users on
  * app.diagrams.net (30 November 2026, see Editor.fusionThemeDefault): a
- * default is no beta. The resource themeBeta stays for the translations.
+ * default is no beta. The resources themeBeta ({1} (Beta)) and themeInUse
+ * (You're using {1}), which nothing read since, are gone since 3 December
+ * 2026.
  */
 Editor.getFusionThemeTitle = function()
 {

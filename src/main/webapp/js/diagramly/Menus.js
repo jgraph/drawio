@@ -1843,7 +1843,7 @@
 			var exportSvg = function(scale, transparentBackground, ignoreSelection,
 				addShadow, editable, embedImages, border, cropImage, currentPage,
 				linkTarget, grid, theme, exportType, embedFonts, embedCellMetadata,
-				dpi, icons, allPages, optimize, augmented, imageSize, tags, saveFn,
+				dpi, icons, allPages, optimize, imageSize, tags, saveFn,
 				errorFn, cancelled)
 			{
 				// The zoom can have decimals, eg. for a width typed in the dialog
@@ -1856,7 +1856,7 @@
 						editorUi.exportSvg(val / 100, transparentBackground, ignoreSelection,
 							addShadow, editable, embedImages, border, !cropImage, currentPage,
 							linkTarget, theme, exportType, embedFonts, saveFn, embedCellMetadata,
-							grid, icons, allPages, null, optimize, augmented, imageSize, errorFn,
+							grid, icons, allPages, null, optimize, imageSize, errorFn,
 							cancelled, tags);
 					};
 
@@ -1880,13 +1880,13 @@
 				mxUtils.bind(this, function(scale, transparentBackground, ignoreSelection,
 					addShadow, editable, embedImages, border, cropImage, currentPage,
 					linkTarget, grid, theme, exportType, embedFonts, embedCellMetadata,
-					dpi, icons, allPages, optimize, augmented, imageSize, tags)
+					dpi, icons, allPages, optimize, imageSize, tags)
 				{
 					editorUi.lastExportSvgEditable = editable;
 					exportSvg(scale, transparentBackground, ignoreSelection, addShadow,
 						editable, embedImages, border, cropImage, currentPage, linkTarget,
 						grid, theme, exportType, embedFonts, embedCellMetadata, dpi, icons,
-						allPages, optimize, augmented, imageSize, tags);
+						allPages, optimize, imageSize, tags);
 				}), true, editorUi.lastExportSvgEditable, 'svg', true, exportSvg);
 		}));
 
@@ -2621,19 +2621,12 @@
 		// diagram", first for Fusion, then in Classic, Sketch, Minimal, Atlas
 		// and Simple too), in the look of the theme (showLayoutSettingsDialog,
 		// LayoutForms.js); the section Settings of the panel of Arrange my
-		// diagram stays (showLayoutSettings)
+		// diagram stays as an API (showLayoutSettings)
 		editorUi.actions.addAction('layoutSettings...', function()
 		{
 			if (isLayoutPickerEnabled())
 			{
-				if (typeof editorUi.showLayoutSettingsDialog === 'function')
-				{
-					editorUi.showLayoutSettingsDialog();
-				}
-				else
-				{
-					editorUi.showLayoutSettings();
-				}
+				editorUi.showLayoutSettingsDialog();
 			}
 		}).isEnabled = isLayoutPickerEnabled;
 
@@ -2787,9 +2780,9 @@
 				// nehmen, aber im classic die "alten" layout menu einträge noch
 				// lassen, einfach layout einstellungen oben hineinnehmen"), and
 				// the first of Layout ▸ of the menu simpleLayout. It opens the
-				// dialog Layout Settings (since 1 December 2026); More options...
-				// of the panel of Classic (a button of its dialog on phones)
-				// shows the section Settings. No separator below it, as in Simple
+				// dialog Layout Settings (since 1 December 2026), as More
+				// options... of Arrange my diagram does in every theme (the
+				// driver, 1 December 2026). No separator below it, as in Simple
 				if (picker)
 				{
 					menus.addMenuItems(menu, ['layoutSettings'], parent);
