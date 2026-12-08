@@ -152,6 +152,23 @@
 	};
 
 	/**
+	 * Returns true if the panel of Style my diagram is open in the place of
+	 * the Format panel (Simple, see isToolPanelDocked in LayoutPicker.js):
+	 * Style my diagram... of the Layout menu of the top bar has a checkmark
+	 * then and closes it (Menus.addLayoutStartItems). The action itself, as
+	 * in the context menu and the selection toolbar, styles the selection
+	 * again. TidyWindow.js is in its own bundle, which may be older than this
+	 * file.
+	 */
+	EditorUi.prototype.isStyleMyDiagramShowing = function()
+	{
+		var wnd = this.tidyWindow;
+
+		return wnd != null && !wnd.destroyed && wnd.mode == 'style' && wnd.frame != null &&
+			typeof wnd.closeKeepingResult === 'function';
+	};
+
+	/**
 	 * Returns true if Tidy up and Style My Diagram can run: the graph is
 	 * enabled and the current layer has cells.
 	 */

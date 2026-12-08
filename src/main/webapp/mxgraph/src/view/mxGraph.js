@@ -7580,12 +7580,16 @@ mxGraph.prototype.getConnectionPoint = function(vertex, constraint, round)
 		// General shape rotation
 		var r2 = vertex.style[mxConstants.STYLE_ROTATION] || 0;
 		
-		if (r2 != 0 && point != null)
+		// A rotation that is not a finite angle (eg. abc or Infinity of a
+		// crafted file, drawn without a turn) counts as none (see
+		// mxGraphView.getFloatingTerminalPoint)
+		var rad = mxUtils.toRadians(r2);
+
+		if (r2 != 0 && point != null && isFinite(rad))
 		{
-	        var rad = mxUtils.toRadians(r2);
 	        var cos = Math.cos(rad);
 	        var sin = Math.sin(rad);
-			
+
 	        point = mxUtils.getRotatedPoint(point, cos, sin, cx);
 		}
 	}

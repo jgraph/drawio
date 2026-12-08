@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Sinulla on tallentamattomia muutoksia. Tallennetaanko ne e
 aboutSaveAndReload=Tallenna ja lataa uudelleen
 cfgAboutDialog=Tietoa draw.io:sta ja päivitykset
 cfgAboutDialogHelp=Ohje-valikon lopussa oleva versio avaa Tietoa draw.io:sta -ikkunan, joka tarjoaa uudelleenlatausta, kun verkkosovelluksen uusi versio on valmis
+managedByOrganization=Organisaatiosi hallinnoima
+managedByOrganizationKeys=Organisaatiosi hallinnoima: {1}

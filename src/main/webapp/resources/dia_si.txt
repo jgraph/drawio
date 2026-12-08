@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=ඔබට සුරැකී නැති වෙනස්�
 aboutSaveAndReload=සුරකින්න සහ නැවත පූරණය කරන්න
 cfgAboutDialog=යාවත්කාලීන සමඟ draw.io පිළිබඳව
 cfgAboutDialogHelp=උදව් මෙනුවේ අවසානයේ ඇති අනුවාදය draw.io පිළිබඳව විවෘත කරයි, එය සබැඳි යෙදුමේ නව අනුවාදයක් සූදානම් වූ විට නැවත පූරණය කිරීමට යෝජනා කරයි
+managedByOrganization=ඔබේ සංවිධානය විසින් කළමනාකරණය කෙරේ
+managedByOrganizationKeys=ඔබේ සංවිධානය විසින් කළමනාකරණය කෙරේ: {1}

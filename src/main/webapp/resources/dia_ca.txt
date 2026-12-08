@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Teniu canvis sense desar. Voleu desar-los abans que draw.i
 aboutSaveAndReload=Desa i torna a carregar
 cfgAboutDialog=Quant al draw.io amb actualitzacions
 cfgAboutDialogHelp=La versió al final del menú Ajuda obre Quant al draw.io, que ofereix tornar a carregar quan hi ha a punt una versió nova de l'aplicació en línia
+managedByOrganization=Gestionat per la vostra organització
+managedByOrganizationKeys=Gestionat per la vostra organització: {1}

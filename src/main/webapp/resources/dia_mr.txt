@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=तुमचे काही बदल जतन केल
 aboutSaveAndReload=जतन करा आणि पुन्हा लोड करा
 cfgAboutDialog=अपडेटसह draw.io बद्दल
 cfgAboutDialogHelp=मदत मेनूच्या शेवटी असलेली आवृत्ती draw.io बद्दल उघडते, जे ऑनलाइन ॲपची नवीन आवृत्ती तयार झाल्यावर पुन्हा लोड करण्याचा पर्याय देते
+managedByOrganization=तुमच्या संस्थेद्वारे व्यवस्थापित
+managedByOrganizationKeys=तुमच्या संस्थेद्वारे व्यवस्थापित: {1}

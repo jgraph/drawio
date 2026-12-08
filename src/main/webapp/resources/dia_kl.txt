@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Allannguutit toqqorneqanngitsut peqarputit. draw.io ammaqq
 aboutSaveAndReload=Toqqoruk ammaqqillugulu
 cfgAboutDialog=draw.io pillugu nutarterinerit ilanngullugit
 cfgAboutDialogHelp=Ikiuutit menuata naggataani version draw.io pillugu ammassavaa, online-mi atortussiap version nutaaq piareerpat ammaqqinnissaa neqeroorutigalugu
+managedByOrganization=Suliffeqarfimmit aqunneqarpoq
+managedByOrganizationKeys=Suliffeqarfimmit aqunneqarpoq: {1}

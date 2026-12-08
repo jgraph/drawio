@@ -3619,8 +3619,9 @@ ArrangePanel.prototype.addAngle = function(div)
 				var tmp = parseFloat(mxUtils.getValue(ss.style, mxConstants.STYLE_ROTATION, 0));
 
 				// A stored negative angle (eg. of an older file) as the same
-				// turn between 0 and 360, as the field stores it
-				input.value = (isNaN(tmp)) ? '' : mxUtils.normalizeAngle(tmp)  + '°';
+				// turn between 0 and 360, as the field stores it, and none for
+				// one that is not a finite number (eg. Infinity)
+				input.value = (isFinite(tmp)) ? mxUtils.normalizeAngle(tmp)  + '°' : '';
 			}
 		});
 	
@@ -7477,27 +7478,38 @@ StyleFormatPanel.prototype.addSvgRule = function(container, rule, svg, styleElem
 					return colorValue;
 				}, mxUtils.bind(this, function(color)
 				{
-					rules[ruleIndex].style.setProperty(key, (color == mxConstants.NONE) ?
-						'transparent' : mxUtils.getLightDarkColor(color).cssText);
-					var cssTxt = '';
+					// The rules are those of a style sheet in a document of
+					// their own (Graph.getCssRules), and Firefox can refuse
+					// to change them (NS_ERROR_NOT_AVAILABLE): the error is
+					// shown and the image is left as it was
+					try
+					{
+						rules[ruleIndex].style.setProperty(key, (color == mxConstants.NONE) ?
+							'transparent' : mxUtils.getLightDarkColor(color).cssText);
+						var cssTxt = '';
 
-					if (setColorScheme && mxUtils.isLightDarkColor(rules[ruleIndex].style[key]))
-					{
-						svg.documentElement.style.colorScheme = 'light dark';
+						if (setColorScheme && mxUtils.isLightDarkColor(rules[ruleIndex].style[key]))
+						{
+							svg.documentElement.style.colorScheme = 'light dark';
+						}
+
+						for (var i = 0; i < rules.length; i++)
+						{
+							cssTxt += rules[i].cssText + ' ';
+						}
+
+						styleElem.textContent = cssTxt;
+						var xml = mxUtils.getXml(svg.documentElement);
+
+						graph.setCellStyles(mxConstants.STYLE_IMAGE, 'data:image/svg+xml,' +
+							((window.btoa) ? btoa(unescape(encodeURIComponent(xml))) :
+								Base64.encode(xml, true)),
+							ui.getSelectionState().cells);
 					}
-					
-					for (var i = 0; i < rules.length; i++) 
+					catch (e)
 					{
-						cssTxt += rules[i].cssText + ' ';
+						ui.handleError(e);
 					}
-					
-					styleElem.textContent = cssTxt;
-					var xml = mxUtils.getXml(svg.documentElement);
-					
-					graph.setCellStyles(mxConstants.STYLE_IMAGE, 'data:image/svg+xml,' +
-						((window.btoa) ? btoa(unescape(encodeURIComponent(xml))) :
-							Base64.encode(xml, true)),
-						ui.getSelectionState().cells);
 				}), '#ffffff',
 				{
 					install: function(apply)

@@ -18,10 +18,19 @@ GraphViewer = function(container, xmlNode, graphConfig)
 mxUtils.extend(GraphViewer, mxEventSource);
 
 /**
+ * The draw.io server of the bundle if its script URL ends in #base, else null
+ * (DRAWIO_VIEWER_BASE of js/diagramly/ViewerPrelude.js, which the app bundles
+ * do not have). Edit and the lightbox open there instead of app.diagrams.net
+ * and viewer.diagrams.net.
+ */
+GraphViewer.base = (typeof window.DRAWIO_VIEWER_BASE === 'string' &&
+	window.DRAWIO_VIEWER_BASE != '') ? window.DRAWIO_VIEWER_BASE : null;
+
+/**
  * Redirects editing to absolue URLs.
  */
-GraphViewer.prototype.editBlankUrl = (urlParams['dev'] == '1') ? 
-	'https://test.draw.io/' : 'https://app.diagrams.net/';
+GraphViewer.prototype.editBlankUrl = (urlParams['dev'] == '1') ? 'https://test.draw.io/' :
+	((GraphViewer.base != null) ? GraphViewer.base + '/' : 'https://app.diagrams.net/');
 
 /**
  * Base URL for relative images.
@@ -243,6 +252,10 @@ GraphViewer.prototype.init = function(container, xmlNode, graphConfig)
 				}
 
 				this.graph.enableFlowAnimation = true;
+
+				// SVG images follow the dark mode of the viewer also where the
+				// browser does not pass it into them (repainted in darkModeChanged)
+				this.graph.writeColorSchemeToSvgImages = true;
 				this.installDarkModeListener();
 				
 				if (this.responsive && this.graph.dialect == mxConstants.DIALECT_SVG)
@@ -1076,6 +1089,13 @@ GraphViewer.prototype.darkModeChanged = function()
 		}
 
 		container.style.colorScheme = (dark) ? 'dark' : 'light';
+
+		// SVG images that get the scheme written into them (checked, as
+		// GraphViewer.js may run over a viewer bundle built before it)
+		if (this.graph.updateSvgImageColorSchemes != null)
+		{
+			this.graph.updateSvgImageColorSchemes();
+		}
 	}
 };
 
@@ -2715,9 +2735,23 @@ GraphViewer.prototype.showLightbox = function(editable, closable, target)
 			{
 				param.dev = '1';
 			}
-			
+
+			var host = EditorUi.lightboxHost;
+
+			// A bundle with #base opens the lightbox on its server unless the page
+			// set its own lightbox URL. It is not in DRAWIO_LIGHTBOX_URL, which
+			// turns the full screen of the new viewer into a window (above), and
+			// needs lightbox=1: only viewer.diagrams.net opens #P in the lightbox
+			// by its name, the root of another server opens the editor
+			if (urlParams['dev'] != '1' && GraphViewer.base != null &&
+				host == 'https://viewer.diagrams.net')
+			{
+				host = GraphViewer.base;
+				param.lightbox = 1;
+			}
+
 		    this.lightboxWindow = window.open(((urlParams['dev'] != '1') ?
-		    	EditorUi.lightboxHost : 'https://test.draw.io') +
+		    	host : 'https://test.draw.io') +
 		    	'/#P' + encodeURIComponent(JSON.stringify(param)));
 		}
 	}

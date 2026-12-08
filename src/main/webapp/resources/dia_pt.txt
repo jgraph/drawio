@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Tem alterações não guardadas. Guardá-las antes de reca
 aboutSaveAndReload=Guardar e recarregar
 cfgAboutDialog=Sobre draw.io com atualizações
 cfgAboutDialogHelp=A versão no fim do menu Ajuda abre Sobre draw.io, que propõe recarregar quando uma nova versão da aplicação online estiver pronta
+managedByOrganization=Gerido pela sua organização
+managedByOrganizationKeys=Gerido pela sua organização: {1}

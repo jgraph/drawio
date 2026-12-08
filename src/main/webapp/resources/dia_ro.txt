@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Aveți modificări nesalvate. Le salvați înainte de reî
 aboutSaveAndReload=Salvare și reîncărcare
 cfgAboutDialog=Despre draw.io cu actualizări
 cfgAboutDialogHelp=Versiunea de la sfârșitul meniului Ajutor deschide Despre draw.io, care propune reîncărcarea când o versiune nouă a aplicației online este gata
+managedByOrganization=Gestionat de organizația dvs.
+managedByOrganizationKeys=Gestionat de organizația dvs.: {1}

@@ -3739,3 +3739,5 @@ aboutSaveBeforeReload=You have unsaved changes. Save them before draw.io reloads
 aboutSaveAndReload=Save and reload
 cfgAboutDialog=About draw.io with updates
 cfgAboutDialogHelp=The version at the end of the Help menu opens About draw.io, which offers a reload when a new version of the online app is ready
+managedByOrganization=Managed by your organization
+managedByOrganizationKeys=Managed by your organization: {1}

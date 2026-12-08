@@ -3355,3 +3355,5 @@ aboutSaveBeforeReload=aboutSaveBeforeReload
 aboutSaveAndReload=aboutSaveAndReload
 cfgAboutDialog=cfgAboutDialog
 cfgAboutDialogHelp=cfgAboutDialogHelp
+managedByOrganization=managedByOrganization
+managedByOrganizationKeys=managedByOrganizationKeys

@@ -581,6 +581,65 @@ Editor.themes.push('atlas');
 	};
 
 	/**
+	 * Creates the Pages button of the top bar of the simple theme
+	 * (simplePagesElt): the squares (Editor.thinPagesImage, the driver, 6
+	 * December 2026: not ≡ and not the name of the page, which was too big).
+	 * A click, Enter and the arrow keys open what the menu tab of the page
+	 * tabs opens (createPageMenuTab): the page overview below the button, a
+	 * list or tiles with the thumbnails, where it is on (isPageOverviewEnabled),
+	 * else the menu Pages. The tooltip says Pages and the current page
+	 * (updateSimplePagesButton).
+	 */
+	EditorUi.prototype.createSimplePagesButton = function()
+	{
+		var elt = this.createMenu('pages', Editor.thinPagesImage, 'geButton geSimplePageMenu',
+			mxUtils.bind(this, function(evt)
+		{
+			if (typeof this.isPageOverviewEnabled === 'function' && this.isPageOverviewEnabled())
+			{
+				this.editor.graph.popupMenuHandler.hideMenu();
+				this.hideCurrentMenu();
+				this.togglePageOverview(elt);
+				mxEvent.consume(evt);
+			}
+		}));
+
+		var update = mxUtils.bind(this, function()
+		{
+			this.updateSimplePagesButton();
+		});
+
+		this.editor.addListener('pageSelected', update);
+		this.editor.addListener('pageRenamed', update);
+		this.editor.addListener('pagesPatched', update);
+		this.editor.addListener('fileLoaded', update);
+		this.addListener('languageChanged', update);
+
+		return elt;
+	};
+
+	/**
+	 * Updates the Pages button of the top bar of the simple theme
+	 * (createSimplePagesButton): the tooltip and the name say Pages and the
+	 * whole name of the current page, and the popup is the page overview
+	 * where it is on.
+	 */
+	EditorUi.prototype.updateSimplePagesButton = function()
+	{
+		var elt = this.simplePagesElt;
+
+		if (elt != null)
+		{
+			var page = (this.currentPage != null) ? this.currentPage.getName() : '';
+			var label = mxResources.get('pages') + ((page != null && page != '') ? ': ' + page : '');
+			elt.setAttribute('title', label);
+			elt.setAttribute('aria-label', label);
+			elt.setAttribute('aria-haspopup', (typeof this.isPageOverviewEnabled === 'function' &&
+				this.isPageOverviewEnabled()) ? 'dialog' : 'menu');
+		}
+	};
+
+	/**
 	 * Returns how much later than with the icon of File of before the button
 	 * of the top bar of the simple theme with the given name of
 	 * simpleToolbarRooms is shown: what the label of File needs more than the
@@ -774,7 +833,8 @@ Editor.themes.push('atlas');
 			if (this.sketchFooterMenuElt == null)
 			{
 				var pageMenu = this.createPageMenuTab(false, value != 'simple');
-				var pagesElt = this.createMenu('pages', Editor.thinNoteImage);
+				var pagesElt = (value == 'simple') ? this.createSimplePagesButton() :
+					this.createMenu('pages', Editor.thinNoteImage);
 				var undoElt = this.createMenuItem('undo', Editor.thinUndoImage);
 				var redoElt = this.createMenuItem('redo', Editor.thinRedoImage);
 				var deleteElt = this.createMenuItem('delete', Editor.thinDeleteImage);
@@ -785,7 +845,11 @@ Editor.themes.push('atlas');
 	
 				this.dependsOnLanguage(mxUtils.bind(this, function()
 				{
-					pagesElt.setAttribute('title', mxResources.get('pages'));
+					// The Pages button of simple has the page in its tooltip
+					if (value != 'simple')
+					{
+						pagesElt.setAttribute('title', mxResources.get('pages'));
+					}
 
 					// Keeps the reason of disabled buttons (see setControlTooltip)
 					this.setControlTooltip(undoElt, mxResources.get('undo'));
@@ -861,6 +925,7 @@ Editor.themes.push('atlas');
 				{
 					undoElt.style.marginLeft = 'auto';
 					this.simplePagesElt = pagesElt;
+					this.updateSimplePagesButton();
 					footer.appendChild(pagesElt);
 					footer.appendChild(undoElt);
 					footer.appendChild(redoElt);
@@ -879,6 +944,14 @@ Editor.themes.push('atlas');
 						// needs more room (getSimpleFileShift)
 						pagesElt.style.display = (iw < 480 + eo + this.getSimpleFileShift('pages', fo) ||
 							!this.isSimplePagesButtonVisible()) ? 'none' : '';
+
+						// The page overview of the hidden button closes (eg. Page Tabs on)
+						if (pagesElt.style.display == 'none' && this.pageOverview != null &&
+							this.pageOverview.anchor == pagesElt)
+						{
+							this.hidePageOverview();
+						}
+
 						zoomInput.style.display = (iw < 750 + eo + this.getSimpleFileShift('tools', fo)) ? 'none' : '';
 						deleteElt.style.display = (iw < 290 + eo + this.getSimpleFileShift('delete', fo)) ? 'none' : '';
 						undoElt.style.display = (iw < 360 + eo + this.getSimpleFileShift('undo', fo)) ? 'none' : '';

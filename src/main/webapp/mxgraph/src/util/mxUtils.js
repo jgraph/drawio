@@ -3232,12 +3232,20 @@ var mxUtils =
 
 				// The same turn between -180 (exclusive) and 180, so that eg. 270
 				// (stored by the rotation handle) gives the side of -90: unchanged
-				// for every angle in that range, as the quadrants below expect
-				rotation = mxUtils.mod(rotation, 360);
+				// for every angle in that range, as the quadrants below expect.
+				// Exact: % has no rounding error, and nor has adding or
+				// subtracting 360 for a remainder of more than 180 (mxUtils.mod
+				// adds 360 to every angle, which rounded 45.000000000000014
+				// to 45 and so changed its side).
+				rotation = rotation % 360;
 
 				if (rotation > 180)
 				{
 					rotation -= 360;
+				}
+				else if (rotation <= -180)
+				{
+					rotation += 360;
 				}
 			}
 

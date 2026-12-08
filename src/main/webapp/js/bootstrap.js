@@ -41,6 +41,9 @@ var urlParams = (function()
     return result;
 })();
 
+// The hash as loaded, before a hash of #P replaces it (mxSameOriginEmbedHosts)
+var mxLoadedHash = window.location.hash;
+
 // Forces CDN caches by passing URL parameters via URL hash
 if (window.location.hash != null && window.location.hash.substring(0, 2) == '#P')
 {
@@ -67,6 +70,51 @@ if (window.location.hash != null && window.location.hash.substring(0, 2) == '#P'
     {
         // ignore
     }
+}
+
+// The hosts of the app, whose cookies hold the refresh tokens of the storages
+// (EditorUi.sameOriginEmbedHosts is the same list, test/embed-origin). Their
+// embed mode is for pages of the same origin only: the Connect pages of ac
+// and aj.draw.io, Trello's on www.draw.io, the smoke test of a release on
+// preprod. An export of embed mode fetches the images and fonts of the
+// diagram with the host's cookies, so an embedder of another origin could
+// read any answer of the host out of the exported SVG, such as an access
+// token of /github2 (GHSA-4q7r-4c32-hxqp). This sends those embedders to
+// embed.diagrams.net, whose cookies hold no tokens, with the same path, query
+// and hash. Also with dev=1, and with embed=1 in the parameters of the hash
+// (#P), which never reach the edge. The page goes on loading until the
+// browser leaves it, and the message handlers ignore messages of other
+// origins on these hosts whatever this check saw (EditorUi.
+// isEmbedMessageOrigin): the opener of a popup is the same window after it
+// navigates. Client mode (client=1, the Edit buttons of the lightbox and the
+// viewers on other origins) stays here: it only loads a diagram.
+var mxSameOriginEmbedHosts = ['app.diagrams.net', 'stage.diagrams.net', 'viewer.diagrams.net',
+    'preprod.diagrams.net', 'test.draw.io', 'ac.draw.io', 'aj.draw.io', 'www.draw.io'];
+
+if ((urlParams['embed'] == '1' || urlParams['embedInline'] == '1') &&
+    mxSameOriginEmbedHosts.indexOf(window.location.hostname.replace(/\.$/, '')) >= 0)
+{
+    (function()
+    {
+        // The window whose messages embed mode takes (EditorUi.installMessageHandler)
+        var embedder = window.opener || window.parent;
+        var sameOrigin = embedder == null || embedder === window;
+
+        try
+        {
+            sameOrigin = sameOrigin || embedder.location.origin === window.location.origin;
+        }
+        catch (e)
+        {
+            // Another origin
+        }
+
+        if (!sameOrigin)
+        {
+            window.location.replace('https://embed.diagrams.net' + window.location.pathname +
+                window.location.search + mxLoadedHash);
+        }
+    })();
 }
 
 // Global variable for desktop

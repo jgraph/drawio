@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Tiene cambios sin guardar. ¿Guardarlos antes de volver a 
 aboutSaveAndReload=Guardar y volver a cargar
 cfgAboutDialog=Acerca de draw.io con actualizaciones
 cfgAboutDialogHelp=La versión al final del menú Ayuda abre Acerca de draw.io, que ofrece volver a cargar cuando hay una versión nueva de la aplicación en línea lista
+managedByOrganization=Administrado por su organización
+managedByOrganizationKeys=Administrado por su organización: {1}

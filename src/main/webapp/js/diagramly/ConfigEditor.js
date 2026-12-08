@@ -38,7 +38,9 @@ DrawioConfigEditor.installCss = function()
  *   darkMode         - apply dark appearance
  *   highContrast     - apply high-contrast appearance
  *   onConfigChanged  - called with the updated config object on every change
- *   isDesktop        - if true, show desktop-only toggles (defaults to Electron UA check)
+ *   isDesktop        - if true, show desktop-only toggles and hide the
+ *                      section AI, keeping its keys (defaults to Electron UA
+ *                      check)
  *   allowedKeys      - if set, only these keys can be edited and everything
  *                      else is hidden and left out of the config (eg. the
  *                      settings an organization sets for its users)
@@ -1672,6 +1674,21 @@ DrawioConfigEditor.install = function(container, options)
 	macroParamPrefixes.forEach(setupMacroParams);
 	setupCurrentStyleButtons();
 	excludeKeys();
+
+	// The section AI is hidden in draw.io Desktop: its header CSP
+	// (connect-src 'self', electron.js of drawio-desktop) blocks every model
+	// and the hosted service, so its keys could only set up a Generate that
+	// fails (David, 7 December 2026). Unlike excludedKeys its keys stay in
+	// the configuration, so Apply keeps the values of the user and of a
+	// company configuration, and the JSON view still shows them
+	if (isDesktop)
+	{
+		qAll('.config-section[data-section="ai"]').forEach(function(el)
+		{
+			el.classList.add('config-excluded');
+		});
+	}
+
 	buildSearchIndex();
 
 	importConfig(options.initialConfig || {});
@@ -2502,7 +2519,7 @@ DrawioConfigEditor.html = [
 	'    </div>',
 	'  </div>',
 	'</div>',
-	'<div class="config-section">',
+	'<div class="config-section" data-section="ai">',
 	'  <div class="card">',
 	'    <div class="card__header"><h3 class="card__title" data-i18n="cfgSectionAIConfiguration"></h3></div>',
 	'    <div class="card__body">',

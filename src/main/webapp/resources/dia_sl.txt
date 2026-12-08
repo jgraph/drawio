@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Imate neshranjene spremembe. Jih želite shraniti, preden 
 aboutSaveAndReload=Shrani in znova naloži
 cfgAboutDialog=O programu draw.io s posodobitvami
 cfgAboutDialogHelp=Različica na koncu menija Pomoč odpre O programu draw.io, ki ponudi vnovično nalaganje, ko je pripravljena nova različica spletne aplikacije
+managedByOrganization=Upravlja vaša organizacija
+managedByOrganizationKeys=Upravlja vaša organizacija: {1}

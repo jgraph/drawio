@@ -974,10 +974,19 @@ EditorUi.prototype.tabContainerVisible = true;
 /**
  * Shows or hides the tabs of the pages (View > Page Tabs, stored in the
  * settings if remember is true) and fires tabContainerVisibleChanged, which
- * the toolbar of Simple follows (its Pages button, SimpleClassic.js).
+ * the toolbar of Simple follows (its Pages button, SimpleClassic.js). Where
+ * the tabs are always shown (isTabContainerAlwaysShown, Fusion) a call with
+ * remember is ignored: it neither writes the setting of the other themes nor
+ * changes it for this session, which a switch to Simple without a restart
+ * would show.
  */
 EditorUi.prototype.setTabContainerVisible = function(visible, remember)
 {
+	if (remember && this.isTabContainerAlwaysShown())
+	{
+		return;
+	}
+
 	if (Editor.isSettingsEnabled() && remember)
 	{
 		mxSettings.settings.pages = visible;
@@ -990,11 +999,22 @@ EditorUi.prototype.setTabContainerVisible = function(visible, remember)
 };
 
 /**
- * Returns the index of the selected page.
+ * Returns true if the tabs of the pages are visible: View > Page Tabs, or
+ * always where isTabContainerAlwaysShown returns true.
  */
 EditorUi.prototype.isTabContainerVisible = function()
 {
-	return this.tabContainerVisible;
+	return this.tabContainerVisible || this.isTabContainerAlwaysShown();
+};
+
+/**
+ * Returns true if the tabs of the pages cannot be turned off, ie. the stored
+ * setting and setTabContainerVisible are ignored and there is no Page Tabs
+ * (Fusion overrides this in SimplePages.js). Default is false.
+ */
+EditorUi.prototype.isTabContainerAlwaysShown = function()
+{
+	return false;
 };
 
 /**

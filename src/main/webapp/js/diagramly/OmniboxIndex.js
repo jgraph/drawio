@@ -981,5 +981,6 @@ Omnibox.englishResources = {
 	"lightboxClassic": "Lightbox Classic",
 	"optimize": "Optimize",
 	"svgSizeEstimating": "Estimating the size...",
-	"svgSizeUnknown": "Size unknown"
+	"svgSizeUnknown": "Size unknown",
+	"managedByOrganization": "Managed by your organization"
 };

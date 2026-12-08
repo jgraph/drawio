@@ -216,7 +216,8 @@ OUTPUT FILES (in src/main/webapp/js/):
 	Main compilation target - builds all core application JavaScript.
 	
 	PROCESS:
-	  1. Creates runtime config (proxy URLs, base paths)
+	  1. Compiles the prelude of the viewer bundles (URLs and paths of the files
+	     the viewer loads, js/diagramly/ViewerPrelude.js)
 	  2. Generates Graph-Stylesheet.js from styles/default.xml
 	  3. Generates Graph-Resources.js from resources/dia.txt
 	  4. Compiles grapheditor components (Editor, Sidebar, Graph, etc.)
@@ -243,22 +244,6 @@ OUTPUT FILES (in src/main/webapp/js/):
 	============================================================================
 	-->
 	<target name="app" depends="merge, extensions">
-		<!-- Step 1: Create runtime configuration -->
-		<delete file="${basedir}/.tmp0.js"/>
-		<!-- The URLs and paths of the viewer bundles: only a string that a script of the page
-			assigned is kept, not an element of the page of that id or name (see js/diagramly/Init.js) -->
-		<echo file="${basedir}/.tmp0.js"><![CDATA[
-			window.PROXY_URL = (typeof window.PROXY_URL === 'string' && window.PROXY_URL) || 'https://viewer.diagrams.net/proxy';
-			window.STYLE_PATH = (typeof window.STYLE_PATH === 'string' && window.STYLE_PATH) || 'https://viewer.diagrams.net/styles';
-			window.SHAPES_PATH = (typeof window.SHAPES_PATH === 'string' && window.SHAPES_PATH) || 'https://viewer.diagrams.net/shapes';
-			window.STENCIL_PATH = (typeof window.STENCIL_PATH === 'string' && window.STENCIL_PATH) || 'https://viewer.diagrams.net/stencils';
-			window.DRAW_MATH_URL = (typeof window.DRAW_MATH_URL === 'string' && window.DRAW_MATH_URL) || 'https://viewer.diagrams.net/math4/es5';
-			window.GRAPH_IMAGE_PATH = (typeof window.GRAPH_IMAGE_PATH === 'string' && window.GRAPH_IMAGE_PATH) || 'https://viewer.diagrams.net/img';
-			window.mxImageBasePath = (typeof window.mxImageBasePath === 'string' && window.mxImageBasePath) || 'https://viewer.diagrams.net/mxgraph/images';
-			window.mxBasePath = (typeof window.mxBasePath === 'string' && window.mxBasePath) || 'https://viewer.diagrams.net/mxgraph/';
-			window.mxLoadStylesheets = window.mxLoadStylesheets || false;
-		]]></echo>
-
 		<!-- Step 2: Generate Graph-Stylesheet.js from default.xml -->
 		<delete file="${basedir}/.tmp1.js"/>
 		<copy file="${war.dir}/styles/default.xml" tofile="${basedir}/.tmp1.xml" overwrite="true"/>
@@ -401,10 +386,11 @@ OUTPUT FILES (in src/main/webapp/js/):
 			</sources>
 		</jscomp>
 
-		<!-- Minify config snippet -->
+		<!-- Step 1: The prelude of the viewer bundles, before mxClient.js and Init.js
+			read the URLs and paths it sets (see js/diagramly/ViewerPrelude.js) -->
 		<jscomp warning="${jscomp.warning}" compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp0.min.js">
-			<sources dir="${basedir}">
-				<file name=".tmp0.js"/>
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="ViewerPrelude.js"/>
 			</sources>
 		</jscomp>
 		

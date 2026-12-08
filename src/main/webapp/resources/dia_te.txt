@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=సేవ్ చేయని మార్పులు ఉ�
 aboutSaveAndReload=సేవ్ చేసి మళ్లీ లోడ్ చేయి
 cfgAboutDialog=అప్‌డేట్‌లతో draw.io గురించి
 cfgAboutDialogHelp=సహాయం మెనూ చివర ఉన్న వెర్షన్ draw.io గురించి తెరుస్తుంది, ఆన్‌లైన్ యాప్ కొత్త వెర్షన్ సిద్ధమైనప్పుడు అది మళ్లీ లోడ్ చేయమని సూచిస్తుంది
+managedByOrganization=మీ సంస్థ నిర్వహిస్తోంది
+managedByOrganizationKeys=మీ సంస్థ నిర్వహిస్తోంది: {1}

@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Nem mentett módosításai vannak. Menti őket a draw.io �
 aboutSaveAndReload=Mentés és újratöltés
 cfgAboutDialog=A draw.io névjegye frissítésekkel
 cfgAboutDialogHelp=A Súgó menü végén lévő verzió megnyitja A draw.io névjegye ablakot, amely újratöltést kínál, ha elkészült az online alkalmazás új verziója
+managedByOrganization=A szervezete kezeli
+managedByOrganizationKeys=A szervezete kezeli: {1}

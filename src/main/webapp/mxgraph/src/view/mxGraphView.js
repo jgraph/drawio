@@ -3433,6 +3433,15 @@ mxGraphView.prototype.getFloatingTerminalPoint = function(edge, start, end, sour
 	
 	var orth = this.graph.isOrthogonal(edge);
 	var rotation = Number(start.style[mxConstants.STYLE_ROTATION] || '0');
+
+	// A rotation that is not a finite angle (eg. abc, Infinity or 1e308 of a
+	// crafted file, whose angle in radians is not a number, drawn without a
+	// turn) counts as none, so that the end is not NaN
+	if (!isFinite(mxUtils.toRadians(rotation)))
+	{
+		rotation = 0;
+	}
+
 	var alpha = mxUtils.toRadians(rotation);
 	var center = new mxPoint(start.getCenterX(), start.getCenterY());
 

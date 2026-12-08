@@ -1,3 +1,47 @@
+07-DEC-2026: 32.8.3
+
+- Locks the settings that the company configuration of draw.io Desktop enforces (#2038)
+- Turns the children of a group by -30, not 330, and keeps the side of a port constraint just past 45 [jgraph/drawio-desktop#2619] (#2037)
+- Writes the shapes of a page to VSDX in the order of the layers and their children (shapes sent to back came out on top in Visio) (#2039)
+- Leaves invisible layers out of VSDX exports and keeps every Shape ID below 2^32 (stacked on #2039) (#2041)
+- SVG images follow the dark mode of draw.io in Safari and every browser on iOS (jgraph/drawio#5869) (#2040)
+- Exports bold, paragraphs, text backgrounds, rounding, opacity, more arrows and dashes, negative coordinates, shared images and relative rectangles to VSDX as Visio shows them (#2042)
+- Keeps VSDX connectors glued in Visio: connector formulas, connection points, curves, label text blocks and north/south shapes (draw2visio fixes) (#2044)
+- Pages in Simple and Fusion: the name of the page in the Pages button of Simple (≡ where there is no room) and ≡ instead of the two sheets in Fusion; Rename... in its menu (#2046)
+- Stops the flickering scrollbars of Custom in the Fusion color dialog (#2045)
+- Fusion on phones: open dialogs follow a turn of the phone, and Recent of the color dialog stays hidden without recent colors on touch (#2047)
+- Pages in Simple without the tabs: the squares open the page overview; Fusion always shows its page bar (#2048)
+- Edge hardening from the 32.8.2 security pass: the well-known worker serves its one path exactly, embed2 reads only stencil files, builds one script at a time and passes no client headers to ?stats
+- Keeps a rotation that is not a finite angle out of NaN: the fields, a group's turn and its connectors
+- embed2: a plain /embed.js never waits behind builds with stencils, and a waiting viewer loader holds no fetch= file (review of #2054)
+- Keeps VSDX connectors glued to groups and to shapes in groups in Visio: ObjType of glued groups and their members (#2055)
+- embed2: the viewer loader reads fetch= before the build slot again, so a slow fetch= server holds up only its own request (review of #2054)
+- Stops logging every error of the script crypto wallet browsers inject, not only selectedAddress
+- Shows the error when Firefox refuses the color of an editable CSS rule of an SVG image
+- Records the groups of the client error log pass of 2026-12-06
+- Counts a rotation that is not a finite angle as none on outline and rounded perimeters, in a group resize and after the turn of a direction (Claude on #2057)
+- Flow and Tree from left to right start the connectors on the right, not at the bottom (jgraph/drawio-desktop#2620) (#2056)
+- Stores a rotation that is not a finite angle as given in setCellRotation again (Claude on #2059)
+- generate/v3: the Mermaid check takes every header the reference teaches and a front matter block
+- Adds the 32.8.0 to 32.8.2 release lessons to the drawio-release skill
+- The routine- tests replace the private clone's index too, and public-mirror needs no more archive files (review of #2061)
+- Moves the stable channel to 32.8.2
+- VSDX export: strikethrough, sub- and superscript, no newline after the last paragraph, paint on every sub-path, labels as wide as their text (#2062)
+- Updates DOMPurify from 3.5.0 to 3.5.1 (#2065)
+- Viewer bundles load their files from their own server with #base at the end of the script URL (jgraph/docker-drawio#219)
+- The editor adds no #base by itself, and the CORS headers a server needs are documented (review of #2068)
+- Updates drawio-elk bundle to 0.1.0+commit.7e2c2cf (#2070)
+- Adds the draw.io Desktop secrets to the rotation list
+- Updates the Mermaid bundle to mermaid 12.4.1 (jgraph/drawio-mermaid#25) (#2069)
+- hides generate in the desktop app when only a configured ai model would back it, as the desktop csp blocks every model endpoint
+- Fixes Kym's Arrange my diagram feedback (7 December 2026) (#2073)
+- Embed mode on the hosts of the app takes messages of the same origin only (GHSA-4q7r-4c32-hxqp)
+- hides the ai section of the configuration dialog in the desktop app and keeps its stored keys
+- company-config enforces enableAnimations instead of enableAi, as the desktop app now hides the ai section anyway
+- Client mode takes only a diagram string of another origin and answers nothing (review of #2078)
+- Fetches the images and fonts of an export and the url of a descriptor without cookies (GHSA-4q7r-4c32-hxqp)
+- Decodes text without cookies in the charset of the answer, updates the font stub of svg-views (review of #2080)
+
 06-DEC-2026: 32.8.2
 
 - Updates the vendored drawio-plantuml bundle to commit 733144d4, drawio-elk bundle to 0.1.0+commit.1ad0235 (#2011)

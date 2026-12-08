@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=保存されていない変更があります。draw.io �
 aboutSaveAndReload=保存して再読み込み
 cfgAboutDialog=更新を含む draw.io について
 cfgAboutDialogHelp=ヘルプメニューの最後にあるバージョンから「draw.io について」を開きます。オンラインアプリの新しいバージョンの準備ができると、再読み込みを提案します
+managedByOrganization=組織によって管理されています
+managedByOrganizationKeys=組織によって管理されています：{1}

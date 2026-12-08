@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Teil on salvestamata muudatusi. Kas salvestada need enne d
 aboutSaveAndReload=Salvesta ja laadi uuesti
 cfgAboutDialog=Info draw.io kohta koos värskendustega
 cfgAboutDialogHelp=Abi menüü lõpus olev versioon avab akna Info draw.io kohta, mis pakub uuesti laadimist, kui veebirakenduse uus versioon on valmis
+managedByOrganization=Haldab teie organisatsioon
+managedByOrganizationKeys=Haldab teie organisatsioon: {1}

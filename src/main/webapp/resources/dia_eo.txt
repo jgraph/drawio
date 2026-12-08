@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Vi havas nekonservitajn ŝanĝojn. Ĉu konservi ilin anta�
 aboutSaveAndReload=Konservi kaj reŝargi
 cfgAboutDialog=Pri draw.io kun ĝisdatigoj
 cfgAboutDialogHelp=La versio ĉe la fino de la menuo Helpo malfermas Pri draw.io, kiu proponas reŝargon kiam nova versio de la reta aplikaĵo estas preta
+managedByOrganization=Administrata de via organizo
+managedByOrganizationKeys=Administrata de via organizo: {1}

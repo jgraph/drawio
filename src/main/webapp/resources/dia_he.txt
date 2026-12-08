@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=‫יש לך שינויים שלא נשמרו. לשמור 
 aboutSaveAndReload=‫שמירה וטעינה מחדש‬
 cfgAboutDialog=‫אודות draw.io עם עדכונים‬
 cfgAboutDialogHelp=‫הגרסה בסוף תפריט העזרה פותחת את אודות draw.io, שמציע טעינה מחדש כאשר גרסה חדשה של האפליקציה המקוונת מוכנה‬
+managedByOrganization=‫מנוהל על ידי הארגון שלך‬
+managedByOrganizationKeys=‫מנוהל על ידי הארגון שלך: {1}‬

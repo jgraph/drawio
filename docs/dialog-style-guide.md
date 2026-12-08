@@ -1983,7 +1983,7 @@ are white, with the borders of fields, the text
 `--strong-text-color`, hints `#5f5f63` and `--dark-secondary-text-color`,
 the accent `--focus-color`; the colors of more contrast of the editor stay):
 the headline is the `<h3>` of the dialog with when the changes take effect
-in gray `geDialogHint` below it in the middle and View with Editor and JSON
+in gray `geDialogHint` below it in the middle (and below that, in the desktop app with a company configuration that enforces keys of the editor, a second such line, `geCfgManaged`, with the keys that the organization manages, whose fields the editor hides; it wraps in the width of the titles and shows every key, so the view stays beside them, up to a tenth of the height of the window, at least one line, where it scrolls and takes the focus, so that a large policy leaves the settings their room; in the old dialog of Classic the note is on the right of the tabs and wraps too, with the same limit, the tab bar grows and the views start below it) and View with Editor and JSON
 as a list on the right (below them on phones); the sections of the editor are categories on the left (All
 settings first) like those of the New dialog (rows of 30, radius 6, the
 chosen one with a tint and 600, the arrow keys, Home and End move between

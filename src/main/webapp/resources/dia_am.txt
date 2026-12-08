@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=ያልተቀመጡ ለውጦች አሉዎት። draw.io �
 aboutSaveAndReload=አስቀምጥ እና እንደገና ጫን
 cfgAboutDialog=ስለ draw.io ከዝማኔዎች ጋር
 cfgAboutDialogHelp=በእርዳታ ምናሌው መጨረሻ ያለው ስሪት ስለ draw.io ን ይከፍታል፣ ይህም የመስመር ላይ መተግበሪያው አዲስ ስሪት ሲዘጋጅ እንደገና መጫንን ያቀርባል
+managedByOrganization=በድርጅትዎ የሚተዳደር
+managedByOrganizationKeys=በድርጅትዎ የሚተዳደር: {1}

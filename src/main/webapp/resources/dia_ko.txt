@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=저장되지 않은 변경 사항이 있습니다. draw.io
 aboutSaveAndReload=저장 후 다시 로드
 cfgAboutDialog=업데이트가 포함된 draw.io 정보
 cfgAboutDialogHelp=도움말 메뉴 끝에 있는 버전을 누르면 draw.io 정보가 열리며, 온라인 앱의 새 버전이 준비되면 다시 로드를 제안합니다
+managedByOrganization=조직에서 관리함
+managedByOrganizationKeys=조직에서 관리함: {1}

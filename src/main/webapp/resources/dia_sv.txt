@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Du har osparade ändringar. Vill du spara dem innan draw.i
 aboutSaveAndReload=Spara och läs in igen
 cfgAboutDialog=Om draw.io med uppdateringar
 cfgAboutDialogHelp=Versionen längst ned i menyn Hjälp öppnar Om draw.io, som erbjuder att läsa in igen när en ny version av onlineappen är klar
+managedByOrganization=Hanteras av din organisation
+managedByOrganizationKeys=Hanteras av din organisation: {1}

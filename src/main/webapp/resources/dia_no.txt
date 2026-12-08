@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Du har endringer som ikke er lagret. Vil du lagre dem før
 aboutSaveAndReload=Lagre og last inn på nytt
 cfgAboutDialog=Om draw.io med oppdateringer
 cfgAboutDialogHelp=Versjonen nederst i Hjelp-menyen åpner Om draw.io, som tilbyr å laste inn på nytt når en ny versjon av nettappen er klar
+managedByOrganization=Administreres av organisasjonen din
+managedByOrganizationKeys=Administreres av organisasjonen din: {1}

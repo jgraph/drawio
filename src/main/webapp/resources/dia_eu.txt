@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Gorde gabeko aldaketak dituzu. Gorde nahi dituzu draw.io b
 aboutSaveAndReload=Gorde eta kargatu berriro
 cfgAboutDialog=draw.io-ri buruz eguneratzeekin
 cfgAboutDialogHelp=Laguntza menuaren amaierako bertsioak draw.io-ri buruz irekitzen du, eta lineako aplikazioaren bertsio berri bat prest dagoenean berriro kargatzea eskaintzen du
+managedByOrganization=Zure erakundeak kudeatua
+managedByOrganizationKeys=Zure erakundeak kudeatua: {1}

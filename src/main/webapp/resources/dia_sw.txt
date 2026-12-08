@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Una mabadiliko ambayo hayajahifadhiwa. Uyahifadhi kabla dr
 aboutSaveAndReload=Hifadhi na upakie upya
 cfgAboutDialog=Kuhusu draw.io pamoja na masasisho
 cfgAboutDialogHelp=Toleo lililo mwishoni mwa menyu ya Msaada hufungua Kuhusu draw.io, ambayo hutoa kupakia upya toleo jipya la programu ya mtandaoni linapokuwa tayari
+managedByOrganization=Inasimamiwa na shirika lako
+managedByOrganizationKeys=Inasimamiwa na shirika lako: {1}

@@ -242,7 +242,130 @@
 	 */
 	EditorUi.isElectronApp = window != null && window.process != null &&
 		window.process.versions != null && window.process.versions['electron'] != null;
-	
+
+	/**
+	 * The settings of draw.io Desktop in its company configuration that are not
+	 * keys of the configuration of the editor (the toggles of its menus and
+	 * the updates), see getCompanyManagedKeys.
+	 */
+	EditorUi.companyDesktopKeys = ['enableSpellCheck', 'enableStoreBkp',
+		'isGoogleFontsEnabled', 'autoUpdate', 'disableUpdate'];
+
+	/**
+	 * The key in the browser where draw.io Desktop writes the values of its
+	 * company configuration before the page loads.
+	 */
+	EditorUi.companyConfigurationKey = '.configuration';
+
+	/**
+	 * Returns the values that the company configuration of draw.io Desktop
+	 * enforces (enforced of electron.companyConfig, {defaults, enforced}, of
+	 * its preload, jgraph/drawio-desktop#2461), or null if there are none: in
+	 * the browser, in a desktop app without a company configuration (null) and
+	 * in older desktop apps (undefined). The desktop app has written them into
+	 * the user's configuration already, so only the UI uses them, to show that
+	 * the user cannot change them.
+	 */
+	EditorUi.getCompanyEnforced = function()
+	{
+		try
+		{
+			var company = (EditorUi.isElectronApp && window.electron != null) ?
+				window.electron.companyConfig : null;
+			var enforced = (company != null && typeof company === 'object') ?
+				company.enforced : null;
+
+			return (enforced != null && typeof enforced === 'object' &&
+				!Array.isArray(enforced)) ? enforced : null;
+		}
+		catch (e)
+		{
+			return null;
+		}
+	};
+
+	/**
+	 * Returns true if the company configuration of draw.io Desktop enforces
+	 * the given key (see getCompanyEnforced).
+	 */
+	EditorUi.isCompanyEnforced = function(key)
+	{
+		var enforced = EditorUi.getCompanyEnforced();
+
+		return enforced != null && Object.prototype.hasOwnProperty.call(enforced, key);
+	};
+
+	/**
+	 * Returns the keys of the configuration of the editor that the company
+	 * configuration of draw.io Desktop enforces, without its desktop settings
+	 * (companyDesktopKeys), in their order. Empty if there are none.
+	 */
+	EditorUi.getCompanyManagedKeys = function()
+	{
+		var enforced = EditorUi.getCompanyEnforced();
+		var keys = [];
+
+		if (enforced != null)
+		{
+			for (var key in enforced)
+			{
+				if (Object.prototype.hasOwnProperty.call(enforced, key) &&
+					key != '__proto__' && key != 'constructor' && key != 'prototype' &&
+					mxUtils.indexOf(EditorUi.companyDesktopKeys, key) < 0)
+				{
+					keys.push(key);
+				}
+			}
+		}
+
+		return keys;
+	};
+
+	/**
+	 * Returns the stored values of the keys that the company configuration
+	 * of draw.io Desktop enforces in the configuration that is stored in the
+	 * browser under the given key, as an object (empty if the stored
+	 * configuration has none of them or is no JSON object), or null if the
+	 * key is not the one the desktop app writes them into
+	 * (companyConfigurationKey) or nothing is enforced. The Configuration
+	 * dialog keeps these values on Apply and Reset.
+	 */
+	EditorUi.getCompanyManagedValues = function(key)
+	{
+		var keys = (key == EditorUi.companyConfigurationKey) ?
+			EditorUi.getCompanyManagedKeys() : [];
+
+		if (keys.length == 0)
+		{
+			return null;
+		}
+
+		var result = {};
+
+		try
+		{
+			var value = localStorage.getItem(key);
+			var stored = (value != null) ? JSON.parse(value) : null;
+
+			if (stored != null && typeof stored === 'object' && !Array.isArray(stored))
+			{
+				for (var i = 0; i < keys.length; i++)
+				{
+					if (Object.prototype.hasOwnProperty.call(stored, keys[i]))
+					{
+						result[keys[i]] = stored[keys[i]];
+					}
+				}
+			}
+		}
+		catch (e)
+		{
+			// Invalid JSON keeps nothing
+		}
+
+		return result;
+	};
+
 	/**
 	 * Shortcut for capability check.
 	 */
@@ -600,8 +723,9 @@
 	/**
 	 * Texts in the messages of errors that isInjectedScriptError matches:
 	 * zaloJSV2 is the bridge object of the in-app browser of the Zalo app,
-	 * window.ethereum.selectedAddress is set by the script that the built-in
-	 * browsers of crypto wallet apps evaluate in the page, "Java object
+	 * window.ethereum. is the provider object that the script of the built-in
+	 * browsers of crypto wallet apps evaluates in the page reads and writes
+	 * (selectedAddress, emit and others; the app has no such object), "Java object
 	 * is gone" is what an Android WebView answers when the script of its host
 	 * app calls a native object that the app has already released,
 	 * __firefox__ is the object that the scripts of Firefox for iOS (reader
@@ -609,7 +733,7 @@
 	 * object that the script of an iOS in-app browser expects there, and
 	 * WeixinJSBridge is the bridge object of the WeChat in-app browser.
 	 */
-	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.selectedAddress',
+	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.',
 		'Error invoking postMessage: Java object is gone', '__firefox__',
 		'SCDynimacBridge', 'WeixinJSBridge'];
 
@@ -1573,6 +1697,56 @@
 	 * to fake window.opener or re-dispatch messages.
 	 */
 	EditorUi.prototype.embedMessageSource = null;
+
+	/**
+	 * The hosts of the app, whose cookies hold the refresh tokens of the
+	 * storages: their embed mode takes messages of pages of the same origin
+	 * only (isEmbedMessageOrigin), and bootstrap.js sends other embedders to
+	 * embed.diagrams.net (its mxSameOriginEmbedHosts is the same list,
+	 * test/embed-origin). An export of embed mode fetches the images and
+	 * fonts of the diagram with the host's cookies, so an embedder of another
+	 * origin could read any answer of the host out of the exported SVG, such
+	 * as an access token of /github2 (GHSA-4q7r-4c32-hxqp).
+	 */
+	EditorUi.sameOriginEmbedHosts = ['app.diagrams.net', 'stage.diagrams.net', 'viewer.diagrams.net',
+		'preprod.diagrams.net', 'test.draw.io', 'ac.draw.io', 'aj.draw.io', 'www.draw.io'];
+
+	/**
+	 * Whether the message handlers of embed and client mode and of configure
+	 * take a message of the given origin as it is: on the hosts of the app
+	 * (sameOriginEmbedHosts) one of its own origin, elsewhere
+	 * (embed.diagrams.net, self-hosted installs, the desktop app) one of any
+	 * origin. The check of the source window alone is not enough on those
+	 * hosts: the opener of a popup is the same window after it navigated to a
+	 * page of the host, passed the check of bootstrap.js, and went back.
+	 * Client mode with the XML protocol takes the diagram of another origin
+	 * there through a path of its own (isForeignClientMessage).
+	 */
+	EditorUi.isEmbedMessageOrigin = function(origin)
+	{
+		return mxUtils.indexOf(EditorUi.sameOriginEmbedHosts, window.location.hostname.replace(/\.$/, '')) < 0 ||
+			origin === window.location.origin;
+	};
+
+	/**
+	 * Whether the message handler takes a message of another origin, which
+	 * isEmbedMessageOrigin refuses, as the diagram of client mode with the XML
+	 * protocol (client=1 without embed=1 and proto=json): the Edit buttons of
+	 * the lightbox and the viewers on other origins post it (Editor.editAsNew,
+	 * GraphViewer.showLightbox, Embed.js, the lightbox of HTML and SVG
+	 * exports), and bootstrap.js does not send client mode away. The handler
+	 * then only takes a string that is a diagram (XML, compressed, or a PNG or
+	 * SVG data URI), gives it to the load function and answers nothing: no
+	 * descriptor (whose url loadDescriptor fetches with the host's cookies),
+	 * no import of Visio, Gliffy or Lucid and no load reply (returnbounds=1),
+	 * which would send an answer of the host to the other origin. The JSON
+	 * protocol has export in client mode too.
+	 */
+	EditorUi.isForeignClientMessage = function(origin)
+	{
+		return !EditorUi.isEmbedMessageOrigin(origin) && urlParams['client'] == '1' &&
+			urlParams['embed'] != '1' && urlParams['proto'] != 'json';
+	};
 
 	/**
 	 * Default value for compact mode in file data output.
@@ -2600,7 +2774,10 @@
 	 * Editor.enableAiClipboard (the key enableAiClipboard of the
 	 * configuration, off by default; the driver, 30 November 2026). Each is
 	 * {id, kind, label} with the model of a model. Without a backend there is
-	 * no Generate (the action in Menus.js).
+	 * no Generate (the action in Menus.js). The desktop app has neither
+	 * models (its getAiModels in ElectronApp.js returns none, as its header
+	 * CSP blocks every model) nor the hosted service (isExternalDataComms),
+	 * so Clipboard is its only backend (David, 7 December 2026).
 	 */
 	EditorUi.prototype.getGenerateBackends = function()
 	{
@@ -6829,8 +7006,10 @@
 		{
 			var url = this.editor.getProxiedUrl(desc.url);
 			
-            // LATER: Remove cache-control header
-            this.editor.loadUrl(url, mxUtils.bind(this, function(data)
+            // The data goes into the diagram, which an embedder reads, so it
+            // is loaded without the cookies of this host (GHSA-4q7r-4c32-hxqp,
+            // see Editor.loadUrlWithoutCookies)
+            this.editor.loadUrlWithoutCookies(url, mxUtils.bind(this, function(data)
             {
             	loadData(data);
             }), mxUtils.bind(this, function(err)
@@ -8862,7 +9041,10 @@
 	 * the configuration that is stored in the browser under the given key, or
 	 * for the configuration of the embedding host if host is given as
 	 * {config, excludedKeys, save}. Apply then calls save with the new
-	 * configuration, without the excluded keys, instead of storing it.
+	 * configuration, without the excluded keys, instead of storing it. In
+	 * draw.io Desktop, the keys that its company configuration enforces are
+	 * hidden, the dialog names them as managed by the organization and Apply
+	 * keeps their stored values (getCompanyManagedValues).
 	 */
 	EditorUi.prototype.showConfigurationEditorDialog = function(title, key, customButtons, helpLink, host)
 	{
@@ -8888,11 +9070,65 @@
 			return obj != null && typeof obj === 'object' && !Array.isArray(obj);
 		}
 
+		// The keys that the company configuration of draw.io Desktop enforces
+		// (getCompanyManagedValues): hidden, and Apply keeps their stored
+		// values. Null without a company configuration, where nothing changes.
+		var managedKeys = (host == null && EditorUi.getCompanyManagedValues(key) != null) ?
+			EditorUi.getCompanyManagedKeys() : null;
+
+		function removeManagedKeys(obj)
+		{
+			if (managedKeys != null)
+			{
+				for (var i = 0; i < managedKeys.length; i++)
+				{
+					delete obj[managedKeys[i]];
+				}
+			}
+
+			return obj;
+		}
+
+		// Replaces the managed keys of the given configuration with the given
+		// stored values
+		function addManagedValues(obj, values)
+		{
+			removeManagedKeys(obj);
+
+			for (var i = 0; i < managedKeys.length; i++)
+			{
+				if (Object.prototype.hasOwnProperty.call(values, managedKeys[i]))
+				{
+					obj[managedKeys[i]] = values[managedKeys[i]];
+				}
+			}
+
+			return obj;
+		}
+
 		var value = null;
 
 		if (host == null)
 		{
 			value = localStorage.getItem(key);
+
+			if (managedKeys != null && value != null)
+			{
+				try
+				{
+					var stored = JSON.parse(value);
+
+					if (isConfigObject(stored))
+					{
+						removeManagedKeys(stored);
+						value = (Object.keys(stored).length > 0) ? JSON.stringify(stored) : null;
+					}
+				}
+				catch (e)
+				{
+					// Invalid JSON is shown as it is
+				}
+			}
 		}
 		else if (isConfigObject(host.config))
 		{
@@ -8993,6 +9229,36 @@
 
 		div.appendChild(tabBar);
 
+		// Says which keys the organization manages, on the right of the tabs
+		// (the layouts of Simple and Fusion move it below the headline, see
+		// createConfigLayout). Every key stays in reach: the note wraps and
+		// the tab bar grows with it (the views follow, see below), as touch
+		// and the keyboard have no tooltips, up to a tenth of the height of
+		// the window (at least one line), so that a large policy leaves the
+		// settings their room; there it scrolls and takes the focus (see
+		// below). The keys are no HTML: written as text.
+		var managedNote = null;
+
+		if (managedKeys != null)
+		{
+			managedNote = document.createElement('div');
+			managedNote.className = 'geSecondaryText';
+			managedNote.style.marginLeft = 'auto';
+			managedNote.style.padding = '4px 0 6px 12px';
+			managedNote.style.minWidth = '0';
+			managedNote.style.fontSize = '11px';
+			managedNote.style.overflowWrap = 'anywhere';
+			managedNote.style.overflowY = 'auto';
+			// Browsers without the unit lh keep the first
+			managedNote.style.maxHeight = '10vh';
+			managedNote.style.maxHeight = 'max(1lh, 10vh)';
+			mxUtils.write(managedNote, mxResources.get('managedByOrganizationKeys',
+				[managedKeys.join(', ')], 'Managed by your organization: {1}'));
+			tabBar.style.height = '';
+			tabBar.style.minHeight = '28px';
+			tabBar.appendChild(managedNote);
+		}
+
 		// Visual editor content
 		var editorContent = document.createElement('div');
 		editorContent.style.position = 'absolute';
@@ -9029,7 +9295,7 @@
 			highContrast: editorUi.isHighContrast(),
 			// Hosts such as VS Code are Electron apps without the desktop switches
 			isDesktop: EditorUi.isElectronApp,
-			excludedKeys: excludedKeys,
+			excludedKeys: (managedKeys != null) ? managedKeys : excludedKeys,
 			onConfigChanged: function(obj)
 			{
 				latestEditorConfig = obj;
@@ -9074,6 +9340,38 @@
 
 		div.appendChild(editorContent);
 		div.appendChild(jsonContent);
+
+		// The views start below the tab bar, which is higher where the note
+		// of the managed keys wraps (not in the layouts of Simple and Fusion,
+		// which move the note out of it)
+		if (managedNote != null && typeof window.ResizeObserver === 'function')
+		{
+			new ResizeObserver(function()
+			{
+				if (managedNote.parentNode == tabBar)
+				{
+					var top = Math.max(30, tabBar.offsetHeight + 2) + 'px';
+					editorContent.style.top = top;
+					jsonContent.style.top = top;
+				}
+			}).observe(tabBar);
+
+			// The note takes the focus of the keyboard where it scrolls (its
+			// keys need more than its maximum height, also in the layouts of
+			// Simple and Fusion), so that the keyboard reaches every key; 1 px
+			// allowed for the rounding of fractional sizes
+			new ResizeObserver(function()
+			{
+				if (managedNote.scrollHeight > managedNote.clientHeight + 1)
+				{
+					managedNote.setAttribute('tabindex', '0');
+				}
+				else
+				{
+					managedNote.removeAttribute('tabindex');
+				}
+			}).observe(managedNote);
+		}
 
 		// Tab switching
 		function setActiveTab(tab)
@@ -9225,10 +9523,37 @@
 				}
 				else
 				{
+					// The values of the managed keys as they are stored now,
+					// as Reset reads them: another window of the desktop app
+					// may have written newer ones since the dialog opened
+					// (its preload, after a change of the company
+					// configuration)
+					var managedValues = (managedKeys != null) ?
+						(EditorUi.getCompanyManagedValues(key) || {}) : null;
+
 					if (newValue.length > 0)
 					{
 						var obj = JSON.parse(newValue);
+
+						// The stored values of the managed keys replace those
+						// of the user, also those written into the JSON view
+						if (managedValues != null)
+						{
+							if (!isConfigObject(obj))
+							{
+								editorUi.handleError({message: mxResources.get('invalidInput')});
+
+								return;
+							}
+
+							addManagedValues(obj, managedValues);
+						}
+
 						localStorage.setItem(key, JSON.stringify(obj));
+					}
+					else if (managedValues != null && Object.keys(managedValues).length > 0)
+					{
+						localStorage.setItem(key, JSON.stringify(managedValues));
 					}
 					else
 					{
@@ -9274,7 +9599,7 @@
 		// template of Simple Modern, see SimpleSettings.js)
 		div.configControls = {tabBar: tabBar, editorTab: editorTabBtn, jsonTab: jsonTabBtn,
 			editor: editorContent, json: jsonContent, textarea: textarea, buttons: buttons,
-			close: closeBtn, apply: applyBtn};
+			close: closeBtn, apply: applyBtn, managed: managedNote};
 
 		// The layout of Fusion in the Classic skin where the feature configDialog
 		// is on, with its size (installConfigLayout in SettingsLayouts.js)
@@ -29247,6 +29572,10 @@
 			this.updateButtonContainer(true);
 		}));
 		
+		// SVG images of the diagram follow the dark mode of draw.io also where
+		// the browser does not pass it into them (Safari and every browser on iOS)
+		graph.writeColorSchemeToSvgImages = true;
+
 		this.addListener('darkModeChanged', function()
 		{
 			if (mxClient.IS_SF)
@@ -29254,6 +29583,9 @@
 				// Workaround for ignored parent scheme for grid in Safari
 				graph.view.validateBackground();
 			}
+
+			// SVG images that get the scheme written into them
+			graph.updateSvgImageColorSchemes();
 		});
 		
 		graph.addListener('enabledChanged', mxUtils.bind(this, function()
@@ -36703,8 +37035,18 @@
 					ElkLayout.CANONICAL_EDGE :
 					{corners: (ElkLayout.CANONICAL_EDGE || {}).corners};
 
+				var config = Graph.elkOptionsToConfig(preset.options, edge);
+
+				// The connectors of flows and trees start and end on the sides
+				// of the direction (Graph.addDirectionSides; the desktop's
+				// --layout horizontalFlow, jgraph/drawio-desktop#2620)
+				if (preset.algorithm === 'layered' || preset.algorithm === 'mrtree')
+				{
+					config.directionSides = true;
+				}
+
 				return [{layout: Graph.elkLayoutNameForAlgorithm(preset.algorithm),
-					config: Graph.elkOptionsToConfig(preset.options, edge)}];
+					config: config}];
 			}
 
 			return null;
@@ -37074,6 +37416,22 @@
 	};
 
 	/**
+	 * Returns the function that frees the connection points of the flows and
+	 * trees with directionSides in the given list once in the given layout
+	 * containers (see createContainerOneShots) or null.
+	 */
+	EditorUi.prototype.createDirectionSidesOneShots = function(list)
+	{
+		return (typeof EditorUi.isDirectionSides === 'function' &&
+			typeof this.createContainerOneShots === 'function' && Array.isArray(list)) ?
+			this.createContainerOneShots(list.filter(function(entry)
+			{
+				return entry != null && entry.config != null &&
+					typeof entry.config === 'object' && EditorUi.isDirectionSides(entry);
+			})) : null;
+	};
+
+	/**
 	 * Runs a layout given as a single spec — see resolveLayoutList for the
 	 * accepted formats. Shared by the desktop --layout CLI flag, the embed
 	 * "layout" action and the #create hash / load "layout" option. Waits for
@@ -37106,10 +37464,13 @@
 
 					// Selected layout containers take the spec as their new
 					// childLayout instead of a one-shot run (same rule as the
-					// Arrange > Layout menu items).
+					// Arrange > Layout menu items). Flows and trees with
+					// directionSides free the connection points in them once,
+					// as on the page (Codex's review of #2056)
 					if (retargetSelection && Array.isArray(list) &&
 						list.length > 0 &&
-						editorUi.applyLayoutToSelectedContainers(list))
+						editorUi.applyLayoutToSelectedContainers(list,
+							editorUi.createDirectionSidesOneShots(list)))
 					{
 						if (done != null)
 						{
@@ -37439,12 +37800,14 @@
 		mxEvent.addListener(window, 'message', mxUtils.bind(this, function(evt)
 		{
 			var validSource = this.embedMessageSource || window.opener || window.parent;
-			
-			if (evt.source != validSource)
+			// The diagram of client mode from another origin (isForeignClientMessage)
+			var foreignClient = EditorUi.isForeignClientMessage(evt.origin);
+
+			if (evt.source != validSource || (!EditorUi.isEmbedMessageOrigin(evt.origin) && !foreignClient))
 			{
 				return;
 			}
-			
+
 			var data = evt.data;
 			var afterLoad = null;
 			var pendingLayout = null;
@@ -37493,6 +37856,27 @@
 				
 				return data;
 			});
+
+			// Only a diagram as a string, to the load function, with no answer
+			// (isForeignClientMessage)
+			if (foreignClient)
+			{
+				var xml = (typeof data === 'string') ? extractDiagramXml(data) : null;
+
+				if (typeof xml === 'string' && mxUtils.trim(xml).charAt(0) == '<')
+				{
+					try
+					{
+						fn(xml, evt);
+					}
+					catch (e)
+					{
+						this.handleError(e);
+					}
+				}
+
+				return;
+			}
 
 			if (urlParams['proto'] == 'json')
 			{

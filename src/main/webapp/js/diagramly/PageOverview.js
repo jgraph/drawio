@@ -1626,8 +1626,9 @@
 
 		// Over the page bar at its left, in the column of the canvas; over its
 		// anchor where the page bar is hidden and the anchor is shown (the page
-		// button of the footer of Sketch); a sheet at the bottom where neither
-		// is shown (phones)
+		// button of the footer of Sketch), below the Pages button of the top bar
+		// of Simple without the tabs (simplePagesElt, in the upper half of the
+		// window); a sheet at the bottom where neither is shown (phones)
 		var place = function()
 		{
 			var anchor = (ui.pageOverview != null && ui.pageOverview.div == div) ?
@@ -1651,12 +1652,24 @@
 				}
 
 				div.style.left = left + 'px';
-				div.style.bottom = Math.round(c.bottom - r.top + skin.gap) + 'px';
-				div.style.maxHeight = Math.min(480, Math.max(160, Math.round(r.top - c.top - 72))) + 'px';
+
+				if (bar == anchor && anchor == ui.simplePagesElt && r.top + r.bottom < c.top + c.bottom)
+				{
+					div.style.top = Math.round(r.bottom - c.top + skin.gap) + 'px';
+					div.style.bottom = '';
+					div.style.maxHeight = Math.min(480, Math.max(160, Math.round(c.bottom - r.bottom - 72))) + 'px';
+				}
+				else
+				{
+					div.style.top = '';
+					div.style.bottom = Math.round(c.bottom - r.top + skin.gap) + 'px';
+					div.style.maxHeight = Math.min(480, Math.max(160, Math.round(r.top - c.top - 72))) + 'px';
+				}
 			}
 			else
 			{
 				div.style.left = '';
+				div.style.top = '';
 				div.style.bottom = '';
 				div.style.maxHeight = '';
 			}

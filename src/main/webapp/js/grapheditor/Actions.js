@@ -1174,8 +1174,9 @@ Actions.prototype.init = function()
     	{
     		value = state.style[mxConstants.STYLE_ROTATION] || value;
 
-			// A stored negative angle as the same turn between 0 and 360
-			if (!isNaN(parseFloat(value)))
+			// A stored negative angle as the same turn between 0 and 360, and
+			// one that is not a finite number (eg. Infinity) as it is
+			if (isFinite(parseFloat(value)))
 			{
 				value = String(mxUtils.normalizeAngle(parseFloat(value)));
 			}
@@ -1183,13 +1184,15 @@ Actions.prototype.init = function()
 
 		var dlg = new FilenameDialog(ui, value, mxResources.get('apply'), function(newValue)
 		{
-			if (newValue != null && newValue.length > 0)
+			// Only a finite angle is applied (as in Edit Geometry), so that a
+			// rotation that is not one (eg. Infinity of a crafted file, shown as
+			// it is) stays as it is and no other text gets into the style
+			if (newValue != null && isFinite(parseFloat(newValue)))
 			{
-				// Stored between 0 and 360 (see setCellRotation)
-				if (!isNaN(parseFloat(newValue)))
-				{
-					newValue = mxUtils.normalizeAngle(parseFloat(newValue));
-				}
+				// Stored between 0 and 360 by setCellRotation, which gets the
+				// value as typed, so that the children of a group are turned
+				// by -30 for -30 as before, not by 330 (see setCellRotation)
+				var stored = mxUtils.normalizeAngle(parseFloat(newValue));
 
 				// Rotates group children as a rigid body (see setCellRotation)
 				var cells = graph.getSelectionCells();
@@ -1204,7 +1207,7 @@ Actions.prototype.init = function()
 
 					// Same event as the rotation in the format panel
 					ui.fireEvent(new mxEventObject('styleChanged', 'keys',
-						[mxConstants.STYLE_ROTATION], 'values', [newValue],
+						[mxConstants.STYLE_ROTATION], 'values', [stored],
 						'cells', cells));
 				}
 				finally

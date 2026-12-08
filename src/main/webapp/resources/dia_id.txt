@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Anda memiliki perubahan yang belum disimpan. Simpan sebelu
 aboutSaveAndReload=Simpan dan muat ulang
 cfgAboutDialog=Tentang draw.io dengan pembaruan
 cfgAboutDialogHelp=Versi di akhir menu Bantuan membuka Tentang draw.io, yang menawarkan muat ulang saat versi baru aplikasi online sudah siap
+managedByOrganization=Dikelola oleh organisasi Anda
+managedByOrganizationKeys=Dikelola oleh organisasi Anda: {1}

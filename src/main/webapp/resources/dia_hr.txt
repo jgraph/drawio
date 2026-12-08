@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Imate nespremljene promjene. Spremiti ih prije ponovnog u�
 aboutSaveAndReload=Spremi i ponovno učitaj
 cfgAboutDialog=O programu draw.io s ažuriranjima
 cfgAboutDialogHelp=Verzija na kraju izbornika Pomoć otvara O programu draw.io, koji nudi ponovno učitavanje kada je spremna nova verzija mrežne aplikacije
+managedByOrganization=Upravlja vaša organizacija
+managedByOrganizationKeys=Upravlja vaša organizacija: {1}

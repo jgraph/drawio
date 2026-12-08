@@ -535,7 +535,7 @@ ConfigLayout.skins.classic = {
 	classes: {head: 'geCfgHead', titles: 'geCfgTitles', subtitle: 'geDialogHint geCfgSubtitle',
 		body: 'geCfgBody', json: 'geCfgJson', nav: 'geCfgNav', category: 'geCfgCategory', on: 'geCfgOn',
 		main: 'geCfgMain', search: 'geCfgSearch', editor: 'geCfgEditor', text: 'geCfgText',
-		hidden: 'geCfgHidden', replaced: 'geCfgReplaced'},
+		hidden: 'geCfgHidden', replaced: 'geCfgReplaced', managed: 'geDialogHint geCfgSubtitle geCfgManaged'},
 	/**
 	 * Lays out the given content of the dialog as the layout.
 	 */
@@ -742,6 +742,16 @@ EditorUi.prototype.createConfigLayout = function(elt, c, skin)
 	sub.className = cls.subtitle;
 	mxUtils.write(sub, mxResources.get('restartForChangeRequired'));
 	titles.appendChild(sub);
+
+	// The keys that the organization manages as a second subtitle (the
+	// note on the right of the tabs, see showConfigurationEditorDialog)
+	if (c.managed != null)
+	{
+		c.managed.removeAttribute('style');
+		c.managed.className = cls.managed || cls.subtitle;
+		titles.appendChild(c.managed);
+	}
+
 	head.appendChild(titles);
 
 	var body = document.createElement('div');
@@ -1865,7 +1875,13 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 			return (action != null && action.toggleAction) ? action.isSelected() : entry.checked;
 		};
 
-		var s = skin.createSwitch(ui, entry.title, null, checked(), function()
+		// A disabled switch says why if its action does (getDisabledReason of
+		// the action, eg. a setting the organization manages), also where
+		// the menus have no tooltips (Fusion)
+		var hint = (!entry.enabled && action != null && typeof action.getDisabledReason === 'function') ?
+			action.getDisabledReason() : null;
+
+		var s = skin.createSwitch(ui, entry.title, hint, checked(), function()
 		{
 			run(entry, null, false);
 

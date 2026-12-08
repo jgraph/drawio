@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=你有尚未儲存的變更。要在重新載入 draw.io �
 aboutSaveAndReload=儲存並重新載入
 cfgAboutDialog=關於 draw.io 與更新
 cfgAboutDialogHelp=說明選單最後的版本會開啟「關於 draw.io」，在線上應用程式的新版本就緒時提供重新載入
+managedByOrganization=由您的組織管理
+managedByOrganizationKeys=由您的組織管理：{1}

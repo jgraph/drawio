@@ -24675,8 +24675,9 @@ var EditGeometryDialog = function(editorUi, vertices)
 	rotInput.value = (vertices.length == 1) ? mxUtils.getValue(graph.getCellStyle(vertices[0]),
 			mxConstants.STYLE_ROTATION, 0) : '';
 
-	// A stored negative angle as the same turn between 0 and 360
-	if (rotInput.value.length > 0 && !isNaN(parseFloat(rotInput.value)))
+	// A stored negative angle as the same turn between 0 and 360, and one
+	// that is not a finite number (eg. Infinity of a crafted file) as it is
+	if (rotInput.value.length > 0 && isFinite(parseFloat(rotInput.value)))
 	{
 		rotInput.value = mxUtils.normalizeAngle(parseFloat(rotInput.value));
 	}
@@ -24755,10 +24756,15 @@ var EditGeometryDialog = function(editorUi, vertices)
 					graph.getModel().setGeometry(vertices[i], g);
 				}
 
-				if (mxUtils.trim(rotInput.value).length > 0)
+				// Only a finite angle is applied, so that a rotation that is
+				// not one (eg. Infinity or abc of a crafted file, shown as it
+				// is) stays as it is when only the size changes
+				var rotation = Number(rotInput.value);
+
+				if (mxUtils.trim(rotInput.value).length > 0 && isFinite(rotation))
 				{
 					// Rotates group children as a rigid body (see setCellRotation)
-					graph.setCellRotation(vertices[i], Number(rotInput.value));
+					graph.setCellRotation(vertices[i], rotation);
 				}
 			}
 		}

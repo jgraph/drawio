@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=ನಿಮ್ಮಲ್ಲಿ ಉಳಿಸದ ಬದಲಾ�
 aboutSaveAndReload=ಉಳಿಸಿ ಮತ್ತು ಮರುಲೋಡ್ ಮಾಡಿ
 cfgAboutDialog=ಅಪ್‌ಡೇಟ್‌ಗಳೊಂದಿಗೆ draw.io ಕುರಿತು
 cfgAboutDialogHelp=ಸಹಾಯ ಮೆನುವಿನ ಕೊನೆಯಲ್ಲಿರುವ ಆವೃತ್ತಿಯು draw.io ಕುರಿತು ಅನ್ನು ತೆರೆಯುತ್ತದೆ, ಆನ್‌ಲೈನ್ ಆ್ಯಪ್‌ನ ಹೊಸ ಆವೃತ್ತಿ ಸಿದ್ಧವಾದಾಗ ಅದು ಮರುಲೋಡ್ ಮಾಡಲು ಸೂಚಿಸುತ್ತದೆ
+managedByOrganization=ನಿಮ್ಮ ಸಂಸ್ಥೆಯಿಂದ ನಿರ್ವಹಿಸಲಾಗಿದೆ
+managedByOrganizationKeys=ನಿಮ್ಮ ಸಂಸ್ಥೆಯಿಂದ ನಿರ್ವಹಿಸಲಾಗಿದೆ: {1}

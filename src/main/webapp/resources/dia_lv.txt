@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Jums ir nesaglabātas izmaiņas. Vai saglabāt tās pirms 
 aboutSaveAndReload=Saglabāt un ielādēt atkārtoti
 cfgAboutDialog=Par draw.io ar atjauninājumiem
 cfgAboutDialogHelp=Versija izvēlnes Palīdzība beigās atver Par draw.io, kas piedāvā atkārtotu ielādi, kad ir gatava jauna tiešsaistes lietotnes versija
+managedByOrganization=Pārvalda jūsu organizācija
+managedByOrganizationKeys=Pārvalda jūsu organizācija: {1}

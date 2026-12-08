@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=‫لديك تغييرات غير محفوظة. هل تر�
 aboutSaveAndReload=‫حفظ وإعادة التحميل‬
 cfgAboutDialog=‫عن تطبيق draw.io مع التحديثات‬
 cfgAboutDialogHelp=‫يفتح الإصدار في نهاية قائمة المساعدة نافذة عن تطبيق draw.io، التي تعرض إعادة التحميل عندما يكون إصدار جديد من التطبيق عبر الإنترنت جاهزًا‬
+managedByOrganization=‫تديره مؤسستك‬
+managedByOrganizationKeys=‫تديره مؤسستك: {1}‬

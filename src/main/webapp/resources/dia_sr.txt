@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Imate nesačuvane izmene. Sačuvati ih pre ponovnog učita
 aboutSaveAndReload=Sačuvaj i ponovo učitaj
 cfgAboutDialog=O draw.io sa ažuriranjima
 cfgAboutDialogHelp=Verzija na kraju menija Pomoć otvara O draw.io, koji nudi ponovno učitavanje kada je spremna nova verzija onlajn aplikacije
+managedByOrganization=Upravlja vaša organizacija
+managedByOrganizationKeys=Upravlja vaša organizacija: {1}

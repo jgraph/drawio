@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=സംരക്ഷിക്കാത്ത മാറ്റ
 aboutSaveAndReload=സംരക്ഷിച്ച് റീലോഡ് ചെയ്യുക
 cfgAboutDialog=അപ്‌ഡേറ്റുകളോടെ draw.io-നെ കുറിച്ച്
 cfgAboutDialogHelp=സഹായം മെനുവിന്റെ അവസാനത്തെ പതിപ്പ് draw.io-നെ കുറിച്ച് തുറക്കുന്നു, ഓൺലൈൻ ആപ്പിന്റെ പുതിയ പതിപ്പ് തയ്യാറാകുമ്പോൾ അത് റീലോഡ് ചെയ്യാൻ നിർദ്ദേശിക്കുന്നു
+managedByOrganization=നിങ്ങളുടെ സ്ഥാപനം നിയന്ത്രിക്കുന്നു
+managedByOrganizationKeys=നിങ്ങളുടെ സ്ഥാപനം നിയന്ത്രിക്കുന്നു: {1}

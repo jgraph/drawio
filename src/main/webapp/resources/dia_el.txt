@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Έχετε μη αποθηκευμένες αλλαγές.
 aboutSaveAndReload=Αποθήκευση και επαναφόρτωση
 cfgAboutDialog=Σχετικά με το draw.io με ενημερώσεις
 cfgAboutDialogHelp=Η έκδοση στο τέλος του μενού Βοήθεια ανοίγει το Σχετικά με το draw.io, που προσφέρει επαναφόρτωση όταν είναι έτοιμη νέα έκδοση της διαδικτυακής εφαρμογής
+managedByOrganization=Διαχειρίζεται από τον οργανισμό σας
+managedByOrganizationKeys=Διαχειρίζεται από τον οργανισμό σας: {1}

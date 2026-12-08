@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Bạn có thay đổi chưa lưu. Lưu trước khi tải 
 aboutSaveAndReload=Lưu và tải lại
 cfgAboutDialog=Giới thiệu về draw.io kèm bản cập nhật
 cfgAboutDialogHelp=Phiên bản ở cuối menu Hỗ trợ mở Giới thiệu về draw.io, nơi đề xuất tải lại khi phiên bản mới của ứng dụng trực tuyến đã sẵn sàng
+managedByOrganization=Do tổ chức của bạn quản lý
+managedByOrganizationKeys=Do tổ chức của bạn quản lý: {1}

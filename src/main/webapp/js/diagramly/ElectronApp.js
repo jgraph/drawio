@@ -114,7 +114,18 @@ mxStencilRegistry.allowEval = false;
 	{
 		return false;
 	};
-	
+
+	// No model of the configuration (aiModels with its key in aiGlobals) is a
+	// backend of Generate: the header CSP of the desktop app (connect-src
+	// 'self', electron.js of drawio-desktop) blocks the request of the chat
+	// to every model, so Generate with a model could only fail. The desktop
+	// app has Generate only with Clipboard (enableAiClipboard), see
+	// EditorUi.getGenerateBackends (David, 7 December 2026)
+	App.prototype.getAiModels = function()
+	{
+		return [];
+	};
+
 	// Disables preview option in embed dialog
 	EmbedDialog.showPreviewOption = false;
 

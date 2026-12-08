@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=તમારા વણસાચવેલા ફેરફ�
 aboutSaveAndReload=સાચવો અને ફરીથી લોડ કરો
 cfgAboutDialog=અપડેટ્સ સાથે draw.io વિશે
 cfgAboutDialogHelp=મદદ મેનૂના અંતે આવેલું સંસ્કરણ draw.io વિશે ખોલે છે, જે ઑનલાઇન ઍપનું નવું સંસ્કરણ તૈયાર હોય ત્યારે ફરીથી લોડ કરવાની સુવિધા આપે છે
+managedByOrganization=તમારી સંસ્થા દ્વારા સંચાલિત
+managedByOrganizationKeys=તમારી સંસ્થા દ્વારા સંચાલિત: {1}

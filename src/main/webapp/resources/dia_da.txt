@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Du har ændringer, der ikke er gemt. Vil du gemme dem, fø
 aboutSaveAndReload=Gem og genindlæs
 cfgAboutDialog=Om draw.io med opdateringer
 cfgAboutDialogHelp=Versionen nederst i menuen Hjælp åbner Om draw.io, som tilbyder at genindlæse, når en ny version af onlineappen er klar
+managedByOrganization=Administreres af din organisation
+managedByOrganizationKeys=Administreres af din organisation: {1}

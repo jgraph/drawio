@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Kaydedilmemiş değişiklikleriniz var. draw.io yeniden y�
 aboutSaveAndReload=Kaydet ve yeniden yükle
 cfgAboutDialog=Güncellemelerle draw.io hakkında
 cfgAboutDialogHelp=Yardım menüsünün sonundaki sürüm draw.io hakkında penceresini açar; çevrimiçi uygulamanın yeni bir sürümü hazır olduğunda yeniden yüklemeyi önerir
+managedByOrganization=Kuruluşunuz tarafından yönetiliyor
+managedByOrganizationKeys=Kuruluşunuz tarafından yönetiliyor: {1}

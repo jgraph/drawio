@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Je hebt niet-opgeslagen wijzigingen. Opslaan voordat draw.
 aboutSaveAndReload=Opslaan en opnieuw laden
 cfgAboutDialog=Over draw.io met updates
 cfgAboutDialogHelp=De versie onderaan het menu Hulp opent Over draw.io, dat aanbiedt opnieuw te laden wanneer een nieuwe versie van de online app klaar is
+managedByOrganization=Beheerd door uw organisatie
+managedByOrganizationKeys=Beheerd door uw organisatie: {1}

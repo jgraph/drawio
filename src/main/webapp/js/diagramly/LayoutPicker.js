@@ -502,7 +502,8 @@
 	 * If a base entry of the same type and its values when the form showed
 	 * it are given, then the config of the base gets the values that differ
 	 * from the initial values and keeps all other keys, eg. the keys that
-	 * the form does not show (see EditorUi.mergeLayoutConfig).
+	 * the form does not show (see EditorUi.mergeLayoutConfig). Else flows
+	 * and trees get directionSides, as the tiles.
 	 */
 	EditorUi.createLayoutFormEntry = function(values, base, initial)
 	{
@@ -517,6 +518,17 @@
 			entry.layout = t.layout;
 			config = EditorUi.mergeLayoutConfig(EditorUi.copyLayoutObject(base.config),
 				EditorUi.getLayoutFormConfig(initial), config);
+		}
+
+		else if (t.elk == 'layered' || t.elk == 'mrtree')
+		{
+			// The connectors of flows and trees start and end on the sides
+			// of the direction, so connection points elsewhere go (see
+			// Graph.addDirectionSides; jgraph/drawio-desktop#2620: from
+			// left to right, every connector started at the bottom), also
+			// after a change of the type in Layout Settings, which drops the
+			// keys that the form does not show (Codex's review of #2056)
+			config.directionSides = true;
 		}
 
 		entry.config = config;
@@ -831,34 +843,7 @@
 	EditorUi.resetLayoutConnectionPoints = function(graph, containers, corners, routing)
 	{
 		var model = graph.model;
-		var seen = new mxDictionary();
-		var edges = [];
-
-		for (var i = 0; i < containers.length; i++)
-		{
-			for (var j = 0; j < model.getChildCount(containers[i]); j++)
-			{
-				var child = model.getChildAt(containers[i], j);
-
-				if (model.isVertex(child))
-				{
-					var connected = model.getEdges(child);
-
-					for (var k = 0; k < connected.length; k++)
-					{
-						var src = model.getTerminal(connected[k], true);
-						var trg = model.getTerminal(connected[k], false);
-
-						if (seen.get(connected[k]) == null && src != null && trg != null &&
-							model.getParent(src) == containers[i] && model.getParent(trg) == containers[i])
-						{
-							seen.put(connected[k], true);
-							edges.push(connected[k]);
-						}
-					}
-				}
-			}
-		}
+		var edges = EditorUi.getContainerConnectors(graph, containers);
 
 		if (edges.length > 0)
 		{
@@ -887,6 +872,108 @@
 	};
 
 	/**
+	 * Removes the connection points of the connectors between the children
+	 * of each of the given layout containers of the given graph that are not
+	 * on the sides of the given value of elk.direction once, on the click, as
+	 * a flow or a tree with directionSides does on the page (see
+	 * Graph.addDirectionSides), before the layouts of the containers run at
+	 * the end of the edit: directionSides is never in their childLayout
+	 * (containerOneShotOptions), so a connection point that the user sets
+	 * afterwards stays. This includes the connectors in the groups in the
+	 * containers, which the layout lays out too (Codex's review of #2056).
+	 * Connectors to cells outside a container keep theirs,
+	 * as do hidden connectors and connectors to hidden shapes, and the
+	 * writes to the cells that cannot move are dropped (see
+	 * keepLockedGeometries). Only what changes is written.
+	 */
+	EditorUi.resetContainerDirectionSides = function(graph, containers, direction)
+	{
+		var model = graph.model;
+
+		// Skips the connectors to hidden shapes, as the layout does, and
+		// takes those in the groups that the layout lays out too
+		var edges = EditorUi.getContainerConnectors(graph, containers, true).filter(function(edge)
+		{
+			return graph.isCellVisible(edge) && graph.isCellVisible(model.getTerminal(edge, true)) &&
+				graph.isCellVisible(model.getTerminal(edge, false));
+		});
+		var ends = graph.getOffSideConnectionEnds(edges, direction);
+
+		if (ends.length > 0)
+		{
+			EditorUi.keepLockedGeometries(graph, containers, function()
+			{
+				graph.removeConnectionPointEnds(ends);
+			})();
+		}
+	};
+
+	/**
+	 * Returns the connectors between the children of each of the given
+	 * containers of the given graph, wherever the connectors are stored.
+	 * If groups is true, then the children of the visible, expanded groups
+	 * without a childLayout in the containers count as children too, at any
+	 * depth and without the parts of shapes (children with a relative
+	 * geometry), as the ELK layouts lay them out. Takes linear time.
+	 */
+	EditorUi.getContainerConnectors = function(graph, containers, groups)
+	{
+		var model = graph.model;
+		var seen = new mxDictionary();
+		var edges = [];
+
+		for (var i = 0; i < containers.length; i++)
+		{
+			var cells = new mxDictionary();
+			var vertices = [];
+
+			var add = function(parent, nested)
+			{
+				for (var j = 0; j < model.getChildCount(parent); j++)
+				{
+					var child = model.getChildAt(parent, j);
+					var geo = model.getGeometry(child);
+
+					if (model.isVertex(child) && (!nested || geo == null || !geo.relative))
+					{
+						cells.put(child, true);
+						vertices.push(child);
+
+						if (groups && model.getChildCount(child) > 0 &&
+							graph.isCellVisible(child) && !graph.isCellCollapsed(child) &&
+							graph.getCellStyle(child)['childLayout'] == null)
+						{
+							add(child, true);
+						}
+					}
+				}
+			};
+
+			add(containers[i], false);
+
+			for (var j = 0; j < vertices.length; j++)
+			{
+				var connected = model.getEdges(vertices[j]);
+
+				for (var k = 0; k < connected.length; k++)
+				{
+					var src = model.getTerminal(connected[k], true);
+					var trg = model.getTerminal(connected[k], false);
+
+					if (seen.get(connected[k]) == null && src != null && trg != null &&
+						cells.get(src) != null && cells.get(trg) != null)
+					{
+						seen.put(connected[k], true);
+						edges.push(connected[k]);
+					}
+				}
+			}
+		}
+
+		return edges;
+	};
+
+	/**
 	 * Options of the custom layouts that change the connectors once, on the
 	 * click, and never in the layout of a layout container, which runs again
 	 * after every edit in it, so a connection point or the corners that the
@@ -897,10 +984,13 @@
 	 * once after the layouts of the containers (see routeContainerOrgCharts;
 	 * the layout of a container does not route them, see
 	 * Graph.addOrgChartConnectorReset, and Graph.createContainerOrgChartLayout
-	 * reads only its own keys).
+	 * reads only its own keys), Flow and Tree drop the connection points that
+	 * are not on the sides of their direction once (directionSides, see
+	 * resetContainerDirectionSides).
 	 */
 	EditorUi.containerOneShotOptions = {orthogonalEdge: ['resetConnectionPoints', 'corners'],
-		mxOrgChartLayout: ['resetConnectionPoints']};
+		mxOrgChartLayout: ['resetConnectionPoints'], elkLayered: ['directionSides'],
+		elkTree: ['directionSides']};
 
 	/**
 	 * Options that change the connectors once, as containerOneShotOptions, but
@@ -943,6 +1033,16 @@
 			typeof BalloonTreeLayout !== 'undefined' &&
 			(BalloonTreeLayout.isEnabled(entry.config.resetConnectionPoints) ||
 			BalloonTreeLayout.isEnabled(entry.config.straightConnectors));
+	};
+
+	/**
+	 * Returns true if the given {layout, config} entry is a flow or a tree
+	 * with directionSides and without Keep style (see Graph.addDirectionSides).
+	 */
+	EditorUi.isDirectionSides = function(entry)
+	{
+		return (entry.layout == 'elkLayered' || entry.layout == 'elkTree') &&
+			entry.config.directionSides === true && entry.config.edgeStyle != 'keep';
 	};
 
 	/**
@@ -1012,9 +1112,11 @@
 	 * without the connectors that cannot move, Org Chart routes the
 	 * connectors outside its tree, Mind map and Balloon tree drop the
 	 * connection points and the style of the waypoints of the connectors of
-	 * their trees (containerTileOneShotOptions); each entry of a list of
-	 * several layouts too (Edit as JSON, Codex's review of #1933). For the
-	 * tiles and the settings of Arrange my diagram (applyLayoutList).
+	 * their trees (containerTileOneShotOptions), Flow and Tree drop the
+	 * connection points that are not on the sides of their direction
+	 * (directionSides); each entry of a list of several layouts too (Edit as
+	 * JSON, Codex's review of #1933). For the tiles and the settings of
+	 * Arrange my diagram (applyLayoutList) and Arrange > Layout (ElkLayout.run).
 	 */
 	EditorUi.prototype.createContainerOneShots = function(list)
 	{
@@ -1027,9 +1129,13 @@
 		{
 			var entry = list[i];
 
+			// Flows and trees change the connectors once only with
+			// directionSides: the ELK layouts ignore resetConnectionPoints
 			if (entry != null && entry.config != null && typeof entry.config === 'object' &&
 				(circle || EditorUi.getContainerOneShotKeys(entry, true) != null) &&
-				(entry.config.resetConnectionPoints === true || EditorUi.isTreeConnectorReset(entry)))
+				((entry.config.resetConnectionPoints === true && entry.layout != 'elkLayered' &&
+				entry.layout != 'elkTree') || EditorUi.isTreeConnectorReset(entry) ||
+				EditorUi.isDirectionSides(entry)))
 			{
 				resets.push(entry);
 			}
@@ -1052,6 +1158,11 @@
 				else if (EditorUi.isTreeConnectorReset(resets[i]))
 				{
 					EditorUi.resetContainerTreeConnectors(graph, containers, resets[i].config);
+				}
+				else if (EditorUi.isDirectionSides(resets[i]))
+				{
+					EditorUi.resetContainerDirectionSides(graph, containers,
+						resets[i].config['elk.direction']);
 				}
 				else
 				{
@@ -1178,6 +1289,37 @@
 				}
 
 				entry = {layout: entry.layout, config: config};
+			}
+
+			return entry;
+		});
+	};
+
+	/**
+	 * Returns the given childLayout of layout containers (see
+	 * getContainerLayoutSpec) of the given list for Run Last Layout: the
+	 * flows and trees of the list with directionSides keep it (see
+	 * isDirectionSides), which Run Last Layout applies once on the page and in
+	 * selected containers, as the tiles do (see executeLayoutSpec). Other keys
+	 * stay as in the childLayout, and so does a spec that is no array.
+	 */
+	EditorUi.getLastContainerLayoutSpec = function(spec, list)
+	{
+		if (!Array.isArray(spec) || !Array.isArray(list))
+		{
+			return spec;
+		}
+
+		return spec.map(function(entry, i)
+		{
+			var full = list[i];
+
+			// getContainerLayoutSpec copied the entries without directionSides
+			if (entry != null && entry !== full && entry.config != null &&
+				typeof entry.config === 'object' && full != null && full.config != null &&
+				typeof full.config === 'object' && EditorUi.isDirectionSides(full))
+			{
+				entry.config.directionSides = true;
 			}
 
 			return entry;
@@ -1939,10 +2081,12 @@
 		{
 			var spec = EditorUi.getContainerLayoutSpec(list, keepSwitches != true);
 
-			// Run Last Layout gives the containers the child layout of now
+			// Run Last Layout gives the containers the child layout of now,
+			// and frees the connection points as the click did (Codex's
+			// review of #2056)
 			if (spec != 'circleLayout')
 			{
-				this.lastLayoutSpec = spec;
+				this.lastLayoutSpec = EditorUi.getLastContainerLayoutSpec(spec, list);
 			}
 
 			// The options that the child layout has not (see

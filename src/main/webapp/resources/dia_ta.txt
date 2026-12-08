@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=சேமிக்கப்படாத மாற்றங
 aboutSaveAndReload=சேமித்து மீண்டும் ஏற்று
 cfgAboutDialog=புதுப்பிப்புகளுடன் draw.io பற்றி
 cfgAboutDialogHelp=உதவி மெனுவின் இறுதியில் உள்ள பதிப்பு draw.io பற்றி என்பதைத் திறக்கும்; ஆன்லைன் பயன்பாட்டின் புதிய பதிப்பு தயாரானதும் அது மீண்டும் ஏற்றப் பரிந்துரைக்கும்
+managedByOrganization=உங்கள் நிறுவனத்தால் நிர்வகிக்கப்படுகிறது
+managedByOrganizationKeys=உங்கள் நிறுவனத்தால் நிர்வகிக்கப்படுகிறது: {1}

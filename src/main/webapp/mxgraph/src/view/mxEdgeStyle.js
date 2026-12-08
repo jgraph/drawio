@@ -1206,7 +1206,10 @@ var mxEdgeStyle =
 			
 			//console.log('source rotation', rotation);
 			
-			if (rotation != 0)
+			// A rotation that is not a finite angle (eg. abc or Infinity of a
+			// crafted file, drawn without a turn) counts as none (see
+			// mxGraphView.getFloatingTerminalPoint)
+			if (rotation != 0 && isFinite(mxUtils.toRadians(rotation)))
 			{
 				var newRect = mxUtils.getBoundingBox(new mxRectangle(sourceX, sourceY, sourceWidth, sourceHeight), rotation);
 				sourceX = newRect.x; 
@@ -1224,7 +1227,8 @@ var mxEdgeStyle =
 			
 			//console.log('target rotation', rotation);
 
-			if (rotation != 0)
+			// Not a finite angle: none (see above)
+			if (rotation != 0 && isFinite(mxUtils.toRadians(rotation)))
 			{
 				var newRect = mxUtils.getBoundingBox(new mxRectangle(targetX, targetY, targetWidth, targetHeight), rotation);
 				targetX = newRect.x;

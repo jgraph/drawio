@@ -297,6 +297,8 @@ mxImageShape.prototype.getImageDataUri = function(c)
 
 				src = this.themedSvg;
 			}
+
+			src = this.getColorSchemeImage(c, src);
 		}
 		else
 		{
@@ -318,6 +320,40 @@ mxImageShape.prototype.getImageDataUri = function(c)
 				{
 					src = this.canonicalSvg.uri;
 				}
+			}
+		}
+	}
+
+	return src;
+};
+
+// Returns the given SVG data URI with the color scheme of the element that
+// the shape is drawn in on the screen written into it where the browser does
+// not pass it into SVG images (see Graph.passColorSchemeToSvgImages) and the
+// graph repaints it when the mode changes (see
+// Graph.writeColorSchemeToSvgImages), so that the image follows the dark mode
+// as in Chrome [jgraph/drawio#5869]. Exports paint into a canvas whose root
+// is not the node of the shape and keep the image as it is, also where the
+// scheme allows both or none.
+mxImageShape.prototype.getColorSchemeImage = function(c, src)
+{
+	if (Graph.passColorSchemeToSvgImages && c != null &&
+		this.node != null && c.root == this.node && this.state != null &&
+		this.state.view.graph.writeColorSchemeToSvgImages)
+	{
+		if (this.colorSchemeImage != src)
+		{
+			this.colorSchemeImage = src;
+			this.colorSchemeImages = Graph.getSvgDataUriColorSchemes(src);
+		}
+
+		if (this.colorSchemeImages != null)
+		{
+			var scheme = Graph.getUsedColorScheme(this.node);
+
+			if (scheme != null)
+			{
+				src = this.colorSchemeImages[scheme];
 			}
 		}
 	}
@@ -8059,6 +8095,580 @@ Graph.setSvgDataUriCssVars = function(dataUri, vars)
 	}
 
 	return dataUri;
+};
+
+/**
+ * Specifies if SVG images on the screen get the color scheme of the element
+ * that they are drawn in written into their markup (see
+ * mxImageShape.getColorSchemeImage). Chrome passes this scheme into SVG
+ * images, so that their light-dark() colors and prefers-color-scheme media
+ * queries follow the dark mode of draw.io, and so does Firefox (not its
+ * theme or the system: a dark Firefox theme with the system and draw.io
+ * light shows the light colors). WebKit (Safari on macOS and every browser
+ * on iOS) evaluates them with the preference of the system
+ * [jgraph/drawio#5869]. Default is true in WebKit only.
+ */
+Graph.passColorSchemeToSvgImages = (mxClient.IS_SF || mxClient.IS_IOS) ? true : false;
+
+/**
+ * Returns the color scheme that the given node is drawn in, 'light' or
+ * 'dark', or null if its color-scheme allows both or none, where the
+ * browser uses its own preference as in an SVG image.
+ */
+Graph.getUsedColorScheme = function(node)
+{
+	var scheme = (node != null && window.getComputedStyle != null) ?
+		String(window.getComputedStyle(node).colorScheme || '') : '';
+	var light = /\blight\b/i.test(scheme);
+	var dark = /\bdark\b/i.test(scheme);
+
+	return (light != dark) ? ((dark) ? 'dark' : 'light') : null;
+};
+
+/**
+ * Pattern of one whitespace character or comment between the parts of
+ * color-scheme declarations and prefers-color-scheme media features.
+ * Tolerance: comments of up to 200 characters without an asterisk, angle
+ * brackets or quotes, so that each match takes constant time and stays in
+ * one attribute value or style sheet; a declaration or media feature with
+ * another comment is not changed and follows the system as before.
+ */
+Graph.colorSchemeSpace = '(?:\\s|/\\*[^*<>"\']{0,200}\\*/)';
+
+/**
+ * Returns a new global regular expression for color-scheme declarations:
+ * the character before the name (or the empty string), the name with the
+ * colon and the space around it, and the keywords of the value (undefined
+ * for another value, eg. var()).
+ */
+Graph.createColorSchemeRegExp = function()
+{
+	var space = Graph.colorSchemeSpace;
+	var keyword = '(?:light|dark|only|normal)';
+
+	return new RegExp('(^|[^\\w-])(color-scheme' + space + '*:' + space + '*)(' +
+		keyword + '(?:' + space + '+' + keyword + ')*(?![\\w-]))?', 'gi');
+};
+
+/**
+ * Returns the color scheme of the given keywords of a color-scheme
+ * declaration: 'both' for light and dark, 'dark', 'light' (also for normal)
+ * or null for another value (undefined or null).
+ */
+Graph.getColorSchemeOfValue = function(value)
+{
+	var result = null;
+
+	if (value != null)
+	{
+		value = value.replace(/\/\*[^*]*\*\//g, ' ');
+		var light = /\blight\b/i.test(value);
+		var dark = /\bdark\b/i.test(value);
+		result = (light && dark) ? 'both' : ((dark) ? 'dark' : 'light');
+	}
+
+	return result;
+};
+
+/**
+ * Returns the given SVG markup with the given color scheme ('light' or
+ * 'dark') written into it, as the image would be drawn by a browser that
+ * passes this scheme into SVG images: color-scheme declarations that allow
+ * both schemes get the given one, and prefers-color-scheme media features
+ * are replaced with conditions that are always true or false. These are
+ * written in the syntax of Media Queries 3, as Safari before 16.4 does not
+ * parse range syntax, and need no escaping in XML. Tolerance: the false
+ * condition (max-width: 0px) is true in an image that is drawn 0 px wide,
+ * which shows nothing. Only the keywords of a declaration are replaced, so
+ * that what follows them stays (eg. the end of a comment), and declarations
+ * with one scheme or another value (eg. var()) are kept. If a declaration
+ * allows both schemes, light-dark() colors are replaced with the color of
+ * the scheme of their element (see resolveSvgLightDark), as WebKit resolves
+ * them to the dark color whenever the system is dark, whatever the
+ * color-scheme of the image (also with light, only light, normal or none).
+ * This is a replacement of text, not a parse of the CSS: a text node or
+ * comment of the image that reads like a declaration or media feature is
+ * changed too, which only changes the text that the image shows on the
+ * screen.
+ */
+Graph.setSvgColorScheme = function(svg, scheme)
+{
+	var space = Graph.colorSchemeSpace;
+	var both = 0;
+	var other = 0;
+
+	svg = svg.replace(Graph.createColorSchemeRegExp(), function(match, before, name, value)
+	{
+		var used = Graph.getColorSchemeOfValue(value);
+
+		if (used == 'both')
+		{
+			both++;
+
+			return before + name + scheme;
+		}
+		else if (used != scheme)
+		{
+			other++;
+		}
+
+		return match;
+	});
+
+	if (both > 0)
+	{
+		svg = Graph.resolveSvgLightDark(svg, scheme, other);
+	}
+
+	return svg.replace(new RegExp('\\(' + space + '*prefers-color-scheme' + space + '*:' +
+		space + '*(light|dark)' + space + '*\\)', 'gi'), function(match, value)
+	{
+		return (value.toLowerCase() == scheme) ? '(min-width: 0px)' : '(max-width: 0px)';
+	});
+};
+
+/**
+ * Returns the given SVG markup with light-dark() in its attribute values and
+ * style sheets replaced with the color of the scheme of the element that it
+ * is in (see resolveLightDark). The last color-scheme declaration in the
+ * style attribute of an element sets the scheme of the element and its
+ * children (another value, eg. var(), keeps light-dark() there as it is),
+ * and the rest has the given scheme. Light-dark() in a style sheet gets the
+ * given scheme, not the one of the elements that its rules apply to. Other
+ * is the number of declarations in the markup with another scheme than the
+ * given one or another value: if there are more of them than in style
+ * attributes, a style sheet (or a text or comment) sets the scheme of
+ * elements that are not known here, and the markup is returned as it is.
+ * Text, comments, processing instructions, the document type and CDATA
+ * outside style elements are kept as they are, and so is the rest of the
+ * markup from a part that is not well-formed. One pass over the markup.
+ */
+Graph.resolveSvgLightDark = function(svg, scheme, other)
+{
+	var re = Graph.createColorSchemeRegExp();
+	var parts = [];
+	var stack = [];
+	var inline = 0;
+	var n = svg.length;
+
+	function isSpace(c)
+	{
+		return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+	};
+
+	// Scheme of the last declaration in the given style attribute or
+	// undefined if it has none, counting the ones with another scheme
+	function getScheme(style)
+	{
+		var result = undefined;
+		re.lastIndex = 0;
+		var match = re.exec(style);
+
+		while (match != null)
+		{
+			result = Graph.getColorSchemeOfValue(match[3]);
+			result = (result == 'both') ? scheme : result;
+
+			if (result != scheme)
+			{
+				inline++;
+			}
+
+			match = re.exec(style);
+		}
+
+		return result;
+	};
+
+	var i = svg.indexOf('<');
+
+	while (i >= 0)
+	{
+		var top = stack[stack.length - 1];
+		var end = -1;
+
+		if (svg.substring(i, i + 4) == '<!--')
+		{
+			end = svg.indexOf('-->', i + 4);
+			end = (end >= 0) ? end + 3 : -1;
+		}
+		else if (svg.substring(i, i + 9) == '<![CDATA[')
+		{
+			end = svg.indexOf(']]>', i + 9);
+
+			if (end >= 0 && top != null && top.sheet)
+			{
+				parts.push({start: i + 9, end: end, scheme: scheme});
+			}
+
+			end = (end >= 0) ? end + 3 : -1;
+		}
+		else if (svg.charAt(i + 1) == '?')
+		{
+			end = svg.indexOf('?>', i + 2);
+			end = (end >= 0) ? end + 2 : -1;
+		}
+		else if (svg.charAt(i + 1) == '!')
+		{
+			// Document type, with an internal subset in brackets
+			var close = svg.indexOf('>', i);
+			var open = (close >= 0) ? svg.substring(i, close).indexOf('[') : -1;
+
+			if (open >= 0)
+			{
+				open += i;
+				var subset = /\]\s*>/g;
+				subset.lastIndex = open;
+				var match = subset.exec(svg);
+				end = (match != null) ? match.index + match[0].length : -1;
+			}
+			else
+			{
+				end = (close >= 0) ? close + 1 : -1;
+			}
+		}
+		else if (svg.charAt(i + 1) == '/')
+		{
+			end = svg.indexOf('>', i + 2);
+			end = (end >= 0) ? end + 1 : -1;
+			stack.pop();
+		}
+		else
+		{
+			// Start tag: the name, attribute values in quotes and the end
+			var j = i + 1;
+
+			while (j < n && !isSpace(svg.charAt(j)) && svg.charAt(j) != '/' && svg.charAt(j) != '>')
+			{
+				j++;
+			}
+
+			var name = svg.substring(i + 1, j);
+			var values = [];
+			var elementScheme = undefined;
+			var attribute = null;
+			var token = -1;
+
+			while (j < n)
+			{
+				var c = svg.charAt(j);
+
+				if (c == '>')
+				{
+					end = j + 1;
+
+					break;
+				}
+				else if (c == '"' || c == '\'')
+				{
+					var quote = svg.indexOf(c, j + 1);
+
+					if (quote < 0)
+					{
+						break;
+					}
+
+					values.push({start: j + 1, end: quote});
+
+					if (attribute == 'style')
+					{
+						var value = getScheme(svg.substring(j + 1, quote));
+
+						if (value !== undefined)
+						{
+							elementScheme = value;
+						}
+					}
+
+					attribute = null;
+					j = quote + 1;
+				}
+				else
+				{
+					// The attribute name is the last token before the value
+					if (c == '=' || c == '/' || isSpace(c))
+					{
+						if (token >= 0)
+						{
+							attribute = svg.substring(token, j);
+							token = -1;
+						}
+					}
+					else if (token < 0)
+					{
+						token = j;
+					}
+
+					j++;
+				}
+			}
+
+			if (end >= 0)
+			{
+				if (elementScheme === undefined)
+				{
+					elementScheme = (top != null) ? top.scheme : scheme;
+				}
+
+				for (var k = 0; k < values.length; k++)
+				{
+					values[k].scheme = elementScheme;
+					parts.push(values[k]);
+				}
+
+				if (svg.charAt(end - 2) != '/')
+				{
+					stack.push({scheme: elementScheme, sheet: name.substring(name.indexOf(':') + 1) == 'style'});
+				}
+			}
+		}
+
+		if (end < 0)
+		{
+			break;
+		}
+
+		// The text up to the next tag is a style sheet in a style element
+		i = svg.indexOf('<', end);
+		top = stack[stack.length - 1];
+
+		if (i > end && top != null && top.sheet)
+		{
+			parts.push({start: end, end: i, scheme: scheme});
+		}
+	}
+
+	if (inline == other)
+	{
+		var result = [];
+		var last = 0;
+
+		for (var k = 0; k < parts.length; k++)
+		{
+			var part = parts[k];
+
+			if (part.scheme != null)
+			{
+				var text = svg.substring(part.start, part.end);
+
+				if (/light-dark/i.test(text))
+				{
+					result.push(svg.substring(last, part.start), Graph.resolveLightDark(text, part.scheme == 'dark'));
+					last = part.end;
+				}
+			}
+		}
+
+		result.push(svg.substring(last));
+		svg = result.join('');
+	}
+
+	return svg;
+};
+
+/**
+ * Returns the given CSS text with every light-dark(light, dark) replaced
+ * with its first argument, or with its second if dark is true, without the
+ * whitespace around it. The arguments are split at the first comma outside
+ * parentheses and comments, so that colors such as rgb(1, 2, 3), nested
+ * light-dark() and comments with commas work. A call without a comma is
+ * kept as it is (calls inside it are resolved), and so are calls that
+ * contain a character that is not valid there (angle and square brackets,
+ * braces, quotes or a semicolon, eg. in markup), and the rest of the text
+ * from a call without a closing parenthesis or a comment without an end.
+ * One pass over the text without recursion: the parts of an argument are
+ * added to the result and removed again if the argument is not used, so
+ * that nested calls in crafted images take linear time.
+ */
+Graph.resolveLightDark = function(text, dark)
+{
+	var re = /light-dark\s*\(|\/\*|[(),<>"';{}\[\]]/gi;
+	var result = [];
+	var calls = [];
+	var last = 0;
+
+	function isSpace(i)
+	{
+		var c = text.charAt(i);
+
+		return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
+	};
+
+	// Index after the whitespace from the given index
+	function skipSpace(i)
+	{
+		while (i < text.length && isSpace(i))
+		{
+			i++;
+		}
+
+		return i;
+	};
+
+	// Adds the text from last to the given index without the whitespace at
+	// its end and returns the index where that whitespace starts
+	function addText(i)
+	{
+		var end = i;
+
+		while (end > last && isSpace(end - 1))
+		{
+			end--;
+		}
+
+		result.push(text.substring(last, end));
+
+		return end;
+	};
+
+	// Keeps the open calls as they are
+	function keepCalls()
+	{
+		if (calls.length > 0)
+		{
+			result.length = calls[0].name;
+			last = calls[0].index;
+			calls = [];
+		}
+	};
+
+	var match = re.exec(text);
+
+	while (match != null)
+	{
+		var call = calls[calls.length - 1];
+		var token = match[0];
+		var index = match.index;
+
+		if (token == '/*')
+		{
+			var commentEnd = text.indexOf('*/', index + 2);
+
+			if (commentEnd < 0)
+			{
+				break;
+			}
+
+			re.lastIndex = commentEnd + 2;
+		}
+		else if (token.length > 1 && (index == 0 || !/[\w-]/.test(text.charAt(index - 1))))
+		{
+			// The name and the whitespace after it, removed if resolved
+			var start = skipSpace(re.lastIndex);
+			result.push(text.substring(last, index), text.substring(index, start));
+			calls.push({index: index, name: result.length - 1, comma: -1, depth: 0});
+			last = start;
+			re.lastIndex = start;
+		}
+		else if (call != null)
+		{
+			if (token != '(' && token != ')' && token != ',' && token.length == 1)
+			{
+				keepCalls();
+			}
+			else if (token != ',' && token != ')')
+			{
+				// Parenthesis or a name that is not a call
+				call.depth++;
+			}
+			else if (call.depth > 0)
+			{
+				if (token == ')')
+				{
+					call.depth--;
+				}
+			}
+			else if (token == ',')
+			{
+				if (call.comma < 0)
+				{
+					var end = addText(index);
+					var start = skipSpace(index + 1);
+
+					if (dark)
+					{
+						// Removes the first argument
+						result.length = call.name + 1;
+					}
+
+					result.push(text.substring(end, start));
+					call.comma = result.length - 1;
+					last = start;
+					re.lastIndex = start;
+				}
+			}
+			else
+			{
+				var end = addText(index);
+				calls.pop();
+
+				if (call.comma < 0)
+				{
+					result.push(text.substring(end, index + 1));
+				}
+				else
+				{
+					result[call.name] = '';
+
+					if (dark)
+					{
+						result[call.comma] = '';
+					}
+					else
+					{
+						// Removes the comma and the second argument
+						result.length = call.comma;
+					}
+				}
+
+				last = index + 1;
+			}
+		}
+
+		match = re.exec(text);
+	}
+
+	keepCalls();
+	result.push(text.substring(last));
+
+	return result.join('');
+};
+
+/**
+ * Returns an object with the given SVG data URI in the light and in the
+ * dark color scheme (see setSvgColorScheme) or null if the image has no
+ * color scheme to set. The markup is kept as it is (bytes), only the
+ * declarations and media features change.
+ */
+Graph.getSvgDataUriColorSchemes = function(dataUri)
+{
+	var result = null;
+
+	if (dataUri != null && dataUri.substring(0, 26) == 'data:image/svg+xml;base64,')
+	{
+		try
+		{
+			var data = atob(dataUri.substring(26));
+
+			if (/color-scheme/i.test(data))
+			{
+				var light = Graph.setSvgColorScheme(data, 'light');
+				var dark = Graph.setSvgColorScheme(data, 'dark');
+
+				if (light != data || dark != data)
+				{
+					result = {light: 'data:image/svg+xml;base64,' + btoa(light),
+						dark: 'data:image/svg+xml;base64,' + btoa(dark)};
+				}
+			}
+		}
+		catch (e)
+		{
+			// ignore
+		}
+	}
+
+	return result;
 };
 
 /**
@@ -18225,9 +18835,16 @@ Graph.prototype.createLayouts = function(list, elkOptions, container)
 				split.options.cellFilter = this.createTieFilter(split.options.cellFilter);
 			}
 
-			layouts.push(new ElkLayout(this,
+			var elkLayout = new ElkLayout(this,
 				Graph.elkLayoutAlgorithms[layoutName],
-				split.layoutOptions, split.options));
+				split.layoutOptions, split.options);
+
+			if (config != null && config.directionSides === true)
+			{
+				Graph.addDirectionSides(elkLayout, split.layoutOptions['elk.direction']);
+			}
+
+			layouts.push(elkLayout);
 		}
 		else if (typeof LibavoidRouting !== 'undefined' &&
 			layoutName === LibavoidRouting.LAYOUT_NAME)
@@ -18344,6 +18961,445 @@ Graph.addConnectionPointReset = function(layout)
 			model.endUpdate();
 		}
 	};
+};
+
+/**
+ * Sides where the connectors of an ELK layout with directionSides start and
+ * end for each value of elk.direction, as [source, target] (see
+ * addDirectionSides).
+ */
+Graph.directionSides = {RIGHT: ['E', 'W'], LEFT: ['W', 'E'], DOWN: ['S', 'N'], UP: ['N', 'S']};
+
+/**
+ * Returns the sides of directionSides for the given value of elk.direction
+ * or null for an unknown value. Without a value, the sides of DOWN, the
+ * default direction of the ELK bridge for flows and trees.
+ */
+Graph.getDirectionSides = function(direction)
+{
+	direction = (direction == null || direction === '') ? 'DOWN' :
+		((typeof direction === 'string') ? direction.toUpperCase() : null);
+
+	return (direction != null && Object.prototype.hasOwnProperty.call(
+		Graph.directionSides, direction)) ? Graph.directionSides[direction] : null;
+};
+
+/**
+ * Lets the given ELK layout (see createLayouts) free the fixed connection
+ * points of the connectors that it lays out which are not on the sides of
+ * the given value of elk.direction (see directionSides): from left to right
+ * (RIGHT) the connectors start on the right side of their sources and end
+ * on the left side of their targets, from top to bottom (DOWN) at the
+ * bottom and at the top, and so on. Connection points on these sides, the
+ * corners included, stay. For directionSides in the config of the tiles
+ * Flow and Tree of Arrange my diagram, of Arrange > Layout and of the
+ * presets of the desktop's --layout (jgraph/drawio-desktop#2620: every
+ * connector of a flow from left to right started at the bottom, at the
+ * connection point that the diagram had there).
+ *
+ * The bridge keeps the connection points of anchored ends, with exitDx
+ * (entryDx) and numeric exitX and exitY (entryX and entryY) in their style,
+ * which a connect to a point of a shape writes (see "User fixed anchors
+ * survive ELK runs" in docs/claude/layouts.md). It reads them when it
+ * converts the graph (Adapter._anchoredPoint, only for the ends that attach
+ * to their terminal itself), which prepare does before the edit of the
+ * layout, and once more when it applies the result. So while _convertGraph
+ * runs, _anchoredPoint returns no anchor for the ends that are freed, and
+ * the application first removes their connection points from the styles of
+ * these connectors, in the edit of the layout, where the bridge then writes
+ * the connection points of its routes. This needs _convertGraph,
+ * _applyResult and Adapter.prototype._anchoredPoint of drawio-elk.min.js and
+ * changes nothing without them, and with Keep style (edgeStyleMode keep),
+ * which leaves the connectors as they are. As ELK may run asynchronously,
+ * the application checks the freed ends again: it frees only those whose
+ * connection point is still the one that the conversion read and still off
+ * the side, and a connection point that the user sets or moves in between
+ * stays where the user set it (the bridge keeps it as for an anchored end,
+ * see getConnectionAnchorKey). A run that frees nothing changes no style, so
+ * the layout converges.
+ */
+Graph.addDirectionSides = function(layout, direction)
+{
+	var sides = Graph.getDirectionSides(direction);
+	var adapter = (layout != null && layout.constructor != null) ? layout.constructor.Adapter : null;
+	adapter = (adapter == null && typeof ElkLayout !== 'undefined') ? ElkLayout.Adapter : adapter;
+
+	// Keep style (edgeStyleMode keep) leaves the connectors as they are
+	if (sides != null && layout.edgeStyleMode !== 'keep' &&
+		typeof layout._convertGraph === 'function' &&
+		typeof layout._applyResult === 'function' && adapter != null &&
+		adapter.prototype != null && typeof adapter.prototype._anchoredPoint === 'function')
+	{
+		var convertGraph = layout._convertGraph;
+		var applyResult = layout._applyResult;
+		var freed = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+
+		layout._convertGraph = function()
+		{
+			var proto = adapter.prototype;
+			var anchoredPoint = proto._anchoredPoint;
+			var seen = new mxDictionary();
+			var ends = [];
+			var result = null;
+
+			// Synchronous, so no other conversion sees it
+			proto._anchoredPoint = function(edge, source)
+			{
+				var pt = anchoredPoint.apply(this, arguments);
+				var graph = this.graph;
+
+				if (pt != null && graph != null && typeof graph.isConnectionOffSide === 'function' &&
+					graph.isConnectionOffSide(edge, graph.getCellStyle(edge), source,
+						sides[(source) ? 0 : 1]))
+				{
+					var end = seen.get(edge);
+
+					if (end == null)
+					{
+						end = {cell: edge, source: false, target: false};
+						seen.put(edge, end);
+						ends.push(end);
+					}
+
+					end[(source) ? 'source' : 'target'] = true;
+					end[(source) ? 'sourceAnchor' : 'targetAnchor'] =
+						Graph.getConnectionAnchorKey(pt);
+					pt = null;
+				}
+
+				return pt;
+			};
+
+			try
+			{
+				result = convertGraph.apply(this, arguments);
+			}
+			finally
+			{
+				proto._anchoredPoint = anchoredPoint;
+			}
+
+			if (freed != null && result != null && typeof result === 'object' && ends.length > 0)
+			{
+				freed.set(result, ends);
+			}
+
+			return result;
+		};
+
+		layout._applyResult = function(parent, converted)
+		{
+			var ends = (freed != null && converted != null && typeof converted === 'object') ?
+				freed.get(converted) : null;
+
+			// The model may have changed while ELK ran asynchronously: an end
+			// is freed only if its connection point is still the one that the
+			// conversion read and still off the side, and a connection point
+			// that the user has set or moved since stays where the user set it
+			// (the bridge keeps the connection points of the ends that it has
+			// in anchoredEnds, by the ids of its edges in elkToCellMap, and
+			// else writes the place of its route)
+			if (ends != null)
+			{
+				var current = [];
+				var kept = [];
+
+				for (var i = 0; i < ends.length; i++)
+				{
+					var style = this.graph.getCellStyle(ends[i].cell);
+					var end = {cell: ends[i].cell, source: false, target: false};
+					var keep = {cell: ends[i].cell, source: false, target: false};
+
+					for (var j = 0; j < 2; j++)
+					{
+						var source = j == 0;
+						var name = (source) ? 'source' : 'target';
+
+						if (ends[i][name])
+						{
+							var anchor = Graph.getConnectionAnchorKey(
+								Graph.getConnectionAnchor(style, source));
+
+							if (anchor != null && anchor == ends[i][name + 'Anchor'] &&
+								this.graph.isConnectionOffSide(ends[i].cell,
+									style, source, sides[j]))
+							{
+								end[name] = true;
+							}
+							else if (anchor != null)
+							{
+								keep[name] = true;
+							}
+						}
+					}
+
+					if (end.source || end.target)
+					{
+						current.push(end);
+					}
+
+					if (keep.source || keep.target)
+					{
+						kept.push(keep);
+					}
+				}
+
+				ends = (current.length > 0) ? current : null;
+				Graph.keepAnchoredEnds(converted, kept);
+			}
+
+			if (ends != null)
+			{
+				var model = this.graph.getModel();
+				model.beginUpdate();
+
+				try
+				{
+					this.graph.removeConnectionPointEnds(ends);
+
+					return applyResult.apply(this, arguments);
+				}
+				finally
+				{
+					model.endUpdate();
+				}
+			}
+			else
+			{
+				return applyResult.apply(this, arguments);
+			}
+		};
+	}
+
+	return layout;
+};
+
+/**
+ * Returns the connection point of the source (or target if source is false)
+ * in the given style of a connector as the ELK bridge reads it for an
+ * anchored end (Adapter._anchoredPoint of drawio-elk.min.js), with exitDx
+ * (entryDx) and numeric exitX and exitY (entryX and entryY), as an object
+ * with x, y, dx and dy, or null (see addDirectionSides).
+ */
+Graph.getConnectionAnchor = function(style, source)
+{
+	var prefix = (source) ? 'exit' : 'entry';
+	var result = null;
+
+	if (style != null && style[prefix + 'Dx'] != null)
+	{
+		var x = parseFloat(style[prefix + 'X']);
+		var y = parseFloat(style[prefix + 'Y']);
+
+		if (!isNaN(x) && !isNaN(y))
+		{
+			result = {x: x, y: y, dx: parseFloat(style[prefix + 'Dx']) || 0,
+				dy: parseFloat(style[prefix + 'Dy']) || 0};
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns a string for the given connection point (see getConnectionAnchor),
+ * which is equal for equal points, or null if the point is null.
+ */
+Graph.getConnectionAnchorKey = function(pt)
+{
+	return (pt != null) ? [pt.x, pt.y, pt.dx, pt.dy].join(',') : null;
+};
+
+/**
+ * Marks the given ends ({cell, source, target}) as anchored in the result of
+ * _convertGraph of the ELK bridge (anchoredEnds by the ids of its edges in
+ * elkToCellMap), so that its application keeps their connection points (see
+ * addDirectionSides). Does nothing without these.
+ */
+Graph.keepAnchoredEnds = function(converted, ends)
+{
+	var anchored = (converted != null) ? converted.anchoredEnds : null;
+	var map = (converted != null) ? converted.elkToCellMap : null;
+
+	if (ends != null && ends.length > 0 && anchored != null &&
+		typeof anchored === 'object' && map != null && typeof map === 'object')
+	{
+		var lookup = new mxDictionary();
+
+		for (var i = 0; i < ends.length; i++)
+		{
+			lookup.put(ends[i].cell, ends[i]);
+		}
+
+		for (var id in map)
+		{
+			// Ids come from cell ids, so no key of the prototype
+			var end = (id !== '__proto__' && Object.prototype.hasOwnProperty.call(map, id) &&
+				map[id] != null && typeof map[id] === 'object') ?
+				lookup.get(map[id]) : null;
+
+			if (end != null)
+			{
+				var entry = Object.prototype.hasOwnProperty.call(anchored, id) ?
+					anchored[id] : null;
+
+				if (entry == null || typeof entry !== 'object')
+				{
+					entry = {source: false, target: false};
+					anchored[id] = entry;
+				}
+
+				entry.source = entry.source === true || end.source;
+				entry.target = entry.target === true || end.target;
+			}
+		}
+	}
+};
+
+/**
+ * Returns true if the source (or target if source is false) of the given
+ * connector with the given style is anchored as the ELK bridge reads it,
+ * with exitDx (entryDx) and numeric exitX and exitY (entryX and entryY), at
+ * a point that is not on the given side (N, E, S or W) of its terminal (see
+ * addDirectionSides). The point is where the view puts it, rotated, flipped
+ * and turned with the terminal, without the projection onto the perimeter
+ * and not rounded, relative to the bounds of the turned terminal, or from
+ * the geometry of the terminal if it has no state. A point is on a
+ * side if it is in the triangle between that side and the centre of the
+ * terminal, with a tolerance of 2 % of half the size of the terminal (1 % of
+ * its width or height), so a corner is on both of its sides, and the centre
+ * on none. An end without a terminal of a known size is kept.
+ */
+Graph.prototype.isConnectionOffSide = function(edge, style, source, side)
+{
+	var prefix = (source) ? 'exit' : 'entry';
+	var x = parseFloat(style[prefix + 'X']);
+	var y = parseFloat(style[prefix + 'Y']);
+
+	if (style[prefix + 'Dx'] == null || !isFinite(x) || !isFinite(y))
+	{
+		return false;
+	}
+
+	var dx = parseFloat(style[prefix + 'Dx']) || 0;
+	var dy = parseFloat(style[prefix + 'Dy']) || 0;
+	var terminal = this.model.getTerminal(edge, source);
+	var state = (terminal != null) ? this.view.getState(terminal) : null;
+	var nx = null;
+	var ny = null;
+
+	if (state != null && state.width > 0 && state.height > 0)
+	{
+		// Not rounded to whole pixels, which would move a corner off its
+		// side at a small zoom
+		var pt = this.getConnectionPoint(state, new mxConnectionConstraint(
+			new mxPoint(x, y), false, null, dx, dy), false);
+
+		if (pt != null)
+		{
+			// The sides of the bounds of the turned shape, which are its
+			// sides for multiples of 90 degrees (an approximation in between)
+			var rad = mxUtils.toRadians(parseFloat(mxUtils.getValue(
+				state.style, mxConstants.STYLE_ROTATION, 0)) || 0);
+			var cos = Math.abs(Math.cos(rad));
+			var sin = Math.abs(Math.sin(rad));
+			nx = (pt.x - state.getCenterX()) * 2 / (state.width * cos + state.height * sin);
+			ny = (pt.y - state.getCenterY()) * 2 / (state.width * sin + state.height * cos);
+		}
+	}
+	else
+	{
+		var geo = (terminal != null) ? this.getCellGeometry(terminal) : null;
+
+		if (geo != null && geo.width > 0 && geo.height > 0)
+		{
+			nx = (x + dx / geo.width) * 2 - 1;
+			ny = (y + dy / geo.height) * 2 - 1;
+		}
+	}
+
+	if (nx == null || !isFinite(nx) || !isFinite(ny))
+	{
+		return false;
+	}
+
+	var tol = 0.02;
+	var u = (side == 'E') ? nx : ((side == 'W') ? -nx : ((side == 'S') ? ny : -ny));
+	var v = (side == 'E' || side == 'W') ? ny : nx;
+
+	return !(u > tol && u >= Math.abs(v) - tol);
+};
+
+/**
+ * Removes the connection points of the given ends of connectors from their
+ * styles, as {cell, source, target} where source and target say which ends
+ * (see addDirectionSides). Writes only what changes.
+ */
+Graph.prototype.removeConnectionPointEnds = function(ends)
+{
+	var model = this.getModel();
+	model.beginUpdate();
+
+	try
+	{
+		for (var i = 0; i < ends.length; i++)
+		{
+			var cell = ends[i].cell;
+
+			if (model.contains(cell))
+			{
+				var prev = model.getStyle(cell);
+				var style = prev;
+
+				for (var j = 0; j < BalloonTreeLayout.connectionPointKeys.length; j++)
+				{
+					var key = BalloonTreeLayout.connectionPointKeys[j];
+
+					if ((ends[i].source && key.indexOf('exit') == 0) ||
+						(ends[i].target && key.indexOf('entry') == 0))
+					{
+						style = mxUtils.setStyle(style, key, null);
+					}
+				}
+
+				if (style != prev)
+				{
+					model.setStyle(cell, style);
+				}
+			}
+		}
+	}
+	finally
+	{
+		model.endUpdate();
+	}
+};
+
+/**
+ * Returns the ends of the given connectors whose connection points are not
+ * on the sides of the given value of elk.direction (see addDirectionSides)
+ * as {cell, source, target}, for the connectors of layout containers, which
+ * are freed once, on the click, as directionSides is never in a childLayout
+ * (see "Connectors on the sides of the direction" in docs/claude/layouts.md).
+ */
+Graph.prototype.getOffSideConnectionEnds = function(edges, direction)
+{
+	var sides = Graph.getDirectionSides(direction);
+	var ends = [];
+
+	for (var i = 0; sides != null && i < edges.length; i++)
+	{
+		var style = this.getCellStyle(edges[i]);
+		var end = {cell: edges[i], source: this.isConnectionOffSide(edges[i], style, true, sides[0]),
+			target: this.isConnectionOffSide(edges[i], style, false, sides[1])};
+
+		if (end.source || end.target)
+		{
+			ends.push(end);
+		}
+	}
+
+	return ends;
 };
 
 /**
@@ -24629,6 +25685,37 @@ Graph.prototype.setAdaptiveColors = function(value)
 Graph.prototype.getAdaptiveColors = function()
 {
 	return (this.adaptiveColors != null) ? this.adaptiveColors : Graph.defaultAdaptiveColors;
+};
+
+/**
+ * Specifies if the SVG images of this graph on the screen get the color
+ * scheme written into them where Graph.passColorSchemeToSvgImages is true
+ * (see mxImageShape.getColorSchemeImage). The editor and the viewer turn it
+ * on for their graph, which they repaint when the dark mode changes (see
+ * updateSvgImageColorSchemes); other graphs, such as the graph of the
+ * sidebar, whose thumbnails are clones that are not repainted, and the
+ * graphs of exports, keep their images as they are. Default is false.
+ */
+Graph.prototype.writeColorSchemeToSvgImages = false;
+
+/**
+ * Repaints the SVG images that have the color scheme of the screen written
+ * into them (see mxImageShape.getColorSchemeImage), eg. after a change of
+ * the dark mode, which repaints no cells.
+ */
+Graph.prototype.updateSvgImageColorSchemes = function()
+{
+	if (Graph.passColorSchemeToSvgImages && this.writeColorSchemeToSvgImages)
+	{
+		this.view.states.visit(function(id, state)
+		{
+			if (state.shape != null && state.shape.colorSchemeImages != null &&
+				state.shape.node != null)
+			{
+				state.shape.redraw();
+			}
+		});
+	}
 };
 
 /**
@@ -36556,8 +37643,10 @@ Graph.prototype.isEdgeLabelCell = function(cell)
 					mxConstants.STYLE_TARGET_PERIMETER_SPACING] || 0);
 			}
 
-			// The perimeter is not rotated (see getFloatingTerminalPoint)
+			// The perimeter is not rotated (see getFloatingTerminalPoint),
+			// and a rotation that is not a finite angle counts as none there
 			var alpha = mxUtils.toRadians(Number(terminal.style[mxConstants.STYLE_ROTATION] || '0'));
+			alpha = (isFinite(alpha)) ? alpha : 0;
 			var center = new mxPoint(terminal.getCenterX(), terminal.getCenterY());
 
 			if (alpha != 0)
@@ -42966,22 +44055,45 @@ if (typeof mxVertexHandler !== 'undefined')
 		{
 			var angle = parseFloat(value);
 
-			if (!isNaN(angle))
+			if (isFinite(angle) && this.isRotatableGroup(cell))
 			{
-				angle = mxUtils.normalizeAngle(angle);
-			}
+				// A rotation that is not a finite angle (eg. Infinity of a crafted
+				// file, drawn without a turn) counts as 0 (see getFiniteRotation)
+				var current = this.getFiniteRotation(this.getCurrentCellStyle(cell));
+				var delta = 0;
 
-			if (!isNaN(angle) && this.isRotatableGroup(cell))
+				// No change for the same turn as shown (both rounded as in
+				// mxUtils.normalizeAngle), so that the angle of the cell applied
+				// unchanged (eg. 330 for -30 or -30.00000000005 of a file of
+				// before) does not turn the children by 360
+				if (mxUtils.normalizeAngle(angle) != mxUtils.normalizeAngle(current))
+				{
+					// The children are turned by the angle as given minus the
+					// angle as stored, as before angles were kept between 0 and
+					// 360 (-30, not 330, for -30 typed into the field of a group
+					// without rotation: the sine and cosine of 330 differ from
+					// those of -30 in the last digits, which moved a child at
+					// x=30.5 to 30 instead of 31), without whole turns (30 for
+					// 390, whose sine and cosine differ from those of 30 too,
+					// and a finite turn for 1e308). % has no rounding error and
+					// changes no angle between -360 and 360, so the turn for
+					// such angles is the subtraction of before. Infinity is
+					// stored as before, without a turn of the children.
+					delta = ((angle % 360) - (current % 360)) % 360;
+				}
+
+				this.rotateCell(cell, delta);
+			}
+			// A value that is not a finite angle (eg. Infinity from a plugin or
+			// an embed script) is stored as given, as normalizeAngle gives NaN
+			// for it
+			else if (isFinite(angle))
 			{
-				// Against the same turn between 0 and 360, so that the angle of
-				// the cell applied unchanged (eg. 330 for -30 of a file of before)
-				// does not turn the children by 360
-				this.rotateCell(cell, angle - mxUtils.normalizeAngle(parseFloat(
-					this.getCurrentCellStyle(cell)[mxConstants.STYLE_ROTATION]) || 0));
+				this.setCellStyles(mxConstants.STYLE_ROTATION, mxUtils.normalizeAngle(angle), [cell]);
 			}
 			else
 			{
-				this.setCellStyles(mxConstants.STYLE_ROTATION, (isNaN(angle)) ? value : angle, [cell]);
+				this.setCellStyles(mxConstants.STYLE_ROTATION, value, [cell]);
 			}
 		};
 
@@ -43009,9 +44121,11 @@ if (typeof mxVertexHandler !== 'undefined')
 					{
 						if (!model.isEdge(cell))
 						{
-							// The same turn between 0 and 360 (see mxUtils.normalizeAngle)
-							var total = mxUtils.normalizeAngle((this.getCurrentCellStyle(
-								cell)[mxConstants.STYLE_ROTATION] || 0) + angle);
+							// The same turn between 0 and 360 (see mxUtils.normalizeAngle),
+							// from 0 for a rotation that is not a finite angle (eg.
+							// Infinity of a crafted file, see getFiniteRotation)
+							var total = mxUtils.normalizeAngle(this.getFiniteRotation(
+								this.getCurrentCellStyle(cell)) + angle);
 							this.setCellStyles(mxConstants.STYLE_ROTATION, total, [cell]);
 						}
 
@@ -43053,6 +44167,20 @@ if (typeof mxVertexHandler !== 'undefined')
 		};
 
 		/**
+		 * Returns the rotation of the given style in degrees, or 0 if there is
+		 * none or it is not a finite angle (eg. Infinity, abc or 1e308 of a
+		 * crafted file, whose angle in radians is not finite: such a shape is
+		 * drawn without a turn), so that a group with it turns and resizes its
+		 * children as one without a turn instead of giving them NaN.
+		 */
+		Graph.prototype.getFiniteRotation = function(style)
+		{
+			var rotation = parseFloat(style[mxConstants.STYLE_ROTATION]);
+
+			return (isFinite(mxUtils.toRadians(rotation))) ? rotation : 0;
+		};
+
+		/**
 		 * Returns true if a recursive resize of the given group must transform
 		 * the children in rotated group coordinates (see resizeChildCells):
 		 * the cell is a rotatable group (see isRotatableGroup) with a
@@ -43060,8 +44188,8 @@ if (typeof mxVertexHandler !== 'undefined')
 		 */
 		Graph.prototype.isRotatedGroupResize = function(cell)
 		{
-			return this.isRotatableGroup(cell) && mxUtils.mod(parseFloat(
-				this.getCurrentCellStyle(cell)[mxConstants.STYLE_ROTATION]) || 0, 360) != 0;
+			return this.isRotatableGroup(cell) && mxUtils.mod(this.getFiniteRotation(
+				this.getCurrentCellStyle(cell)), 360) != 0;
 		};
 
 		/**
@@ -43078,8 +44206,7 @@ if (typeof mxVertexHandler !== 'undefined')
 		{
 			if (this.isRotatedGroupResize(cell))
 			{
-				var alpha = parseFloat(this.getCurrentCellStyle(cell)[
-					mxConstants.STYLE_ROTATION]) || 0;
+				var alpha = this.getFiniteRotation(this.getCurrentCellStyle(cell));
 				this.resizeRotatedGroupChildren(cell, this.model.getGeometry(cell),
 					newGeo, alpha, alpha);
 			}
@@ -43170,7 +44297,7 @@ if (typeof mxVertexHandler !== 'undefined')
 					else if (model.isVertex(child) && !geo.relative)
 					{
 						var style = this.getCurrentCellStyle(child);
-						var theta = parseFloat(style[mxConstants.STYLE_ROTATION]) || 0;
+						var theta = this.getFiniteRotation(style);
 						var phi = mxUtils.toRadians(theta - oldAngle);
 
 						// Scales of the child's width and height axes as seen
@@ -48362,6 +49489,9 @@ if (typeof mxVertexHandler !== 'undefined')
 			var radius = this.getRoundedPerimeterArcSize(vertex, bounds);
 			var cx = new mxPoint(bounds.getCenterX(), bounds.getCenterY());
 			var rot = mxUtils.toRadians(mxUtils.getValue(vertex.style, mxConstants.STYLE_ROTATION, 0));
+			// None for a rotation that is not a finite angle (eg. abc or
+			// Infinity of a crafted file, drawn without a turn, see getFloatingTerminalPoint)
+			rot = (isFinite(rot)) ? rot : 0;
 			var pt = (rot != 0) ? mxUtils.getRotatedPoint(point, Math.cos(-rot), Math.sin(-rot), cx) : point;
 			var arc = this.getRoundedPerimeterArcCenter(bounds, radius, pt);
 
@@ -48393,6 +49523,9 @@ if (typeof mxVertexHandler !== 'undefined')
 			var bounds = this.view.getPerimeterBounds(vertex);
 			var cx = new mxPoint(bounds.getCenterX(), bounds.getCenterY());
 			var rot = mxUtils.toRadians(mxUtils.getValue(vertex.style, mxConstants.STYLE_ROTATION, 0));
+			// None for a rotation that is not a finite angle (eg. abc or
+			// Infinity of a crafted file, drawn without a turn, see getFloatingTerminalPoint)
+			rot = (isFinite(rot)) ? rot : 0;
 			var pt = (rot != 0) ? mxUtils.getRotatedPoint(point, Math.cos(-rot), Math.sin(-rot), cx) : point;
 			var dx = pt.x - cx.x;
 			var dy = pt.y - cx.y;
@@ -48482,6 +49615,9 @@ if (typeof mxVertexHandler !== 'undefined')
 			{
 				var cx = new mxPoint(bounds.getCenterX(), bounds.getCenterY());
 				var rot = mxUtils.toRadians(mxUtils.getValue(vertex.style, mxConstants.STYLE_ROTATION, 0));
+				// None for a rotation that is not a finite angle (eg. abc or
+				// Infinity of a crafted file, drawn without a turn, see getFloatingTerminalPoint)
+				rot = (isFinite(rot)) ? rot : 0;
 				var pt = (rot != 0) ? mxUtils.getRotatedPoint(point, Math.cos(-rot), Math.sin(-rot), cx) : point;
 
 				// The perimeter returns the point on the arc on the ray from the centre
@@ -48762,6 +49898,9 @@ if (typeof mxVertexHandler !== 'undefined')
 			var bounds = this.view.getPerimeterBounds(vertex);
 			var cx = new mxPoint(bounds.getCenterX(), bounds.getCenterY());
 			var rot = mxUtils.toRadians(mxUtils.getValue(vertex.style, mxConstants.STYLE_ROTATION, 0));
+			// None for a rotation that is not a finite angle (eg. abc or
+			// Infinity of a crafted file, drawn without a turn, see getFloatingTerminalPoint)
+			rot = (isFinite(rot)) ? rot : 0;
 			var pt = (rot != 0) ? mxUtils.getRotatedPoint(point, Math.cos(-rot), Math.sin(-rot), cx) : point;
 			pt = mxPerimeter.RectanglePerimeter(bounds, vertex, pt, false);
 
@@ -50455,9 +51594,16 @@ if (typeof mxVertexHandler !== 'undefined')
 				point = new mxPoint(bounds.x + constraint.point.x * bounds.width + constraint.dx * scale,
 						bounds.y + constraint.point.y * bounds.height + constraint.dy * scale);
 				
-				// Rotation for direction before projection on perimeter
+				// Rotation for direction before projection on perimeter, none for
+				// a rotation that is not a finite angle (eg. abc or Infinity of a
+				// crafted file, drawn without a turn, see getFloatingTerminalPoint)
 				var r2 = vertex.style[mxConstants.STYLE_ROTATION] || 0;
-				
+
+				// A number from here on, so that the turn of the direction is added
+				// to it (a hexadecimal number is no number of a style and stays
+				// text, eg. 0x1E, to which the turn was appended)
+				r2 = (isFinite(mxUtils.toRadians(r2))) ? Number(r2) : 0;
+
 				if (constraint.perimeter)
 				{
 					if (r1 != 0)

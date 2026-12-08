@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Turite neįrašytų pakeitimų. Įrašyti juos prieš iš 
 aboutSaveAndReload=Įrašyti ir įkelti iš naujo
 cfgAboutDialog=Apie draw.io su naujinimais
 cfgAboutDialogHelp=Versija meniu Pagalba pabaigoje atveria langą Apie draw.io, kuris pasiūlo įkelti iš naujo, kai paruošta nauja internetinės programos versija
+managedByOrganization=Tvarko jūsų organizacija
+managedByOrganizationKeys=Tvarko jūsų organizacija: {1}

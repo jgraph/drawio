@@ -575,8 +575,13 @@ TidyWindow.prototype.init = function()
 	buttons.className = 'geTidyPanelButtons';
 	footer.appendChild(buttons);
 
+	// Undo closes the panel without its result and, as Back and Escape, goes
+	// back to the place that opened it, if it has a way back (the tiles of
+	// Arrange my diagram; Kym, 7 December 2026: Undo of Tidy up closed
+	// Arrange my diagram completely)
 	this.undoButton = mxUtils.button(mxResources.get('undo'), mxUtils.bind(this, function()
 	{
+		var back = this.back;
 		this.clearPreview();
 
 		if (this.isEditable())
@@ -586,6 +591,11 @@ TidyWindow.prototype.init = function()
 		}
 
 		this.destroy();
+
+		if (back != null)
+		{
+			back.fn();
+		}
 	}));
 	this.undoButton.className = 'geTidyButton';
 	buttons.appendChild(this.undoButton);

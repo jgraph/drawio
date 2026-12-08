@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=မသိမ်းရသေးသော ပြောင်
 aboutSaveAndReload=သိမ်းပြီး ပြန်လည်ဖွင့်ရန်
 cfgAboutDialog=အပ်ဒိတ်များနှင့်အတူ draw.io အကြောင်း
 cfgAboutDialogHelp=အကူအညီ မီနူး၏ အဆုံးရှိ ဗားရှင်းသည် draw.io အကြောင်း ကို ဖွင့်ပြီး အွန်လိုင်းအက်ပ်၏ ဗားရှင်းအသစ် အသင့်ဖြစ်သောအခါ ပြန်လည်ဖွင့်ရန် အကြံပြုသည်
+managedByOrganization=သင့်အဖွဲ့အစည်းက စီမံခန့်ခွဲထားသည်
+managedByOrganizationKeys=သင့်အဖွဲ့အစည်းက စီမံခန့်ခွဲထားသည်: {1}

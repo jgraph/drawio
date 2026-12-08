@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Есть несохранённые изменения. С
 aboutSaveAndReload=Сохранить и перезагрузить
 cfgAboutDialog=О сервисе draw.io с обновлениями
 cfgAboutDialogHelp=Версия в конце меню «Помощь» открывает «О сервисе draw.io», где предлагается перезагрузка, когда готова новая версия онлайн-приложения
+managedByOrganization=Управляется вашей организацией
+managedByOrganizationKeys=Управляется вашей организацией: {1}

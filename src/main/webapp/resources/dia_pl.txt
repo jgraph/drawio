@@ -3308,3 +3308,5 @@ aboutSaveBeforeReload=Masz niezapisane zmiany. Zapisać je przed ponownym załad
 aboutSaveAndReload=Zapisz i załaduj ponownie
 cfgAboutDialog=O aplikacji draw.io z aktualizacjami
 cfgAboutDialogHelp=Wersja na końcu menu Pomoc otwiera O aplikacji draw.io, które proponuje ponowne załadowanie, gdy nowa wersja aplikacji online jest gotowa
+managedByOrganization=Zarządzane przez Twoją organizację
+managedByOrganizationKeys=Zarządzane przez Twoją organizację: {1}
