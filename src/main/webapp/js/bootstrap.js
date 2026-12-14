@@ -346,8 +346,8 @@ if (isLocalStorage && urlParams['channel'] != null)
 // (Editor.fusionUserMarks: the settings, the storage choice and the accepted
 // terms); fusionReset=classic and fusionReset=simple keep the settings but
 // store kennedy or simple and remove the notice of the theme (modernNotice)
-// and the count of its offer (fusionOffer). It runs before the preload below
-// reads the settings, and the parameter leaves the URL and urlParams, so that
+// and the count of its offer (fusionOffer). It runs before App.main reads
+// the settings, and the parameter leaves the URL and urlParams, so that
 // a reload is the next start and not another reset. Only the query of the
 // URL counts: a fusionReset in the #P fragment (the URL parameters as JSON
 // above), which stays in the URL on a reload, is ignored, as it would reset
@@ -445,107 +445,14 @@ if (isLocalStorage && urlParams['channel'] != null)
 // offer a theme whose stylesheet it does not have.
 var mxFusionThemeBuild = 'none';
 
-// Preloads the stylesheet of the theme Fusion if the URL or the stored theme
-// starts a session of it, so that it loads next to app.min.js instead of
-// after it ran. The scripts of the theme (js/fusion.min.js) are not
-// preloaded: SimpleUi.getScriptsUrl requests them with the version of
-// app.min.js (?v=EditorUi.VERSION), which is not known here, and a preload
-// of another URL would download them twice; the service workers of the
-// editor precache them (workbox-config.js, workbox-config-app-diagrams-net.js).
-// The URL and conditions are those of SimpleUi.loadCss and
-// Editor.modernTheme in FusionTheme.js and of uiTheme in Init.js (a stored
-// theme does not apply in embeds, the lightbox and Teams; chromeless views
-// and browsers without light-dark get no session of the theme). A stored
-// Fusion applies only with test=1 or where Editor.fusionThemeOffered is true,
-// the web app on the hosts of Editor.fusionThemeHosts (app.diagrams.net and
-// preprod.diagrams.net), the previews of drawio-dev
-// (Editor.fusionThemePreviewHosts) and the desktop app (mxIsElectron above,
-// where this tree ships the theme, Editor.isFusionThemeDesktop) outside
-// embeds, Teams and chromeless views; the list of hosts here (fusionHosts)
-// and the pattern of the previews must equal Editor.fusionThemeHosts and
-// Editor.fusionThemePreviewHosts in FusionTheme.js. Init.js runs after this
-// and changes the URL parameters before uiTheme reads them: embedInline=1 sets ui=sketch and embed=1,
-// extAuth=1 (Teams) chooses sketch and the viewer domain sets lightbox=1, so
-// these are checked here as well. The first start of a new user (no stored
-// settings, storage choice or accepted terms, Editor.fusionUserMarks, and no
-// theme in the URL: ui=, sketch=1, atlas=1) on those hosts and in the desktop
-// app (a new install) opens
-// Fusion (Editor.fusionThemeDefault in FusionTheme.js, whose conditions these
-// must equal). Builds without the theme preload nothing: fusionBuild is
-// Editor.fusionThemeBuild of FusionTheme.js, which the public repository sets
-// to none in both files (github-deploy.xml).
-(function()
-{
-    try
-    {
-        var ui = (urlParams['embedInline'] == '1' || urlParams['extAuth'] == '1') ?
-            'sketch' : urlParams['ui'];
-        var lightbox = urlParams['lightbox'] == '1' ||
-            window.location.hostname == 'viewer.diagrams.net';
-        var fusionHosts = ['app.diagrams.net', 'preprod.diagrams.net'];
-        var fusionBuild = mxFusionThemeBuild;
-        var offered = fusionHosts.indexOf(window.location.hostname) >= 0 ||
-            /(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname) ||
-            (mxIsElectron && fusionBuild != 'none');
-
-        if (ui == null && (urlParams['test'] == '1' || offered) &&
-            isLocalStorage && urlParams['embed'] != '1' && !lightbox)
-        {
-            var value = localStorage.getItem('.drawio-config');
-
-            if (value != null)
-            {
-                ui = JSON.parse(value).ui;
-            }
-            else if (offered &&
-                urlParams['sketch'] != '1' && urlParams['atlas'] != '1' &&
-                localStorage.getItem('.mode') == null &&
-                localStorage.getItem('.drawio-terms') == null)
-            {
-                ui = 'fusion';
-            }
-        }
-
-        if (fusionBuild != 'none' && (ui == 'fusion' || ui == 'modern' || (ui == 'simple' &&
-            urlParams['simple'] == 'new')) && !lightbox &&
-            urlParams['chrome'] != '0' && window.CSS != null &&
-            CSS.supports('color', 'light-dark(white, black)'))
-        {
-            var dev = urlParams['dev'] == '1';
-            var links = document.getElementsByTagName('link');
-            var head = document.getElementsByTagName('head')[0];
-            var css = 'styles/' + ((dev) ? 'fusion.css' : 'fusion.min.css');
-
-            for (var i = 0; i < links.length; i++)
-            {
-                var href = links[i].getAttribute('href');
-
-                if (links[i].getAttribute('rel') == 'stylesheet' && href != null &&
-                    /(^|\/)grapheditor\.css([?#]|$)/.test(href))
-                {
-                    css = href.replace(/grapheditor\.css(?=[?#]|$)/,
-                        (dev) ? 'fusion.css' : 'fusion.min.css');
-                    break;
-                }
-            }
-
-            var preload = function(url, type)
-            {
-                var link = document.createElement('link');
-                link.setAttribute('rel', 'preload');
-                link.setAttribute('as', type);
-                link.setAttribute('href', url);
-                head.appendChild(link);
-            };
-
-            preload(css, 'style');
-        }
-    }
-    catch (e)
-    {
-        // ignore
-    }
-})();
+// The stylesheet of the theme Fusion is not preloaded here: Safari answered
+// its URL after a reload with the copy that the page before had preloaded,
+// without asking the server, so a page ran the scripts of a new deploy with
+// the stylesheet of the last one (WebKit, 11 December 2026). SimpleUi.loadCss
+// of FusionTheme.js loads it at the start of a session of the theme, next to
+// js/fusion.min.js, with the version of app.min.js in its URL
+// (SimpleUi.getCssUrl), which is not known here, and checks its release
+// (SimpleUi.isCssVersion).
 
 var mxScriptsLoaded = false, mxWinLoaded = false;
 

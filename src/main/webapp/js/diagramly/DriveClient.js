@@ -215,9 +215,9 @@ DriveClient.prototype.tokenChannelName = 'drawio-drive-auth';
  * (__Host-auth-state-google), so the state of a second renewal replaced that
  * of the first one, whose refresh got a 401. The worker and AbsAuth.java keep
  * a cookie for each pending state now (the worker 3 for Google, see
- * STATE_SLOTS in auth.mjs, AbsAuth.java 8 for each service); the lock stays for the
- * servers before that (a self-hosted servlet that is not updated, a rollback
- * of the worker).
+ * PROVIDERS in src/main/server/workers/auth/core.mjs, AbsAuth.java 8 for each
+ * service); the lock stays for the servers before that (a self-hosted servlet
+ * that is not updated, a rollback of the worker).
  */
 DriveClient.prototype.tokenLockName = 'drawio-auth-state-google';
 
@@ -877,7 +877,7 @@ DriveClient.prototype.authorize = function(immediate, success, error, remember, 
 							release();
 						}
 
-						this.authorizeStep2(req.getText(), immediate, done(success), fail,
+						this.authorizeStep2(this.getStateOf(req), immediate, done(success), fail,
 							remember, popup, release);
 					}
 					else
@@ -1498,9 +1498,9 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 						'&redirect_uri=' + encodeURIComponent(this.redirectUri) + 
 						'&response_type=code&include_granted_scopes=true' +
 						(remember? '&access_type=offline&prompt=consent%20select_account' : '') + //Ask for consent again to get a new refresh token
-						'&scope=' + encodeURIComponent(this.scopes.join(' ')) +
+						'&scope=' + encodeURIComponent(this.scopes.join(' ')) + this.getPkceParams(state) +
 						'&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host + '&token=' + state + //To identify which app/domain is used
-						'&relay=1' + this.getRedirectPathState());
+						'&relay=1' + this.getPkceState(state) + this.getRedirectPathState());
 				
 				if (popup == null)
 				{

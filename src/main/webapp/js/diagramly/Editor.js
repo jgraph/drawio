@@ -1208,13 +1208,15 @@
 		touchSupport: {url: 'touchSupport', config: 'touchSupport',
 			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
 		// The rubberband selects every cell that it intersects, not only the
-		// cells that it contains (Graph.isIntersectionSelectEvent below), with
+		// cells that it contains (Graph.isIntersectionSelect below), with
 		// the existing key intersectionSelect: on in Fusion on every platform,
 		// as in Figma and Miro (the driver, 25 November 2026: "sollen wir im
 		// fusion theme noch intersect rubberband default machen? es gibt einen
 		// schalter, kann also deaktiviert werden"), off in Classic, Simple,
-		// Sketch, Minimal and Atlas, where only a configured true or Alt
-		// intersects, as before. A configured false turns it off in Fusion.
+		// Sketch, Minimal and Atlas, where only a configured true intersects,
+		// as before. A configured false turns it off in Fusion. Alt inverts it
+		// in every theme (jgraph/drawio-desktop#2622): it contains where the
+		// rubberband intersects and intersects where it contains, as before.
 		// The public build, which has no Fusion, keeps the toggle of the key
 		intersectionSelect: {config: 'intersectionSelect',
 			kennedy: false, simple: false, fusion: true, publicBuild: true},
@@ -1230,6 +1232,17 @@
 		// switches it on or off in every theme. No URL parameter, as for
 		// intersectionSelect
 		interactiveRubberband: {config: 'interactiveRubberband',
+			kennedy: false, simple: false, fusion: true},
+		// Pen only and pen pressure of Freehand and Brush (jgraph/drawio#5875,
+		// mxFreehand.setPenOnly and setPenPressure): the options of the
+		// Freehand window (the menu of its gear in Classic and Simple, the
+		// switches of the Draw popover in Fusion) on a device with a touch
+		// screen or once a pen was used, kept in the settings of the browser
+		// (mxSettings penOnly and penPressure, both off by default). On in
+		// Fusion, which tries the new concepts first, off in Classic, Simple,
+		// Sketch, Minimal and Atlas; the URL parameter and the key penDrawing
+		// switch it on or off in every theme. No publicBuild, as Fusion
+		penDrawing: {url: 'penDrawing', config: 'penDrawing',
 			kennedy: false, simple: false, fusion: true},
 		// One box with resize and rotation handles for several selected
 		// shapes of the diagram (Graph.MultiSelectionHandler, read by
@@ -1280,7 +1293,38 @@
 		// for an update only online (App.prototype.isUpdateCheckEnabled)
 		aboutDialog: {url: 'aboutDialog', config: 'aboutDialog',
 			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline}
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Callouts instead of panels in Fusion (EditorUi.isSimpleCallouts,
+		// docs/claude/fusion-callouts.md; the driver, 9 December 2026: "less
+		// panel-based, more callout-based, controls at the object and in small
+		// bars; phones first"): on phones the bottom bar becomes a formatting
+		// bar for the selection with small popovers above it, the Format panel
+		// opens from the paintbrush of the top bar as a card, Done clears
+		// the selection and the tools float as round buttons; on desktops the
+		// inline toolbar of a shape has Fill, Line, Text and More, and the grid
+		// is dots in the phone layout (gridType changes it). Fusion only,
+		// chosen by the device (the driver, 9 December 2026: on by default on
+		// phones and tablets, an option on desktops): on with a window under
+		// 600, a touch screen or iOS and Android (an iPad with a trackpad too,
+		// the driver, 11 December 2026), off on desktops until fusionCallouts=1
+		// or the key true turn it on; fusionCallouts=0 or the key false turn it
+		// off everywhere (EditorUi.isSimpleCalloutsDevice). The other themes
+		// ignore it
+		fusionCallouts: {url: 'fusionCallouts', config: 'fusionCallouts',
+			kennedy: false, simple: false, fusion: true},
+		// The phone layout of Fusion (the bottom bar and the bottom sheets,
+		// EditorUi.getSimplePhoneLayout): a switch with three states (the
+		// driver, 9 December 2026), automatic by default, where a window
+		// under simplePhoneWidth (600) has it and tablets keep their side
+		// sheet; fusionPhoneLayout=1 or the key true force it on every
+		// device, also on a desktop, fusionPhoneLayout=0 or the key false
+		// never show it (a phone gets the side sheet of tablets), and
+		// fusionPhoneLayout=auto or the key auto keep the automatic choice
+		// (fusionPhoneLayout=auto also over the key). The Configuration dialog
+		// applies it without a restart (EditorUi.liveConfigKeys). On here
+		// means forced, so the default is off; the other themes ignore it
+		fusionPhoneLayout: {url: 'fusionPhoneLayout', config: 'fusionPhoneLayout',
+			kennedy: false, simple: false, fusion: false}
 	};
 
 	/**
@@ -1363,17 +1407,17 @@
 	};
 
 	/**
-	 * Returns true if the rubberband of the given event selects the cells
-	 * that it intersects: Alt or a configured intersectionSelect: true in
-	 * every theme, as before (Graph.js), else the feature intersectionSelect
-	 * of Editor.featureDefaults (on in Fusion), which a configured false
-	 * turns off.
+	 * Returns true if the rubberband selects the cells that it intersects
+	 * without a modifier: a configured intersectionSelect: true in every
+	 * theme, as before (Graph.js), else the feature intersectionSelect of
+	 * Editor.featureDefaults (on in Fusion), which a configured false turns
+	 * off. Alt inverts it (Graph.isIntersectionSelectEvent).
 	 */
-	var graphIsIntersectionSelectEvent = Graph.prototype.isIntersectionSelectEvent;
+	var graphIsIntersectionSelect = Graph.prototype.isIntersectionSelect;
 
-	Graph.prototype.isIntersectionSelectEvent = function(evt)
+	Graph.prototype.isIntersectionSelect = function()
 	{
-		return graphIsIntersectionSelectEvent.apply(this, arguments) ||
+		return graphIsIntersectionSelect.apply(this, arguments) ||
 			Editor.isFeatureEnabled('intersectionSelect');
 	};
 
@@ -1533,6 +1577,28 @@
 	 * (rulerDarkFontColor in the configuration). Default is #BBBBBB.
 	 */
 	Editor.rulerDarkFontColor = '#BBBBBB';
+
+	/**
+	 * Specifies the look of the grid of the canvas in the theme Fusion
+	 * (gridType in the configuration): 'dots' or 'lines'. Default is null,
+	 * which keeps the default of Fusion (dots in the phone layout, Fusion
+	 * Mobile, lines on tablets and desktops). The other themes always draw
+	 * lines. See getGridType.
+	 */
+	Editor.gridType = null;
+
+	/**
+	 * Returns the look of the grid of the canvas that the URL parameter
+	 * gridType (dots or lines) or else the configuration (Editor.gridType)
+	 * asks for, or null for the default of the theme. Only Fusion reads it
+	 * (EditorUi.getSimpleGridStyle).
+	 */
+	Editor.getGridType = function()
+	{
+		var param = urlParams['gridType'];
+
+		return (param == 'dots' || param == 'lines') ? param : Editor.gridType;
+	};
 
 	/**
 	 * Specifies the tooltip max-width in pixels. Default is 360. 0 means no limit.
@@ -2220,6 +2286,17 @@
 			return Editor.isFlowRingsAnimation(state);
 		}},
 		{name: 'flowAnimationLoop', dispName: 'Flow Loop', type: 'bool', defVal: true, isVisible: function(state)
+		{
+			return Editor.isFlowRingsAnimation(state);
+		}},
+		// The slot in the flow cycle of the page, 0 for none (Graph.getFlowSlotCycle)
+		{name: 'flowAnimationSlot', dispName: 'Flow Slot', type: 'int', min: 0,
+			max: Graph.maxFlowSlotCount, defVal: 0, isVisible: function(state)
+		{
+			return Editor.isFlowRingsAnimation(state);
+		}},
+		{name: 'flowAnimationSlotCount', dispName: 'Flow Slots', type: 'int', min: 0,
+			max: Graph.maxFlowSlotCount, defVal: 0, isVisible: function(state)
 		{
 			return Editor.isFlowRingsAnimation(state);
 		}},
@@ -4888,7 +4965,7 @@
 				if (Object.prototype.hasOwnProperty.call(Editor.featureDefaults, name) &&
 					row.config != null && config[row.config] != null)
 				{
-					Editor.featureConfig[row.config] = config[row.config] === true;
+					Editor.setFeatureConfig(row.config, config[row.config]);
 				}
 			}
 
@@ -5384,6 +5461,19 @@
 				else
 				{
 					EditorUi.debug('Configuration Error: Int > 0 expected for gridSteps');
+				}
+			}
+
+			// The look of the grid of Fusion (dots or lines, see getGridType)
+			if (config.gridType != null)
+			{
+				if (config.gridType === 'dots' || config.gridType === 'lines')
+				{
+					Editor.gridType = config.gridType;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: dots or lines expected for gridType');
 				}
 			}
 
@@ -6182,12 +6272,34 @@
 	};
 			
 	/**
-	 * Strips leading and trailing quotes and spaces
+	 * Strips leading and trailing quotes and spaces. The ends are found with
+	 * loops: [\s"']+$ read a run of spaces inside the string again from each
+	 * of its positions, which is quadratic in the run (a font URL with 40,000
+	 * spaces from a cell style took 1.3 s in the SVG export with Embed Fonts
+	 * and as long in the size estimate of its dialog).
 	 */
     Editor.trimCssUrl = function(str)
     {
-    	return str.replace(new RegExp("^[\\s\"']+", "g"), "").replace(new RegExp("[\\s\"']+$", "g"), "");
-    }
+		var start = 0;
+		var end = str.length;
+
+		while (start < end && Editor.cssUrlTrimChar.test(str.charAt(start)))
+		{
+			start++;
+		}
+
+		while (end > start && Editor.cssUrlTrimChar.test(str.charAt(end - 1)))
+		{
+			end--;
+		}
+
+		return str.substring(start, end);
+    };
+
+	/**
+	 * The characters that trimCssUrl strips: white space and quotes.
+	 */
+	Editor.cssUrlTrimChar = /[\s"']/;
     
     /**
      * Prefix for URLs that reference Google fonts.
@@ -7794,6 +7906,31 @@
 		// with cssVars, into local symbols with the theming per use tag
 		var symbolCache = new Object();
 
+		// Returns the given SVG data URI with the scheme of the light or dark
+		// export or page of the given use tag written into it, as a symbol
+		// keeps the color-scheme of the image root (see
+		// writeSvgImageColorSchemes), once per image and scheme
+		// [jgraph/drawio#5869]
+		var schemeImages = {light: Object.create(null), dark: Object.create(null)};
+		var useSchemes = new Map();
+
+		var getSchemeImage = function(uri, use)
+		{
+			var scheme = (uri != null) ? Graph.getSvgNodeColorScheme(use, useSchemes) : null;
+
+			if (scheme != null)
+			{
+				if (schemeImages[scheme][uri] == null)
+				{
+					schemeImages[scheme][uri] = Graph.getSvgDataUriColorScheme(uri, scheme);
+				}
+
+				uri = schemeImages[scheme][uri];
+			}
+
+			return uri;
+		};
+
 		// Adds definitions to the defs of the root, which are not in a page
 		// that is hidden in an SVG of all pages (see Graph.createSvgWithViews)
 		var getDefs = function()
@@ -7846,8 +7983,8 @@
 
 								var inlineSymbol = function(uri)
 								{
-									var id = Graph.createSvgImageSymbol(
-										getDefs(), symbolCache, uri, true);
+									var id = Graph.createSvgImageSymbol(getDefs(),
+										symbolCache, getSchemeImage(uri, use), true);
 
 									if (id != null)
 									{
@@ -8246,11 +8383,33 @@
 			}));
 		});
 
+		// Embedded SVG files show the scheme of the export or the page that
+		// they are in (see getSvg and createSvgWithViews), which is written
+		// into them before images that are shared by pages move to the defs
+		// of the root (see dedupImageDefs) [jgraph/drawio#5869]
+		var writeColorSchemes = function()
+		{
+			pending.push(function()
+			{
+				try
+				{
+					Graph.writeSvgImageColorSchemes(svgRoot, null);
+				}
+				catch (e)
+				{
+					// Keeps the images as they are
+				}
+
+				next();
+			});
+		};
+
 		// Converts all known image tags in output
 		// LATER: Add support for images in CSS
 		convertImages('image', 'xlink:href');
 		convertImages('img', 'src');
 		convertUses();
+		writeColorSchemes();
 		dedupImageDefs();
 		next();
 	};
@@ -8654,7 +8813,8 @@
 	 * URL, nothing is cached for it and noProxy is called with the URL (the
 	 * size estimate of the export dialog, see EditorUi.exportSvg). then is
 	 * called once, after every font of the CSS was seen, also where a load
-	 * ends before it returns (an error of loadUrl).
+	 * ends before it returns (an error of loadUrl). A URL that
+	 * Graph.isValidFontUrl refuses is never loaded: the CSS keeps it.
 	 */
     Editor.prototype.embedCssFonts = function(fontCss, then, noProxy)
     {
@@ -8680,10 +8840,19 @@
                     var idx = parts[j].indexOf(')');
                     var key = Editor.trimCssUrl(parts[j].substring(0, idx));
                     var uri = this.cachedFonts[key];
-                    result.push('url("');
-                    // A font that was not loaded (noProxy) keeps its URL
-                    result.push((typeof uri === 'string') ? uri : key);
-                    result.push('"' + parts[j].substring(idx));
+
+                    // A font that was not loaded (an error, noProxy or a URL
+                    // that isValidFontUrl refuses) keeps its CSS as it was:
+                    // url("<key>") would end a string that the url( is in,
+                    // eg. a font name, and the rest of the key would be CSS
+                    if (typeof uri === 'string' && uri != key && idx >= 0)
+                    {
+                    	result.push('url("' + uri + '"' + parts[j].substring(idx));
+                    }
+                    else
+                    {
+                    	result.push('url(' + parts[j]);
+                    }
                 }
 				
                 then(result.join(''));
@@ -8708,6 +8877,17 @@
                 (mxUtils.bind(this, function(url)
                 {
                 	var cached = this.cachedFonts[url];
+
+                	// A URL that Graph.isValidFontUrl refuses is not loaded and
+                	// keeps its CSS as it was: the CSS is split at each url(,
+                	// so a url( in a font name (font-family) or in CSS that was
+                	// not checked is a URL here, and the desktop app would read
+                	// a local path from the disk (GHSA-fjgc-8xgj-rvh4). The URLs
+                	// of the configuration (fontCss) are allowed in this form.
+                	if (!Graph.isValidFontUrl(url))
+                	{
+                		return;
+                	}
 
                     if (cached == null && typeof noProxy === 'function' &&
                     	(this.isProxyFontUrl(url) || this.isProxyUrl(url)))
@@ -9656,6 +9836,8 @@
 			var imgExport = graph.createSvgImageExport();
 			imgExport.rasterScale = (width == null && scale != null &&
 				exportType == 'page') ? scale : 1;
+			// The image shows every dot of the flow cycle (see Graph.getSvg)
+			imgExport.staticFlowAnimation = true;
 
 			this.convertImages(graph.getSvg(null, null, border, noCrop, null, ignoreSelection,
 				null, imgExport, null, addShadow, null, theme, exportType, cells),
@@ -11257,6 +11439,15 @@
 				return input;
 			};
 			
+			// The name of an option of a list as the panel shows it: the options
+			// of a list of names (the products of a library, enumNames) are names
+			function getOptionName(prop, op)
+			{
+				var name = mxResources.get(op.dispName, null, op.dispName);
+
+				return (prop.enumNames) ? name : that.getPropertyName(name, prop);
+			};
+
 			function createPropertyRow(pName, pValue, prop, isOdd, flipBkg)
 			{
 				var pDiplayName = prop.dispName;
@@ -11276,7 +11467,7 @@
 				
 				var td = document.createElement('td');
 				td.className = 'gePropRowCell';
-				var label = mxResources.get(pDiplayName, null, pDiplayName);
+				var label = that.getPropertyName(mxResources.get(pDiplayName, null, pDiplayName), prop);
 				mxUtils.write(td, label);
 				td.setAttribute('title', label);
 
@@ -11330,7 +11521,7 @@
 						
 						if (op.val == pValue)
 						{
-							mxUtils.write(valueDiv, mxResources.get(op.dispName, null, op.dispName));
+							mxUtils.write(valueDiv, getOptionName(prop, op));
 							break;
 						}
 					}
@@ -11362,7 +11553,7 @@
 							var op = pEnumList[i];
 							var opElem = document.createElement('option');
 							opElem.value = mxUtils.htmlEntities(op.val);
-							mxUtils.write(opElem, mxResources.get(op.dispName, null, op.dispName));
+							mxUtils.write(opElem, getOptionName(prop, op));
 							select.appendChild(opElem);
 
 							if (op.val == null)
@@ -11407,7 +11598,7 @@
 
 								if (op.val == effectiveVal)
 								{
-									mxUtils.write(valueDiv, mxResources.get(op.dispName, null, op.dispName));
+									mxUtils.write(valueDiv, getOptionName(prop, op));
 									break;
 								}
 							}
@@ -12299,10 +12490,27 @@
 
 	/**
 	 * Font URLs that are allowed to point at the local filesystem. Populated
-	 * from the configuration (customFonts, defaultFonts, fontCss) by
-	 * Editor.addAllowedFontUrl. Null prototype as the keys are URLs.
+	 * from the configuration (customFonts, defaultFonts, fontCss) and from
+	 * Graph.fontMapping by Editor.addAllowedFontUrl. Null prototype as the
+	 * keys are URLs.
 	 */
 	Graph.allowedFontUrls = Object.create(null);
+
+	// The fonts of Graph.fontMapping are files of the app, and STYLE_PATH can
+	// be a path from the root (eg. /drawio/styles), so they are allowed in the
+	// form that embedCssFonts reads them
+	(function()
+	{
+		for (var key in Graph.fontMapping)
+		{
+			var parts = Graph.fontMapping[key].split('url(');
+
+			for (var i = 1; i < parts.length; i++)
+			{
+				Editor.addAllowedFontUrl(Editor.trimCssUrl(parts[i].substring(0, parts[i].indexOf(')'))));
+			}
+		}
+	})();
 
 	/**
 	 * Returns true if the given font URL may be loaded. Font URLs come from
@@ -12326,14 +12534,59 @@
 			return true;
 		}
 
+		// The SVG export with Embed Fonts reads the URL again from the CSS
+		// that it writes for it (embedExtFonts, then embedCssFonts): it splits
+		// the CSS at each url(, so a url( in the URL is one more URL that it
+		// loads, and it strips white space and quotes that the URL parser
+		// keeps (NBSP, U+FEFF, ' and "). So "'file:///etc/passwd" was a
+		// relative URL here and the export read /etc/passwd in the desktop
+		// app. The URL that the export loads must be allowed as well.
+		return url.toLowerCase().indexOf('url(') < 0 && Graph.isAllowedFontUrl(url) &&
+			Graph.isAllowedFontUrl(Graph.getExportedFontUrl(url));
+	};
+
+	/**
+	 * Returns the URL that the SVG export with Embed Fonts loads for the given
+	 * font URL: embedExtFonts writes it as url("...") with escapeCssString, and
+	 * embedCssFonts reads it up to the first ) with trimCssUrl.
+	 */
+	Graph.getExportedFontUrl = function(url)
+	{
+		var css = '"' + Graph.escapeCssString(url) + '"';
+		var end = css.indexOf(')');
+
+		return Editor.trimCssUrl((end >= 0) ? css.substring(0, end) : css);
+	};
+
+	/**
+	 * Returns true if the given URL is http(s), data: or relative as the URL
+	 * parser sees it (see isValidFontUrl).
+	 */
+	Graph.isAllowedFontUrl = function(url)
+	{
 		// The check must run on the string the URL parser will see, not the
 		// raw one: leading and trailing C0 controls and spaces are stripped
 		// and tab, LF and CR are removed anywhere in the URL, so " file:..."
 		// and "file<tab>:..." would otherwise read as relative URLs here and
 		// still be fetched as file: URLs. Spaces inside the URL are kept as
-		// they are legal in a relative path.
-		var test = url.replace(/^[\x00-\x20]+/, '').replace(
-			/[\x00-\x20]+$/, '').replace(/[\t\n\r]/g, '');
+		// they are legal in a relative path. The ends are found with loops:
+		// [\x00-\x20]+$ read such a run again from each of its positions,
+		// which is quadratic in the run (2 s to open a cell whose fontSource
+		// has 40,000 spaces inside).
+		var start = 0;
+		var end = url.length;
+
+		while (start < end && url.charCodeAt(start) <= 0x20)
+		{
+			start++;
+		}
+
+		while (end > start && url.charCodeAt(end - 1) <= 0x20)
+		{
+			end--;
+		}
+
+		var test = url.substring(start, end).replace(/[\t\n\r]/g, '');
 
 		// Anything with a scheme other than http(s) and data: is refused,
 		// which covers file: and Windows drive letters (C:\...), and so is
@@ -13501,10 +13754,13 @@
 
 			// Writes only known themes into the style as the theme can come from
 			// the embed protocol or the export request (auto for other values)
-			theme = (this.getAdaptiveColors() == 'none') ? 'light' :
-				((theme == 'light' || theme == 'dark') ? theme : 'light dark');
+			theme = this.getExportColorScheme(theme);
 			style += ' color-scheme: ' + theme + ';';
 			result.setAttribute('style', style);
+
+			// SVG images show the scheme of the export also where the browser
+			// does not pass it into them (WebKit) [jgraph/drawio#5869]
+			Graph.writeSvgImageColorSchemes(result, theme);
 		}
 		
 		var extFontCss = (incExtFonts) ? this.getExtFontCss() : '';
@@ -14689,6 +14945,23 @@
 				this.redrawTransientStyle(state);
 			}
 		}
+
+		this.updateTransientFlowSlots(key);
+	};
+
+	/**
+	 * Retimes the flow cycle after a transient change of the given key of
+	 * the flow animation, eg. a new duration, a slot or flowAnimation itself
+	 * (see Graph.updateFlowSlots), as the paints of the changed edges use
+	 * the cycle of before. Called by setCellStylesTransient and
+	 * toggleCellStylesTransient.
+	 */
+	Graph.prototype.updateTransientFlowSlots = function(key)
+	{
+		if (typeof key === 'string' && key.substring(0, 13) == 'flowAnimation')
+		{
+			this.updateFlowSlots();
+		}
 	};
 
 	/**
@@ -14825,6 +15098,8 @@
 				this.redrawTransientStyle(state);
 			}
 		}
+
+		this.updateTransientFlowSlots(key);
 	};
 
 	/**
@@ -17012,6 +17287,30 @@
 
 		optionsSection.appendChild(shadowsRow);
 
+		// Skip empty pages: leaves out the sheets with nothing on them, also
+		// all sheets of a page without shapes [jgraph/drawio#5881]. Only for
+		// printing (fn == null), the PDF of the export service has no such
+		// option, and off by default.
+		var skipEmptyInput = document.createElement('input');
+		skipEmptyInput.setAttribute('type', 'checkbox');
+		skipEmptyInput.setAttribute('id', 'gePrintDlgSkipEmpty');
+		skipEmptyInput.style.marginRight = '8px';
+		skipEmptyInput.checked = fn == null && editorUi.lastPrintSkipEmptyPages == true;
+
+		if (fn == null)
+		{
+			var skipEmptyRow = document.createElement('div');
+			skipEmptyRow.className = 'geDialogCheckRow';
+			skipEmptyRow.appendChild(skipEmptyInput);
+
+			var span = document.createElement('label');
+			span.setAttribute('for', 'gePrintDlgSkipEmpty');
+			mxUtils.write(span, mxResources.get('skipEmptyPages', null, 'Skip Empty Pages'));
+			skipEmptyRow.appendChild(span);
+
+			optionsSection.appendChild(skipEmptyRow);
+		}
+
 		// Transparent background
 		var transparentInput = document.createElement('input');
 		transparentInput.setAttribute('type', 'checkbox');
@@ -17120,6 +17419,14 @@
 			editorUi.lastPrintTransparent = transparentInput.checked;
 			editorUi.lastPrintInclude = includeInput.checked;
 			editorUi.lastPrintIcons = iconsInput.checked;
+
+			// Only where the dialog has the option, so that the PDF of the
+			// export service keeps the choice of Print
+			if (fn == null)
+			{
+				editorUi.lastPrintSkipEmptyPages = skipEmptyInput.checked;
+			}
+
 			editorUi.lastPrintSheetsAcross = sheetsAcrossInput.value;
 			editorUi.lastPrintSheetsDown = sheetsDownInput.value;
 
@@ -17148,6 +17455,7 @@
 			args.pageView = pageViewRadio.checked;
 			args.crop = cropRadio.checked;
 			args.fit = fitRadio.checked;
+			args.skipEmptyPages = fn == null && skipEmptyInput.checked;
 
 			return (fn != null) ? fn(!print, args) : editorUi.print(!print, args);
 		};

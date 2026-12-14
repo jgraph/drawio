@@ -1,3 +1,247 @@
+14-DEC-2026: 32.8.8
+
+- A code of a sign-in counts only with the PKCE verifier of its state (RFC 7636, S256), so a code that leaks before the browser redeems it can no longer be redeemed through the auth worker with a state of one's own (follow-up of the release check of 32.8.6)
+- The docs of the auth worker say what PKCE binds: the auth-workers README (a section PKCE with the providers, their sources and the window of the clients before it), the workers README, the notes of the auth worker, the auth floor and the comments of the core and the self-hosted entry
+- The self-hosted server runs on workerd with selfhost/config.capnp: a router for the context path of the Java image, the webapp's files from a static-file worker, /proxy, /embed2.js and the sign-ins with the DRAWIO_* variables of the Java image, each worker on a network of its own (plan of the Java retirement, phase 4)
+- Fixes of the security review of the self-hosted workerd config: the sign-ins' network denies the clouds' metadata addresses and the IPv4 forms of denied, an unusable DRAWIO_GITLAB_URL or DRAWIO_GITHUB_URL turns that sign-in off, the directory redirect encodes its segment, Windows spellings of WEB-INF and META-INF are refused, and the traversal and fetch= checks can fail
+- Review of jgraph/drawio-dev#2246: the sign-ins' network also denies the IPv6 metadata addresses of Google Cloud (fd20:ce::254) and Oracle Cloud (fd00:c1::a9fe:a9fe), the GitLab and GitHub token endpoints are built from the URL as checked, and the static files ignore Range with If-Range
+- sanitizer-config: expects GENERATE_URL on app.diagrams.net (#2247)
+- Test admin-sign-in-pkce: the admin console's Google sign-in has the S256 challenge of its state and pkce=1, exchanges the code without a cookie with the verifier in a header (never in the URL) and is signed in; without a challenge it signs in as before (Claude on jgraph/drawio-dev#2245)
+- A cell whose font URL has a long run of spaces inside no longer freezes the open and the SVG export with Embed Fonts: Graph.isValidFontUrl and Editor.trimCssUrl trim the ends of the URL with loops, as [\x00-\x20]+$ and [\s"']+$ read the run again from each of its positions (release check of 32.8.7)
+- /proxy no longer holds a buffer for each piece of a body: the pieces are copied into blocks of 1 KB to 64 KB as they arrive, so a server that sends a byte at a time cannot make the worker use far more memory than the body (994 MB for 200 KB on workerd; release check of 32.8.7)
+- The SVG export with Embed Fonts no longer loads local paths through font URLs or font names: Graph.isValidFontUrl also checks a URL as the export reads it back from its CSS and refuses url( in it, and embedCssFonts loads only URLs that it allows ('file:///etc/passwd read /etc/passwd in the desktop export, a bypass of GHSA-fjgc-8xgj-rvh4)
+- Fixes Edit Shape for the shapes of the stencil bundle
+- Stops logging errors of a page script's processExtraInfo
+- Records client error log group gef16616fbc0b as fixed
+- Records client error log groups g3fb638387095 and g106099ce70dc as fixed
+- Records client error log group g076e13a5a24e as noise
+- Records client error log groups ge000d41f48cd and g4d005276e701 as noise
+- Adds client error log group g5407b1b1b20a to the open libavoid ??= row
+- Records client error log group g33a887990cbd as open
+- The self-hosted server makes the editor's js/PreConfig.js and js/PostConfig.js from its variables in a worker (nothing written into the webapp, no secret bound, GitHub on with DRAWIO_GITHUB_ID), and entrypoint.sh reads <NAME>_FILE for every variable of the config and derives DRAWIO_BASE_URL before it starts workerd (plan of the Java retirement, phase 4)
+- Adds the lessons of the 32.8.6 and 32.8.7 release runs to the release skill
+- DRAWIO_CONFIG of a file saved with a byte order mark is the object, not null: the self-hosted PreConfig.js trims it as JavaScript does, as the Java image's PreConfig.js read it (review of jgraph/drawio-dev#2255)
+- The Trello section keeps its token in Trello's plugin data, not localStorage
+- The self-hosted editor takes only its configured GitLab without the warning (GitLabClient.DEFAULT_URL instead of Editor.enableCustomGitLabUrl, which a ?gitlab= link could use), and GitHub is off for a GitHub Enterprise server with github.com's API (review of jgraph/drawio-dev#2246)
+- The Trello section's token check states its tolerance
+
+13-DEC-2026: 32.8.7
+
+- /proxy: pictures that take more than 29 s to arrive load again; the request has a deadline of 2 minutes, and 29 s at most for each answer and each piece of the body
+- SVG export with Labels as Images no longer freezes the tab on a label whose CSS has a long run of spaces after url(: the @font-face rules and their URLs are found without regular expressions that backtrack over the run (the NO-GO of 32.8.6)
+- Print with Skip Empty Pages no longer fails with "Maximum call stack size exceeded" on a long chain of connectors attached to connectors, and the Print dialog opens again with the option remembered
+- The self-hosted cookieStateStore keeps a random key in the state cookie and makes the state its SHA-256, so the cookie of a state can no longer be made from the state in its URL (release check of 32.8.6)
+
+13-DEC-2026: 32.8.6
+
+- Adds the network of the self-hosted image, which keeps /proxy and fetch= away from internal addresses on workerd (Java retirement phase 3, step 1)
+- Fusion on an iPad: the file name, its state and Save centred in the top bar as on the desktop (#2170)
+- Draw: stronger Pen pressure, the slider Pressure (0 to 10) in place of the switch, Pen only last with a help icon [jgraph/drawio#5875] (#2171)
+- States that the self-hosted network also refuses embed2's own site on an internal address (review of #2174)
+- simple-modern: draw-popover counts only the visible values of the sliders, as the row Pressure of #2171 is hidden without a pen (#2177)
+- Fusion on tablets: the zoom bar of desktops at the bottom right (Zoom out, the zoom, Zoom in, Fit and 1:1) (#2173)
+- Export dialog: Copy names its format, shows only where the clipboard takes it, and copies the text formats as text (SVG, XML, HTML, JSON, URL) (#2176)
+- Fusion: the last script of the bundle, SimpleTables.js, says the scripts are complete
+- App Engine hosts answer /embed.js, /i/* and /log with 404 on purpose; STEP 7 watches the client log in Frankfurt
+- Export dialog Copy as XML: the XML MIME type only where a browser takes it (none does today, measured), and the real clipboard read back (follow-up to #2176) (#2180)
+- Draw out of the way while drawing: Fusion folds it to a handle, on its own at a stroke; Hide in every theme [jgraph/drawio#5875] (#2175)
+- STEP 7 proves client-log delivery with setup.sh verify, not a curl of /log
+- Export dialog JPEG: no Copy, as no browser puts image/jpeg on the clipboard (measured in Chrome, Firefox and WebKit, request j9p2) (#2182)
+- Codex on #2162: a field in a namespace named add or include stays a field when the saved file is opened again (#2184)
+- Fusion Draw: the title is one row, title, Done, Hide and the chevron on one centre line 8 apart, Pen only's help on its line, measured by a test [jgraph/drawio#5875] (#2188)
+- Alt inverts the rubberband's selection mode: Alt-drag contains where intersectionSelect is on (Fusion), intersects where it is off [jgraph/drawio-desktop#2622] (#2191)
+- Fusion: dots only in Fusion Mobile, lines on tablets and desktops; no grid button; the Inline Toolbar stays on on the iPad (#2192)
+- SVG export: Labels as Images (opt-in) keeps the font of a label where it is not installed [jgraph/drawio#5880] (#2193)
+- Fusion: the stylesheet always belongs to the scripts of the same release (no preload, ?v= and a release check) (#2196)
+- svg-views: labels-as-images removes the web font that it added to the session (bundle babb of #2197)
+- perf-budget separate-labels-crafted: checks for no overlaps, not a move count (fonts of the CI runner)
+- perf-budget separate-labels: counts the overlaps after the first Mind map too, checks the second (review of #2200)
+- Updates the headings of libraries only when a library was loaded or closed
+- Codex on #2197: a hidden Firefox embed keeps a Fusion stylesheet of another origin whose release it cannot read (#2198)
+- Closes many libraries with one update of their headings (finding B of the release check of 32.8.5)
+- Print: Skip Empty Pages leaves out the sheets with nothing on them [jgraph/drawio#5881] (#2204)
+- Fusion: the titles of the palettes are no subject of a :has() with +, so a close of a library is linear (finding B of the release check of 32.8.5)
+- Drops the rule that Fusion work goes in batches cut from dev-ga from CLAUDE.md
+- Adds the lessons of the 32.8.4 and 32.8.5 release runs to the release skill
+- NO-GO fix sessions follow the branch rule of CLAUDE.md, not dev (review of #2207)
+- Points icon search at drawio-icons-v6 for the 2026-12-11 reindex
+- Added missing translation keys in conf forge and jira forge and completed their translations in the top 17 languages (by number of speakers)
+- Codex on #2192: with a fine pointer the zoom bar keeps clear of the open Shapes flyout (iPad with a trackpad) (#2208)
+- simple-modern layout-by-width: Insert page is found past the hidden scroll arrows of the page bar (night's check bw4q of dev) (#2209)
+- Fusion: Settings › Appearance › Theme lists Atlas as the other UIs do (Kym) (#2210)
+- Fusion: Draw in the open Insert menu follows the freehand tool (Kym) (#2211)
+- Notes that icon search keeps no rollback database
+- Fusion: the panel button closes only the panel, the tool rail stays (Kym) (#2212)
+- Catalan: the help of the inline toolbars and the error of a create link too long translate the current English text [jgraph/drawio#5882] (#2213)
+- Save as and New: the logo of the storage no longer lies on its name in Safari (Kym) (#2214)
+- Codex on #2215: Skip Empty Pages keeps Safari's background image on its sheet and the dialog does not count a page with only a connector between hidden shapes [jgraph/drawio#5881]
+- no-flag: declares Skip Empty Pages of Print and names each finding as FAIL <state> [<combination>] [jgraph/drawio#5881] (#2216)
+- The auth core answers 404 for a path that names no provider, instead of a 500 with a SEVERE log line
+- The proxy is off without ENABLE_DRAWIO_PROXY and has one deadline; the self-hosted egress checks ports and local names on every request (Java retirement phase 3, step 2)
+- Records the Microsoft secret rotation of 2 Dec 2026 and each Entra secret's expiry date
+- Says that rotating the Confluence Entra secret takes one consumer down for 35 to 40 minutes, and which (review of jgraph/drawio-dev#2219)
+- embed2's fetch= files share one deadline of 120 s per request, and unread bodies are cancelled (Java retirement phase 3, step 3)
+- Rewrites the Teams app V2 store description to match the listing
+- Runs the auth-servers suite when only the Teams store listing changes
+- classic-simple dialog-frame-insets: Print opens in a window with room below the top of its frame, and a cut by the window is named as the case of the test (bundle brqs of #2215) [jgraph/drawio#5881]
+- Kym's bugs of 10–12 December: all five in dev; the test doc of export-copy no longer says Copy as PNG in JPEG and WebP (#2222)
+- The auth core takes a cookie with a Unicode space before its name for no __Host- cookie (login CSRF from another host of the domain)
+- The self-hosted auth entry keeps its states in memory, used once, as the Java servlets did; cookieStateStore for several replicas (Java retirement phase 3, step 4)
+- The self-hosted auth entry signs in over plain http with DRAWIO_USE_HTTP=1, as the Java servlets did (Java retirement phase 3, step 5)
+- Runs the Trello Power-Up from embed.diagrams.net and closes the XSS of its editor page
+- Hands the editor URL of the Trello modal over by an id, not by its args
+- The self-hosted auth entry signs in under a sub-path, with the app's redirect path in the state, as the Java servlets did (Java retirement phase 3, step 6)
+- Names the logout exception wherever the subPaths docs say a bad path= is a 400 (review of #2227)
+- The Microsoft sign-in of a self-hosted server goes to its tenant (MS_TENANT_ID), as the Java servlets did (Java retirement phase 3, step 7)
+- The diagram tab of the Teams app V2 opens the editor in the theme of Teams, not of the system
+- Uses the Power-Up's own Trello API key for the section and the editor
+- Keeps a choice of Light or Dark in the editor's Appearance menu in the Teams app V2 (review of #2229)
+- Adds the review loop skill, which gets the dev -> reviewed review PR clean before a release
+- Reads the Appearance choice of the Teams editor from .sketch-config, where it stores it (second review of #2229)
+- The review loop judges fix PRs on commit statuses, a failed review and every review's red findings
+- Removes a Python bytecode file that a local test of the review loop left in the commit
+- The review loop counts a finding as decided only by its own reply, and records decisions at triage
+- Moves the AI service, the embed viewer script and the Connect logo off www.draw.io
+- The review loop takes code spans within one line and fences only on a line of their own
+- Points the release smoke test of Generate on preprod at app.diagrams.net
+- The review loop removes every HTML comment from findings, code or not
+- The review loop finds the red findings outside the diff in the raw review body
+- Freehand: Ctrl+wheel and the trackpad pinch zoom between strokes [jgraph/drawio#5883] (#2233)
+- Layout Settings: Connectors and Corners in Title Case like Arrange as in Classic and Simple (Kym, point 21) (#2234)
+- Fusion: Shape and Connector of the tool pill name their keys D and C, as Text names A (Kym) (#2235)
+
+11-DEC-2026: 32.8.5
+
+- Stops logging errors of Check Point's anti-phishing script zp.js
+- Stops logging errors of a page script's getElementViewLeft
+- Stops logging errors of a page script's missing isSpecial
+- Stops logging errors of the QQ in-app browser's missing QQHDVideoObj
+- Stops logging errors of the Lanxin in-app browser's missing bridge
+- Records the noise groups of the 2026-12-11 client error log pass
+- Bounds the label separation after a layout (NO-GO of 32.8.4)
+- perf-budget separate-labels-crafted: crafted labels in the small group too (review of #2189)
+- Updates the headings of libraries once when many load at once
+- Counts the tests of the heading numbering in same-named-libraries
+
+11-DEC-2026: 32.8.4
+
+- SVG icons: dark mode for the 58 that vanish or read badly on the dark canvas (jgraph/drawio#5869)
+- Fixes four sidebar entry styles: the P&ID Liquid Filter (Bag, Candle, Cartridge) drew a plain rectangle
+- Direction sides: a new direction in Layout Settings frees the old anchors in containers, a late reattach keeps its anchor (Codex on #2063) (#2064)
+- Bundle-update routines open their pull requests into dev-ga and merge them there themselves, never into dev (#2071)
+- Flow animation only on the rendered connector, not on its selection outline, highlights and previews (#2074)
+- Ties only in the inline toolbar of connectors and in Freehand: no menu has ties, Fusion's Draw gets the Tie mode (#2075)
+- Flow cycle for dots and rings: connectors with a slot show their dot one after the other, at a constant speed (prototype, manual slots) (#2076)
+- Removes the migration of the files in the browser storage of www.draw.io
+- Bump actions/setup-node from 7.1.0 to 7.2.0
+- classic-simple: code-previews-font-names stubs loadUrlWithoutCookies, tidy-tile closes the picker that Undo of Tidy up opens again (night's check bdum of dev) (#2084)
+- Moves the stable channel to 32.8.3 (GHSA-4q7r-4c32-hxqp)
+- Adds the 32.8.3 release lessons to the drawio-release skill
+- App Engine runs no Java: no servlets in web.xml, no compile or jars in Cloud Build (plan phase 5, step 3)
+- embed2 takes app.diagrams.net/stable/embed.js and /stable/i/* (review of #2089)
+- Stops the fields of removed animation steps writing into other steps
+- Adds the animation step groups of 32.8.3 to the known groups as fixed
+- Decodes child nodes in the XHTML, SVG or MathML namespace as plain elements
+- Records client error log groups gd5e9185d7172 and g9fc71ce94508
+- Stores a typed style key of an animation step in its canonical case
+- Declares the prefixes of namespaced nodes that were declared on an ancestor
+- Declares the prefixes that getPrettyXml wrote without a declaration
+- Kym's Fusion feedback of 8 December 2026 evening: sentence case, Interact note, More, All pages groups, palette, templates, Format (#2093)
+- Fusion: Kym's feedback of 8 December and the Format sheet on phones (#2094)
+- Simple: the tooltip of Libraries at the bottom of the shapes follows a change of the language (#2098)
+- Fusion: the label of a row of chips in the panel's Layout settings is on the middle of the first chips (test alignment red on dev-ga) (#2100)
+- Fusion: hint near the pointer, Connectors switch and note, arrows of the selection, glass (#2099)
+- Fusion: tables — drop into cells, Autogrow, controls on the canvas, counts in the Table popover (#2096)
+- Fusion Mobile: callouts, the controls at the object and in small bars, on by default on phones and tablets (fusionCallouts) (#2097)
+- Stops logging Firefox's dead object errors of extensions
+- Stops logging errors of an iOS in-app browser's missing _pcmBridgeCallbackHandler
+- Stops logging errors of a script declaring nativeIframe evaluated twice in the page
+- Records the groups of the client error log pass of 2026-12-09
+- Embed > Image and Embed > SVG with Lightbox open the lightbox, not the editor, on a self-hosted lightbox host
+- Embed > Image and Embed > SVG: quotes in the lightbox host run no script, and the embed tests fail on page errors (review of #2102)
+- Nothing reads EmbedServlet's stats page any more (plan phase 5)
+- Fusion: the note Connectors on or off only where the change cannot be seen; no Connectors switch in the zoom bar (#2104)
+- Fusion: the grid as dots or lines by the configuration key gridType and the URL parameter gridType (#2103)
+- Every decided check drops the stored embed.js ETags; SETUP.md says when a first key put is silent
+- Fusion: motion-catalogue expects the arrows of the selection with the inline toolbar (test red on dev-ga) (#2108)
+- Fusion: a dot of the dot grid at each snap point from 100 % up, coarsened only under 5 px (#2105)
+- Fusion: menu sheets on phones whose rows fit have no overflow clip and are no scroll container, iOS Safari left them empty (≡ and … › Pages) (#2106)
+- simple-modern: five tests find the texts of Fusion in sentence case (red on dev-ga since #2093) (#2110)
+- Fusion: code-previews expects the name of the Edit Text field in sentence case (test red on dev-ga) (#2111)
+- Fusion: a switch for the phone layout, fusionPhoneLayout (auto, 1, 0) (#2109)
+- Fusion: all dots of the dot grid look the same, no larger dots every grid steps (#2112)
+- SVG icons follow the dark mode of draw.io in Safari and iOS also as files, in the sidebar and in exports (jgraph/drawio#5869)
+- proxy-worker's source goes public in src/main/server/workers (plan phase 2)
+- Limits the SVG files and thumbnail images that get the color scheme written in, and shares the variants of a file (jgraph/drawio#5869)
+- Fusion: the row Phone layout of the Configuration dialog says (Fusion) (#2114)
+- The release skill's edge checks also run for the public worker sources (review of #2113)
+- Fusion: menu sheets of phones open a submenu with a click, not when the mouse moves over its row (#2116)
+- classic-simple: inline-toolbar-menus-touch opens Fusion in its panels look (test red on dev-ga since #2097) (#2117)
+- Fusion: menu highlights rounded at both ends and painted once, the chip menus of the Animation panel in the look of the menus, Play automatically named once in its tooltip (#2118)
+- Fusion: menu sheets on phones have a compositing layer of their own from their first frame, Safari painted nothing of ≡ › Pages and … › Pages (#2115)
+- Fusion: sentence case everywhere — Kym's four findings and the sweep (hosts, All properties, composed texts, omnibox, layout list) (#2119)
+- classic-simple: fusion-config-sentence-case counts Fusion as a name, the row Phone layout (Fusion) of #2114 (#2120)
+- Fusion: the Pages menu works in Safari on iPhones again (a fixed width 0 of the menu's icon column put every row 33,554,428 px off-screen) (#2122)
+- embed2's source goes public in src/main/server/workers (plan phase 2)
+- Export dialogs: Copy names its format and is never silent (#2121)
+- Pins the export scheme into SVG images inlined as symbols, and feature-detects it in the VSDX export (jgraph/drawio#5869)
+- simple-modern: rail-host-hints and click-insights expect the Interact note and Find/replace (red on dev-ga since #2093 and #2119) (#2124)
+- Embedded SVG files of an SVG of all pages get the scheme of their page (jgraph/drawio#5869)
+- embed2: fetch= files get 20 MB of the script's memory per request, counted as they arrive
+- Fusion: Writing direction is one list for shapes and connectors, every choice whole (Kym, 9 December 2026) (#2128)
+- Fusion: the lists of the Format panel's fields are as wide as their field or their content, at most 400 high (Kym, 9 December 2026) (#2127)
+- embed2: fetch= files as one-byte string literals, not charged double
+- Fusion: Custom line pattern in the Line popover of the format bar on phones (Kym, 9 December 2026) (#2131)
+- auth worker: a host-free core and the production wrapper (plan phase 2, step A)
+- Fusion Mobile: the File sheet in sentence case (Make a copy...), Grid color guarded (#2132)
+- Insert animation respects prefers-reduced-motion (jgraph/drawio#5878) (#2137)
+- Fusion: tooltips of Image and Choose… of the background image, and an info button with Learn more on Alt text in Page setup (Kym) (#2130)
+- Fusion: shell-structure expects the rail's hosts in sentence case (Find/replace) (#2140)
+- Fusion: the info tip of Include in Export says the explanations in sentence case, as the tooltips of the chips (export-include-info, red on dev-ga since #2119) (#2139)
+- Fusion phones: a tap opens no context menu, a tap on the selected shape or connector opens the Format card (Kym) (#2136)
+- Fusion: both rulers show on phones, tablets and narrow windows (Kym, 9 December 2026) (#2135)
+- Fusion: the paintbrush is always in the phone top bar, and the Format card switches areas in the row of its tabs (#2133)
+- Bundle b5gn reds of #2126: page-groups line-break rename tests (red since #2104) and classic-simple export-option-info in sentence case (red since #2139) (#2142)
+- Fusion: sheets on phones follow the on-screen keyboard (Kym, 9 December 2026) (#2141)
+- Fusion phones: a Format card of one tab keeps its header row, so Close and the switch of the areas no longer cover the first rows of Text while a label is edited (#2143)
+- Merge-Test reds of #2126 tied to no PR: no-flag declares #2075, #2093 and the Fusion switches, test-select real-harnesses and page-error-lists (#2144)
+- Fusion: view-panels expects the hosts of View in sentence case (Find/replace) (#2145)
+- Kym's review of 9 December 2026: Abs. arc size, More options in every dialog, Actions in More for this shape… (#2134)
+- Insert › Table: the options Title and Container work on phones, only a size inserts and closes (#2129)
+- Chrome 159: the template export rejects a file that is not well-formed, export-written-styles no longer depends on a Chrome bug (bundle reds of #2126) (#2146)
+- no-flag: declare More options in Print and Page Setup of every theme (#2134) (#2147)
+- Codex on #2127: an open list of a field of the Format panel closes when the panel switches its mode (Fusion) (#2148)
+- simple-modern: fix the reds of dev-ga in shape-picker, hand-tool-guards and phone-sheets (#2149)
+- Bundle br5g reds of #2126: Fusion tests in sentence case, library names and Change storage in sentence case (Fusion) (#2150)
+- Bundle b73h reds of #2126: the Fill button of the phone's format bar loads no url('null') and centers its swatch (Fusion) (#2151)
+- Starts the text of Links and Open where the other selects of Export URL and HTML start it (#2152)
+- Arrange my diagram: the hover arrows hide while a tile's picture shows on the canvas (c9x3) (#2153)
+- Hold to compare and a version on the canvas: the hover arrows hide while the picture shows (Fusion, follow-up of #2153) (#2154)
+- Fusion Mobile: Line end, Connection, Table and Align in the phone's format bar (576y) (#2156)
+- Fusion phones: a still long press on the empty canvas opens the menu of the canvas again, a drag still draws the rubber band (#2155)
+- Checks that every shape of the sidebar templates exists, and fixes the GMDL Message dialog
+- Stencil names with upper case letters paint their stencil (getStencil falls back to the lower case name)
+- Removes the legacy i18n submodule step and its secrets
+- Publishes the auth worker's host-free core in src/main/server/workers/auth (Java retirement phase 2, step B)
+- Caps the page errors of fast-rendering's svg-icons-dark-mode, and a change of any test .js runs test-select's rules over them
+- Hold to compare: the hover arrows come back only once the crossfade of the release has ended (Fusion, Codex on #2159) (#2160)
+- Takes back the test-select entry for every test .js: affected-tests runs a harness's own suite only
+- Fusion phones: open review points of #2155, #2156 and #2159 (late taps, the format bar's popovers when it scrolls or refits) (#2161)
+- Fusion phones: format bar named in sentence case from the start (Line end), Shapes sheet palette heads as in the libraries list (Entity relation); Kym's six points checked (#2163)
+- Fusion: Kym's open points; Edit as JSON in Arrange my diagram is a white field, as in the dialog (#2164)
+- Kym's open points: labels of connectors between the same shapes apart after a layout, the chosen choice of Layout settings as the chosen chips (Fusion) (#2165)
+- Freehand and Brush: Pen only and Pen pressure for tablets [jgraph/drawio#5875] (#2167)
+- Kym's desktop points in Classic and Simple: the lists of the Format panel at their field, the info button of Alt text in Page setup (#2166)
+- Layouts of the page move apart the labels of the active layer only (Codex's review of #2168, 1)
+- Pen only: Space held down pans with the pen, as with the mouse (Codex's review of #2168, 2) [jgraph/drawio#5875]
+- no-flag: declare the info button of Alt text in Page setup of Classic and Simple (#2166; bundle bftp of #2168)
+- Names draw.io Ltd as the developer of the Teams app V2
+- Names draw.io Ltd as the maker in the store text of the Teams app V2
+- Fusion: the last script of the bundle, SimpleTables.js, says the scripts are complete
+- App Engine hosts answer /embed.js, /i/* and /log with 404 on purpose; STEP 7 watches the client log in Frankfurt
+- STEP 7 proves client-log delivery with setup.sh verify, not a curl of /log
+- Test option-completeness: the info button of Alt text in Page setup is in Fusion's panel (red on dev) (#2185)
+
 07-DEC-2026: 32.8.3
 
 - Locks the settings that the company configuration of draw.io Desktop enforces (#2038)

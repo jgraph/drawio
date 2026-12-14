@@ -138,7 +138,7 @@ GitHubClient.prototype.authenticate = function(success, error)
 	{
 		if (req.getStatus() >= 200 && req.getStatus() <= 299)
 		{
-			this.authenticateStep2(req.getText(), success, error);
+			this.authenticateStep2(this.getStateOf(req), success, error);
 		}
 		else if (error != null)
 		{
@@ -221,9 +221,9 @@ GitHubClient.prototype.authenticateStep2 = function(state, success, error)
 				}, mxUtils.bind(this, function(state, remember, authSuccess)
 				{
 					var win = window.open(this.baseHostUrl + '/login/oauth/authorize?client_id=' +
-						this.clientId +  
+						this.clientId + this.getPkceParams(state) +
 						'&state=' + encodeURIComponent('cId=' + this.clientId + //To identify which app/domain is used
-							'&domain=' + window.location.host + '&token=' + state + '&relay=1'), 'ghauth');
+							'&domain=' + window.location.host + '&token=' + state + '&relay=1' + this.getPkceState(state)), 'ghauth');
 					
 					if (win != null)
 					{

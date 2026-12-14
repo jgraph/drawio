@@ -343,6 +343,12 @@ EditorUi.prototype.addPageSetupOptions = function(parent, styleLabel, styleConte
 		row.appendChild(styleContent(input));
 		parent.appendChild(row);
 
+		// Its info button with the link to the docs (PreviewDialog.js)
+		if (this.addPageAltInfo != null)
+		{
+			this.addPageAltInfo(label, input);
+		}
+
 		// Applies the text alternative if it was changed in the dialog, so that
 		// a change of a collaborator is kept (whitespace only removes it)
 		result = mxUtils.bind(this, function()

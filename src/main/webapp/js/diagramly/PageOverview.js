@@ -29,6 +29,12 @@
  * shown, one after the other, kept while the overview is open and made
  * again when dark mode changes.
  *
+ * With Page groups (EditorUi.isPageGroupsEnabled) the overview shows the
+ * groups as the page tabs: a head with the name of the group before its
+ * pages, which a search finds by the name of their group too, and a line
+ * before the pages after a group that are in none (Kym, 8 December 2026,
+ * 16:52: "All pages does not indicate page groups"; updateGroups).
+ *
  * The search changes only the tiles that appear or disappear (filterCards
  * in createPageOverview): a keystroke that finds the same pages changes
  * nothing, so no tile is made again and the previews, the scroll position
@@ -234,7 +240,9 @@
 			close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
 			search: icon('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'),
 			page: icon('<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/>'),
-			plus: icon('<path d="M12 5v14M5 12h14"/>')
+			plus: icon('<path d="M12 5v14M5 12h14"/>'),
+			folder: icon('<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v8.5A1.5 ' +
+				'1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>')
 		};
 	})();
 
@@ -460,7 +468,10 @@
 
 	/**
 	 * The new menu tab of a rebuild of the page tabs is the anchor of the open
-	 * overview (expanded, the focus returns to it).
+	 * overview (expanded, the focus returns to it), and the overview shows
+	 * the groups of the pages where Page groups changed, also by another
+	 * user (DiffSync.js), as the tabs (refresh makes the cards again only
+	 * where what they show changed).
 	 */
 	var editorUiUpdateTabContainer = EditorUi.prototype.updateTabContainer;
 
@@ -475,6 +486,11 @@
 		{
 			overview.anchor = this.pageMenuTab;
 			this.pageMenuTab.setAttribute('aria-expanded', 'true');
+		}
+
+		if (overview != null && overview.refresh != null && this.pages != null)
+		{
+			overview.refresh();
 		}
 	};
 
@@ -811,18 +827,122 @@
 		var getPages = function()
 		{
 			var result = [];
+			var groups = ui.isPageGroupsEnabled();
+			var term = skin.normalize(filter);
 
 			for (var i = 0; i < ui.pages.length; i++)
 			{
 				var name = ui.pages[i].getName() || '';
+				var group = (groups) ? ui.pages[i].getGroup() : null;
 
-				if (filter == '' || skin.normalize(name).indexOf(skin.normalize(filter)) >= 0)
+				// With page groups the search finds the pages of a group by
+				// its name too
+				if (filter == '' || skin.normalize(name).indexOf(term) >= 0 ||
+					(group != null && skin.normalize(group).indexOf(term) >= 0))
 				{
 					result.push(ui.pages[i]);
 				}
 			}
 
 			return result;
+		};
+
+		// The heads of the groups in the grid (see updateGroups)
+		var heads = [];
+
+		// Returns the run of each page with Page groups, consecutive pages
+		// with the same group (none without groups, as the page tabs)
+		var getRuns = function()
+		{
+			var runs = new Map();
+
+			if (ui.isPageGroupsEnabled())
+			{
+				var run = null;
+				var any = false;
+
+				for (var i = 0; i < ui.pages.length; i++)
+				{
+					var group = ui.pages[i].getGroup();
+
+					if (run == null || group != run.group)
+					{
+						run = {group: group};
+					}
+
+					any = any || group != null;
+					runs.set(ui.pages[i], run);
+				}
+
+				if (!any)
+				{
+					runs.clear();
+				}
+			}
+
+			return runs;
+		};
+
+		// The head of a group: its glyph and its name as text (a name is user
+		// data), or the line before the pages after a group that are in
+		// none for null; the button of each card names its group
+		var createGroupHead = function(group)
+		{
+			var head = document.createElement('div');
+			head.className = p + 'PageOverviewGroup';
+			head.setAttribute('aria-hidden', 'true');
+
+			if (group != null)
+			{
+				head.appendChild(skin.createIcon('folder'));
+				var name = document.createElement('span');
+				name.className = p + 'PageOverviewGroupName';
+				mxUtils.write(name, group);
+				head.appendChild(name);
+				head.setAttribute('title', group);
+			}
+			else
+			{
+				head.classList.add(p + 'PageOverviewGroupLine');
+			}
+
+			return head;
+		};
+
+		// Puts the heads of the groups before the first card of each group
+		// that the grid shows and the line before the first card after a
+		// group that is in none (the heads are text, made again each time)
+		var updateGroups = function(pages)
+		{
+			for (var i = 0; i < heads.length; i++)
+			{
+				if (heads[i].parentNode == grid)
+				{
+					grid.removeChild(heads[i]);
+				}
+			}
+
+			heads = [];
+			var runs = getRuns();
+			var last = null;
+
+			for (var i = 0; i < pages.length && runs.size > 0; i++)
+			{
+				var run = runs.get(pages[i]);
+				var card = cards.get(pages[i]);
+
+				if (run != null && run != last && card != null)
+				{
+					if (run.group != null || (last != null && last.group != null))
+					{
+						var head = createGroupHead(run.group);
+						grid.insertBefore(head, card);
+						heads.push(head);
+					}
+
+					last = run;
+				}
+			}
 		};
 
 		var getButtons = function()
@@ -942,7 +1062,17 @@
 			mxUtils.write(number, String(index + 1));
 			foot.appendChild(number);
 
+			// The name of the button names the group of the page (the heads
+			// of the groups are hidden from the reader)
+			var group = (ui.isPageGroupsEnabled()) ? page.getGroup() : null;
+
+			if (group != null)
+			{
+				card.classList.add(p + 'PageCardGrouped');
+			}
+
 			btn.setAttribute('aria-label', (page.getName() || mxResources.get('untitled')) + ', ' +
+				((group != null) ? group + ', ' : '') +
 				mxResources.get('pageOfPages', [index + 1, ui.pages.length]));
 			btn.setAttribute('title', page.getName() || mxResources.get('untitled'));
 
@@ -1150,11 +1280,13 @@
 		// which cards are shown, see filterCards)
 		var getSignature = function()
 		{
-			var s = [view, (ui.currentPage != null) ? ui.currentPage.getId() : '', graph.isEnabled()];
+			var groups = ui.isPageGroupsEnabled();
+			var s = [view, (ui.currentPage != null) ? ui.currentPage.getId() : '', graph.isEnabled(), groups];
 
 			for (var i = 0; i < ui.pages.length; i++)
 			{
-				s.push(ui.pages[i].getId() + ':' + ui.pages[i].getName());
+				s.push(ui.pages[i].getId() + ':' + ui.pages[i].getName() +
+					((groups) ? ':' + (ui.pages[i].getGroup() || '') : ''));
 			}
 
 			return s.join('\n');
@@ -1194,6 +1326,7 @@
 			cards = new Map();
 			spare = new Map();
 			insertCard = null;
+			heads = [];
 			grid.innerText = '';
 			var pages = getPages();
 
@@ -1203,6 +1336,8 @@
 				grid.appendChild(card);
 				watch(card, i);
 			}
+
+			updateGroups(pages);
 
 			if (!lightbox && ui.isPageInsertTabVisible() && filter == '')
 			{
@@ -1335,6 +1470,7 @@
 				}
 
 				listed = pages;
+				updateGroups(pages);
 			}
 
 			// Insert Page is the last card without a search
@@ -1396,6 +1532,45 @@
 			}
 		};
 
+		// The card in the row below or above the given one that is nearest to
+		// it across, for the rows of different lengths between the heads of
+		// the groups (rows differ by more than a pixel)
+		var getVertical = function(buttons, index, down)
+		{
+			var r = buttons[index].getBoundingClientRect();
+			var x = r.left + r.width / 2;
+			var row = null;
+			var best = index;
+			var dist = Infinity;
+
+			for (var i = (down) ? index + 1 : index - 1; i >= 0 && i < buttons.length; i += (down) ? 1 : -1)
+			{
+				var b = buttons[i].getBoundingClientRect();
+
+				if ((down) ? b.top > r.top + 1 : b.top < r.top - 1)
+				{
+					if (row == null)
+					{
+						row = b.top;
+					}
+					else if (Math.abs(b.top - row) >= 1)
+					{
+						break;
+					}
+
+					var d = Math.abs(b.left + b.width / 2 - x);
+
+					if (d < dist)
+					{
+						dist = d;
+						best = i;
+					}
+				}
+			}
+
+			return best;
+		};
+
 		var move = function(btn, evt)
 		{
 			var buttons = getButtons();
@@ -1420,6 +1595,10 @@
 			else if (evt.key == 'ArrowLeft')
 			{
 				next = index - 1;
+			}
+			else if ((evt.key == 'ArrowDown' || evt.key == 'ArrowUp') && heads.length > 0)
+			{
+				next = getVertical(buttons, index, evt.key == 'ArrowDown');
 			}
 			else if (evt.key == 'ArrowDown')
 			{
@@ -1564,7 +1743,8 @@
 				{
 					for (var i = 0; i < edit.changes.length; i++)
 					{
-						if (!(edit.changes[i] instanceof RenamePage) && !(edit.changes[i] instanceof MovePage))
+						if (!(edit.changes[i] instanceof RenamePage) && !(edit.changes[i] instanceof MovePage) &&
+							!(edit.changes[i] instanceof ChangePageGroup))
 						{
 							thumbs['delete'](ui.currentPage);
 							break;

@@ -373,6 +373,67 @@ var mxSettings =
 	{
 		mxSettings.settings.isRulerOn = value;
 	},
+	/**
+	 * Pen only of Freehand and Brush (mxFreehand.setPenOnly), off by default.
+	 */
+	isPenOnly: function()
+	{
+		return mxSettings.settings.penOnly == true;
+	},
+	setPenOnly: function(value)
+	{
+		mxSettings.settings.penOnly = value;
+	},
+	/**
+	 * Pen pressure of Brush (mxFreehand.setPenPressure): on if the level of
+	 * Pressure is above 0, off by default.
+	 */
+	isPenPressure: function()
+	{
+		return mxSettings.getPenPressureLevel() > 0;
+	},
+	setPenPressure: function(value)
+	{
+		mxSettings.setPenPressureLevel((value) ? mxSettings.defaultPenPressureLevel : 0);
+	},
+	/**
+	 * The level of Pressure of Brush, 0 (off, the default) to 10; the effect
+	 * of mxFreehand is the level / 10. The switch Pen pressure of before (the
+	 * key penPressure, which stays in sync for older versions) on is the
+	 * recommended level. Where the switch disagrees with the level, an older
+	 * version changed it after the level, so the switch wins.
+	 */
+	defaultPenPressureLevel: 5,
+	maxPenPressureLevel: 10,
+	getPenPressureLevel: function()
+	{
+		var value = mxSettings.settings.penPressureLevel;
+		var on = mxSettings.settings.penPressure == true;
+		value = (typeof value === 'number' && isFinite(value)) ?
+			Math.max(0, Math.min(mxSettings.maxPenPressureLevel, Math.round(value))) : null;
+
+		return (value != null && (value > 0) == on) ? value :
+			((on) ? mxSettings.defaultPenPressureLevel : 0);
+	},
+	setPenPressureLevel: function(value)
+	{
+		value = (typeof value === 'number' && isFinite(value)) ?
+			Math.max(0, Math.min(mxSettings.maxPenPressureLevel, Math.round(value))) : 0;
+		mxSettings.settings.penPressureLevel = value;
+		mxSettings.settings.penPressure = value > 0;
+	},
+	/**
+	 * Hide on start of Draw (FreehandWindow.hideOptions): drawing starts
+	 * without its window, off by default.
+	 */
+	isFreehandHiddenOnStart: function()
+	{
+		return mxSettings.settings.freehandHiddenOnStart == true;
+	},
+	setFreehandHiddenOnStart: function(value)
+	{
+		mxSettings.settings.freehandHiddenOnStart = value;
+	},
 	// The view of the page overview (PageOverview.js): tiles, list or null
 	// for the default of the theme
 	getPageOverviewView: function()
@@ -530,6 +591,14 @@ var mxSettings =
 			if (mxSettings.settings.lastAlert != null)
 			{
 				delete mxSettings.settings.lastAlert;
+			}
+
+			// The choice of the grid button of Fusion, which is gone (the driver,
+			// 11 December 2026): the look of the grid follows the width and the
+			// key gridType (EditorUi.getSimpleGridStyle)
+			if (mxSettings.settings.simpleGridStyle != null)
+			{
+				delete mxSettings.settings.simpleGridStyle;
 			}
 			
 			if (mxSettings.settings.pageFormat == null)

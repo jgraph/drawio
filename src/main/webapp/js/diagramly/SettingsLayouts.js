@@ -597,7 +597,10 @@ ConfigLayout.skins.classic = {
 	{
 		var select = document.createElement('select');
 		select.className = 'geCfgState';
-		var states = [['unset', 'default'], ['true', 'on'], ['false', 'off']];
+		// The resource of not set, eg. automatic (data-unset of the toggle)
+		var unset = toggle.getAttribute('data-unset');
+		var states = [['unset', (unset != null && unset != '') ? unset : 'default'],
+			['true', 'on'], ['false', 'off']];
 
 		for (var i = 0; i < states.length; i++)
 		{

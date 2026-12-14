@@ -522,13 +522,14 @@ Editor.getShapeInlineToolbarConfig = function()
  * inlineToolbar (1 or 0,
  * which switches the toolbar of shapes too), else enableInlineToolbar of the
  * configuration (getInlineToolbarConfig, the toggle Inline Toolbar of the
- * Configuration dialog) if it sets it, else the default of the theme (the
- * feature inlineToolbars of Editor.featureDefaults: on in every theme).
+ * Configuration dialog) if it sets it and the URL parameter is not auto,
+ * else the default of the theme (the feature inlineToolbars of
+ * Editor.featureDefaults: on in every theme).
  */
 Editor.isInlineToolbarEnabled = function()
 {
 	var param = urlParams['inlineToolbar'];
-	var config = Editor.getInlineToolbarConfig();
+	var config = (param != 'auto') ? Editor.getInlineToolbarConfig() : null;
 
 	return (param == '1' || param == '0') ? param == '1' :
 		((config != null) ? config : Editor.isFeatureEnabled('inlineToolbars'));
@@ -542,14 +543,15 @@ Editor.isInlineToolbarEnabled = function()
  * enableShapeInlineToolbar: true is off, as in release 32.7.5), else
  * enableShapeInlineToolbar of the configuration (getShapeInlineToolbarConfig,
  * the toggle Inline Toolbar for Shapes of the Configuration dialog) if it
- * sets it, else the default of the theme (the feature shapeInlineToolbars of
+ * sets it and the URL parameter is not auto, else the default of the theme
+ * (the feature shapeInlineToolbars of
  * Editor.featureDefaults: off in Classic, Sketch and Atlas, on in Simple,
  * Minimal and Fusion).
  */
 Editor.isShapeInlineToolbarEnabled = function()
 {
 	var param = urlParams['inlineToolbar'];
-	var config = Editor.getShapeInlineToolbarConfig();
+	var config = (param != 'auto') ? Editor.getShapeInlineToolbarConfig() : null;
 
 	return (param == '1' || param == '0') ? param == '1' :
 		(Editor.isInlineToolbarEnabled() && ((config != null) ? config :
@@ -560,9 +562,11 @@ Editor.isShapeInlineToolbarEnabled = function()
  * The switches of features and their defaults by theme and platform, one row
  * per feature (see Editor.isFeatureEnabled). A row has:
  * - url: the URL parameter, where 1 turns the feature on and 0 off in every
- *   theme (other values are ignored).
+ *   theme, and auto keeps the default of the theme also where the
+ *   configuration sets the key (other values are ignored).
  * - config: the key of the configuration, where true turns the feature on
- *   and false off in every theme (Editor.featureConfig).
+ *   and false off in every theme, and auto is the same as no key
+ *   (Editor.featureConfig, Editor.setFeatureConfig).
  * - the default of each theme (the values of Editor.getFeatureTheme), which
  *   is true, false or an object with the default of each platform (the values
  *   of Editor.getFeaturePlatform: online, desktop, atlassian, embed). A theme
@@ -603,6 +607,25 @@ Editor.featureDefaults = {
  * of the rows in Editor.featureDefaults) that a configuration has set.
  */
 Editor.featureConfig = {};
+
+/**
+ * Sets the given key of the configuration of a feature (the config of a row
+ * in Editor.featureDefaults) to the given value of a configuration: true is
+ * on and any other value off, while null and auto remove the key, so that
+ * the default of the theme applies (a switch with three states, such as
+ * fusionPhoneLayout of the application, where the default is automatic).
+ */
+Editor.setFeatureConfig = function(key, value)
+{
+	if (value == null || value === 'auto')
+	{
+		delete Editor.featureConfig[key];
+	}
+	else
+	{
+		Editor.featureConfig[key] = value === true;
+	}
+};
 
 /**
  * Returns true in the public build (jgraph/drawio and what is built from it,
@@ -681,8 +704,8 @@ Editor.getFeatureDefault = function(row, theme, platform)
 
 /**
  * Returns true if the given feature of Editor.featureDefaults is on: the URL
- * parameter of the feature, else its key in the configuration, else the
- * default of the given theme (default is the current theme) on the given
+ * parameter of the feature, else its key in the configuration (not with the
+ * URL parameter auto), else the default of the given theme (default is the current theme) on the given
  * platform (default is the platform of this session). Unknown features are
  * off, and so are the features that the build leaves out (the public build,
  * see Editor.isPublicBuild and publicBuild in Editor.featureDefaults); a
@@ -713,7 +736,8 @@ Editor.isFeatureEnabled = function(name, theme, platform)
 			{
 				result = param == '1';
 			}
-			else if (row.config != null && Editor.featureConfig[row.config] != null)
+			else if (param != 'auto' && row.config != null &&
+				Editor.featureConfig[row.config] != null)
 			{
 				result = Editor.featureConfig[row.config] === true;
 			}
@@ -6081,7 +6105,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 
 				// Uses the exact size of the tile as Firefox rounds the
 				// size of SVG images and the error adds up with each tile
-				var tile = this.gridSteps * this.getGridLineDistance(factor);
+				var tile = this.getGridTileSize(factor);
 				size = tile + 'px ' + tile + 'px';
 			}
 			else
@@ -6224,6 +6248,15 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		return (this.isAdaptiveGrid()) ? this.gridSteps * this.getGridLineDistance(factor) :
 			this.graph.gridSize * this.scale * this.gridSteps *
 			((factor != null) ? factor : 1);
+	};
+
+	// Returns the size of the tile of the background grid in pixels at the
+	// scale of the view times the given factor (validateBackgroundStyles):
+	// the grid steps times the distance of the lines. The theme Fusion draws
+	// tiles of its own for its dot grid (SimpleModern.js).
+	mxGraphView.prototype.getGridTileSize = function(factor)
+	{
+		return this.gridSteps * this.getGridLineDistance(factor);
 	};
 
 	// Returns the distance between the minor lines of the background grid. The

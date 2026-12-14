@@ -163,7 +163,7 @@ Omnibox.actionContexts = [
 		'selectNone', 'selectTiedEdges', 'describeSelection']},
 	{path: ['arrange'], actions: ['toFront', 'toBack', 'bringForward', 'sendBackward', 'group',
 		'ungroup', 'removeFromGroup', 'turn', 'rotateEdge', 'rotation', 'swap', 'autosize',
-		'clearWaypoints', 'clearAnchors', 'bundle', 'unbundle', 'resetLabelPositions']},
+		'clearWaypoints', 'clearAnchors', 'bundle', 'drawTie', 'unbundle', 'resetLabelPositions']},
 	{path: ['arrange', 'align'], actions: ['alignCellsLeft', 'alignCellsCenter', 'alignCellsRight',
 		'alignCellsTop', 'alignCellsMiddle', 'alignCellsBottom', 'snapToGrid']},
 	{path: ['arrange', 'distribute'], actions: ['distributeHorizontal', 'distributeVertical']},
@@ -2484,7 +2484,10 @@ Omnibox.prototype.parseQuery = function(query)
 
 /**
  * Returns the actions that the context menu offers for the selection, which
- * rank higher (eg. Bundle for two connectors). Returns null without a
+ * rank higher (eg. Bundle for two connectors), as the keys of an object in
+ * the order of the menu with the value true. The items of the menu that run
+ * no action (Menus.recordMenuCommand) are in the same object under
+ * command:<ID> with their command as the value. Returns null without a
  * selection.
  */
 Omnibox.prototype.getSelectionActions = function()
@@ -2501,6 +2504,7 @@ Omnibox.prototype.getSelectionActions = function()
 		result = Object.create(null);
 
 		var recordMenuAction = menus.recordMenuAction;
+		var recordMenuCommand = menus.recordMenuCommand;
 
 		var record = function(key)
 		{
@@ -2524,6 +2528,15 @@ Omnibox.prototype.getSelectionActions = function()
 			record(key);
 		};
 
+		menus.recordMenuCommand = function(menu, command)
+		{
+			if (command != null && command.id != null && command.label != null &&
+				typeof command.run === 'function')
+			{
+				result['command:' + command.id] = command;
+			}
+		};
+
 		try
 		{
 			menus.createPopupMenu(menu, graph.getSelectionCell(), null);
@@ -2536,6 +2549,7 @@ Omnibox.prototype.getSelectionActions = function()
 		{
 			menus.addMenuItem = addMenuItem;
 			menus.recordMenuAction = recordMenuAction;
+			menus.recordMenuCommand = recordMenuCommand;
 
 			if (menus.addMenuItem == Menus.prototype.addMenuItem)
 			{
@@ -2545,6 +2559,11 @@ Omnibox.prototype.getSelectionActions = function()
 			if (menus.recordMenuAction == Menus.prototype.recordMenuAction)
 			{
 				delete menus.recordMenuAction;
+			}
+
+			if (menus.recordMenuCommand == Menus.prototype.recordMenuCommand)
+			{
+				delete menus.recordMenuCommand;
 			}
 
 			menu.destroy();

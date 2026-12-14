@@ -701,45 +701,6 @@
 	};
 
 	/**
-	 * Returns true if ☰ (the menu diagram) has the ties of Arrange: in the
-	 * themes that hide the menu bar with Arrange, Simple, Sketch and Minimal
-	 * (the driver, 19 November 2026). Classic and Atlas show Arrange, Fusion
-	 * has … › Arrange.
-	 */
-	Menus.prototype.isDiagramTieItems = function()
-	{
-		return Editor.currentTheme == 'sketch' || Editor.currentTheme == 'min' ||
-			Editor.isSimpleClassic(); // SIMPLE-CLASSIC
-	};
-
-	/**
-	 * Adds the ties of Arrange to ☰ (see isDiagramTieItems) in a group of
-	 * their own, in the order of Arrange: Draw a tie, also where it is
-	 * disabled, and Bundle, Unbundle and Select tied connectors only where
-	 * they apply to the selection, as in the context menu.
-	 */
-	Menus.prototype.addDiagramTieItems = function(menu, parent)
-	{
-		var keys = ['bundle', 'drawTie', 'unbundle', 'selectTiedEdges'];
-		var items = ['-'];
-
-		for (var i = 0; i < keys.length; i++)
-		{
-			var action = this.editorUi.actions.get(keys[i]);
-
-			if (action != null && (keys[i] == 'drawTie' || action.isEnabled()))
-			{
-				items.push(keys[i]);
-			}
-		}
-
-		if (items.length > 1)
-		{
-			this.addMenuItems(menu, items, parent);
-		}
-	};
-
-	/**
 	 * Adds Sort Pages, Page Groups and Delete All, the end of the menu Pages
 	 * and of ⋯ of the page overview (see addPageOverviewItems).
 	 */
@@ -1227,8 +1188,10 @@
 					if (editorUi.freehandWindow == null)
 					{
 						var saved = mxSettings.getWindowState('freehand');
+						// In the window also on phones, where 420 from the right
+						// was left of it (Classic and Simple at 390 wide)
 						var fx = (saved != null && saved.x != null) ? saved.x :
-							document.body.offsetWidth - 420;
+							Math.max(10, document.body.offsetWidth - 420);
 						var fy = (saved != null && saved.y != null) ? saved.y : 102;
 						var fw = (saved != null && saved.w != null) ? saved.w : 180;
 						var fh = (saved != null && saved.h != null) ? saved.h : 126;
@@ -1243,17 +1206,41 @@
 						}
 					}
 					
-					// Draws in the mode of the window (see FreehandWindow)
-					if (editorUi.freehandWindow.isDrawing())
+					var wnd = editorUi.freehandWindow;
+
+					// Shows the window that Hide took away and draws on
+					// (FreehandWindow.hideOptions)
+					if (wnd.isOptionsHidden())
 					{
-						editorUi.freehandWindow.stopDrawing();
+						wnd.showOptions();
 					}
 					else
 					{
-						editorUi.freehandWindow.startDrawing();
+						// Draws in the mode of the window (see FreehandWindow)
+						if (wnd.isDrawing())
+						{
+							wnd.stopDrawing();
+						}
+						else
+						{
+							wnd.startDrawing();
+						}
+
+						// Hide on start draws without the window (hideOptions
+						// keeps drawing, every other hide of the window ends it;
+						// with the handle of hideOptions where no Freehand button
+						// is shown)
+						wnd.optionsHidden = false;
+
+						if (wnd.canHideOptions() && mxSettings.isFreehandHiddenOnStart())
+						{
+							wnd.hideOptions();
+						}
+						else
+						{
+							wnd.window.setVisible(wnd.isDrawing());
+						}
 					}
-					
-					editorUi.freehandWindow.window.setVisible(editorUi.freehandWindow.isDrawing());
 				}
 			}, null, null, 'X'));
 			
@@ -1266,14 +1253,16 @@
 
 			freehandAction.setSelectedCallback(function()
 			{
-				return editorUi.freehandWindow != null && editorUi.freehandWindow.window.isVisible();
+				return editorUi.freehandWindow != null && (editorUi.freehandWindow.window.isVisible() ||
+					editorUi.freehandWindow.isOptionsHidden());
 			});
 		}
 
 		// Draws one tie across any connectors (see EditorUi.startTieTool): the
 		// gesture of Alt+Shift+drag without the keys, also on touch, in every
-		// theme (the Bundle popover of the inline toolbar and the context menu
-		// on touch; Fusion since batch 33, the others since 19 November 2026)
+		// theme (the Bundle popover of the inline toolbar and the context menu,
+		// in no menu of the menu bar since 7 December 2026; Fusion since batch
+		// 33, the others since 19 November 2026)
 		var drawTieAction = editorUi.actions.addAction('drawTie', function()
 		{
 			editorUi.startTieTool();
@@ -1310,6 +1299,12 @@
 			// The explanation of its info button in the Export dialog (see
 			// addOptionInfos in PreviewDialog.js), also for JSON
 			compressed.setAttribute('data-info', 'compressedInfo');
+
+			// What the checkboxes export, for the toggle group Pages of the
+			// Export dialog of Fusion (see addSimpleExportPagesChoice in
+			// SimpleExport.js), also for JSON and VSDX
+			selection.setAttribute('data-export-what', 'selection');
+			pages.setAttribute('data-export-what', 'all');
 
 			div.appendChild(section);
 
@@ -1352,11 +1347,26 @@
 								JSON.stringify(hiddenTagsMap || {})));
 						}
 
-						var dlg = new EmbedDialog(editorUi, editorUi.createLink(linkTarget, linkColor,
+						var link = editorUi.createLink(linkTarget, linkColor,
 							allPages, lightbox, editLink, layers, null, true, params, null,
-							currentPage, null, darkMode, linkIcons, tooltipIcons, viewerUi));
-						editorUi.showDialog(dlg.container, 450, 270, true, true, null, false, null, new mxRectangle(0, 0, 400, 250));
-						dlg.init();
+							currentPage, null, darkMode, linkIcons, tooltipIcons, viewerUi);
+
+						// Copy as URL of the Export dialog takes the link (see
+						// copyExportText in PreviewDialog.js), unless the
+						// address bar cuts it: that link is shown with its
+						// warning, as Export URL does, not copied without a
+						// word (EmbedDialog.maxLinkLength, review of #2176)
+						if (editorUi.exportCopyCapture != null &&
+							link.length <= EmbedDialog.maxLinkLength)
+						{
+							editorUi.exportCopyCapture(link);
+						}
+						else
+						{
+							var dlg = new EmbedDialog(editorUi, link);
+							editorUi.showDialog(dlg.container, 450, 270, true, true, null, false, null, new mxRectangle(0, 0, 400, 250));
+							dlg.init();
+						}
 					}, null, true, true, true);
 			}));
 		}
@@ -1384,6 +1394,8 @@
 			var compressed = editorUi.addCheckbox(section, mxResources.get('compressed'),
 				Editor.defaultCompressed, true, null, null, null, null, true);
 			compressed.setAttribute('data-info', 'compressedInfo');
+			selection.setAttribute('data-export-what', 'selection');
+			pages.setAttribute('data-export-what', 'all');
 
 			div.appendChild(section);
 
@@ -1880,12 +1892,12 @@
 			// dialog passes a saveFn that gets the SVG, an errorFn, which
 			// export without the spinner, and the function that says when the
 			// estimate is no longer wanted (see EditorUi.installSvgSizeEstimate),
-			// after Tags and Layers, the last argument of the dialog
+			// after Labels as Images, the last argument of the dialog
 			var exportSvg = function(scale, transparentBackground, ignoreSelection,
 				addShadow, editable, embedImages, border, cropImage, currentPage,
 				linkTarget, grid, theme, exportType, embedFonts, embedCellMetadata,
-				dpi, icons, allPages, optimize, imageSize, tags, saveFn,
-				errorFn, cancelled)
+				dpi, icons, allPages, optimize, imageSize, tags, labelsAsImages,
+				saveFn, errorFn, cancelled)
 			{
 				// The zoom can have decimals, eg. for a width typed in the dialog
 				var val = parseFloat(scale);
@@ -1898,7 +1910,7 @@
 							addShadow, editable, embedImages, border, !cropImage, currentPage,
 							linkTarget, theme, exportType, embedFonts, saveFn, embedCellMetadata,
 							grid, icons, allPages, null, optimize, imageSize, errorFn,
-							cancelled, tags);
+							cancelled, tags, labelsAsImages);
 					};
 
 					if (allPages)
@@ -1921,13 +1933,13 @@
 				mxUtils.bind(this, function(scale, transparentBackground, ignoreSelection,
 					addShadow, editable, embedImages, border, cropImage, currentPage,
 					linkTarget, grid, theme, exportType, embedFonts, embedCellMetadata,
-					dpi, icons, allPages, optimize, imageSize, tags)
+					dpi, icons, allPages, optimize, imageSize, tags, labelsAsImages)
 				{
 					editorUi.lastExportSvgEditable = editable;
 					exportSvg(scale, transparentBackground, ignoreSelection, addShadow,
 						editable, embedImages, border, cropImage, currentPage, linkTarget,
 						grid, theme, exportType, embedFonts, embedCellMetadata, dpi, icons,
-						allPages, optimize, imageSize, tags);
+						allPages, optimize, imageSize, tags, labelsAsImages);
 				}), true, editorUi.lastExportSvgEditable, 'svg', true, exportSvg);
 		}));
 
@@ -2373,6 +2385,7 @@
 				section.className = 'geDialogSection';
 
 				var pages = editorUi.addCheckbox(section, mxResources.get('allPages'), !noPages, noPages);
+				pages.setAttribute('data-export-what', 'all');
 
 				div.appendChild(section);
 
@@ -7681,12 +7694,6 @@
 			else if (urlParams['noFileMenu'] != '1')
 			{
 				editorUi.menus.addSubmenu('importFrom', menu, parent);
-			}
-
-			// The ties of Arrange after Import where the menu bar is hidden
-			if (editorUi.menus.isDiagramTieItems())
-			{
-				editorUi.menus.addDiagramTieItems(menu, parent);
 			}
 	
 			if (Editor.currentTheme != 'simple' && Editor.currentTheme != 'min')

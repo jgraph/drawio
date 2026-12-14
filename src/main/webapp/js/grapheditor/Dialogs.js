@@ -1163,7 +1163,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 							}
 						}
 
-						var name = this.colorNames[String(clr).toUpperCase()];
+						var name = this.getColorName(clr);
 
 						if (name != null)
 						{
@@ -1917,6 +1917,15 @@ ColorDialog.prototype.presetColors = ['E6D0DE', 'CDA2BE', 'B5739D', 'E1D5E7', 'C
  * Creates function to apply value
  */
 ColorDialog.prototype.colorNames = {};
+
+/**
+ * Returns the name of the given color of the swatches (their tooltip), or
+ * null if it has no name.
+ */
+ColorDialog.prototype.getColorName = function(clr)
+{
+	return this.colorNames[String(clr).toUpperCase()];
+};
 
 /**
  * Creates function to apply value

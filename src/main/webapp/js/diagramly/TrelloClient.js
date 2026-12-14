@@ -11,8 +11,12 @@ TrelloClient = function(editorUi)
 // Extends DrawioClient
 mxUtils.extend(TrelloClient, DrawioClient);
 
-TrelloClient.prototype.key = (window.location.hostname == 'test.draw.io') ?
-	'e89d109082298ce91f6576f82f458551' : 'e89d109082298ce91f6576f82f458551';
+/**
+ * The API key of the Trello Power-Up (app diagrams.net in Trello's admin
+ * portal, Trello Auth), as in connect/trello/js/attSection.js. Its allowed
+ * origins are embed, viewer and app.diagrams.net.
+ */
+TrelloClient.prototype.key = '2548bf57be6cc58f794b3d8691dcfa3e';
 
 TrelloClient.prototype.baseUrl = 'https://api.trello.com/1/';
 

@@ -204,7 +204,9 @@ mxStencilRegistry.allowEval = false;
 			extras: JSON.stringify(extras),
 			border: null,
 			pageMargin: args.border,
-			crop: args.crop ? '1' : '0'
+			crop: args.crop ? '1' : '0',
+			// Leaves out the sheets with nothing on them (see export.js)
+			skipEmptyPages: args.skipEmptyPages ? '1' : '0'
 		}).send(function(){}, function(){});
 	};
 	

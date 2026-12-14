@@ -268,6 +268,26 @@ mxImageShape.prototype.getImageDataUri = function(c)
 {
 	var src = String(this.image);
 
+	// SVG files of the same origin (eg. the icons in img/lib) as data URIs on
+	// the screen, where the color scheme is written into SVG images (see
+	// getColorSchemeImage), unless the style themes or clips the image, which
+	// a file is drawn without [jgraph/drawio#5869]
+	if (src.substring(0, 5) != 'data:' && this.style != null &&
+		this.isColorSchemeCanvas(c) &&
+		mxUtils.getValue(this.style, 'cssVars', null) == null &&
+		mxUtils.getValue(this.style, 'clipSvg', '0') != '1')
+	{
+		var file = this.getColorSchemeFile(src);
+
+		if (file != null)
+		{
+			// Shares the variants of the file with all its shapes
+			src = file.uri;
+			this.colorSchemeImage = file.uri;
+			this.colorSchemeImages = file.schemes;
+		}
+	}
+
 	if (src.substring(0, 26) == 'data:image/svg+xml;base64,' && this.style != null)
 	{
 		if (mxUtils.getValue(this.style, 'clipSvg', '0') == '1')
@@ -302,6 +322,13 @@ mxImageShape.prototype.getImageDataUri = function(c)
 		}
 		else
 		{
+			// Exports with one color scheme write it into the image, as a
+			// symbol keeps the color-scheme of the image root and the colors
+			// of the rules go to the use tags (see canonicalizeSvgCssRules),
+			// so that it shows the scheme of the export in every browser
+			// [jgraph/drawio#5869]
+			src = this.getExportColorSchemeImage(c, src);
+
 			// Canonicalizes editable CSS rules so that instances with
 			// different colors share a symbol in exports
 			var exp = mxUtils.getValue(this.style, 'editableCssRules', null);
@@ -337,9 +364,7 @@ mxImageShape.prototype.getImageDataUri = function(c)
 // scheme allows both or none.
 mxImageShape.prototype.getColorSchemeImage = function(c, src)
 {
-	if (Graph.passColorSchemeToSvgImages && c != null &&
-		this.node != null && c.root == this.node && this.state != null &&
-		this.state.view.graph.writeColorSchemeToSvgImages)
+	if (this.isColorSchemeCanvas(c))
 	{
 		if (this.colorSchemeImage != src)
 		{
@@ -359,6 +384,70 @@ mxImageShape.prototype.getColorSchemeImage = function(c, src)
 	}
 
 	return src;
+};
+
+// Returns the given SVG data URI with the color scheme of the given export
+// canvas written into it if the canvas has one scheme (see getSvg), else
+// the data URI as it is. The images are shared by the shapes of the export
+// (see Graph.getSvgDataUriColorScheme) [jgraph/drawio#5869].
+mxImageShape.prototype.getExportColorSchemeImage = function(c, src)
+{
+	if (c != null && (c.colorScheme == 'light' || c.colorScheme == 'dark'))
+	{
+		if (c.exportColorSchemeImages == null)
+		{
+			c.exportColorSchemeImages = Object.create(null);
+		}
+
+		if (c.exportColorSchemeImages[src] == null)
+		{
+			c.exportColorSchemeImages[src] = Graph.getSvgDataUriColorScheme(src, c.colorScheme);
+		}
+
+		src = c.exportColorSchemeImages[src];
+	}
+
+	return src;
+};
+
+// Returns true if the given canvas draws the shape on the screen in a graph
+// that writes the color scheme into SVG images where the browser does not
+// pass it into them (see getColorSchemeImage)
+mxImageShape.prototype.isColorSchemeCanvas = function(c)
+{
+	return Graph.passColorSchemeToSvgImages && c != null && this.node != null &&
+		c.root == this.node && this.state != null &&
+		this.state.view.graph.writeColorSchemeToSvgImages;
+};
+
+// Returns {uri, schemes} for the given SVG file of the same origin if it
+// declares a color scheme and is loaded (see Graph.getColorSchemeSvgFile).
+// The shape is repainted once the file is loaded if it still shows the file:
+// a late file for a destroyed shape or another image is ignored.
+mxImageShape.prototype.getColorSchemeFile = function(src)
+{
+	var onload = null;
+
+	if (this.colorSchemeFileWait != src)
+	{
+		var shape = this;
+		this.colorSchemeFileWait = src;
+
+		onload = function()
+		{
+			if (shape.colorSchemeFileWait == src)
+			{
+				shape.colorSchemeFileWait = null;
+			}
+
+			if (shape.node != null && shape.state != null && String(shape.image) == src)
+			{
+				shape.redraw();
+			}
+		};
+	}
+
+	return Graph.getColorSchemeSvgFile(src, onload);
 };
 
 // Override for cssVars style with same-origin image URLs and, if the
@@ -2072,6 +2161,20 @@ Graph.flowRingPeriod = 101;
 Graph.flowRingOffset = 51;
 
 /**
+ * Length in model units that the dot of a connector in a slot of the flow
+ * cycle (flowAnimationSlot, see getFlowSlotCycle) crosses in its
+ * flowAnimationDuration, so that dots with the same duration move at the
+ * same speed on connectors of any length.
+ */
+Graph.flowSlotLength = 200;
+
+/**
+ * Highest slot and number of slots of the flow cycle (flowAnimationSlot and
+ * flowAnimationSlotCount).
+ */
+Graph.maxFlowSlotCount = 100;
+
+/**
  * Default horizontal offset between the copies of multiple=1.
  */
 Graph.defaultMultipleDx = 8;
@@ -2152,8 +2255,8 @@ Graph.selectParentLayer = false;
  * Specifies if intersection selection should be used for rubberband. Default is false.
  * When true, cells that intersect the rubberband selection rectangle are selected,
  * rather than requiring cells to be fully contained within the rectangle. Alt
- * selects the cells that the rubberband intersects in any case, and the
- * application adds the default of its themes (Graph.isIntersectionSelectEvent).
+ * inverts it (Graph.isIntersectionSelectEvent), and the application adds the
+ * default of its themes (Graph.isIntersectionSelect).
  */
 Graph.intersectionSelect = false;
 
@@ -8111,6 +8214,131 @@ Graph.setSvgDataUriCssVars = function(dataUri, vars)
 Graph.passColorSchemeToSvgImages = (mxClient.IS_SF || mxClient.IS_IOS) ? true : false;
 
 /**
+ * SVG files of the same origin loaded by getColorSchemeSvgFile: maps the URL
+ * to the functions to call while the file is loading, to {uri, schemes} (a
+ * data URI of the file and its light and dark variants, shared by all images
+ * of the file) if the file declares a color scheme, and to false otherwise or
+ * if it could not be loaded or is over the limits.
+ */
+Graph.colorSchemeSvgFiles = Object.create(null);
+
+/**
+ * Largest SVG file in characters that getColorSchemeSvgFile writes the color
+ * scheme into, and the most characters of all such files together. Larger
+ * files and the files after the limit keep their URL (and follow the system
+ * in WebKit). The icons in img/lib with a color scheme have up to 5.4 KB;
+ * the limits bound the memory that a diagram can make the variants of SVG
+ * files take (the security review of the fixes of jgraph/drawio-dev#2066: a
+ * 637 KB template preview in 1000 cells took 1.4 GB before the variants
+ * were shared).
+ */
+Graph.maxColorSchemeSvgFileSize = 65536;
+
+Graph.maxColorSchemeSvgFileChars = 4194304;
+
+/**
+ * Characters of the SVG files in colorSchemeSvgFiles.
+ */
+Graph.colorSchemeSvgFileChars = 0;
+
+/**
+ * Returns {uri, schemes} for the given URL of an SVG file of the same origin
+ * (eg. an icon in img/lib) if the file declares a color scheme: a data URI of
+ * the file and its light and dark variants (see getSvgDataUriColorSchemes),
+ * so that the color scheme can be written into it where the browser does not
+ * pass it into SVG images (see passColorSchemeToSvgImages)
+ * [jgraph/drawio#5869]. Returns null for other URLs (also with a fragment,
+ * eg. a view), for files without a color scheme or over the limits (see
+ * maxColorSchemeSvgFileSize) and while the file is loading. Each file is
+ * loaded once, and the given optional function is called when the file is
+ * loaded and declares a color scheme. Tolerance: the browser shows the file
+ * in the scheme of the system until it is loaded, and the files that are
+ * not written keep doing so. Each SVG file that is shown is loaded again
+ * (normally from the cache of the browser), in the browsers where the
+ * switch is on only.
+ */
+Graph.getColorSchemeSvgFile = function(url, onload)
+{
+	var result = null;
+
+	if (url != null && /^[^?#]*\.svg(\?[^#]*)?$/i.test(url) && Graph.isSameOrigin(url))
+	{
+		var entry = Graph.colorSchemeSvgFiles[url];
+
+		if (entry != null && entry !== false && !(entry instanceof Array))
+		{
+			result = entry;
+		}
+		else if (entry == null)
+		{
+			entry = [];
+			Graph.colorSchemeSvgFiles[url] = entry;
+
+			var done = function(value)
+			{
+				var pending = Graph.colorSchemeSvgFiles[url];
+				Graph.colorSchemeSvgFiles[url] = value;
+
+				if (value && pending instanceof Array)
+				{
+					for (var i = 0; i < pending.length; i++)
+					{
+						try
+						{
+							pending[i]();
+						}
+						catch (e)
+						{
+							// Ignores the error for the other functions
+						}
+					}
+				}
+			};
+
+			mxUtils.get(url, function(req)
+			{
+				var value = false;
+
+				try
+				{
+					var text = (req.getStatus() >= 200 && req.getStatus() <= 299) ? req.getText() : null;
+
+					if (text != null && text.length <= Graph.maxColorSchemeSvgFileSize &&
+						Graph.colorSchemeSvgFileChars + text.length <= Graph.maxColorSchemeSvgFileChars &&
+						/<svg[\s>]/i.test(text) && /color-scheme/i.test(text))
+					{
+						var uri = 'data:image/svg+xml;base64,' + Graph.base64EncodeUnicode(text);
+						var schemes = Graph.getSvgDataUriColorSchemes(uri);
+
+						if (schemes != null)
+						{
+							Graph.colorSchemeSvgFileChars += text.length;
+							value = {uri: uri, schemes: schemes};
+						}
+					}
+				}
+				catch (e)
+				{
+					value = false;
+				}
+
+				done(value);
+			}, function()
+			{
+				done(false);
+			});
+		}
+
+		if (onload != null && entry instanceof Array)
+		{
+			entry.push(onload);
+		}
+	}
+
+	return result;
+};
+
+/**
  * Returns the color scheme that the given node is drawn in, 'light' or
  * 'dark', or null if its color-scheme allows both or none, where the
  * browser uses its own preference as in an SVG image.
@@ -8669,6 +8897,141 @@ Graph.getSvgDataUriColorSchemes = function(dataUri)
 	}
 
 	return result;
+};
+
+/**
+ * Returns the given SVG data URI with the given color scheme ('light' or
+ * 'dark') written into it (see getSvgDataUriColorSchemes), or the data URI
+ * as it is if it has no color scheme to write.
+ */
+Graph.getSvgDataUriColorScheme = function(dataUri, scheme)
+{
+	var schemes = Graph.getSvgDataUriColorSchemes(dataUri);
+
+	return (schemes != null && (scheme == 'light' || scheme == 'dark')) ? schemes[scheme] : dataUri;
+};
+
+/**
+ * Returns the color scheme that the style of the given SVG root sets, 'light'
+ * or 'dark' (also for normal), or null if it allows both or sets none, as in
+ * the root of an export (see getSvg in Editor).
+ */
+Graph.getSvgRootColorScheme = function(root)
+{
+	var style = (root != null && root.getAttribute != null) ? root.getAttribute('style') : null;
+	var result = null;
+
+	if (style != null)
+	{
+		var re = Graph.createColorSchemeRegExp();
+		var match = re.exec(style);
+
+		while (match != null)
+		{
+			result = Graph.getColorSchemeOfValue(match[3]);
+			match = re.exec(style);
+		}
+	}
+
+	return (result == 'light' || result == 'dark') ? result : null;
+};
+
+/**
+ * Returns the color scheme ('light' or 'dark') of the export that the given
+ * node is in: the scheme that the style of the nearest SVG element with a
+ * color-scheme declaration sets (see getSvgRootColorScheme), or null if it
+ * allows both or no SVG element has one. In an SVG of all pages only the
+ * pages have a color-scheme, not the root (see createSvgWithViews)
+ * [jgraph/drawio#5869]. The optional cache (a Map) keeps the result of each
+ * element that is passed, so that the elements of a document are looked up
+ * once, also in deeply nested SVGs of a crafted image.
+ */
+Graph.getSvgNodeColorScheme = function(node, cache)
+{
+	var passed = [];
+	var result = null;
+
+	while (node != null && node.nodeType == mxConstants.NODETYPE_ELEMENT)
+	{
+		if (cache != null && cache.has(node))
+		{
+			result = cache.get(node);
+			break;
+		}
+
+		passed.push(node);
+
+		if (node.nodeName.toLowerCase() == 'svg')
+		{
+			var style = node.getAttribute('style');
+
+			if (style != null && Graph.createColorSchemeRegExp().test(style))
+			{
+				result = Graph.getSvgRootColorScheme(node);
+				break;
+			}
+		}
+
+		node = node.parentNode;
+	}
+
+	for (var i = 0; cache != null && i < passed.length; i++)
+	{
+		cache.set(passed[i], result);
+	}
+
+	return result;
+};
+
+/**
+ * Writes the given color scheme ('light' or 'dark') into the SVG data URIs of
+ * the image elements (and img elements of HTML labels) in the given SVG root
+ * of an export with that scheme, so that the images show the scheme of the
+ * export in every browser and viewer, also where the browser does not pass
+ * it into SVG images (WebKit, see passColorSchemeToSvgImages), and in bitmaps
+ * of the export [jgraph/drawio#5869]. If the scheme is null, each image gets
+ * the scheme of the export that it is in (see getSvgNodeColorScheme), as in
+ * an SVG of all pages. Images without a color scheme, other sources and other
+ * schemes are kept.
+ */
+Graph.writeSvgImageColorSchemes = function(root, scheme)
+{
+	if (root != null && root.getElementsByTagName != null &&
+		(scheme == null || scheme == 'light' || scheme == 'dark'))
+	{
+		var cache = {light: Object.create(null), dark: Object.create(null)};
+		var schemes = new Map();
+		var attrs = [['image', 'xlink:href'], ['image', 'href'], ['img', 'src']];
+
+		for (var i = 0; i < attrs.length; i++)
+		{
+			var images = root.getElementsByTagName(attrs[i][0]);
+
+			for (var j = 0; j < images.length; j++)
+			{
+				var src = images[j].getAttribute(attrs[i][1]);
+
+				if (src != null && src.substring(0, 26) == 'data:image/svg+xml;base64,')
+				{
+					var used = (scheme != null) ? scheme :
+						Graph.getSvgNodeColorScheme(images[j], schemes);
+
+					if (used != null)
+					{
+						if (cache[used][src] == null)
+						{
+							cache[used][src] = Graph.getSvgDataUriColorScheme(src, used);
+						}
+
+						if (cache[used][src] != src)
+						{
+							images[j].setAttribute(attrs[i][1], cache[used][src]);
+						}
+					}
+				}
+			}
+		}
+	}
 };
 
 /**
@@ -12291,14 +12654,29 @@ Graph.prototype.isMultiSelectionHandlesEnabled = function()
 };
 
 /**
+ * Returns true if the rubberband selects the cells that it intersects without
+ * a modifier, else the cells that it contains: Graph.intersectionSelect (the
+ * key intersectionSelect of the configuration). The application adds the
+ * default of its themes (see diagramly/Editor.js).
+ */
+Graph.prototype.isIntersectionSelect = function()
+{
+	return Graph.intersectionSelect;
+};
+
+/**
  * Returns true if the rubberband of the given event selects the cells that it
- * intersects, else the cells that it contains: Graph.intersectionSelect (the
- * key intersectionSelect of the configuration) or Alt. The application adds
- * the default of its themes (see diagramly/Editor.js).
+ * intersects, else the cells that it contains: Alt inverts isIntersectionSelect
+ * (jgraph/drawio-desktop#2622), so that Alt contains where the rubberband
+ * intersects and intersects where it contains, as before. The event is that
+ * of the release or of the move of the live selection, so Alt counts where
+ * it is held at that point.
  */
 Graph.prototype.isIntersectionSelectEvent = function(evt)
 {
-	return Graph.intersectionSelect || mxEvent.isAltDown(evt);
+	var alt = mxEvent.isAltDown(evt);
+
+	return (this.isIntersectionSelect()) ? !alt : alt;
 };
 
 /**
@@ -13209,6 +13587,15 @@ Graph.prototype.standalone = false;
  * Enables move of bends/segments without selecting.
  */
 Graph.prototype.enableFlowAnimation = false;
+
+/**
+ * Specifies if the flow animation is painted for a still output, eg. a
+ * screenshot, a print or a PDF, where the dots and rings of the flow cycle
+ * are painted without their slot, each in the middle of its line (see
+ * getFlowSlotTiming). Set by the print preview and the export page.
+ * Default is false.
+ */
+Graph.prototype.staticFlowAnimation = false;
 
 /**
  * Background color for inactive tabs.
@@ -19012,9 +19399,10 @@ Graph.getDirectionSides = function(direction)
  * changes nothing without them, and with Keep style (edgeStyleMode keep),
  * which leaves the connectors as they are. As ELK may run asynchronously,
  * the application checks the freed ends again: it frees only those whose
- * connection point is still the one that the conversion read and still off
- * the side, and a connection point that the user sets or moves in between
- * stays where the user set it (the bridge keeps it as for an anchored end,
+ * connection point and terminal are still the ones that the conversion read
+ * and whose point is still off the side, and a connection point that the
+ * user sets or moves in between, also to another terminal, stays where the
+ * user set it (the bridge keeps it as for an anchored end,
  * see getConnectionAnchorKey). A run that frees nothing changes no style, so
  * the layout converges.
  */
@@ -19064,6 +19452,8 @@ Graph.addDirectionSides = function(layout, direction)
 					end[(source) ? 'source' : 'target'] = true;
 					end[(source) ? 'sourceAnchor' : 'targetAnchor'] =
 						Graph.getConnectionAnchorKey(pt);
+					end[(source) ? 'sourceTerminal' : 'targetTerminal'] =
+						graph.getModel().getTerminal(edge, source);
 					pt = null;
 				}
 
@@ -19093,12 +19483,13 @@ Graph.addDirectionSides = function(layout, direction)
 				freed.get(converted) : null;
 
 			// The model may have changed while ELK ran asynchronously: an end
-			// is freed only if its connection point is still the one that the
-			// conversion read and still off the side, and a connection point
-			// that the user has set or moved since stays where the user set it
-			// (the bridge keeps the connection points of the ends that it has
-			// in anchoredEnds, by the ids of its edges in elkToCellMap, and
-			// else writes the place of its route)
+			// is freed only if its connection point and its terminal are still
+			// the ones that the conversion read and the point is still off the
+			// side, and a connection point that the user has set or moved
+			// since, also to another terminal (Codex's review of #2063), stays
+			// where the user set it (the bridge keeps the connection points of
+			// the ends that it has in anchoredEnds, by the ids of its edges in
+			// elkToCellMap, and else writes the place of its route)
 			if (ends != null)
 			{
 				var current = [];
@@ -19121,6 +19512,8 @@ Graph.addDirectionSides = function(layout, direction)
 								Graph.getConnectionAnchor(style, source));
 
 							if (anchor != null && anchor == ends[i][name + 'Anchor'] &&
+								this.graph.getModel().getTerminal(ends[i].cell, source) ==
+									ends[i][name + 'Terminal'] &&
 								this.graph.isConnectionOffSide(ends[i].cell,
 									style, source, sides[j]))
 							{
@@ -25688,6 +26081,19 @@ Graph.prototype.getAdaptiveColors = function()
 };
 
 /**
+ * Returns the color scheme of an export of this graph with the given theme,
+ * which getSvg writes into the root of the export: light if the graph has no
+ * adaptive colors, the theme if it is light or dark, light dark for other
+ * values (eg. auto, which can come from the embed protocol or the export
+ * request) and null if there is no theme.
+ */
+Graph.prototype.getExportColorScheme = function(theme)
+{
+	return (theme == null) ? null : ((this.getAdaptiveColors() == 'none') ? 'light' :
+		((theme == 'light' || theme == 'dark') ? theme : 'light dark'));
+};
+
+/**
  * Specifies if the SVG images of this graph on the screen get the color
  * scheme written into them where Graph.passColorSchemeToSvgImages is true
  * (see mxImageShape.getColorSchemeImage). The editor and the viewer turn it
@@ -29660,13 +30066,15 @@ Graph.prototype.getTooltip = function(state, node, x, y)
  * Adds the flow animation of the given style to the given line node of an
  * edge, a moving dash pattern or, with flowAnimationType=ring or dot, rings
  * or dots that move along the line (see addFlowRingsToNode). Root is the
- * node of the shape, default is the parent of the line node.
+ * node of the shape, default is the parent of the line node. State is the
+ * state of the edge, which puts its dots in the flow cycle of the graph (see
+ * getFlowSlotTiming). Returns the slot timing of the dots or null.
  */
-Graph.prototype.addFlowAnimationToNode = function(node, style, scale, id, root)
+Graph.prototype.addFlowAnimationToNode = function(node, style, scale, id, root, state)
 {
 	if (node != null && id != null && this.getFlowAnimationType(style) != 'dash')
 	{
-		this.addFlowRingsToNode(node, style, scale, id, root);
+		return this.addFlowRingsToNode(node, style, scale, id, root, state);
 	}
 	else if (node != null && id != null)
 	{
@@ -29740,6 +30148,294 @@ Graph.prototype.getFlowAnimationType = function(style)
 };
 
 /**
+ * Returns the slot of the given style in the flow cycle of its page
+ * (flowAnimationSlot, 1 to maxFlowSlotCount) or 0 if its dots or rings are
+ * not in the cycle. Dashes and connectors without the animation have no
+ * slot.
+ */
+Graph.prototype.getFlowAnimationSlot = function(style)
+{
+	// The state holds a number of 22 digits or more in exponent notation
+	// (1e+21), which parseInt reads as its first digit
+	var slot = Math.floor(parseFloat(mxUtils.getValue(style, 'flowAnimationSlot', 0)));
+
+	return (mxUtils.getValue(style, 'flowAnimation', '0') == '1' &&
+		this.getFlowAnimationType(style) != 'dash' && slot >= 1 &&
+		slot <= Graph.maxFlowSlotCount) ? slot : 0;
+};
+
+/**
+ * Returns the time in ms that the dot of the given state of an edge in the
+ * flow cycle takes from the start to the end of the edge: its
+ * flowAnimationDuration for each flowSlotLength of its length in model
+ * units. The length is that of the polyline of the state, so curved and
+ * rounded edges, whose painted path is up to a few percent shorter, and
+ * markers, which shorten the line, make the dot up to that much slower
+ * (the tolerance of the constant speed).
+ */
+Graph.prototype.getFlowSlotTime = function(state)
+{
+	var style = (state != null) ? state.style : null;
+	var dur = parseFloat(mxUtils.getValue(style, 'flowAnimationDuration',
+		Graph.defaultFlowRingDuration));
+	dur = (dur > 0 && isFinite(dur)) ? dur : Graph.defaultFlowRingDuration;
+	var length = (state != null) ? ((state.cellLength > 0) ? state.cellLength :
+		state.length / state.view.scale) : 0;
+	length = Math.max(1, (isFinite(length) && length > 0) ? length : 1);
+	var time = length * dur / Graph.flowSlotLength;
+
+	// A duration that is too large for the time takes the default
+	return (isFinite(time)) ? time : length *
+		Graph.defaultFlowRingDuration / Graph.flowSlotLength;
+};
+
+/**
+ * Returns the flow cycle of the edges of the current view, computed once per
+ * validation (see updateFlowSlots): {count, maxSlot, duration, starts,
+ * times}. The dot of an edge with flowAnimationSlot k is shown only during
+ * slot k, so that a dot can be followed from one edge to the next, and the
+ * slots follow each other in a loop. The cycle has count slots, the highest
+ * slot (maxSlot) or flowAnimationSlotCount of its edges. The time of a slot
+ * is that of its
+ * slowest edge (see getFlowSlotTime), so the time of a slot is proportional
+ * to the length of its edges and dots move at the speed of their duration;
+ * a faster edge in the same slot starts with the others and its dot ends
+ * before the slot ends. An empty slot is a pause of the mean time of the
+ * slots with edges. Duration is the sum of the times. A count of 0 means
+ * that the view has no edges with slots.
+ */
+Graph.prototype.getFlowSlotCycle = function()
+{
+	if (this.flowSlotCycle == null)
+	{
+		var times = [];
+		var count = 0;
+		var maxSlot = 0;
+
+		this.view.states.visit(mxUtils.bind(this, function(key, state)
+		{
+			var slot = (this.model.isEdge(state.cell)) ?
+				this.getFlowAnimationSlot(state.style) : 0;
+
+			if (slot > 0)
+			{
+				var n = Math.floor(parseFloat(mxUtils.getValue(state.style,
+					'flowAnimationSlotCount', 0)));
+				count = Math.max(count, slot, (n > 0) ? Math.min(n, Graph.maxFlowSlotCount) : 0);
+				maxSlot = Math.max(maxSlot, slot);
+				times[slot - 1] = Math.max(times[slot - 1] || 0, this.getFlowSlotTime(state));
+			}
+		}));
+
+		var sum = 0;
+		var filled = 0;
+
+		for (var i = 0; i < count; i++)
+		{
+			if (times[i] > 0)
+			{
+				sum += times[i];
+				filled++;
+			}
+		}
+
+		var cycle = {count: count, maxSlot: maxSlot, duration: 0, starts: [], times: []};
+
+		for (var i = 0; i < count; i++)
+		{
+			cycle.starts.push(cycle.duration);
+			cycle.times.push((times[i] > 0) ? times[i] : sum / filled);
+			cycle.duration += cycle.times[i];
+		}
+
+		this.flowSlotCycle = cycle;
+	}
+
+	return this.flowSlotCycle;
+};
+
+/**
+ * Returns the timing of the dots of the given state of an edge with the
+ * given style in the flow cycle (see getFlowSlotCycle) or null if it has no
+ * slot: one loop of the cycle (duration in ms), the delay in ms that puts
+ * the start of the loop at the start of its slot, the pathLength of the dots
+ * that lets one dot cross the edge in its time with the keyframes of loops
+ * (see createFlowAnimationCss), the dash offset without the animation (the
+ * dot in the middle) and the direction (normal or reverse), or null for a
+ * still output (staticFlowAnimation). The times are
+ * rounded to 1 ms, so a dot may leave an edge up to 1 ms before or after
+ * the next one enters the next edge. Key compares two timings.
+ */
+Graph.prototype.getFlowSlotTiming = function(state, style)
+{
+	var slot = (state != null && !this.staticFlowAnimation &&
+		this.model.isEdge(state.cell)) ? this.getFlowAnimationSlot(style) : 0;
+	var cycle = (slot > 0) ? this.getFlowSlotCycle() : null;
+
+	// A cycle that is too long to be a number has no timing (see getFlowSlotTime)
+	if (cycle != null && slot <= cycle.count && cycle.duration > 0 &&
+		isFinite(cycle.duration))
+	{
+		var ad = mxUtils.getValue(style, 'flowAnimationDirection', 'normal');
+		var reverse = ad == 'reverse' || ad == 'alternate-reverse';
+		var start = cycle.starts[slot - 1];
+		var time = Math.min(this.getFlowSlotTime(state), cycle.times[slot - 1]);
+		var length = Math.max(0.0001, Math.round(Graph.flowRingPeriod *
+			time / cycle.duration * 10000) / 10000);
+
+		// A loop starts with the dash at the start of the path, so its dot
+		// enters the edge at the start of the loop (the end of a reverse
+		// loop). The delay is negative, so each dot is in its place when
+		// the animation starts.
+		var delay = (reverse) ? Math.round(start + time - cycle.duration) :
+			((start > 0) ? Math.round(start - cycle.duration) : 0);
+		var timing = {duration: Math.max(1, Math.round(cycle.duration)),
+			delay: (delay < 0) ? delay : 0, pathLength: length,
+			offset: Math.round((Graph.flowRingPeriod - length / 2) * 10000) / 10000,
+			direction: (reverse) ? 'reverse' : 'normal'};
+		timing.key = [timing.duration, timing.delay, timing.pathLength,
+			timing.direction].join(' ');
+
+		return timing;
+	}
+
+	return null;
+};
+
+/**
+ * Sets the given timing of the flow cycle (see getFlowSlotTiming) on the
+ * given dots of rings or dots with the keyframes of the given name.
+ */
+Graph.prototype.setFlowSlotTiming = function(dots, timing, name)
+{
+	dots.setAttribute('pathLength', timing.pathLength);
+	dots.setAttribute('stroke-dasharray', '0 ' + Graph.flowRingPeriod);
+	dots.style.animation = name + ' ' + timing.duration + 'ms linear ' +
+		timing.delay + 'ms infinite ' + timing.direction;
+	dots.style.strokeDashoffset = timing.offset;
+};
+
+/**
+ * Updates the dots of the edges in the flow cycle after a validation of the
+ * view, whose edges get their length and their slot in the order of the
+ * validation: the cycle is computed again and the dots of each edge whose
+ * timing changed get the new timing. Runs only once dots with a slot were
+ * painted, so graphs without slots do not visit their states.
+ */
+Graph.prototype.updateFlowSlots = function()
+{
+	this.flowSlotCycle = null;
+	this.flowSlotsPainted = this.getFlowSlotCycle().count > 0;
+
+	if (this.flowSlotsPainted)
+	{
+		this.view.states.visit(mxUtils.bind(this, function(key, state)
+		{
+			if (state.shape != null && state.shape.node != null &&
+				state.shape.isFlowAnimationEnabled())
+			{
+				var timing = this.getFlowSlotTiming(state, state.style);
+
+				if ((timing == null) != (state.flowSlotKey == null))
+				{
+					// Enters or leaves the cycle (the paint has the dots of the style)
+					state.shape.redraw();
+				}
+				else if (timing != null && timing.key != state.flowSlotKey)
+				{
+					var paths = state.shape.node.getElementsByTagName('path');
+
+					for (var i = 0; i < paths.length; i++)
+					{
+						if (paths[i].getAttribute('pathLength') != null &&
+							paths[i].style.animationName != '')
+						{
+							this.setFlowSlotTiming(paths[i], timing,
+								paths[i].style.animationName);
+						}
+					}
+
+					state.flowSlotKey = timing.key;
+					this.syncFlowSlotAnimations(state.shape.node);
+				}
+			}
+		}));
+	}
+};
+
+/**
+ * Starts the CSS animations of the dots in the flow cycle in the given node
+ * of an edge at the start of the timeline of the document after the current
+ * task, so that dots that were painted at different times stay in their
+ * slots. Exported images rely on the delays alone, as all animations start
+ * when the image is shown.
+ */
+Graph.prototype.syncFlowSlotAnimations = function(node)
+{
+	if (node != null && node.ownerDocument == document &&
+		typeof node.getAnimations === 'function')
+	{
+		if (this.flowSlotSyncNodes == null)
+		{
+			this.flowSlotSyncNodes = [];
+
+			var sync = mxUtils.bind(this, function()
+			{
+				var nodes = this.flowSlotSyncNodes;
+				this.flowSlotSyncNodes = null;
+
+				// Also the dots of the cycle that were not painted again, whose
+				// animations the browser restarts eg. when the container is shown
+				// again after display:none
+				if (this.view != null && this.view.states != null)
+				{
+					this.view.states.visit(function(key, state)
+					{
+						if (state.flowSlotKey != null && state.shape != null &&
+							state.shape.node != null)
+						{
+							nodes.push(state.shape.node);
+						}
+					});
+				}
+
+				for (var i = 0; i < nodes.length; i++)
+				{
+					var paths = nodes[i].getElementsByTagName('path');
+
+					for (var j = 0; j < paths.length; j++)
+					{
+						if (paths[j].getAttribute('pathLength') != null)
+						{
+							var anims = paths[j].getAnimations();
+
+							for (var k = 0; k < anims.length; k++)
+							{
+								if (anims[k].startTime !== 0)
+								{
+									anims[k].startTime = 0;
+								}
+							}
+						}
+					}
+				}
+			});
+
+			if (typeof Promise === 'function')
+			{
+				Promise.resolve().then(sync);
+			}
+			else
+			{
+				window.setTimeout(sync, 0);
+			}
+		}
+
+		this.flowSlotSyncNodes.push(node);
+	}
+};
+
+/**
  * Adds rings or dots in the color of the given line node of an edge that move
  * from the start to the end of the line (flowAnimationType=ring or dot).
  * flowAnimationCount rings are spaced evenly along the edge and
@@ -29768,9 +30464,20 @@ Graph.prototype.getFlowAnimationType = function(style)
  * Root is the node of the shape, whose first path is the plain line, default
  * is the parent of the line node. The rings are added to the parent of the
  * line node.
+ *
+ * State is the state of the edge. With a slot in the flow cycle
+ * (flowAnimationSlot, see getFlowSlotCycle) one dot or ring crosses the edge
+ * in each loop of the cycle during its slot only, at the speed of its
+ * duration, in its direction (alternate as normal, alternate-reverse as
+ * reverse, as a dot that turns would break the chain), linear and without
+ * flowAnimationCount and flowAnimationLoop: the pathLength of the dots is its
+ * part of the cycle times flowRingPeriod (see getFlowSlotTiming). Returns the
+ * timing of the slot or null.
  */
-Graph.prototype.addFlowRingsToNode = function(node, style, scale, id, root)
+Graph.prototype.addFlowRingsToNode = function(node, style, scale, id, root, state)
 {
+	var timing = null;
+
 	var parent = node.parentNode;
 
 	// Removes the rings of an earlier call for the same paint
@@ -29832,6 +30539,19 @@ Graph.prototype.addFlowRingsToNode = function(node, style, scale, id, root)
 		dur = (dur > 0) ? dur : Graph.defaultFlowRingDuration;
 		var tf = mxUtils.getValue(style, 'flowAnimationTimingFunction', 'linear');
 		var ad = mxUtils.getValue(style, 'flowAnimationDirection', 'normal');
+
+		// A dot or ring with a slot is one linear loop in its direction also
+		// without the timing of the slot (a still output, a state outside
+		// the view or a cycle too long for a number), which rests in the
+		// middle of the line, as the slot ignores the count and Once
+		if (this.getFlowAnimationSlot(style) > 0)
+		{
+			count = 1;
+			loop = true;
+			tf = 'linear';
+			ad = (ad == 'reverse' || ad == 'alternate-reverse') ? 'reverse' : 'normal';
+		}
+
 		var spacing = Math.round(Graph.flowRingPeriod / count * 10000) / 10000;
 		var dashArray = '0 ' + spacing;
 		var offset = Graph.flowRingOffset;
@@ -29860,6 +30580,8 @@ Graph.prototype.addFlowRingsToNode = function(node, style, scale, id, root)
 			((loop) ? dur : 2 * dur) + 'ms ' + mxUtils.htmlEntities(tf) +
 			' ' + delay + 'ms ' + ((loop) ? 'infinite' : '1') +
 			' ' + mxUtils.htmlEntities(ad);
+		var graph = this;
+		timing = this.getFlowSlotTiming(state, style);
 		var masked = [];
 
 		// Masks the painted line and markers under rings and translucent dots
@@ -29921,6 +30643,11 @@ Graph.prototype.addFlowRingsToNode = function(node, style, scale, id, root)
 			dots.style.animation = animation;
 			dots.style.strokeDashoffset = offset;
 
+			if (timing != null)
+			{
+				graph.setFlowSlotTiming(dots, timing, id + '-ring');
+			}
+
 			return dots;
 		};
 
@@ -29977,6 +30704,8 @@ Graph.prototype.addFlowRingsToNode = function(node, style, scale, id, root)
 
 		parent.appendChild(dots);
 	}
+
+	return timing;
 };
 
 /**
@@ -30942,19 +31671,9 @@ HoverIcons.prototype.createArrow = function(img, tooltip, direction)
 	mxEvent.addListener(arrow, 'mouseenter', mxUtils.bind(this, function(evt)
 	{
 		// Workaround for Firefox firing mouseenter on touchend
-		if (mxEvent.isMouseEvent(evt))
+		if (mxEvent.isMouseEvent(evt) && this.isArrowFocusEvent(arrow, direction, evt))
 		{
-	    	if (this.activeArrow != null && this.activeArrow != arrow)
-	    	{
-	    		mxUtils.setOpacity(this.activeArrow, this.inactiveOpacity);
-	    	}
-
-			this.graph.connectionHandler.constraintHandler.reset();
-			mxUtils.setOpacity(arrow, 100);
-			this.activeArrow = arrow;
-
-			this.fireEvent(new mxEventObject('focus', 'arrow', arrow,
-				'direction', direction, 'event', evt));
+			this.focusArrow(arrow, direction, evt);
 		}
 	}));
 	
@@ -30974,6 +31693,34 @@ HoverIcons.prototype.createArrow = function(img, tooltip, direction)
 	}));
 	
 	return arrow;
+};
+
+/**
+ * Returns true if the given mouseenter event gives the focus to the given
+ * arrow (focusArrow). This implementation returns true.
+ */
+HoverIcons.prototype.isArrowFocusEvent = function(arrow, direction, evt)
+{
+	return true;
+};
+
+/**
+ * Makes the given arrow the active arrow and fires a focus event for it
+ * with the given direction and event.
+ */
+HoverIcons.prototype.focusArrow = function(arrow, direction, evt)
+{
+	if (this.activeArrow != null && this.activeArrow != arrow)
+	{
+		mxUtils.setOpacity(this.activeArrow, this.inactiveOpacity);
+	}
+
+	this.graph.connectionHandler.constraintHandler.reset();
+	mxUtils.setOpacity(arrow, 100);
+	this.activeArrow = arrow;
+
+	this.fireEvent(new mxEventObject('focus', 'arrow', arrow,
+		'direction', direction, 'event', evt));
 };
 
 /**
@@ -37409,9 +38156,16 @@ Graph.prototype.isEdgeLabelCell = function(cell)
 		return state;
 	};
 
+	/**
+	 * Only the shape of the cell state, the rendered connector, has the flow
+	 * animation. The selection outline (mxEdgeHandler.createSelectionShape),
+	 * the highlights (mxCellHighlight) and the previews of the handlers
+	 * apply the state of the connector with its style but are not its shape.
+	 */
 	mxShape.prototype.isFlowAnimationEnabled = function()
 	{
-		return this.state != null && this.state.view.graph.enableFlowAnimation &&
+		return this.state != null && this.state.shape == this &&
+			this.state.view.graph.enableFlowAnimation &&
 			this.state.view.graph.model.isEdge(this.state.cell) &&
 			mxUtils.getValue(this.state.style, 'flowAnimation', '0') == '1';
 	};
@@ -37486,11 +38240,82 @@ Graph.prototype.isEdgeLabelCell = function(cell)
 	{
 		if (this.state != null)
 		{
-			this.state.view.graph.addFlowAnimationToNode(
+			var graph = this.state.view.graph;
+			var timing = graph.addFlowAnimationToNode(
 				this.getFlowAnimationPath(), this.state.style, this.scale,
-				this.state.view.graph.addFlowAnimationStyle(), this.node);
+				graph.addFlowAnimationStyle(), this.node, this.state);
+
+			// Dots in the flow cycle are kept in step after each validation
+			// (see updateFlowSlots)
+			this.state.flowSlotKey = (timing != null) ? timing.key : null;
+
+			if (timing != null)
+			{
+				graph.flowSlotsPainted = true;
+				graph.syncFlowSlotAnimations(this.node);
+			}
 		}
 	};
+
+	/**
+	 * Updates the dots in the flow cycle after the outermost validation (see
+	 * Graph.updateFlowSlots), which also starts a new cycle.
+	 */
+	var flowSlotsViewValidate = mxGraphView.prototype.validate;
+
+	mxGraphView.prototype.validate = function(cell)
+	{
+		var graph = this.graph;
+		var outer = !graph.flowSlotsValidating;
+
+		if (outer)
+		{
+			graph.flowSlotsValidating = true;
+			graph.flowSlotCycle = null;
+		}
+
+		try
+		{
+			flowSlotsViewValidate.apply(this, arguments);
+		}
+		finally
+		{
+			if (outer)
+			{
+				graph.flowSlotsValidating = false;
+			}
+		}
+
+		if (outer && graph.flowSlotsPainted)
+		{
+			graph.updateFlowSlots();
+		}
+	};
+
+	/**
+	 * A print or a PDF is a still, so the print preview paints every dot of
+	 * the flow cycle without its slot (see Graph.staticFlowAnimation).
+	 */
+	if (typeof mxPrintPreview !== 'undefined')
+	{
+		var flowSlotsAddGraphFragment = mxPrintPreview.prototype.addGraphFragment;
+
+		mxPrintPreview.prototype.addGraphFragment = function()
+		{
+			var graph = this.graph;
+			var still = graph.staticFlowAnimation;
+			graph.staticFlowAnimation = true;
+
+			try
+			{
+				return flowSlotsAddGraphFragment.apply(this, arguments);
+			}
+			finally
+			{
+				graph.staticFlowAnimation = still;
+			}
+		};
+	}
 	
 	/**
 	 * Overrides paint to add flowAnimation style. Only the node that the
@@ -40949,7 +41774,34 @@ mxStencilRegistry.getStencil = function(name)
 			result = mxStencilRegistry.stencils[name];
 		}
 	}
-	
+
+	// Stencils are registered in lower case (parseStencilSet), so a name of
+	// a stencil package (mxgraph.*) with upper case letters finds its stencil
+	// under the lower case name (eg. liquid_Filter_(bag,_candle,_cartridge),
+	// which the P&ID palette wrote). Other names (inline stencil(...) data)
+	// are never lower-cased, a registered painter of the name keeps its
+	// shape, and the package of the lower case name is loaded only if its
+	// file differs, as a file that failed to load is requested again.
+	if (result == null && mxCellRenderer.defaultShapes[name] == null)
+	{
+		var pkg = mxStencilRegistry.getBasenameForStencil(name);
+
+		if (pkg != null)
+		{
+			var lower = name.toLowerCase();
+
+			if (lower != name)
+			{
+				result = mxStencilRegistry.stencils[lower];
+
+				if (result == null && mxStencilRegistry.getBasenameForStencil(lower) != pkg)
+				{
+					result = mxStencilRegistry.getStencil(lower);
+				}
+			}
+		}
+	}
+
 	return result;
 };
 
@@ -43220,10 +44072,22 @@ if (typeof mxVertexHandler !== 'undefined')
 			return !this.isCellLocked(cell) && !lanes &&
 				this.getLockedGroupAncestor(cell) == null &&
 				(this.isTargetShape(cell, cells, evt) ||
+				this.isTableCellDropTarget(cell, cells, evt) ||
 				((mxUtils.getValue(style, 'part', '0') != '1' || this.isContainer(cell)) &&
 				mxUtils.getValue(style, 'dropTarget', '1') != '0' && (mxGraph.prototype.
 				isValidDropTarget.apply(this, arguments) || this.isContainer(cell)) &&
 				!this.isTableRow(cell) && (!this.isTable(cell) || rows || tables)));
+		};
+
+		/**
+		 * Returns true if the given table cell takes the given cells as a
+		 * drop target even when it has no children. This implementation
+		 * returns false: a cell of a table without children is no drop
+		 * target (the theme Fusion overrides it in SimpleTables.js).
+		 */
+		Graph.prototype.isTableCellDropTarget = function(cell, cells, evt)
+		{
+			return false;
 		};
 	
 		/**
@@ -47007,6 +47871,543 @@ if (typeof mxVertexHandler !== 'undefined')
 		};
 
 		/**
+		 * Gap in px between the labels that separateEdgeLabels moves apart (and
+		 * between them and a label that cannot move); half of it is between
+		 * the labels next to the route and the route.
+		 */
+		Graph.prototype.edgeLabelSeparation = 4;
+
+		/**
+		 * Largest number of labels between the same two shapes that
+		 * separateEdgeLabels moves apart. The labels of a larger group stay
+		 * where they are, as before 32.8.4 (its rounds may take in one label
+		 * each: the NO-GO of 32.8.4, 7.4 s for 1,000 labels between two
+		 * shapes). With L labels in a group, the pass has at most L rounds,
+		 * each of which places at most L labels and tests at most L labels
+		 * that moved against the L labels of the group: at most 50 x n placed
+		 * labels and about 2,500 x n tests of pairs for n labels.
+		 */
+		Graph.prototype.maxSeparatedEdgeLabels = 50;
+
+		/**
+		 * Returns new states of the given edges for the current model in a
+		 * dictionary that also holds new states of their visible terminals and
+		 * of the ancestors of both. The states are computed without validating
+		 * the view, so that layouts can use them inside their edit, where the
+		 * view still has the states of before (see restoreEdgeLabelPositions).
+		 * Edges that the view would remove (see updateEdgeState) and edges
+		 * of ties (their layout changes the states of the view) are not in the
+		 * dictionary.
+		 */
+		Graph.prototype.createDetachedEdgeStates = function(edges)
+		{
+			var model = this.getModel();
+			var view = this.view;
+			var states = new mxDictionary();
+			var ownGetState = Object.prototype.hasOwnProperty.call(view, 'getState');
+			var ownClear = Object.prototype.hasOwnProperty.call(view, 'clear');
+			var getState = view.getState;
+			var clear = view.clear;
+			var result = new mxDictionary();
+
+			var isTie = mxUtils.bind(this, function(cell)
+			{
+				return cell != null && model.isVertex(cell) &&
+					mxUtils.getValue(this.getCurrentCellStyle(cell), 'tie', '0') == '1';
+			});
+
+			var create = mxUtils.bind(this, function(cell)
+			{
+				var state = (cell != null) ? states.get(cell) : null;
+
+				if (state == null && cell != null && cell != view.currentRoot &&
+					model.getParent(cell) != null)
+				{
+					var parent = model.getParent(cell);
+
+					if (parent != view.currentRoot && model.getParent(parent) != null)
+					{
+						create(parent);
+					}
+
+					state = new mxCellState(view, cell, this.getCellStyle(cell));
+					states.put(cell, state);
+
+					if (model.isEdge(cell))
+					{
+						state.setVisibleTerminalState(create(view.getVisibleTerminal(cell, true)), true);
+						state.setVisibleTerminalState(create(view.getVisibleTerminal(cell, false)), false);
+					}
+
+					view.updateCellState(state);
+				}
+
+				return state;
+			});
+
+			// The new states of the parents and terminals take the place of the
+			// states of the view while the routes are computed, and the view
+			// keeps the states that updateEdgeState would remove
+			view.getState = function(cell)
+			{
+				var state = (cell != null) ? states.get(cell) : null;
+
+				return (state != null) ? state : getState.apply(this, arguments);
+			};
+
+			view.clear = function() { };
+
+			try
+			{
+				for (var i = 0; i < edges.length; i++)
+				{
+					var edge = edges[i];
+					var geo = model.getGeometry(edge);
+					var source = view.getVisibleTerminal(edge, true);
+					var target = view.getVisibleTerminal(edge, false);
+
+					if (model.isEdge(edge) && geo != null && view.getState(edge) != null &&
+						(source != null || (model.getTerminal(edge, true) == null &&
+							geo.getTerminalPoint(true) != null)) &&
+						(target != null || (model.getTerminal(edge, false) == null &&
+							geo.getTerminalPoint(false) != null)) &&
+						!isTie(source) && !isTie(target) &&
+						mxUtils.getValue(this.getCurrentCellStyle(edge), 'ties', null) == null)
+					{
+						var state = create(edge);
+						var pts = (state != null) ? state.absolutePoints : null;
+
+						if (pts != null && pts.length >= 2 && pts[0] != null &&
+							pts[pts.length - 1] != null && state.segments != null)
+						{
+							result.put(edge, state);
+						}
+					}
+				}
+			}
+			finally
+			{
+				if (ownGetState)
+				{
+					view.getState = getState;
+				}
+				else
+				{
+					delete view.getState;
+				}
+
+				if (ownClear)
+				{
+					view.clear = clear;
+				}
+				else
+				{
+					delete view.clear;
+				}
+			}
+
+			return result;
+		};
+
+		/**
+		 * Returns the size of the label of the given edge state of the view
+		 * in px at scale 1 (see getAutoLabelSize: the painted box, measured
+		 * again if it is invalid and scaled from the scale of its paint, else
+		 * the size of its text), or null if it has no label.
+		 */
+		Graph.prototype.getEdgeLabelSize = function(state)
+		{
+			var result = null;
+
+			if (state != null && this.getLabel(state.cell) != '')
+			{
+				var size = this.getAutoLabelSize(state);
+
+				if (size != null && size.width > 0 && size.height > 0)
+				{
+					result = new mxRectangle(0, 0, size.width / this.view.scale,
+						size.height / this.view.scale);
+				}
+			}
+
+			return result;
+		};
+
+		/**
+		 * Returns the centre of the painted box of the label of the given edge
+		 * state relative to its point (see mxGraphView.getPoint) in px at scale
+		 * 1, for a label of the given size in px at scale 1: the text of a
+		 * label aligned to the left starts at its point, the text of a label
+		 * aligned to the right ends there, and the spacing moves it (see
+		 * mxText.getSpacing and mxText.updateBoundingBox; Codex's review of
+		 * #2165). Rotated and vertical labels count as centred (approximation:
+		 * their box may be off by up to half its size).
+		 */
+		Graph.prototype.getEdgeLabelCenter = function(state, size)
+		{
+			var style = (state != null) ? state.style : null;
+
+			if (style == null || size == null ||
+				mxUtils.getValue(style, mxConstants.STYLE_HORIZONTAL, true) == 0 ||
+				mxUtils.getNumber(style, mxConstants.STYLE_ROTATION, 0) != 0)
+			{
+				return new mxPoint(0, 0);
+			}
+
+			// The alignment and spacing of the text as the renderer gives them
+			var text = new mxText('', new mxRectangle());
+			text.apply(state);
+			var spacing = text.getSpacing();
+			var margin = mxUtils.getAlignmentAsPoint(text.align, text.valign);
+
+			return new mxPoint(spacing.x + (margin.x + 0.5) * size.width,
+				spacing.y + (margin.y + 0.5) * size.height);
+		};
+
+		/**
+		 * Moves apart the labels of the given edges that connect the same two
+		 * shapes (in either direction) where the labels overlap (Kym, 7 Dec
+		 * 2026: after a layout, the labels of two connectors in opposite
+		 * directions between the same shapes were on top of each other). The
+		 * labels of each group of overlapping labels go across the route
+		 * under the label of its first edge, to both sides of it (the first to
+		 * one side, the next to the other, further ones outward),
+		 * edgeLabelSeparation px apart and half of it from the route, and keep
+		 * their place along the route. A group whose new places overlap
+		 * another label between the same shapes takes it in and is placed
+		 * again, until no label overlaps another (Codex's review of #2165).
+		 * Changes the offset of the moved labels only (in whole px, so the
+		 * gaps are within 1 px), so labels that don't overlap, unlabeled
+		 * edges, loops, labels that are placed automatically (see
+		 * isAutoLabelPlacement) and the labels of separated groups stay as
+		 * they are, and a second run changes nothing. Labels are the painted
+		 * boxes of their text (see getEdgeLabelSize and getEdgeLabelCenter).
+		 * Uses routes for the current model (see createDetachedEdgeStates), so
+		 * it can run inside the edit of a layout.
+		 * The optional isFixed returns true for edges whose labels cannot move:
+		 * the others of their group go to both sides of such a label, and
+		 * groups with more than one such label stay.
+		 * The labels of more than maxSeparatedEdgeLabels connectors between
+		 * the same shapes stay where they are.
+		 */
+		Graph.prototype.separateEdgeLabels = function(edges, isFixed)
+		{
+			var model = this.getModel();
+			var view = this.view;
+			var groups = {};
+			var keys = [];
+
+			// Groups labeled edges by their two visible terminals
+			for (var i = 0; i < edges.length; i++)
+			{
+				var edge = edges[i];
+
+				// Labels that are placed automatically are next to their
+				// route already, and an offset would turn that off
+				if (model.isEdge(edge) && view.getState(edge) != null &&
+					!this.isAutoLabelPlacement(view.getState(edge)) &&
+					this.getLabel(edge) != '')
+				{
+					var source = view.getVisibleTerminal(edge, true);
+					var target = view.getVisibleTerminal(edge, false);
+
+					if (source != null && target != null && source != target)
+					{
+						var key = (source.id < target.id) ? source.id + ' ' + target.id :
+							target.id + ' ' + source.id;
+
+						if (groups[key] == null)
+						{
+							groups[key] = [];
+							keys.push(key);
+						}
+
+						groups[key].push(edge);
+					}
+				}
+			}
+
+			var candidates = [];
+
+			for (var i = 0; i < keys.length; i++)
+			{
+				// The label of a single connector stays, and so do the labels of
+				// a group that is too large (see maxSeparatedEdgeLabels)
+				if (groups[keys[i]].length > 1 &&
+					groups[keys[i]].length <= this.maxSeparatedEdgeLabels)
+				{
+					candidates = candidates.concat(groups[keys[i]]);
+				}
+				else
+				{
+					delete groups[keys[i]];
+				}
+			}
+
+			if (candidates.length == 0)
+			{
+				return;
+			}
+
+			var states = this.createDetachedEdgeStates(candidates);
+			var s = view.scale;
+			var gap = this.edgeLabelSeparation * s;
+
+			var overlaps = function(a, b)
+			{
+				return Math.abs(a.to.x - b.to.x) < (a.w + b.w) / 2 &&
+					Math.abs(a.to.y - b.to.y) < (a.h + b.h) / 2;
+			};
+
+			for (var key in groups)
+			{
+				var labels = [];
+
+				for (var i = 0; i < groups[key].length; i++)
+				{
+					var state = states.get(groups[key][i]);
+					var size = this.getEdgeLabelSize(view.getState(groups[key][i]));
+					var geo = model.getGeometry(groups[key][i]);
+
+					if (state != null && size != null)
+					{
+						var pt = view.getPoint(state, geo);
+
+						if (pt != null && isFinite(pt.x) && isFinite(pt.y))
+						{
+							// The centre of the painted box
+							var center = this.getEdgeLabelCenter(state, size);
+							var c = new mxPoint(pt.x + center.x * s, pt.y + center.y * s);
+
+							labels.push({cell: groups[key][i], state: state, geo: geo, c: c, to: c,
+								offset: geo.offset, w: size.width * s, h: size.height * s,
+								group: labels.length, fixed: isFixed != null && isFixed(groups[key][i])});
+						}
+					}
+				}
+
+				// Groups of labels that overlap (directly or through others): the
+				// root of a group is its first label, and find halves the path
+				// to it
+				var find = function(label)
+				{
+					while (labels[label.group] != label)
+					{
+						label.group = labels[label.group].group;
+						label = labels[label.group];
+					}
+
+					return label;
+				};
+
+				var union = function(a, b)
+				{
+					var ra = find(a);
+					var rb = find(b);
+
+					if (ra != rb)
+					{
+						rb.group = Math.min(ra.group, rb.group);
+						ra.group = rb.group;
+					}
+
+					return ra != rb;
+				};
+
+				for (var i = 0; i < labels.length; i++)
+				{
+					for (var j = i + 1; j < labels.length; j++)
+					{
+						if (overlaps(labels[i], labels[j]))
+						{
+							union(labels[i], labels[j]);
+						}
+					}
+				}
+
+				// Places the groups, then takes the labels that a new place
+				// overlaps into its group and places again: each round has
+				// fewer groups, so it ends after as many rounds as labels. A
+				// round places only the groups that took in labels in the round
+				// before (the others get the same places again) and tests only
+				// the labels that moved against the others: the labels that
+				// stay overlap no label of another group, as they did not in
+				// the round before, so the groups and places are those of
+				// placing all groups and testing all pairs in each round (32.8.4:
+				// L^3 for L labels that take in one label per round)
+				var changed = null;
+
+				for (var round = 0; round <= labels.length; round++)
+				{
+					var clusters = [];
+					var roots = [];
+
+					for (var i = 0; i < labels.length; i++)
+					{
+						var root = find(labels[i]).group;
+
+						if (changed == null || changed[root])
+						{
+							if (clusters[root] == null)
+							{
+								clusters[root] = [];
+								roots.push(root);
+							}
+
+							clusters[root].push(labels[i]);
+						}
+					}
+
+					var moved = [];
+
+					for (var n = 0; n < roots.length; n++)
+					{
+						var cluster = clusters[roots[n]];
+						var last = [];
+
+						for (var i = 0; i < cluster.length; i++)
+						{
+							last.push(cluster[i].to);
+							cluster[i].to = cluster[i].c;
+							cluster[i].offset = cluster[i].geo.offset;
+						}
+
+						this.placeEdgeLabels(cluster, gap);
+
+						for (var i = 0; i < cluster.length; i++)
+						{
+							if (cluster[i].to.x != last[i].x || cluster[i].to.y != last[i].y)
+							{
+								moved.push(cluster[i]);
+							}
+						}
+					}
+
+					var merged = [];
+
+					for (var i = 0; i < moved.length; i++)
+					{
+						for (var j = 0; j < labels.length; j++)
+						{
+							if (find(moved[i]) != find(labels[j]) && overlaps(moved[i], labels[j]) &&
+								union(moved[i], labels[j]))
+							{
+								merged.push(moved[i]);
+							}
+						}
+					}
+
+					if (merged.length == 0)
+					{
+						break;
+					}
+
+					changed = [];
+
+					for (var i = 0; i < merged.length; i++)
+					{
+						changed[find(merged[i]).group] = true;
+					}
+				}
+
+				for (var i = 0; i < labels.length; i++)
+				{
+					var label = labels[i];
+					var old = label.geo.offset;
+
+					if (label.offset != old && (old == null || label.offset == null ||
+						label.offset.x != old.x || label.offset.y != old.y))
+					{
+						var clone = label.geo.clone();
+						clone.offset = label.offset;
+						model.setGeometry(label.cell, clone);
+					}
+				}
+			}
+		};
+
+		/**
+		 * Gives the given labels of separateEdgeLabels, which overlap, new
+		 * places across the route under the first label, the given gap in
+		 * screen units apart: to and offset of each label are its new centre in
+		 * screen units and its new offset. Clusters with more than one label
+		 * that cannot move stay.
+		 */
+		Graph.prototype.placeEdgeLabels = function(cluster, gap)
+		{
+			var view = this.view;
+			var s = view.scale;
+			var fixed = [];
+
+			for (var i = 0; cluster != null && i < cluster.length; i++)
+			{
+				if (cluster[i].fixed)
+				{
+					fixed.push(cluster[i]);
+				}
+			}
+
+			if (cluster != null && cluster.length > 1 && fixed.length < 2)
+			{
+				// Across the route under the first label, to its left
+				var first = cluster[0];
+				var g0 = first.geo.clone();
+				g0.y = 0;
+				g0.offset = null;
+				var g1 = g0.clone();
+				g1.y = 1;
+				var p0 = view.getPoint(first.state, g0);
+				var p1 = view.getPoint(first.state, g1);
+				var nx = p1.x - p0.x;
+				var ny = p1.y - p0.y;
+				var len = Math.sqrt(nx * nx + ny * ny);
+
+				if (len > 1e-6)
+				{
+					nx /= len;
+					ny /= len;
+					var cx = p0.x;
+					var cy = p0.y;
+					var sides = [gap / 2, gap / 2];
+
+					// Around the label that cannot move or the route under the
+					// first label
+					if (fixed.length > 0)
+					{
+						cx = fixed[0].c.x;
+						cy = fixed[0].c.y;
+						var half = (Math.abs(nx) * fixed[0].w + Math.abs(ny) * fixed[0].h) / 2;
+						sides = [half + gap, half + gap];
+						cluster = cluster.slice();
+						mxUtils.remove(fixed[0], cluster);
+					}
+
+					for (var i = 0; i < cluster.length; i++)
+					{
+						var label = cluster[i];
+						var side = i % 2;
+						var extent = Math.abs(nx) * label.w + Math.abs(ny) * label.h;
+						var dist = ((side == 0) ? 1 : -1) * (sides[side] + extent / 2);
+						sides[side] += extent + gap;
+
+						// Distance across the route from where the label is now
+						var move = dist - ((label.c.x - cx) * nx + (label.c.y - cy) * ny);
+						var offset = (label.geo.offset != null) ? label.geo.offset : new mxPoint();
+						var dx = Math.round(offset.x + move * nx / s);
+						var dy = Math.round(offset.y + move * ny / s);
+
+						if (dx != offset.x || dy != offset.y)
+						{
+							label.offset = new mxPoint(dx, dy);
+							label.to = new mxPoint(label.c.x + (dx - offset.x) * s,
+								label.c.y + (dy - offset.y) * s);
+						}
+					}
+				}
+			}
+		};
+
+		/**
 		 * Adds a mouse listener that invokes the given function for touch events
 		 * that end without moving the pointer or scrolling the container by more
 		 * than the tolerance.
@@ -48508,6 +49909,10 @@ if (typeof mxVertexHandler !== 'undefined')
 				svgCanvas.translate(dx, dy);
 				svgCanvas.idPrefix = 'drawio-svg-' + Editor.guid();
 
+				// SVG images inlined as symbols show the scheme of the export
+				// (see mxImageShape.getExportColorSchemeImage)
+				svgCanvas.colorScheme = this.getExportColorScheme(theme);
+
 				// The origin of the diagram in the output, where the PNG export
 				// starts the tiles of its grid (see Editor.exportToCanvas): the
 				// page, the selection and the strokes move it away from the
@@ -48716,10 +50121,16 @@ if (typeof mxVertexHandler !== 'undefined')
 									mxUtils.getValue(state.style, 'flowAnimation', '0') == '1';
 							};
 							
+							// An image of the export shows the first frame of the
+							// animation, where only the dots of the first slot of the
+							// flow cycle are on their lines, so exports to images
+							// (staticFlowAnimation) paint every dot with the timing
+							// without a slot, which starts in the middle of the line
 							state.shape.addFlowAnimationToShape = function()
 							{
 								graph.addFlowAnimationToNode(this.getFlowAnimationPath(),
-									state.style, scale, addFlowAnimationStyle(), this.node);
+									state.style, scale, addFlowAnimationStyle(), this.node,
+									(imgExport.staticFlowAnimation) ? null : state);
 							};
 
 							if ((ignoreSelection && lookup == null) || selected)
@@ -54589,11 +56000,53 @@ if (typeof mxVertexHandler !== 'undefined')
 		/**
 		 * Format pixels in the given unit
 		 */
-		mxGraphView.prototype.formatUnitText = function(pixels) 
+		mxGraphView.prototype.formatUnitText = function(pixels)
 		{
 			return pixels? formatHintText(pixels, this.unit) : pixels;
 		};
-		
+
+		/**
+		 * Writes the values of the hint of a move, a resize or a turn into the
+		 * given hint. kind is 'position' (values.x and values.y), 'size'
+		 * (values.width, values.height and values.factor, the factor of the
+		 * styles in percent or null) or 'angle' (values.angle in degrees), the
+		 * lengths in the unit of the view; null writes nothing. Themes override
+		 * it for another format of the values.
+		 */
+		Graph.prototype.setHintValues = function(hint, kind, values)
+		{
+			var text = '';
+
+			if (kind == 'position')
+			{
+				text = values.x + ', ' + values.y;
+			}
+			else if (kind == 'size')
+			{
+				text = values.width + ' x ' + values.height +
+					((values.factor != null) ? ' (' + values.factor + '%)' : '');
+			}
+			else if (kind == 'angle')
+			{
+				text = values.angle + '\u00B0';
+			}
+
+			// Numbers only, so no markup is needed
+			hint.textContent = text;
+		};
+
+		/**
+		 * Places the given hint for the given box in the coordinates of the
+		 * container: centered below it by Editor.hintOffset. me is the mouse
+		 * event of the gesture, or null if the hint is updated without one (a
+		 * pan while moving). Themes override it to place the hint elsewhere.
+		 */
+		Graph.prototype.placeHint = function(hint, bounds, me)
+		{
+			hint.style.left = (bounds.x + Math.round((bounds.width - hint.clientWidth) / 2)) + 'px';
+			hint.style.top = (bounds.y + bounds.height + Editor.hintOffset) + 'px';
+		};
+
 		/**
 		 * Updates the hint for the current operation.
 		 */
@@ -54612,13 +56065,11 @@ if (typeof mxVertexHandler !== 'undefined')
 				var x = this.roundLength((this.bounds.x + this.currentDx) / s - t.x);
 				var y = this.roundLength((this.bounds.y + this.currentDy) / s - t.y);
 				var unit = this.graph.view.unit;
-				
-				this.hint.innerHTML = formatHintText(x, unit) + ', ' + formatHintText(y, unit);
-				
-				this.hint.style.left = (this.pBounds.x + this.currentDx +
-					Math.round((this.pBounds.width - this.hint.clientWidth) / 2)) + 'px';
-				this.hint.style.top = (this.pBounds.y + this.currentDy +
-					this.pBounds.height + Editor.hintOffset) + 'px';
+
+				this.graph.setHintValues(this.hint, 'position', {x: formatHintText(x, unit),
+					y: formatHintText(y, unit)});
+				this.graph.placeHint(this.hint, new mxRectangle(this.pBounds.x + this.currentDx,
+					this.pBounds.y + this.currentDy, this.pBounds.width, this.pBounds.height), me);
 			}
 		};
 	
@@ -56175,9 +57626,21 @@ if (typeof mxVertexHandler !== 'undefined')
 		 */
 		mxVertexHandler.prototype.startColumnMove = function(cell, evt)
 		{
-			var graph = this.graph;
+			this.graph.startTableColumnMove(this.state.cell, cell, evt);
+		};
+
+		/**
+		 * Function: startTableColumnMove
+		 *
+		 * Moves the given column of the given table (a cell of its first row)
+		 * to the boundary between the columns nearest to the pointer while
+		 * the pointer is down after the given event, with a line as the
+		 * preview, as one step on release.
+		 */
+		Graph.prototype.startTableColumnMove = function(table, cell, evt)
+		{
+			var graph = this;
 			var model = graph.model;
-			var table = this.state.cell;
 			var rows = model.getChildCells(table, true);
 			var cols = (rows.length > 0) ? model.getChildCells(rows[0], true) : [];
 			var index = mxUtils.indexOf(cols, cell);
@@ -56511,29 +57974,30 @@ if (typeof mxVertexHandler !== 'undefined')
 					this.state.view.graph.container.appendChild(this.hint);
 				}
 	
+				var graph = this.state.view.graph;
+
 				if (this.index == mxEvent.ROTATION_HANDLE)
 				{
-					this.hint.innerHTML = this.currentAlpha + '&deg;';
+					graph.setHintValues(this.hint, 'angle', {angle: this.currentAlpha});
 				}
 				else
 				{
 					var s = this.state.view.scale;
 					var unit = this.state.view.unit;
-					this.hint.innerHTML = formatHintText(this.roundLength(this.bounds.width / s), unit) + ' x ' + 
-						formatHintText(this.roundLength(this.bounds.height / s), unit);
+					graph.setHintValues(this.hint, 'size', {width: formatHintText(this.roundLength(this.bounds.width / s), unit),
+						height: formatHintText(this.roundLength(this.bounds.height / s), unit), factor: null});
 				}
-				
+
 				var rot = (this.currentAlpha != null) ? this.currentAlpha : this.state.style[mxConstants.STYLE_ROTATION] || '0';
 				var bb = mxUtils.getBoundingBox(this.bounds, rot);
-				
+
 				if (bb == null)
 				{
 					bb = this.bounds;
 				}
-				
-				this.hint.style.left = bb.x + Math.round((bb.width - this.hint.clientWidth) / 2) + 'px';
-				this.hint.style.top = (bb.y + bb.height + Editor.hintOffset) + 'px';
-				
+
+				graph.placeHint(this.hint, bb, me);
+
 				if (this.linkHint != null)
 				{
 					this.linkHint.style.display = 'none';
@@ -57885,8 +59349,9 @@ if (typeof mxVertexHandler !== 'undefined')
 		};
 
 		// Starts the tie gesture on connectors as Alt starts rubberbands on cells.
-		// Alt+Shift+drag from the background selects the cells it intersects as
-		// before (the tie mode of the freehand window ties from anywhere).
+		// Alt+Shift+drag from the background adds to the selection, Alt inverting
+		// the switch intersectionSelect (isIntersectionSelectEvent) as before (the
+		// tie mode of the freehand window ties from anywhere).
 		var mxRubberbandIsForceRubberbandEvent = mxRubberband.prototype.isForceRubberbandEvent;
 		mxRubberband.prototype.isForceRubberbandEvent = function(me)
 		{
@@ -61738,7 +63203,7 @@ if (typeof mxVertexHandler !== 'undefined')
 			}
 
 			this.updateOutlines();
-			this.updateHint();
+			this.updateHint(me);
 		};
 
 		/**
@@ -62204,10 +63669,8 @@ if (typeof mxVertexHandler !== 'undefined')
 		 * With Ctrl or Cmd the factor of the font sizes and stroke widths is
 		 * added to the size (see isScaleStylesEvent).
 		 */
-		MultiSelectionHandler.prototype.updateHint = function()
+		MultiSelectionHandler.prototype.updateHint = function(me)
 		{
-			var text = '';
-
 			if (this.hint == null)
 			{
 				this.hint = createHint();
@@ -62218,30 +63681,33 @@ if (typeof mxVertexHandler !== 'undefined')
 			{
 				// The turn between 0 and 360 as for the rotation handle of a
 				// shape (330 for -30, see mxUtils.normalizeAngle)
-				text = mxUtils.normalizeAngle(this.currentAlpha) + '\u00B0';
+				this.graph.setHintValues(this.hint, 'angle',
+					{angle: mxUtils.normalizeAngle(this.currentAlpha)});
 			}
 			else if (this.currentBounds != null)
 			{
 				var b = this.modelBounds;
 				var nb = this.currentBounds;
 				var unit = this.graph.view.unit;
-				text = formatHintText(nb.width, unit) + ' x ' + formatHintText(nb.height, unit);
+				var factor = null;
 
 				if (this.scaleStyles)
 				{
-					var factor = Math.min((b.width > 0) ? nb.width / b.width : 1,
-						(b.height > 0) ? nb.height / b.height : 1);
-					text += ' (' + Math.round(factor * 100) + '%)';
+					factor = Math.round(Math.min((b.width > 0) ? nb.width / b.width : 1,
+						(b.height > 0) ? nb.height / b.height : 1) * 100);
 				}
-			}
 
-			// Numbers only, so no markup is needed
-			this.hint.textContent = text;
+				this.graph.setHintValues(this.hint, 'size', {width: formatHintText(nb.width, unit),
+					height: formatHintText(nb.height, unit), factor: factor});
+			}
+			else
+			{
+				this.graph.setHintValues(this.hint, null, null);
+			}
 
 			var box = this.border.bounds;
 			var bb = mxUtils.getBoundingBox(box, this.border.rotation) || box;
-			this.hint.style.left = bb.x + Math.round((bb.width - this.hint.clientWidth) / 2) + 'px';
-			this.hint.style.top = (bb.y + bb.height + Editor.hintOffset) + 'px';
+			this.graph.placeHint(this.hint, bb, me);
 		};
 
 		/**

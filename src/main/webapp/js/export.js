@@ -608,6 +608,10 @@ function render(data)
 	var graph = new Graph(container);
 	graph.enableFlowAnimation = true;
 
+	// A screenshot or a PDF is a still, where every dot of the flow cycle is
+	// in the middle of its line; an SVG keeps the slots
+	graph.staticFlowAnimation = data.format != 'svg';
+
 	// Tags the rendered nodes of cells with tooltips and notes so their page
 	// positions can be measured in collectAnnotRects for PDF annotations
 	var collectTooltips = data.format == 'pdf' && !data.print;
@@ -2462,6 +2466,17 @@ function render(data)
 				throw new Error('Too many pages in print output: ' + printPageCount);
 			}
 
+			// Leaves out the sheets with nothing on them with skipEmptyPages=1
+			// (the option Skip Empty Pages of Print in the desktop app), but
+			// never all sheets of the output: the last page keeps one. Checks
+			// nothing in mxPrintPreview, which ignores the fields if this file
+			// is newer than app.min.js after a release.
+			var setSkipEmptyPages = function(pv)
+			{
+				pv.skipEmptyPages = data.skipEmptyPages == '1';
+				pv.keepOnePage = to == null || from >= to;
+			};
+
 			if (preview == null)
 			{
 				preview = new mxPrintPreview(graph, scale, pf, border, x0, y0);
@@ -2536,6 +2551,7 @@ function render(data)
 				preview.gridColor = gridColor;
 				preview.gridSize = graph.gridSize;
 				preview.gridSteps = graph.view.gridSteps;
+				setSkipEmptyPages(preview);
 				preview.open(null, window, null, null, anchorId, pf);
 			}
 			else
@@ -2545,6 +2561,7 @@ function render(data)
 				preview.gridSteps = graph.view.gridSteps;
 				preview.backgroundColor = getPrintBackground(bg);
 				preview.autoOrigin = autoOrigin; 
+				setSkipEmptyPages(preview);
 				preview.appendGraph(graph, scale, x0, y0, null, null, anchorId, pf);
 			}
 

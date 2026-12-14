@@ -499,6 +499,35 @@
 	};
 
 	/**
+	 * Creates the sliders Slot (Off and the slots) and Slots (the number of
+	 * slots of the cycle of the page, see Graph.getFlowSlotCycle) of the flow
+	 * rows of dots and rings for the given model of the flow animation
+	 * (EditorUi.createFlowAnimationModel), up to 8 or two more than the
+	 * cycle has (the Format panel of Classic has fields without a limit).
+	 * The flow rows of every look use them.
+	 */
+	InlineToolbar.createFlowSlotSliders = function(graph, model)
+	{
+		var max = Math.min(Graph.maxFlowSlotCount, Math.max(8, model.getCycleCount() + 2));
+
+		var slot = InlineToolbar.createValueSlider(graph, mxResources.get('flowSlot'), 0, max, 1, function()
+		{
+			return model.getSlot() || 0;
+		}, model.setSlot, function(value)
+		{
+			return (value > 0) ? String(Math.round(value)) : mxResources.get('off');
+		});
+
+		var count = InlineToolbar.createValueSlider(graph, mxResources.get('flowSlots'), 1, max, 1,
+			model.getCycleCount, model.setSlotCount, function(value)
+		{
+			return String(Math.round(value));
+		});
+
+		return {slot: slot, count: count};
+	};
+
+	/**
 	 * The effects of More in their order with the resource of their label:
 	 * the order and the names of the Effects of the Format panel (Sketch,
 	 * Shadow, Flow animation, Glass and Multiple, see
@@ -1597,8 +1626,10 @@
 	 * Adds the fine-tuning rows of the flow animation of the selected
 	 * connectors to the given section of More, under their effects, and
 	 * returns them or null: the type (Off, Dashes, Dots and Rings), Speed
-	 * (Slow to Fast), Direction and for dots and rings Repeat, their count
-	 * and Size, with the values and the edits of the flow rows of the Format
+	 * (Slow to Fast), Direction and for dots and rings Repeat, their count,
+	 * Size, Slot and Slots (see createFlowSlotSliders; Repeat and the count
+	 * hide while each connector has a slot), with the values and the edits
+	 * of the flow rows of the Format
 	 * panel (EditorUi.createFlowAnimationModel; the driver, 25 November 2026:
 	 * "diese optionen fehlen im simple UI. die müssen in allen themes
 	 * sichtbar sein."). They are shown while all connectors have the
@@ -1687,6 +1718,12 @@
 		var sizeRow = InlineToolbar.createControlRow(mxResources.get('size'), size);
 		elt.appendChild(sizeRow);
 
+		var slots = InlineToolbar.createFlowSlotSliders(graph, model);
+		var slotRow = InlineToolbar.createControlRow(mxResources.get('flowSlot'), slots.slot);
+		elt.appendChild(slotRow);
+		var slotCountRow = InlineToolbar.createControlRow(mxResources.get('flowSlots'), slots.count);
+		elt.appendChild(slotCountRow);
+
 		section.appendChild(elt);
 
 		// The tile Flow animation of the section, which shows the rows again
@@ -1733,9 +1770,16 @@
 				loop.setValue(model.getLoop());
 				count.setValue(model.getCount());
 				size.update();
-				loopRow.style.display = (rings) ? '' : 'none';
-				countRow.style.display = (rings) ? '' : 'none';
+				slots.slot.update();
+				slots.count.update();
+
+				// Repeat and the count do not apply to connectors in the cycle
+				var slotted = rings && model.hasSlot();
+				loopRow.style.display = (rings && !slotted) ? '' : 'none';
+				countRow.style.display = (rings && !slotted) ? '' : 'none';
 				sizeRow.style.display = (rings) ? '' : 'none';
+				slotRow.style.display = (rings) ? '' : 'none';
+				slotCountRow.style.display = (rings && model.getSlot() != 0) ? '' : 'none';
 				countRow.labelElement.textContent = (type == 'dot') ? mxResources.get('dots') :
 					((type == 'ring') ? mxResources.get('rings') : mxResources.get('count'));
 			}
@@ -3276,6 +3320,16 @@
 		for (var i = 0; i < parts.length; i++)
 		{
 			var part = parts[i];
+
+			// A grid of labels and fields (the counts of a table in Fusion,
+			// see InlineToolbar.addTableMenuParts) is its own section
+			if (part.classList.contains('geSmInlineFieldGrid'))
+			{
+				this.createSimpleSection(body, null).appendChild(part);
+
+				continue;
+			}
+
 			var toggles = part.querySelectorAll('.geSmInlineToggle');
 			var icons = toggles.length > 0 && toggles.length == part.childNodes.length;
 
@@ -3449,6 +3503,16 @@
 	 */
 	var inlineToolbarShowSimpleMoreMenu = InlineToolbar.prototype.showSimpleMoreMenu;
 
+	/**
+	 * Returns true if More has the sections Arrange (the order) and Edit (the
+	 * actions). Themes that have them elsewhere return false (the callouts
+	 * of Fusion).
+	 */
+	InlineToolbar.prototype.isSimpleMoreGroupsShown = function()
+	{
+		return true;
+	};
+
 	InlineToolbar.prototype.showSimpleMoreMenu = function()
 	{
 		inlineToolbarShowSimpleMoreMenu.apply(this, arguments);
@@ -3483,10 +3547,13 @@
 				}
 			});
 
-			add(mxResources.get('arrange'), this.createSimpleActionTiles(this.orderActions,
-				true, mxResources.get('arrange')));
-			add(mxResources.get('edit'), this.createSimpleActionTiles(actions,
-				false, mxResources.get('edit')));
+			if (this.isSimpleMoreGroupsShown())
+			{
+				add(mxResources.get('arrange'), this.createSimpleActionTiles(this.orderActions,
+					true, mxResources.get('arrange')));
+				add(mxResources.get('edit'), this.createSimpleActionTiles(actions,
+					false, mxResources.get('edit')));
+			}
 
 			// Delete last, apart from the other actions
 			for (var i = 0; i < this.simpleDangerActions.length; i++)

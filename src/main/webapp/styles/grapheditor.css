@@ -913,6 +913,17 @@ html body div.mxPopupMenu {
 	box-shadow: 0px 4px 17px -4px rgba(96, 96, 96, 1);
 }
 
+/* The list of a field of the Format panel is at least as wide as its field
+   and its items fill it (EditorUi.placeFormatListMenu) */
+html body div.mxPopupMenu.geFormatListMenu {
+	box-sizing: border-box;
+	min-width: var(--ge-list-w, 0px);
+}
+
+div.mxPopupMenu.geFormatListMenu > table.mxPopupMenu {
+	width: 100%;
+}
+
 html table.mxPopupMenu td.mxPopupMenuItem {
 	font-size: 14px;
 	padding-top: 4px;
@@ -1227,6 +1238,35 @@ div td.mxWindowTitle {
    24px target */
 .mxWindowTitle>div>img.geHelpIcon {
 	padding: 4px;
+}
+
+/* The handle of the hidden Freehand window where no Freehand button is shown
+   (FreehandWindow.updateHandle): a round button of 32px, 44px for a finger
+   (inline size), with the look of the windows */
+.geFreehandHandle {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	border: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+	border-radius: 50%;
+	background-color: light-dark(var(--ge-panel-color), var(--ge-dark-panel-color));
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.geFreehandHandle:hover {
+	background-color: light-dark(var(--soft-hover-color), var(--dark-soft-hover-color));
+}
+
+.geFreehandHandle>img {
+	width: 20px;
+	height: 20px;
+	pointer-events: none;
 }
 
 /* Dock preview overlay shown during window drag */
@@ -3319,6 +3359,35 @@ a.geStatus>div {
 	overflow-wrap: break-word;
 }
 
+/* The link of a tooltip of an info button (installOptionInfo) */
+.geOptionInfoLink {
+	color: light-dark(var(--focus-color), var(--dark-focus-color));
+	text-decoration: none;
+}
+
+.geOptionInfoLink:hover {
+	text-decoration: underline;
+}
+
+/* The label of a row of a form with an info button after its text (Alt text
+   of Page setup, EditorUi.placeLabelInfo): the button is level with the
+   text and does not make the line higher */
+.geDialogFormLabel.geOptionInfoLabel {
+	display: flex;
+	align-items: center;
+}
+
+.geOptionInfoLabel > .geOptionInfo {
+	margin-top: -2px;
+	margin-bottom: -2px;
+}
+
+.geOptionInfoLink:focus-visible {
+	outline: 2px solid light-dark(var(--focus-color), var(--dark-focus-color));
+	outline-offset: 1px;
+	border-radius: 2px;
+}
+
 /* The Preview template of dialogs in Classic, Simple and the other themes
    (PreviewDialog.js, docs/dialog-style-guide.md "Preview template"): the
    preview on the left, the fields on the right in sections, the footer of
@@ -4087,6 +4156,19 @@ html body.geDarkMode .geFormTemplate select:focus-visible {
 	padding-left: 34px;
 }
 
+/* Safari on macOS drops the padding of a list (computed 0px), so the logo
+   lay on the name: there (geSelectIndent, EditorUi.isSelectPaddingDropped)
+   an indent makes the room, 26 plus the inset of Safari's list (about 9)
+   for the 34 of the padding plus the inset of the other browsers; the
+   entries of the list are not indented */
+.geDialog .geFormPlaceLogo.geSelectIndent > select.geFormPlaceSelect {
+	text-indent: 26px;
+}
+
+.geDialog .geSelectIndent > select :is(option, optgroup) {
+	text-indent: 0;
+}
+
 /* New of Simple: the Browser template in the Classic skin (TemplateBrowser.js) */
 .geBrowser {
 	--tb-line: light-dark(var(--field-border-color), var(--dark-field-border-color));
@@ -4651,6 +4733,11 @@ button.geBrowserSub {
 	height: 30px;
 	margin: 0;
 	padding-left: 32px;
+}
+
+/* As for the place of Save as (geSelectIndent above): the logo ends at 29 */
+.geDialog .geBrowserPlacePick.geSelectIndent > select.geBrowserPlaceSelect {
+	text-indent: 28px;
 }
 
 .geBrowserFile > .geBrowserLinkBtn {
@@ -14754,6 +14841,8 @@ span.geCommentsBadge {
 	--sm-enter: 160ms;
 	--sm-rise: 180ms;
 	--sm-ease: cubic-bezier(0.2, 0, 0, 1);
+	--sm-glass: color-mix(in srgb, var(--sm-surface) 88%, transparent);
+	--sm-blur: blur(12px) saturate(1.4);
 }
 
 /* 44 px targets for coarse pointers, no motion if reduced, system colors if
@@ -16189,6 +16278,40 @@ html body.geEditor:not(.geDarkMode) .geInlineToolbarUi :is(.geSmToolbarPanel, .g
 .gePageCard:focus-within>.gePageCardMore,
 .gePageCard>.gePageCardMore[aria-expanded="true"] {
 	visibility: visible !important;
+}
+
+/* Page groups: the head of a group across the grid with the glyph of a
+   folder and its name, a line before the pages after a group that are in
+   none; in the list the rows of a group start below its name */
+.gePageOverviewGroup {
+	display: flex;
+	grid-column: 1 / -1;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	min-height: 24px;
+	padding: 4px 2px 0 6px;
+	color: light-dark(var(--secondary-text-color), var(--dark-secondary-text-color));
+	font-weight: 600;
+}
+
+.gePageOverviewGroupName {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gePageOverviewGroup.gePageOverviewGroupLine {
+	min-height: 0;
+	margin: 4px 0;
+	padding: 0;
+	border-top: 1px solid light-dark(var(--border-color), var(--dark-border-color));
+}
+
+.gePageOverviewList .gePageCard.gePageCardGrouped {
+	padding-left: 28px;
 }
 
 /* The list: a row of 28 per page, the button under the name */

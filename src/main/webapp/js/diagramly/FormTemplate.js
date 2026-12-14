@@ -476,6 +476,10 @@ FormTemplate.skins.classic = {
 	 */
 	pageActions: true,
 	/**
+	 * Alt text of Page Setup keeps its info button (addPageAltInfo).
+	 */
+	pageAltInfo: true,
+	/**
 	 * On touch the dialog itself takes the focus, as every dialog of Classic
 	 * and Simple (no keyboard opens, see EditorUi.focusDialogStart), not the
 	 * first control of the form (see EditorUi.focusForm).
@@ -668,6 +672,14 @@ FormTemplate.skins.classic = {
 	{
 		var pick = document.createElement('div');
 		pick.className = 'geFormPlacePick';
+
+		// The room for the logo where the browser drops the padding of the
+		// list (Safari on macOS, where the logo lay on the name)
+		if (EditorUi.isSelectPaddingDropped())
+		{
+			pick.classList.add('geSelectIndent');
+		}
+
 		var logo = document.createElement('img');
 		logo.setAttribute('alt', '');
 		pick.appendChild(logo);
@@ -1657,8 +1669,13 @@ EditorUi.prototype.createSaveLayout = function(dlg, skin)
 		c.data == null && c.saveLabel == null) ? 'create' : 'saveAs'))));
 	head.appendChild(h3);
 
-	// The file, or nothing for a new file that has no title yet
-	var sub = skin.createSubtitle(skin.getFileTitle(this, file));
+	// The file, or nothing for a new file that has no title yet. The export
+	// of a shape library (Export of the library editor) names the library,
+	// not the diagram, whose title is neither the name of the file nor the
+	// heading of the library (Kym, 8 December 2026)
+	var library = typeof c.data === 'string' && c.data.substring(0, 10) == '<mxlibrary';
+	var sub = skin.createSubtitle((library) ? mxResources.get('library') :
+		skin.getFileTitle(this, file));
 
 	if (sub != null)
 	{
@@ -2361,7 +2378,11 @@ EditorUi.prototype.createConnectionPointsLayout = function(dlg, cell, skin)
 		return c.graph.getSelectionCount() > 0;
 	});
 
-	// Add points: the side, the number and Add
+	// Add points: the side, the number and Add, each with a tooltip as the
+	// tools and the delete icons of the points have (Kym, 8 December 2026:
+	// "tooltips are missing on the Add and Option sections")
+	var sideHint = mxResources.get('connectionPointsSideHint', null,
+		'Side of the shape that gets the new points');
 	layout.section(mxResources.get('add'));
 
 	if (skin.toggleGroups)
@@ -2378,6 +2399,7 @@ EditorUi.prototype.createConnectionPointsLayout = function(dlg, cell, skin)
 			c.sideSelect.value = value;
 			c.sideSelect.dispatchEvent(new Event('change'));
 		}, mxResources.get('side'));
+		sideGroup.setAttribute('title', sideHint);
 		c.sideSelect.classList.add(classes.replaced);
 		c.sideSelect.setAttribute('aria-hidden', 'true');
 		c.sideSelect.setAttribute('tabindex', '-1');
@@ -2387,12 +2409,17 @@ EditorUi.prototype.createConnectionPointsLayout = function(dlg, cell, skin)
 	{
 		// The list of the dialog
 		c.sideSelect.style.cssText = '';
+		c.sideSelect.setAttribute('title', sideHint);
 		layout.row(mxResources.get('side'), c.sideSelect);
 	}
 
 	c.pCount.style.cssText = '';
+	c.pCount.setAttribute('title', mxResources.get('connectionPointsCountHint', null,
+		'Number of points to add to the side'));
 	var count = layout.row(mxResources.get('points'), c.pCount);
 	c.addBtn.style.cssText = '';
+	c.addBtn.setAttribute('title', mxResources.get('connectionPointsAddHint', null,
+		'Add the points to the side'));
 	var plus = skin.createIcon('plus');
 
 	if (plus != null)
@@ -2440,7 +2467,16 @@ EditorUi.prototype.createConnectionPointsLayout = function(dlg, cell, skin)
 
 	// Options: connectable
 	layout.section(mxResources.get('options'));
-	layout.switchRow(mxResources.get('connectable'), c.connectableCb);
+	var connectableHint = mxResources.get('connectableHint', null,
+		'Connectors can connect to this shape');
+	var connectableRow = layout.switchRow(mxResources.get('connectable'), c.connectableCb);
+	c.connectableCb.setAttribute('title', connectableHint);
+
+	if (connectableRow != null)
+	{
+		connectableRow.setAttribute('title', connectableHint);
+	}
+
 	layout.hint(mxResources.get('connectionPointsHint'));
 
 	// Head, body and the footer
@@ -3466,7 +3502,24 @@ EditorUi.prototype.createPageSetupLayout = function(dlg, skin)
 	if (alt != null)
 	{
 		alt.style.marginLeft = '';
-		form.row(mxResources.get('altText'), alt, cls.rowTop);
+		var altCtl = form.row(mxResources.get('altText'), alt, cls.rowTop);
+		var altLabel = (altCtl != null && altCtl.parentNode != null) ?
+			altCtl.parentNode.querySelector('label') : null;
+
+		// Its info button goes with it (addPageAltInfo), not in Fusion, which
+		// has its own in the panel: there the form keeps neither the button nor
+		// its sentence as the description of the field
+		if (alt.geLabelInfo != null)
+		{
+			if (skin.pageAltInfo && altLabel != null)
+			{
+				this.placeLabelInfo(alt.geLabelInfo, altLabel);
+			}
+			else
+			{
+				this.removeLabelInfo(alt.geLabelInfo, alt);
+			}
+		}
 	}
 
 	// The animation, the style rules and the data sources of the page (their
@@ -3775,10 +3828,11 @@ EditorUi.prototype.createEditDataLayout = function(dlg, skin)
 	};
 
 	// The page, layers and the diagram get the names of the data of the
-	// page (a tooltip or link of them shows nowhere)
+	// page (a tooltip or link of them shows nowhere). Tags have Edit Tags,
+	// they are no property to add (Kym, 8 December 2026)
 	var shape = model.isVertex(cell) || model.isEdge(cell);
 	var common = ((shape) ? ['tooltip', 'link'] : []).concat(this.getFormDataNames(
-		this.editor.graph, ['tooltip', 'link']));
+		this.editor.graph, ['tooltip', 'link', 'tags']));
 
 	// The suggestions are the common names that are not rows yet; the
 	// placeholder names the first three

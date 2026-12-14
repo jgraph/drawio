@@ -2942,12 +2942,22 @@ Sidebar.prototype.isSearchMenuEnabled = function()
 };
 
 /**
+ * Returns the tooltip of the magnifier of the shape search, which it shows
+ * while no search is shown (the cross of a shown search is Reset).
+ */
+Sidebar.prototype.getSearchIconTitle = function()
+{
+	return mxResources.get('search');
+};
+
+/**
  * Adds shape search UI.
  */
 Sidebar.prototype.addSearchPalette = function(expand)
 {
 	var editorUi = this.editorUi;
 	var graph = editorUi.editor.graph;
+	var sidebar = this;
 	var elt = document.createElement('div');
 	elt.style.visibility = 'hidden';
 	this.appendChild(elt);
@@ -2981,7 +2991,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 
 	var cross = document.createElement('img');
 	cross.setAttribute('src', Editor.magnifyImage);
-	cross.setAttribute('title', mxResources.get('search'));
+	cross.setAttribute('title', sidebar.getSearchIconTitle());
 	cross.className = 'geAdaptiveAsset';
 
 	// A control for the keyboard only while it resets the search
@@ -3483,7 +3493,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	function resetSearch()
 	{
 		cross.setAttribute('src', Editor.magnifyImage);
-		cross.setAttribute('title', mxResources.get('search'));
+		cross.setAttribute('title', sidebar.getSearchIconTitle());
 		cross.setAttribute('tabindex', '-1');
 		center.style.display = 'none';
 		input.value = '';
@@ -3807,7 +3817,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 			if (input.value == '')
 			{
 				cross.setAttribute('src', Editor.magnifyImage);
-				cross.setAttribute('title', mxResources.get('search'));
+				cross.setAttribute('title', sidebar.getSearchIconTitle());
 				cross.setAttribute('tabindex', '-1');
 			}
 			else
@@ -5014,6 +5024,7 @@ Sidebar.prototype.createThumb = function(cells, width, height, parent, title, sh
 	node.style.minWidth = '';
 	node.style.minHeight = '';
 	this.disablePointerEvents(node);
+	this.writeThumbColorSchemes(node);
 
 	// Thumbnails that fit the cells, not the drag previews that are scaled
 	if (scale == null)
@@ -5043,6 +5054,168 @@ Sidebar.prototype.createThumb = function(cells, width, height, parent, title, sh
 	}
 
 	return bounds;
+};
+
+/**
+ * Light and dark variants of the SVG images of thumbnails that get the color
+ * scheme written into them (see writeThumbColorSchemes): source, light and
+ * dark for each, and the index of each source.
+ */
+Sidebar.thumbColorSchemeImages = [];
+
+Sidebar.thumbColorSchemeIndex = Object.create(null);
+
+/**
+ * Longest data URI of an SVG image of a thumbnail that gets the color scheme
+ * written into it, and the most characters of all such data URIs together
+ * (thumbColorSchemeChars), as the variants are kept for the session. Longer
+ * data URIs and the ones after the limit keep their source (and follow the
+ * system in WebKit); the SAP icons with a color scheme have up to 5 KB. SVG
+ * files have the limits of Graph.maxColorSchemeSvgFileSize.
+ */
+Sidebar.maxThumbColorSchemeSize = 131072;
+
+Sidebar.maxThumbColorSchemeChars = 4194304;
+
+Sidebar.thumbColorSchemeChars = 0;
+
+/**
+ * Name of the attribute with the index of the variants of an SVG image of a
+ * thumbnail in thumbColorSchemeImages.
+ */
+Sidebar.thumbColorSchemeAttribute = 'data-thumb-color-scheme';
+
+/**
+ * Writes the color scheme of the sidebar into the SVG images of the given
+ * thumbnail where the browser does not pass it into SVG images (see
+ * Graph.passColorSchemeToSvgImages), and marks them, so that
+ * updateThumbColorSchemes writes the other scheme into them when the dark
+ * mode changes, as thumbnails are clones that are not repainted. SVG files of
+ * the same origin are written once they are loaded (see
+ * Graph.getColorSchemeSvgFile) [jgraph/drawio#5869].
+ */
+Sidebar.prototype.writeThumbColorSchemes = function(node)
+{
+	if (Graph.passColorSchemeToSvgImages && node != null && node.getElementsByTagName != null)
+	{
+		var images = node.getElementsByTagName('image');
+
+		for (var i = 0; i < images.length; i++)
+		{
+			this.writeThumbColorScheme(images[i], this.getThumbImageSource(images[i]));
+		}
+	}
+};
+
+/**
+ * Returns the source of the given image element of a thumbnail.
+ */
+Sidebar.prototype.getThumbImageSource = function(img)
+{
+	return img.getAttributeNS(mxConstants.NS_XLINK, 'href') || img.getAttribute('href');
+};
+
+/**
+ * Writes the color scheme of the sidebar into the given image element of a
+ * thumbnail with the given source if the image declares a color scheme.
+ */
+Sidebar.prototype.writeThumbColorScheme = function(img, src)
+{
+	if (src != null)
+	{
+		var index = Sidebar.thumbColorSchemeIndex[src];
+
+		if (index == null)
+		{
+			var schemes = null;
+
+			if (src.substring(0, 5) != 'data:')
+			{
+				var file = Graph.getColorSchemeSvgFile(src, mxUtils.bind(this, function()
+				{
+					// Ignores a late file if the image shows another source now
+					if (this.getThumbImageSource(img) == src)
+					{
+						this.writeThumbColorScheme(img, src);
+					}
+				}));
+
+				schemes = (file != null) ? file.schemes : null;
+			}
+			else if (src.length <= Sidebar.maxThumbColorSchemeSize &&
+				Sidebar.thumbColorSchemeChars + src.length <= Sidebar.maxThumbColorSchemeChars)
+			{
+				schemes = Graph.getSvgDataUriColorSchemes(src);
+
+				if (schemes != null)
+				{
+					Sidebar.thumbColorSchemeChars += src.length;
+				}
+			}
+
+			// Keeps the variants of images with a color scheme only
+			if (schemes != null)
+			{
+				index = Sidebar.thumbColorSchemeImages.push({source: src,
+					light: schemes.light, dark: schemes.dark}) - 1;
+				Sidebar.thumbColorSchemeIndex[src] = index;
+			}
+		}
+
+		if (index != null)
+		{
+			img.setAttribute(Sidebar.thumbColorSchemeAttribute, String(index));
+			this.setThumbColorScheme(img, Sidebar.thumbColorSchemeImages[index]);
+		}
+	}
+};
+
+/**
+ * Sets the variant of the given variants of an image for the color scheme
+ * of the sidebar as the source of the given image element of a thumbnail,
+ * or the source itself if the scheme allows both (eg. if the sidebar
+ * follows the system, which the browser passes into SVG images).
+ */
+Sidebar.prototype.setThumbColorScheme = function(img, variants)
+{
+	var scheme = Graph.getUsedColorScheme((this.container != null) ?
+		this.container : document.documentElement);
+	var src = (scheme != null) ? variants[scheme] : variants.source;
+
+	if (img.hasAttributeNS(mxConstants.NS_XLINK, 'href'))
+	{
+		img.setAttributeNS(mxConstants.NS_XLINK, 'xlink:href', src);
+	}
+
+	if (img.hasAttribute('href'))
+	{
+		img.setAttribute('href', src);
+	}
+};
+
+/**
+ * Writes the color scheme of the sidebar into the SVG images of the
+ * thumbnails in the document that have one (see writeThumbColorSchemes),
+ * eg. after a change of the dark mode.
+ */
+Sidebar.prototype.updateThumbColorSchemes = function()
+{
+	if (Graph.passColorSchemeToSvgImages && Sidebar.thumbColorSchemeImages.length > 0 &&
+		document.querySelectorAll != null)
+	{
+		var images = document.querySelectorAll('image[' + Sidebar.thumbColorSchemeAttribute + ']');
+
+		for (var i = 0; i < images.length; i++)
+		{
+			var variants = Sidebar.thumbColorSchemeImages[parseInt(
+				images[i].getAttribute(Sidebar.thumbColorSchemeAttribute))];
+
+			if (variants != null)
+			{
+				this.setThumbColorScheme(images[i], variants);
+			}
+		}
+	}
 };
 
 /**
@@ -7748,7 +7921,7 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 
 		var sel = graph.getSelectionCells();
 
-		if (Editor.insertAnimations && sel.length == 1 &&
+		if (this.isInsertAnimationEnabled() && sel.length == 1 &&
 			graph.model.isVertex(sel[0]))
 		{
 			graph.clearSelection();
@@ -7760,6 +7933,19 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 			}, 20, 10);
 		}
 	}
+};
+
+/**
+ * Returns true if a shape inserted with a click pops in: insert animations
+ * are on (Editor.insertAnimations, the configuration insertAnimations) and
+ * the user does not prefer reduced motion. The media query is read on each
+ * insert, so a change of the setting of the system applies without a
+ * reload (jgraph/drawio#5878).
+ */
+Sidebar.prototype.isInsertAnimationEnabled = function()
+{
+	return Boolean(Editor.insertAnimations) && !(typeof window.matchMedia === 'function' &&
+		window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 };
 
 /**

@@ -65,6 +65,7 @@ AnimatedGifExport.prototype.doExport = function(options, callback, errorCallback
 		// Auto-detect duration from animation CSS or use provided value
 		var duration = options.duration || AnimatedGifExport.getLoopDuration(animInfos) || 1000;
 		var totalFrames = Math.max(2, Math.round(fps * duration / 1000));
+		var timeScale = AnimatedGifExport.getTimeScale(graph, duration, options.duration);
 
 		// Remove CSS animation from paths (we'll set offsets manually)
 		AnimatedGifExport.removeAnimationCss(svgRoot, animInfos);
@@ -75,7 +76,8 @@ AnimatedGifExport.prototype.doExport = function(options, callback, errorCallback
 			try
 			{
 				this.renderFrames(convertedSvg, animInfos, totalFrames, fps, scale,
-					transparent, repeat, bg, theme, callback, errorCallback, duration);
+					transparent, repeat, bg, theme, callback, errorCallback, duration,
+					timeScale);
 			}
 			catch (e)
 			{
@@ -97,13 +99,16 @@ AnimatedGifExport.prototype.doExport = function(options, callback, errorCallback
 
 /**
  * Renders all frames and assembles the GIF. The frames cover the given
- * duration in ms (default is the number of frames at the given fps).
+ * duration in ms (default is the number of frames at the given fps) of the
+ * GIF, which shows the given time scale (default 1) times as much of the
+ * animations (see getTimeScale).
  */
 AnimatedGifExport.prototype.renderFrames = function(svgRoot, animInfos,
 	totalFrames, fps, scale, transparent, repeat, bg, theme, callback,
-	errorCallback, duration)
+	errorCallback, duration, timeScale)
 {
 	duration = (duration != null) ? duration : totalFrames * 1000 / fps;
+	timeScale = (timeScale > 0 && isFinite(timeScale)) ? timeScale : 1;
 
 	var w = parseInt(svgRoot.getAttribute('width'));
 	var h = parseInt(svgRoot.getAttribute('height'));
@@ -168,7 +173,7 @@ AnimatedGifExport.prototype.renderFrames = function(svgRoot, animInfos,
 		}
 
 		// Set stroke-dashoffset for this frame
-		var time = (totalFrames > 1) ? frameIndex * duration / totalFrames : 0;
+		var time = (totalFrames > 1) ? frameIndex * duration / totalFrames * timeScale : 0;
 
 		for (var i = 0; i < animInfos.length; i++)
 		{
@@ -421,6 +426,22 @@ AnimatedGifExport.getLoopDuration = function(animInfos)
 	duration = (duration > 0) ? duration * Math.max(1, Math.ceil(end / duration)) : end;
 
 	return Math.min(AnimatedGifExport.maxDuration, duration);
+};
+
+/**
+ * Returns how many times faster than in the diagram a GIF of the given
+ * duration in ms of the given graph plays its animations: the flow cycle
+ * of the graph (see Graph.getFlowSlotCycle) that is longer than the GIF
+ * plays faster, so that the dot of every slot is in the GIF. The GIF has
+ * the speed of the diagram (1) without a cycle and with a duration in the
+ * options (given).
+ */
+AnimatedGifExport.getTimeScale = function(graph, duration, given)
+{
+	var cycle = (!(given > 0) && duration > 0) ? graph.getFlowSlotCycle() : null;
+
+	return (cycle != null && cycle.count > 0 && isFinite(cycle.duration) &&
+		cycle.duration > duration) ? cycle.duration / duration : 1;
 };
 
 /**

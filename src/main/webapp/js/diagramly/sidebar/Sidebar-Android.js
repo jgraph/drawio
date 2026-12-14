@@ -406,7 +406,7 @@
 					
 			this.addEntry(dt + 'spinner disabled focused', function()
 			{
-			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), s + 'rect;rounded=1;fillColor=#207585;strokeColor=#33b5e5;');
+			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), 'strokeWidth=1;html=1;shadow=0;dashed=0;rounded=1;fillColor=#207585;strokeColor=#33b5e5;');
 			   	bg.vertex = true;
 			   	var text1 = new mxCell('Item', new mxGeometry(3, 4, 110, 20), s + 'spinner2;fontStyle=1;fontColor=#ffffff;align=center;verticalAlign=middle;strokeColor=#999999;fillColor=#999999;');
 			   	text1.vertex = true;
@@ -417,7 +417,7 @@
 					
 			this.addEntry(dt + 'spinner disabled focused light bright', function()
 			{
-			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), s + 'rect;rounded=1;fillColor=#ccf2ff;strokeColor=#88c5f5;');
+			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), 'strokeWidth=1;html=1;shadow=0;dashed=0;rounded=1;fillColor=#ccf2ff;strokeColor=#88c5f5;');
 			   	bg.vertex = true;
 			   	var text1 = new mxCell('Item', new mxGeometry(3, 4, 110, 20), s + 'spinner2;fontStyle=0;fontColor=#666666;align=center;verticalAlign=middle;strokeColor=#cccccc;fillColor=#cccccc;');
 			   	text1.vertex = true;
@@ -428,7 +428,7 @@
 
 			this.addEntry(dt + 'spinner pressed', function()
 			{
-			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), s + 'rect;rounded=1;fillColor=#33b5e5;strokeColor=#33b5e5;');
+			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), 'strokeWidth=1;html=1;shadow=0;dashed=0;rounded=1;fillColor=#33b5e5;strokeColor=#33b5e5;');
 			   	bg.vertex = true;
 			   	var text1 = new mxCell('Item', new mxGeometry(3, 4, 110, 20), s + 'spinner2;fontStyle=0;fontColor=#ffffff;align=center;verticalAlign=middle;strokeColor=#aaeeff;fillColor=#aaeeff;');
 			   	text1.vertex = true;
@@ -439,7 +439,7 @@
 
 			this.addEntry(dt + 'spinner pressed light bright', function()
 			{
-			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), s + 'rect;rounded=1;fillColor=#33b5e5;strokeColor=#33b5e5;');
+			   	var bg = new mxCell('', new mxGeometry(0, 0, 117, 28), 'strokeWidth=1;html=1;shadow=0;dashed=0;rounded=1;fillColor=#33b5e5;strokeColor=#33b5e5;');
 			   	bg.vertex = true;
 			   	var text1 = new mxCell('Item', new mxGeometry(3, 4, 110, 20), s + 'spinner2;fontStyle=0;fontColor=#ffffff;align=center;verticalAlign=middle;strokeColor=#666666;fillColor=#666666;');
 			   	text1.vertex = true;

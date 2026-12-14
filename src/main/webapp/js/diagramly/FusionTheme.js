@@ -114,8 +114,7 @@ Editor.modernAlias = urlParams['simple'] == 'new';
  * November 2026: "die Theme-Option im Menü für Fusion Beta sollte auch im
  * Preprod angezeigt werden"; the host name of App.termsHosts and
  * App.driveUsageHosts). Exact host names, no other subdomains of
- * diagrams.net. The preload of the stored theme in bootstrap.js has the same
- * list and must be changed together with it.
+ * diagrams.net.
  */
 Editor.fusionThemeHosts = ['app.diagrams.net', 'preprod.diagrams.net'];
 
@@ -129,10 +128,9 @@ Editor.fusionThemeHosts = ['app.diagrams.net', 'preprod.diagrams.net'];
  * a dotted suffix, never pages.dev itself or another Pages project, which
  * every account can create. There a new user starts in Fusion and the users
  * of Classic and Simple are offered it, as on app.diagrams.net, and
- * fusionReset in the URL gives these starts again (bootstrap.js). The preload
- * and fusionReset of bootstrap.js have the same pattern and must be changed
- * together with it: null here alone takes the offer from the previews, but
- * bootstrap.js would still preload the stylesheet of a new user there.
+ * fusionReset in the URL gives these starts again (bootstrap.js). The
+ * fusionReset of bootstrap.js has the same pattern and must be changed
+ * together with it.
  */
 Editor.fusionThemePreviewHosts = /(^|\.)drawio-dev\.pages\.dev$/;
 
@@ -169,11 +167,10 @@ Editor.isFusionThemeHost = function(hostname)
  * (SimpleUi.checkDesktopCss, App.leaveFusion): where it is not on disk, eg.
  * a CI that copies bootstrap.js but not styles/fusion.min.css, the session
  * is not offered the theme and a new install starts as before
- * (Editor.fusionThemeDesktopFailed). The desktop app has no host name (file:), so it is a
- * check of its own. The preload of bootstrap.js checks mxIsElectron and
- * mxFusionThemeBuild as well and must be changed together with this switch. False
- * keeps the desktop app as every other host (listed only with test=1, which
- * the app adds with DRAWIO_ENV=dev).
+ * (Editor.fusionThemeDesktopFailed). The desktop app has no host name
+ * (file:), so it is a check of its own. False keeps the desktop app as every
+ * other host (listed only with test=1, which the app adds with
+ * DRAWIO_ENV=dev).
  */
 Editor.fusionThemeDesktop = true;
 
@@ -232,9 +229,8 @@ Editor.fusionThemeDesktopFailed = function()
  * with ui=fusion, see isModernThemeListed), and a stored Fusion applies only
  * with test=1 (see below). The URL parameter ui=fusion opens the theme
  * without test=1 on every host. Setting it to true lists it everywhere (as
- * from 9 to 11 November 2026). The preload of the stored theme in
- * bootstrap.js checks test=1 and the hosts and must be changed together
- * with this switch. See "The offer of the theme" in docs/claude/fusion.md.
+ * from 9 to 11 November 2026). See "The offer of the theme" in
+ * docs/claude/fusion.md.
  */
 Editor.fusionThemeOffered = (Editor.isFusionThemeHost(window.location.hostname) ||
 	Editor.isFusionThemeDesktop()) && urlParams['embed'] != '1' && urlParams['extAuth'] != '1' &&
@@ -257,10 +253,9 @@ Editor.fusionThemeOffered = (Editor.isFusionThemeHost(window.location.hostname) 
  * the URL (ui=, sketch=1, atlas=1) opens Fusion, and the editor stores it
  * (storeFusionThemeDefault below), so that the next starts open it too. The
  * users of before have one of these stored: they keep their theme
- * and are offered Fusion (EditorUi.showFusionOffer). The preload of
- * bootstrap.js has the same conditions and must be changed together with
- * them. False starts every new user in the theme of before (Automatic:
- * Classic, or Simple on small screens, see App.isAutomaticThemeSimple).
+ * and are offered Fusion (EditorUi.showFusionOffer). False starts every
+ * new user in the theme of before (Automatic: Classic, or Simple on small
+ * screens, see App.isAutomaticThemeSimple).
  */
 Editor.fusionThemeForNewUsers = true;
 
@@ -269,7 +264,7 @@ Editor.fusionThemeForNewUsers = true;
  * isFusionThemeDefaultStart): the settings, which every start stores (the
  * open counter of a file), the storage choice (App.setMode with remember)
  * and the accepted terms (App.termsKey), which also mark one whose settings
- * are gone. The preload of bootstrap.js checks the same keys.
+ * are gone.
  */
 Editor.fusionUserMarks = ['.drawio-config', '.mode', '.drawio-terms'];
 
@@ -588,8 +583,8 @@ SimpleUi.addedLanguage = null;
  * grapheditor.css with this name, so pages that link that file from another
  * path load it from there too. Outside developer mode it is
  * styles/fusion.min.css, the copy without comments of the build (target app
- * of etc/build/github-build.xml), which bootstrap.js preloads for a start in
- * the theme.
+ * of etc/build/github-build.xml), with the version of the scripts
+ * (getCssUrl).
  */
 SimpleUi.cssFile = (urlParams['dev'] == '1') ? 'fusion.css' : 'fusion.min.css';
 
@@ -604,6 +599,13 @@ SimpleUi.cssTimeout = 30000;
  * then loading, loaded or failed.
  */
 SimpleUi.cssState = null;
+
+/**
+ * Release of the stylesheet of the theme that the last load found
+ * (SimpleUi.getCssVersion), null if it has none, or undefined if it could
+ * not be read.
+ */
+SimpleUi.cssVersion = null;
 
 /**
  * Returns the link of grapheditor.css in the page, or null.
@@ -628,15 +630,174 @@ SimpleUi.getEditorCssLink = function()
 
 /**
  * Returns the URL of the stylesheet of the theme: next to grapheditor.css in
- * the page, else in STYLE_PATH.
+ * the page, else in STYLE_PATH. Outside developer mode and the desktop app it
+ * has the version of app.min.js (?v=EditorUi.VERSION) as the URL of the
+ * scripts of the theme has (getScriptsUrl), so that no cache answers it with
+ * the stylesheet of another release than the scripts: Safari answered the
+ * same URL after a reload with the copy that the page before had preloaded,
+ * without asking the server, and so ran new scripts with the old stylesheet
+ * (11 December 2026, the preload of bootstrap.js is gone since). The service
+ * workers ignore the parameter (IGNORE_ALL_PARAMS in service-worker.js) and
+ * answer from the release that they precached with app.min.js. Developer
+ * mode loads the sources without a version, which the server checks at
+ * every load (fusion.css with the scripts in the devPatterns of the workers).
  */
 SimpleUi.getCssUrl = function()
 {
 	var base = SimpleUi.getEditorCssLink();
-
-	return (base != null) ? base.getAttribute('href').replace(
+	var url = (base != null) ? base.getAttribute('href').replace(
 		/grapheditor\.css(?=[?#]|$)/, SimpleUi.cssFile) :
 		STYLE_PATH + '/' + SimpleUi.cssFile;
+
+	if (urlParams['dev'] != '1' && window.mxIsElectron !== true &&
+		typeof EditorUi !== 'undefined' && EditorUi.VERSION != null)
+	{
+		url = url.replace(/[?#].*$/, '') + '?v=' + encodeURIComponent(EditorUi.VERSION);
+	}
+
+	return url;
+};
+
+/**
+ * Returns the release of the stylesheet of the theme, the value of
+ * --fusion-css-version of the rule .geSmCssVersion in fusion.css, which the
+ * build writes into fusion.min.css (the source of developer mode has the
+ * placeholder of EditorUi.VERSION), or null if it has none. With the given
+ * optional link of the stylesheet it reads the rule from the style sheet of
+ * the link (CSSOM), which a frame that is not rendered has as well: Firefox
+ * computes no styles in an iframe at display:none (getComputedStyle returns
+ * empty values, Firefox 159 on 11 December 2026), where a host may keep an
+ * embed while it loads, so the computed style would reject a stylesheet of
+ * the release of the scripts there. Without the link, or where its rules
+ * cannot be read (a style sheet of another origin without CORS), it reads the
+ * computed style of the rule in the page. Where the page computes no styles
+ * either (such a style sheet in that frame: not even the display:none of the
+ * probe is computed, Firefox 159 with Playwright on 11 December 2026), the
+ * release cannot be read and it returns undefined, which loadCss accepts.
+ */
+SimpleUi.getCssVersion = function(link)
+{
+	var version = null;
+	var unknown = false;
+
+	try
+	{
+		var rules = null;
+
+		try
+		{
+			rules = (link != null && link.sheet != null) ? link.sheet.cssRules : null;
+		}
+		catch (e)
+		{
+			// A style sheet of another origin without CORS
+		}
+
+		if (rules != null)
+		{
+			for (var i = 0; i < rules.length && version == null; i++)
+			{
+				if (rules[i].selectorText == '.geSmCssVersion' && rules[i].style != null)
+				{
+					version = rules[i].style.getPropertyValue('--fusion-css-version');
+				}
+			}
+		}
+		else
+		{
+			var elt = document.createElement('div');
+			elt.className = 'geSmCssVersion';
+			elt.style.display = 'none';
+			(document.body || document.documentElement).appendChild(elt);
+			var style = window.getComputedStyle(elt);
+			version = style.getPropertyValue('--fusion-css-version');
+			unknown = style.getPropertyValue('display') == '';
+			elt.parentNode.removeChild(elt);
+		}
+
+		version = (version != null) ? version.replace(/^\s*["']?|["']?\s*$/g, '') : '';
+	}
+	catch (e)
+	{
+		version = '';
+	}
+
+	return (version != null && version.length > 0) ? version : ((unknown) ? undefined : null);
+};
+
+/**
+ * Returns true if the given release of the stylesheet of the theme
+ * (getCssVersion) is the release of app.min.js, as isScriptsVersion for the
+ * scripts: the HTTP caches of the web app keep the stylesheet for a day and
+ * app.min.js and the scripts of the theme for 30 days (Cloudflare, measured
+ * on 11 December 2026), so without a service worker a cached app.min.js of
+ * the last release can get the stylesheet of a new one from the network.
+ * Such a stylesheet counts as a load that failed (SimpleUi.loadCss).
+ */
+SimpleUi.isCssVersion = function(version)
+{
+	return typeof EditorUi === 'undefined' || EditorUi.VERSION == null ||
+		version == EditorUi.VERSION;
+};
+
+/**
+ * Asks the network again for the app.min.js that the page runs and for the
+ * given URL of the stylesheet of the theme and puts both in the HTTP cache,
+ * after that stylesheet was of another release (isCssVersion), so that the
+ * next start (the restart message of App.leaveFusion) runs one release. The
+ * page cannot tell which of the two is the current release, so it asks for
+ * both: without a service worker the HTTP cache keeps app.min.js for 30 days
+ * and the stylesheet for a day (Cloudflare, measured on 11 December 2026), so
+ * every start would else find the stylesheet of a new release with the
+ * scripts of the last one until that app.min.js ran out, or the stylesheet of
+ * the last release that a deploy answered under the URL of the new one (?v=)
+ * until it ran out. Not with a service worker, which answers from the release
+ * that it precached and replaces it at the next release, nor in the desktop
+ * app, which reads its files from disk. Developer mode loads no app.min.js.
+ * The URL of app.min.js is the one of the script in the page that
+ * bootstrap.js added.
+ */
+SimpleUi.refreshRelease = function(cssUrl)
+{
+	try
+	{
+		if (window.mxIsElectron !== true && typeof window.fetch === 'function' &&
+			(navigator.serviceWorker == null || navigator.serviceWorker.controller == null))
+		{
+			var urls = [];
+			var scripts = document.getElementsByTagName('script');
+
+			for (var i = 0; i < scripts.length; i++)
+			{
+				var src = scripts[i].getAttribute('src');
+
+				if (src != null && /(^|\/)app\.min\.js([?#]|$)/.test(src))
+				{
+					urls.push(scripts[i].src);
+
+					break;
+				}
+			}
+
+			if (cssUrl != null)
+			{
+				urls.push(cssUrl);
+			}
+
+			for (var i = 0; i < urls.length; i++)
+			{
+				window.fetch(urls[i], {cache: 'reload',
+					credentials: 'same-origin'})['catch'](function()
+				{
+					// Ignores errors, the restart loads it as before
+				});
+			}
+		}
+	}
+	catch (e)
+	{
+		// Ignores errors, the restart loads it as before
+	}
 };
 
 /**
@@ -644,7 +805,11 @@ SimpleUi.getCssUrl = function()
  * function with true when it is loaded, or false if it failed; at once if
  * it is loaded or failed, else in the order of the calls. The link goes
  * right after the link of grapheditor.css, where its rules were before, so
- * the order of the rules stays.
+ * the order of the rules stays. A stylesheet of another release than
+ * app.min.js (isCssVersion) fails, and its link is removed, so that none of
+ * its rules apply. One whose release cannot be read (undefined, see
+ * getCssVersion) stays, as before the check, so that a hidden embed in
+ * Firefox with the stylesheet of another origin does not stay in Simple.
  */
 SimpleUi.loadCss = function(fn)
 {
@@ -678,7 +843,30 @@ SimpleUi.loadCss = function(fn)
 
 			link.onload = function()
 			{
-				done(true);
+				SimpleUi.cssVersion = SimpleUi.getCssVersion(link);
+
+				// Also after the time of the load ran out (cssTimeout)
+				if (SimpleUi.cssVersion !== undefined && !SimpleUi.isCssVersion(SimpleUi.cssVersion))
+				{
+					var copy = link.compatibleStyle;
+
+					if (link.parentNode != null)
+					{
+						link.parentNode.removeChild(link);
+					}
+
+					if (copy != null && copy.parentNode != null)
+					{
+						copy.parentNode.removeChild(copy);
+					}
+
+					SimpleUi.refreshRelease(url);
+					done(false);
+				}
+				else
+				{
+					done(true);
+				}
 			};
 
 			link.onerror = function()
@@ -839,7 +1027,7 @@ SimpleUi.scripts = ['SimpleUi.js', 'SimpleFormat.js', 'SimpleModern.js', 'Simple
 	'SimplePanels.js', 'SimpleAnimation.js', 'SimpleVersions.js', 'SimpleDataSources.js',
 	'SimplePageSetup.js', 'SimpleMarkup.js', 'SimplePages.js', 'SimpleMenus.js',
 	'SimpleWording.js', 'SimpleHelp.js', 'SimpleGenerate.js', 'SimpleShapeLibraries.js',
-	'SimpleUsedShapes.js', 'SimpleTidy.js'];
+	'SimpleUsedShapes.js', 'SimpleTidy.js', 'SimpleTables.js'];
 
 /**
  * The bundle of the scripts of the theme. Its URL is the one of the script

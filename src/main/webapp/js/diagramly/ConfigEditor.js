@@ -66,15 +66,16 @@ DrawioConfigEditor.install = function(container, options)
 		(navigator.userAgent.indexOf('Electron') >= 0);
 
 	// The settings of the new look of the Simple theme (the colors of the
-	// Automatic default style) only in its theme (modern), so that the editor
-	// is as before without it
+	// Automatic default style, the look of the grid gridType) only in its
+	// theme (modern), so that the editor is as before without it; a key set
+	// in the theme stays in the configuration
 	var simpleModern = (options.simpleModern != null) ? options.simpleModern :
 		(typeof Editor !== 'undefined' && typeof Editor.isSimpleModern === 'function' &&
 		Editor.isSimpleModern());
 
 	if (!simpleModern)
 	{
-		['#cfg-automaticDefaultStyleColors'].forEach(function(id)
+		['#cfg-automaticDefaultStyleColors', '#cfg-gridType'].forEach(function(id)
 		{
 			var field = container.querySelector(id);
 
@@ -279,6 +280,13 @@ DrawioConfigEditor.install = function(container, options)
 				{
 					buttons[j].setAttribute('title', titles[j]);
 				}
+
+				// Not set has a name of its own (eg. Automatic), as text
+				if (toggle.unset != null && buttons.length > 0)
+				{
+					buttons[0].textContent = resolve(toggle.unset);
+					buttons[0].setAttribute('title', resolve(toggle.unset));
+				}
 			});
 		});
 	}
@@ -387,6 +395,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'generatePanel' },
 			{ key: 'panelResize' },
 			{ key: 'touchSupport' },
+			{ key: 'penDrawing' },
 			{ key: 'showLinkIcons' },
 			{ key: 'showTooltipIcons' },
 			{ key: 'showNoteIcons' },
@@ -396,7 +405,11 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'swimlaneSelectionEnabled' },
 			{ key: 'multiSelectionHandles' },
 			{ key: 'canvasAccent' },
-			{ key: 'adaptiveGrid' }
+			{ key: 'adaptiveGrid' },
+			{ key: 'fusionCallouts' },
+			// Three states where not set is automatic: the label of the
+			// first button is this resource instead of the dash (unset)
+			{ key: 'fusionPhoneLayout', unset: 'automatic' }
 		],
 		'appearance-toggles': [
 			{ key: 'enableCssDarkMode' },
@@ -546,7 +559,9 @@ DrawioConfigEditor.install = function(container, options)
 						'<span class="toggle-field__name">' + badge + '</span>' +
 						'<span class="toggle-field__help"><code>' + toggle.key + '</code>' + helpIcon + '</span>' +
 					'</div>' +
-					'<div class="tri-toggle" data-key="' + toggle.key + '">' +
+					// The keys are the constants of toggleGroups, never input
+					'<div class="tri-toggle" data-key="' + toggle.key + '"' +
+						((toggle.unset != null) ? ' data-unset="' + toggle.unset + '"' : '') + '>' +
 						'<button type="button" data-value="unset" class="active--unset" title="Not set (use default)">&#8212;</button>' +
 						'<button type="button" data-value="true" title="Enabled">On</button>' +
 						'<button type="button" data-value="false" title="Disabled">Off</button>' +
@@ -2075,6 +2090,15 @@ DrawioConfigEditor.html = [
 	'          <label for="cfg-gridSteps"></label>',
 	'          <input type="number" id="cfg-gridSteps" data-key="gridSteps" placeholder="e.g. 4" min="1">',
 	'        </div>',
+	'      </div>',
+	'      <div class="field">',
+	'        <label for="cfg-gridType"></label>',
+	'        <select id="cfg-gridType" data-key="gridType">',
+	'          <option value="">- Not set -</option>',
+	'          <option value="dots">dots</option>',
+	'          <option value="lines">lines</option>',
+	'        </select>',
+	'        <p class="field__help"></p>',
 	'      </div>',
 	'      <div class="field-row">',
 	'        <div class="field">',

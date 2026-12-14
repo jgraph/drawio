@@ -437,11 +437,9 @@ Menus.prototype.init = function()
 			}
 		}
 
+		// No ties: they are in the inline toolbar of connectors, the context
+		// menu and the Tie mode of Freehand (Kym and the driver, 7 December 2026)
 		this.addMenuItems(menu, ['ungroup', 'removeFromGroup', '-', 'clearWaypoints', 'autosize'], parent);
-
-		// The ties at the end in every theme, as in … › Arrange of Fusion (the
-		// driver, 19 November 2026); the actions that do not exist are left out
-		this.addMenuItems(menu, ['-', 'bundle', 'drawTie', 'unbundle', 'selectTiedEdges'], parent);
 	}))).isEnabled = isGraphEnabled;
 	this.put('insert', new Menu(mxUtils.bind(this, function(menu, parent)
 	{
@@ -997,15 +995,41 @@ Menus.prototype.addInsertTableItem = function(menu, insertFn, parent, showOption
 	titleLbl.setAttribute('for', 'geTitleOption');
 	titleLbl.style.verticalAlign = 'middle';
 
-	mxEvent.addGestureListeners(titleLbl, null, null, mxUtils.bind(this, function(e)
+	// The options and their labels are controls in the row of the picker: a
+	// release on them does not reach the row, which would close the menu. The
+	// press and the release of a finger or a pen stop there without preventing
+	// their default: the row consumed the press, and a touchstart or touchend
+	// whose default is prevented cancels the click of the tap (iOS and iPadOS,
+	// where mxClient listens to touch events), so a tap never changed an
+	// option. The mouse keeps its old handling (the release is consumed).
+	var keepInMenu = function(elt)
 	{
-		mxEvent.consume(e);
-	}));
-	
-	mxEvent.addGestureListeners(titleOption, null, null, mxUtils.bind(this, function(e)
-	{
-		mxEvent.consume(e);
-	}));
+		var isFingerOrPen = function(e)
+		{
+			return mxEvent.isTouchEvent(e) || mxEvent.isPenEvent(e);
+		};
+
+		mxEvent.addGestureListeners(elt, function(e)
+		{
+			if (isFingerOrPen(e))
+			{
+				e.stopPropagation();
+			}
+		}, null, function(e)
+		{
+			if (isFingerOrPen(e))
+			{
+				e.stopPropagation();
+			}
+			else
+			{
+				mxEvent.consume(e);
+			}
+		});
+	};
+
+	keepInMenu(titleLbl);
+	keepInMenu(titleOption);
 	
 	var containerOption = document.createElement('input');
 	containerOption.setAttribute('id', 'geContainerOption');
@@ -1016,16 +1040,8 @@ Menus.prototype.addInsertTableItem = function(menu, insertFn, parent, showOption
 	mxUtils.write(containerLbl, mxResources.get('container'));
 	containerLbl.setAttribute('for', 'geContainerOption');
 	containerLbl.style.verticalAlign = 'middle';
-
-	mxEvent.addGestureListeners(containerLbl, null, null, mxUtils.bind(this, function(e)
-	{
-		mxEvent.consume(e);
-	}));
-	
-	mxEvent.addGestureListeners(containerOption, null, null, mxUtils.bind(this, function(e)
-	{
-		mxEvent.consume(e);
-	}));
+	keepInMenu(containerLbl);
+	keepInMenu(containerOption);
 	
 	if (showOptions)
 	{
@@ -1560,6 +1576,14 @@ Menus.prototype.toggleStyle = function(key, defaultValue)
  * a row of a menu), so that the probes of the menus (Omnibox) see it.
  */
 Menus.prototype.recordMenuAction = function(menu, key) { };
+
+/**
+ * Called for an item of a menu that runs no action (eg. a suggestion or a
+ * choice of a row of a menu), so that the probes of the menus (Omnibox) can
+ * offer it too: command is {id, label, run} with optional keys (the
+ * resource keys of the label) and icon. This implementation does nothing.
+ */
+Menus.prototype.recordMenuCommand = function(menu, command) { };
 
 /**
  * Adds the items after Layout in the arrange menu. This implementation does

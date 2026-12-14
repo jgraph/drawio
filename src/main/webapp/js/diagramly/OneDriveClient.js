@@ -400,7 +400,7 @@ OneDriveClient.prototype.authenticate = function(success, error, failOnAuth, isS
 	{
 		if (req.getStatus() >= 200 && req.getStatus() <= 299)
 		{
-			this.authenticateStep2(req.getText(), success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, consent);
+			this.authenticateStep2(this.getStateOf(req), success, error, failOnAuth, isSP, forceUserUpdate, sitesPromptFn, consent);
 		}
 		else if (error != null)
 		{
@@ -593,7 +593,8 @@ OneDriveClient.prototype.authenticateStep2 = function(state, success, error, fai
 						'?client_id=' + this.clientId + '&response_type=code&prompt=select_account' +
 						'&redirect_uri=' + encodeURIComponent(this.redirectUri) +
 						'&scope=' + encodeURIComponent(this.getScopes(isSP, withSites) + (remember? ' offline_access' : '')) +
-						'&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host + '&token=' + state + '&relay=1' + this.getRedirectPathState()); //To identify which app/domain is used
+						this.getPkceParams(state) + '&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host +
+						'&token=' + state + '&relay=1' + this.getPkceState(state) + this.getRedirectPathState()); //To identify which app/domain is used
 	
 					popup = window.open(url, 'odauth', this.getAuthWindowFeatures());
 					

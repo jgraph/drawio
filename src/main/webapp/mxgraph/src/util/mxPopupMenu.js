@@ -93,6 +93,7 @@ mxPopupMenu.prototype.itemCount = 0;
  * Variable: autoExpand
  * 
  * Specifies if submenus should be expanded on mouseover. Default is false.
+ * <isAutoExpand> can override this per row and event.
  */
 mxPopupMenu.prototype.autoExpand = false;
 
@@ -176,6 +177,22 @@ mxPopupMenu.prototype.isEnabled = function()
 mxPopupMenu.prototype.setEnabled = function(enabled)
 {
 	this.enabled = enabled;
+};
+
+/**
+ * Function: isAutoExpand
+ * 
+ * Returns true if the submenu of the given row is shown when the mouse
+ * moves over it. This implementation returns <autoExpand>.
+ * 
+ * Parameters:
+ * 
+ * evt - Mouse event of the move.
+ * row - Item with the submenu, returned by <addItem>.
+ */
+mxPopupMenu.prototype.isAutoExpand = function(evt, row)
+{
+	return this.autoExpand;
 };
 
 /**
@@ -371,7 +388,7 @@ mxPopupMenu.prototype.addItem = function(title, image, funct, parent, iconCls, e
 						this.hideSubmenu(parent);
 					}
 					
-					if (this.autoExpand && tr.div != null)
+					if (tr.div != null && this.isAutoExpand(evt, tr))
 					{
 						this.showSubmenu(parent, tr);
 						parent.activeRow = tr;

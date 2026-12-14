@@ -813,7 +813,7 @@
 					r * 0.5, r * 0.5, '', 'CosmosDB', null, null, this.getTagsForStencil(gn, 'cosmosdb db database', dt).join(' ')),
 			this.createVertexTemplateEntry(s + 'Database_General.svg;points=[[0.5,0,0],[0.5,1,0],[0.003,0.5,0],[0.997,0.499,0],[0.973,0.093,0],[0.983,0.897,0],[0.024,0.905,0],[0.024,0.095,0]];',
 					r * 0.38, r * 0.5, '', 'Database (generic)', null, null, this.getTagsForStencil(gn, 'database generic', dt).join(' ')),
-			this.createVertexTemplateEntry(s + 'aspect=fixed;html=1;perimeter=none;align=center;shadow=0;dashed=0;fontSize=12;image=img/lib/mscae/Azure_Database_for_MariaDB_servers.svg;points=[[0.503,0,0],[0.507,1,0],[0,0.5,0],[1,0.502,0],[0.99,0.105,0],[0.98,0.91,0],[0.02,0.907,0],[0.02,0.095,0]];',
+			this.createVertexTemplateEntry(s + 'Azure_Database_for_MariaDB_servers.svg;perimeter=none;shadow=0;dashed=0;points=[[0.503,0,0],[0.507,1,0],[0,0.5,0],[1,0.502,0],[0.99,0.105,0],[0.98,0.91,0],[0.02,0.907,0],[0.02,0.095,0]];',
 					r * 0.38, r * 0.5, '', 'Azure Database for MariaDB servers', null, null, this.getTagsForStencil(gn, 'azure database for mariadb servers', dt).join(' ')),
 			this.createVertexTemplateEntry(s + 'Azure_Database_for_MySQL_servers.svg;points=[[0.503,0,0],[0.507,1,0],[0,0.5,0],[1,0.502,0],[0.99,0.105,0],[0.98,0.91,0],[0.02,0.907,0],[0.02,0.095,0]];',
 					r * 0.38, r * 0.5, '', 'Azure Database for MySQL servers', null, null, this.getTagsForStencil(gn, 'azure database db for mysql servers', dt).join(' ')),

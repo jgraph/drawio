@@ -223,7 +223,9 @@ EditorUi.prototype.getShortcutGroups = function(skin)
 	var byTitle = Object.create(null);
 	var seen = Object.create(null);
 
-	var add = function(title, label, keys, order)
+	// The optional action of a row of the look is not listed again under its
+	// place in the menus (eg. the tools of Fusion's tool pill)
+	var add = function(title, label, keys, order, action)
 	{
 		var group = byTitle[title];
 
@@ -235,6 +237,11 @@ EditorUi.prototype.getShortcutGroups = function(skin)
 		}
 
 		group.rows.push({label: label, keys: keys});
+
+		if (action != null)
+		{
+			seen[action] = true;
+		}
 	};
 
 	skin.addGeneral(this, add);

@@ -75,11 +75,15 @@ window.RT_WEBSOCKET_URL = (typeof window.RT_WEBSOCKET_URL === 'string' && window
 	('wss://' + ((window.location.hostname == 'test.draw.io') ?
 	'app.diagrams.net' : window.location.hostname) + '/rt');
 // AI diagram generation (generate/v3 worker), on the own origin of the hosts
-// that route it and on www.draw.io for all others
+// that route it, on aj.draw.io for the Forge CDN (the egress of the Jira Forge
+// app allows aj.draw.io; the Confluence Forge app answers the request itself)
+// and on app.diagrams.net for all others (www.draw.io until December 2026,
+// which is only a redirect now)
 window.GENERATE_URL = (typeof window.GENERATE_URL === 'string' && window.GENERATE_URL) ||
-	(((/^(www|ac|aj)\.draw\.io$/.test(window.location.hostname) ||
+	(((/^(ac|aj)\.draw\.io$/.test(window.location.hostname) ||
 	window.location.hostname == 'app.diagrams.net') ? window.location.origin :
-	'https://www.draw.io') + '/generate/v3');
+	((/\.cdn\.prod\.atlassian-dev(-us-gov-mod)?\.net$/.test(window.location.hostname)) ?
+	'https://aj.draw.io' : 'https://app.diagrams.net')) + '/generate/v3');
 // Maximum AI prompt length on the Atlassian deployments (applied to
 // Editor.maxPublicPromptLength on ac.draw.io / aj.draw.io / Forge CDN hosts,
 // 0 disables the limit); must not exceed the generate/v3 worker's
@@ -538,6 +542,41 @@ if (urlParams['mode'] == 'trello')
 if (window.location.hostname == 'embed.diagrams.net')
 {
 	urlParams['embed'] = '1';
+}
+
+// The Trello client of embed mode (the editor of the Trello Power-Up, framed by
+// connect/trello/editor.html of the same origin) uses the Trello token in the
+// storage of this origin. In a frame that storage is shared by every frame of
+// this origin under the same top-level site, such as the frames of other
+// Power-Ups on trello.com, and embed mode of embed.diagrams.net takes the
+// messages of any embedder: the client is only for the URL that editor.html
+// of the same origin approved and loaded (drawioTrelloEditorUrl), not for
+// another page of the origin that frames the editor with parameters of its
+// own (eg. connect/jira/editor.js, with a language from its host), nor for a
+// frame that an ancestor navigates, nor for a window of its own.
+if (urlParams['embed'] == '1' && urlParams['tr'] == '1')
+{
+	(function()
+	{
+		var embedder = window.opener || window.parent;
+		var trelloEditor = false;
+
+		try
+		{
+			trelloEditor = embedder != null && embedder !== window &&
+				embedder.location.origin === window.location.origin &&
+				embedder.drawioTrelloEditorUrl === window.location.href;
+		}
+		catch (e)
+		{
+			// Another origin
+		}
+
+		if (!trelloEditor)
+		{
+			urlParams['tr'] = '0';
+		}
+	})();
 }
 
 // Fallback for cases where the hash property is not available

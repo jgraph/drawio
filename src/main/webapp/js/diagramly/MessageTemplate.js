@@ -274,20 +274,22 @@ EditorUi.prototype.createPromptLayout = function(dlg, filename, buttonText, labe
 		skin.addSubtitle(this, headline, info.subtitle);
 	}
 
-	// Labels have no colon (concept 13.1): Type of the file types
+	// Labels have no colon (concept 13.1): Type of the file types, or the
+	// label of the skin (Format in Fusion, like Save as and Export)
 	var divs = container.querySelectorAll('div');
+	var typeLabel = mxResources.get((skin.typeKey != null) ? skin.typeKey : 'type');
 
 	for (var i = 0; i < divs.length; i++)
 	{
 		if (divs[i].childNodes.length == 1 && divs[i].textContent == mxResources.get('type') + ':')
 		{
-			divs[i].textContent = mxResources.get('type');
+			divs[i].textContent = typeLabel;
 			var select = (divs[i].nextElementSibling != null) ?
 				divs[i].nextElementSibling.querySelector('select') : null;
 
 			if (select != null)
 			{
-				select.setAttribute('aria-label', mxResources.get('type'));
+				select.setAttribute('aria-label', typeLabel);
 			}
 		}
 	}

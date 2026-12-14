@@ -1076,11 +1076,48 @@ InlineToolbar.prototype.getEdgeMidpoint = function(state)
 
 /**
  * Toolbar fade animation duration in ms. Default is 0: the toolbar appears
- * and disappears at once in every theme, as in Fusion (motion catalogue,
- * concept 3.8: no entrance effects; the driver, 19 November 2026: Fusion is
- * the reference of the toolbar). It faded in and out in 150 ms before.
+ * and disappears at once (the driver, 19 November 2026; it faded in and out
+ * in 150 ms before). Fusion fades and scales it in again in 120 ms and out
+ * in 90 ms with its motion tokens (motion catalogue, concept 3.8; the
+ * driver, 9 December 2026: "ein bisschen mehr noch Transitions und
+ * Animations"), see getToolbarAnimDuration.
  */
 InlineToolbar.prototype.toolbarAnimDuration = 0;
+
+/**
+ * Returns the duration in ms of the fade of the toolbar as it is shown (show
+ * is true) or hidden. This returns toolbarAnimDuration; themes override it.
+ */
+InlineToolbar.prototype.getToolbarAnimDuration = function(show)
+{
+	return this.toolbarAnimDuration;
+};
+
+/**
+ * Returns the CSS transition of the toolbar as it is shown (show is true) or
+ * hidden, with the duration of getToolbarAnimDuration.
+ */
+InlineToolbar.prototype.getToolbarTransition = function(show)
+{
+	return 'opacity ' + this.getToolbarAnimDuration(show) + 'ms ' +
+		((show) ? 'ease-out' : 'ease-in');
+};
+
+/**
+ * Returns the opacity of the shown toolbar as a CSS value: 0.9 here; Fusion
+ * shows it opaque.
+ */
+InlineToolbar.prototype.getToolbarOpacity = function()
+{
+	return '0.9';
+};
+
+/**
+ * Hook to style the toolbar where its fade starts (start is true: before it
+ * is shown, as it is hidden) and where it ends. The toolbar only fades here;
+ * themes may add a transform.
+ */
+InlineToolbar.prototype.setToolbarMotion = function(start) { };
 
 /**
  * Shows the toolbar with a fade-in.
@@ -1125,9 +1162,11 @@ InlineToolbar.prototype.show = function()
 		// Force layout then fade in, unless there is no place for it
 		if (this.placedBounds != null)
 		{
+			this.setToolbarMotion(true);
 			this.toolbar.offsetHeight;
-			this.toolbar.style.transition = 'opacity ' + this.toolbarAnimDuration + 'ms ease-out';
-			this.toolbar.style.opacity = '0.9';
+			this.toolbar.style.transition = this.getToolbarTransition(true);
+			this.toolbar.style.opacity = this.getToolbarOpacity();
+			this.setToolbarMotion(false);
 		}
 	}
 	else
@@ -1157,14 +1196,16 @@ InlineToolbar.prototype.hide = function()
 		return;
 	}
 
-	this.toolbar.style.transition = 'opacity ' + this.toolbarAnimDuration + 'ms ease-in';
+	this.toolbar.style.transition = this.getToolbarTransition(false);
 	this.toolbar.style.opacity = '0';
+	this.setToolbarMotion(true);
 
 	this.hideTimeout = window.setTimeout(mxUtils.bind(this, function()
 	{
 		this.toolbar.style.display = 'none';
+		this.toolbar.style.transition = 'none';
 		this.hideTimeout = null;
-	}), this.toolbarAnimDuration);
+	}), this.getToolbarAnimDuration(false));
 };
 
 /**
@@ -2668,6 +2709,43 @@ InlineToolbar.prototype.limitPanelHeight = function(panel)
 };
 
 /**
+ * Returns the element that the popover of the given button of the toolbar
+ * points at: the button itself. A theme that opens the popovers from a bar
+ * of its own (Fusion on phones) returns the button of that bar.
+ */
+InlineToolbar.prototype.getPopoverAnchor = function(btn)
+{
+	return btn;
+};
+
+/**
+ * Returns the rectangle of the bar that the popover of the given anchor opens
+ * above or below, in client coordinates, or null for the toolbar. A popover
+ * of the toolbar keeps away from the shapes; one of a bar takes the side of
+ * the bar with room (see createPopover).
+ */
+InlineToolbar.prototype.getPopoverBarRect = function(anchor)
+{
+	return null;
+};
+
+/**
+ * Returns true if the given element is a part of the toolbar, where a press
+ * does not close the open popover (its buttons toggle it).
+ */
+InlineToolbar.prototype.isToolbarElement = function(elt)
+{
+	return this.toolbar.contains(elt);
+};
+
+/**
+ * The least height of the body of a popover that fits on neither side of the
+ * toolbar and scrolls next to it (see createPopover). With less room, it is
+ * moved into the container by clampToContainer.
+ */
+InlineToolbar.prototype.popoverMinBodyHeight = 120;
+
+/**
  * Clamps a position (in container scroll coordinates) so an element of the
  * given size stays within the container's visible viewport, without the
  * parts that other UI covers (see getTopInset, getRightInset and
@@ -2762,6 +2840,7 @@ InlineToolbar.prototype.installWheelHandler = function(elt)
  */
 InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 {
+	anchorBtn = this.getPopoverAnchor(anchorBtn);
 	this.hidePopover(true);
 	this.hidePopupMenus();
 
@@ -2889,10 +2968,8 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 			scrolls[i].elt.style.overflowX = 'hidden';
 		}
 
-		var maxBodyHeight = container.clientHeight - 8 - this.getTopInset() -
-			this.getBottomInset() - (popover.offsetHeight - body.offsetHeight);
-
-		if (maxBodyHeight > 0 && body.offsetHeight > maxBodyHeight)
+		// Limits the body to the given height, which then scrolls
+		var limitBody = function(maxBodyHeight)
 		{
 			// Without overflow, they do not stop the wheel (overscrollBehavior)
 			for (var i = 0; i < scrolls.length; i++)
@@ -2917,10 +2994,19 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 			}
 
 			body.scrollTop = bodyScrollTop;
+		};
+
+		var maxBodyHeight = container.clientHeight - 8 - this.getTopInset() -
+			this.getBottomInset() - (popover.offsetHeight - body.offsetHeight);
+
+		if (maxBodyHeight > 0 && body.offsetHeight > maxBodyHeight)
+		{
+			limitBody(maxBodyHeight);
 		}
 
 		this.updatePopoverScrollbars(body, scrolls);
-		var toolbarRect = this.toolbar.getBoundingClientRect();
+		var barRect = this.getPopoverBarRect(anchorBtn);
+		var toolbarRect = (barRect != null) ? barRect : this.toolbar.getBoundingClientRect();
 		var btnRect = anchorBtn.getBoundingClientRect();
 		var containerRect = container.getBoundingClientRect();
 		var scrollLeft = container.scrollLeft;
@@ -2953,28 +3039,41 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		// does not cover what it changes. Without room there, it takes the
 		// other side if it misses the shapes there, else it goes next to the
 		// shapes (the inline editor is often no higher than the diagram).
-		var sel = (this.currentCells != null && !this.isEdgeSelection()) ?
+		var sel = (barRect == null && this.currentCells != null && !this.isEdgeSelection()) ?
 			this.getSelectionBounds() : null;
 		var side = this.toolbarSide;
 		var sideX = null;
 		var sideY = null;
+		var away = null;
 
 		// A toolbar left or right of the shapes has the popover above or below
 		// itself, so it does not cover the toolbar, moved away from the shapes.
-		// Without room above and below, it goes next to the toolbar.
+		// Without room above and below, it goes next to the toolbar if it fits
+		// there across, else it stays above or below the toolbar and its body
+		// scrolls (below; next to the toolbar, the clamp moved it back over
+		// the toolbar, eg. on a phone in landscape with the Format panel open
+		// over the right of the canvas; Codex on #2094).
 		if (sel != null && (side == 'left' || side == 'right'))
 		{
-			if (fitsAbove || fitsBelow)
+			var nextX = (side == 'right') ? toolbarRect.right - containerRect.left +
+				scrollLeft + 4 : toolbarRect.left - containerRect.left +
+				scrollLeft - 4 - popoverWidth;
+
+			if (!fitsAbove && !fitsBelow && nextX >= scrollLeft + 4 && nextX + popoverWidth <=
+				scrollLeft + container.clientWidth - this.getRightInset() - 4)
 			{
-				popX = (side == 'right') ? Math.max(popX, sel.x + sel.width + 8) :
-					Math.min(popX, sel.x - 8 - popoverWidth);
+				sideX = nextX;
+				sideY = toolbarRect.top - containerRect.top + scrollTop;
 			}
 			else
 			{
-				sideX = (side == 'right') ? toolbarRect.right - containerRect.left +
-					scrollLeft + 4 : toolbarRect.left - containerRect.left +
-					scrollLeft - 4 - popoverWidth;
-				sideY = toolbarRect.top - containerRect.top + scrollTop;
+				away = function(x, w)
+				{
+					return (side == 'right') ? Math.max(x, sel.x + sel.width + 8) :
+						Math.min(x, sel.x - 8 - w);
+				};
+
+				popX = away(popX, popoverWidth);
 			}
 		}
 		else if (sel != null)
@@ -3007,6 +3106,46 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 			else if (sel.x - 8 - popoverWidth >= scrollLeft + 4)
 			{
 				sideX = sel.x - 8 - popoverWidth;
+			}
+		}
+
+		// A popover that fits on neither side of the toolbar stays at the
+		// toolbar on the side it takes, with its arrow, and its body scrolls
+		// in the room there, if that leaves popoverMinBodyHeight of its body.
+		// The clamp below moved it to the edge of the container instead, away
+		// from its button and over the toolbar (on a phone the popovers of
+		// Shape and Text, higher than the room above the toolbar; Kym, 8
+		// December 2026: "search shapes and font pops up their selection
+		// boxes in the top left of the drawing canvas").
+		if (sideX == null && !((showAbove) ? fitsAbove : fitsBelow))
+		{
+			var room = ((showAbove) ? spaceAbove : spaceBelow) - 6 -
+				(popover.offsetHeight - body.offsetHeight);
+
+			if (room >= this.popoverMinBodyHeight && room < body.offsetHeight)
+			{
+				limitBody(room);
+				this.updatePopoverScrollbars(body, scrolls);
+
+				// A scrollbar that takes room widens it, still centered on its
+				// button (popX is not moved before for a popover that fits on
+				// neither side), and away from the shapes beside a toolbar left
+				// or right of them
+				var width = popover.offsetWidth;
+
+				if (width > popoverWidth)
+				{
+					popover.style.minWidth = width + 'px';
+					popX -= (width - popoverWidth) / 2;
+					popoverWidth = width;
+
+					if (away != null)
+					{
+						popX = away(popX, popoverWidth);
+					}
+				}
+
+				popoverHeight = popover.offsetHeight;
 			}
 		}
 
@@ -3102,7 +3241,7 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		var menu = this.editorUi.currentMenu;
 
 		if (!mxEvent.isConsumed(e) && !popover.contains(target) &&
-			!this.toolbar.contains(target) &&
+			!this.isToolbarElement(target) &&
 			(this.currentSubPanel == null || !this.currentSubPanel.contains(target)) &&
 			(cw == null || cw.window == null || !cw.window.div.contains(target)) &&
 			(menu == null || menu.div == null || !menu.div.contains(target)))
@@ -3524,8 +3663,9 @@ InlineToolbar.prototype.createDropdownButton = function(title)
 /**
  * Creates a dropdown that lists the given items in a sub-panel below itself.
  * getActiveIndex returns the index of the item for the given style,
- * createContent returns the element that shows the given item and onSelect
- * applies the given item.
+ * createContent returns the element that shows the given item (with true as
+ * its second argument for a row of the list, else for the dropdown itself)
+ * and onSelect applies the given item.
  */
 InlineToolbar.prototype.createDropdown = function(title, items, getActiveIndex,
 	createContent, onSelect)
@@ -3587,7 +3727,7 @@ InlineToolbar.prototype.createDropdown = function(title, items, getActiveIndex,
 					row.style.backgroundColor = 'light-dark(#e8f0fe, #3c4043)';
 				}
 
-				row.appendChild(createContent(items[i]));
+				row.appendChild(createContent(items[i], true));
 
 				(function(item, rowElt, idx)
 				{
@@ -4173,6 +4313,91 @@ InlineToolbar.prototype.runAction = function(action, keepOpen)
 };
 
 /**
+ * Returns true if the list of the pattern in the line popover ends in Custom,
+ * which asks for a dash pattern of its own as the pattern menu of the Format
+ * panel does (StyleFormatPanel.addStroke) and is the chosen row of a dashed
+ * line whose pattern is none of the list (see promptDashPattern). This
+ * implementation returns false.
+ */
+InlineToolbar.prototype.isCustomDashPatternEnabled = function()
+{
+	return false;
+};
+
+/**
+ * Returns the given text of a dash pattern as the value of dashPattern (the
+ * numbers separated by spaces) or null if it is no list of numbers of at
+ * least 0, separated by spaces or commas, with one of them above 0.
+ */
+InlineToolbar.prototype.parseDashPattern = function(text)
+{
+	var tokens = mxUtils.trim(String((text != null) ? text : '')).split(/[\s,]+/);
+	var values = [];
+	var sum = 0;
+
+	for (var i = 0; i < tokens.length; i++)
+	{
+		if (!/^(\d+(\.\d*)?|\.\d+)$/.test(tokens[i]))
+		{
+			return null;
+		}
+
+		var value = parseFloat(tokens[i]);
+		sum += value;
+		values.push(String(value));
+	}
+
+	return (sum > 0 && isFinite(sum)) ? values.join(' ') : null;
+};
+
+/**
+ * Asks for a dash pattern of its own for the given cells (Custom in the list
+ * of the pattern) and sets it with dashed=1 in one step of Undo. The popover
+ * closes first, as it does for the actions that it runs (runAction). A text
+ * that is no pattern (parseDashPattern) changes nothing and shows Invalid
+ * input; cells that were removed or locked meanwhile are left out
+ * (setCellStyles).
+ */
+InlineToolbar.prototype.promptDashPattern = function(cells)
+{
+	var graph = this.graph;
+	var ui = this.editorUi;
+	var style = this.getCurrentStyle(cells);
+	var current = (mxUtils.getValue(style, mxConstants.STYLE_DASHED, null) == 1) ?
+		this.parseDashPattern(mxUtils.getValue(style, mxConstants.STYLE_DASH_PATTERN, null)) : null;
+
+	graph.stopEditing(false);
+	this.hidePopover();
+
+	ui.prompt(mxResources.get('pattern'), (current != null) ? current : '8 4 1 4',
+		mxUtils.bind(this, function(newValue)
+	{
+		var pattern = this.parseDashPattern(newValue);
+		var model = graph.getModel();
+		var targets = [];
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			if (model.contains(cells[i]))
+			{
+				targets.push(cells[i]);
+			}
+		}
+
+		if (pattern == null)
+		{
+			ui.handleError({message: mxResources.get('invalidInput')});
+		}
+		else if (targets.length > 0)
+		{
+			// Leaves out the cells that were locked while the prompt was open
+			this.setCellStyles([mxConstants.STYLE_DASHED, mxConstants.STYLE_DASH_PATTERN],
+				['1', pattern], targets);
+		}
+	}), true);
+};
+
+/**
  * Shows the line style popover: dash pattern, stroke width, stroke color,
  * Corners for shapes and Opacity for connectors and, for edge shapes that
  * support them, fill and gradient color, in the sections Line and Fill (see
@@ -4206,12 +4431,32 @@ InlineToolbar.prototype.showLineStyleMenu = function(evt)
 		{label: mxResources.get('dotted') + ' (3)', values: ['1', '1 4'], pattern: '1 4'}
 	];
 
+	// Custom asks for a pattern of its own (isCustomDashPatternEnabled); the
+	// select shows that pattern, parsed into numbers, while it is chosen
+	var parseDashPattern = mxUtils.bind(this, this.parseDashPattern);
+	var customPattern = null;
+
+	if (this.isCustomDashPatternEnabled())
+	{
+		dashItems.push({label: mxResources.get('custom'), custom: true});
+	}
+
 	// Helper to create an SVG dash preview image
 	var previewWidth = 80;
 
-	var createDashPreview = function(item)
+	var createDashPreview = function(item, inList)
 	{
-		var da = (item.pattern != null) ? ' stroke-dasharray="' + item.pattern + '"' : '';
+		var pattern = (item.custom) ? customPattern : item.pattern;
+
+		if (item.custom && (inList || pattern == null))
+		{
+			var label = document.createElement('span');
+			mxUtils.write(label, item.label);
+
+			return label;
+		}
+
+		var da = (pattern != null) ? ' stroke-dasharray="' + pattern + '"' : '';
 		var svgImg = Graph.createSvgImage(previewWidth, 2,
 			'<line x1="0" y1="1" x2="' + previewWidth + '" y2="1" stroke="black" stroke-width="2"' +
 			da + '/>', previewWidth, 2);
@@ -4232,6 +4477,19 @@ InlineToolbar.prototype.showLineStyleMenu = function(evt)
 
 			for (var i = 0; i < dashItems.length; i++)
 			{
+				if (dashItems[i].custom)
+				{
+					// A dashed line with a pattern of its own
+					if (dashed == 1)
+					{
+						customPattern = parseDashPattern(dashPattern);
+
+						return i;
+					}
+
+					continue;
+				}
+
 				var dv = dashItems[i].values[0];
 				var pv = dashItems[i].values[1];
 
@@ -4243,8 +4501,15 @@ InlineToolbar.prototype.showLineStyleMenu = function(evt)
 			}
 
 			return 0;
-		}, createDashPreview, function(item)
+		}, createDashPreview, mxUtils.bind(this, function(item)
 		{
+			if (item.custom)
+			{
+				this.promptDashPattern(cells);
+
+				return;
+			}
+
 			graph.stopEditing(false);
 			graph.getModel().beginUpdate();
 
@@ -4257,7 +4522,7 @@ InlineToolbar.prototype.showLineStyleMenu = function(evt)
 			{
 				graph.getModel().endUpdate();
 			}
-		});
+		}));
 
 	dashDropdown.style.marginBottom = '8px';
 	body.appendChild(this.setPart(dashDropdown, 'pattern'));
@@ -4384,14 +4649,19 @@ InlineToolbar.prototype.showFillMenu = function(evt)
 	var image = style[mxConstants.STYLE_SHAPE] == 'image';
 	var gradient = !image && this.isFillSelection(true, cells);
 
-	// Tables and rows without a title are filled with the lane color
-	var fillKey = (image) ? mxConstants.STYLE_IMAGE_BACKGROUND : function(cell)
+	// Tables and rows without a title are filled with the lane color, images
+	// with their background. Per cell, as the color picker stays open and
+	// applies to the cells selected next: opened on an image, it gave a
+	// rectangle selected next the background of an image (Codex's review of
+	// #2097)
+	var fillKey = function(cell)
 	{
-		return graph.getFillColorKey(cell);
+		return (mxUtils.getValue(graph.getCurrentCellStyle(cell), mxConstants.STYLE_SHAPE,
+			null) == 'image') ? mxConstants.STYLE_IMAGE_BACKGROUND : graph.getFillColorKey(cell);
 	};
 
 	// Key of the fill in the style of the first cell
-	var fillKeyName = (image) ? fillKey : fillKey(cells[0]);
+	var fillKeyName = (image) ? mxConstants.STYLE_IMAGE_BACKGROUND : fillKey(cells[0]);
 
 	var p = this.createPopover(this.fillBtn, {persistOnClick: true, kind: 'fill'});
 	var body = p.body;
@@ -6024,9 +6294,22 @@ InlineToolbar.prototype.showTableMenu = function(evt)
 		body.appendChild(row3);
 	}
 
+	this.addTableMenuParts(p, range);
+
 	// Position and animate
 	p.position();
 	p.animateIn();
+};
+
+/**
+ * Adds more parts to the body of the given table popover for the given
+ * table range (see getTableRange). This implementation adds nothing (the
+ * theme Fusion adds the counts of the rows and the columns and Autogrow in
+ * SimpleTables.js).
+ */
+InlineToolbar.prototype.addTableMenuParts = function(p, range)
+{
+	// Hook for themes
 };
 
 /**

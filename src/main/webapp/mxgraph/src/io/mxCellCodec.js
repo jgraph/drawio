@@ -106,63 +106,12 @@ mxCodecRegistry.register(function()
 	};
 
 	/**
-	 * Function: normalizeUserObject
-	 *
-	 * Returns the given clone of the XML node for the user object of a cell.
-	 * A node in the XHTML, SVG or MathML namespace is an HTML, SVG or MathML
-	 * element, which <mxUtils.isNode> does not accept, so that the user
-	 * object would be lost when the cell is encoded. Such a node is moved
-	 * into an element without a namespace with the same local name, the
-	 * same attributes except for the default namespace declaration and the
-	 * same child nodes. A local name that is the name of a codec is replaced
-	 * with UserObject, as the name decides how the node is decoded when the
-	 * cell is encoded and decoded again, eg. h:mxCell is a user object but
-	 * mxCell is a cell.
-	 */
-	codec.normalizeUserObject = function(clone)
-	{
-		if (!mxUtils.isNode(clone))
-		{
-			var name = clone.localName;
-
-			if (mxCodecRegistry.codecs[name] != null ||
-				mxCodecRegistry.aliases[name] != null)
-			{
-				name = 'UserObject';
-			}
-
-			var elt = clone.ownerDocument.createElementNS(null, name);
-
-			for (var i = 0; i < clone.attributes.length; i++)
-			{
-				var attr = clone.attributes[i];
-
-				// The default namespace declaration would put the element
-				// back into the namespace when it is encoded and decoded
-				// again. Prefixed declarations are kept for the prefixes of
-				// attributes and child nodes, which getPrettyXml does not add.
-				if (attr.name != 'xmlns')
-				{
-					elt.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
-				}
-			}
-
-			while (clone.firstChild != null)
-			{
-				elt.appendChild(clone.firstChild);
-			}
-
-			clone = elt;
-		}
-
-		return clone;
-	};
-
-	/**
 	 * Function: beforeDecode
 	 *
 	 * Decodes an <mxCell> and uses the enclosing XML node as
-	 * the user object for the cell (inversion).
+	 * the user object for the cell (inversion). A user object in the XHTML,
+	 * SVG or MathML namespace is a plain element (<mxCodec.normalizeElement>),
+	 * so that it is kept when the cell is encoded.
 	 */
 	codec.beforeDecode = function(dec, node, obj)
 	{
@@ -180,7 +129,7 @@ mxCodecRegistry.register(function()
 			inner = (tmp != null && tmp.parentNode == node) ? tmp : null;
 
 			// Creates the user object out of the XML node
-			obj.value = this.normalizeUserObject(
+			obj.value = dec.normalizeElement(
 				this.cloneUserObject(node, inner));
 			var id = obj.value.getAttribute('id');
 

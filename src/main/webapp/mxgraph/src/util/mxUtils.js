@@ -1283,6 +1283,11 @@ var mxUtils =
 	 * given node. This method should only be used to print XML for reading,
 	 * use <getXml> instead to obtain a string for processing.
 	 * 
+	 * A prefix of the name of an element or of an attribute that is not
+	 * declared on the element or on an ancestor that is written, eg. as it
+	 * was declared on an ancestor of the given node, is declared on the
+	 * element, as the result would not parse.
+	 * 
 	 * Parameters:
 	 * 
 	 * node - DOM node to return the XML for.
@@ -1291,8 +1296,12 @@ var mxUtils =
 	 * indent - Optional string that represents the current indentation.
 	 * Default is an empty string.
 	 * newline - Option string that represents a linefeed. Default is '\n'.
+	 * ns - Optional default namespace of the parent. Used in recursive calls.
+	 * prefixes - Optional object that maps the prefixes that are declared on
+	 * the ancestors that are written to their namespaces. Used in recursive
+	 * calls.
 	 */
-	getPrettyXml: function(node, tab, indent, newline, ns)
+	getPrettyXml: function(node, tab, indent, newline, ns, prefixes)
 	{
 		var result = [];
 		
@@ -1302,19 +1311,30 @@ var mxUtils =
 			indent = (indent != null) ? indent : '';
 			newline = (newline != null) ? newline : '\n';
 			
-			if (node.namespaceURI != null && node.namespaceURI != ns)
+			if (node.nodeType == mxConstants.NODETYPE_ELEMENT)
 			{
-				ns = node.namespaceURI;
-				
-				if (node.getAttribute('xmlns') == null)
+				// Declares the namespace of an element without a prefix that
+				// differs from the default namespace of the parent. The
+				// namespace of a prefixed element is declared with its prefix
+				// below, as a default namespace would put its children without
+				// a prefix into the namespace.
+				if (node.prefix == null && node.namespaceURI != null &&
+					node.namespaceURI != ns && node.getAttribute('xmlns') == null)
 				{
 					node.setAttribute('xmlns', node.namespaceURI);
+				}
+
+				// Default namespace of the children (getAttribute, as the light
+				// elements of the stencil bundle have no hasAttribute)
+				if (node.getAttribute('xmlns') != null)
+				{
+					ns = node.getAttribute('xmlns');
 				}
 			}
 			
 			if (node.nodeType == mxConstants.NODETYPE_DOCUMENT)
 			{
-				result.push(mxUtils.getPrettyXml(node.documentElement, tab, indent, newline, ns));
+				result.push(mxUtils.getPrettyXml(node.documentElement, tab, indent, newline, ns, prefixes));
 			}
 			else if (node.nodeType == mxConstants.NODETYPE_DOCUMENT_FRAGMENT)
 			{
@@ -1324,7 +1344,7 @@ var mxUtils =
 				{
 					while (tmp != null)
 					{
-						result.push(mxUtils.getPrettyXml(tmp, tab, indent, newline, ns));
+						result.push(mxUtils.getPrettyXml(tmp, tab, indent, newline, ns, prefixes));
 						tmp = tmp.nextSibling;
 					}
 				}
@@ -1364,6 +1384,11 @@ var mxUtils =
 				// and converts all HTML entities in the values
 				var attrs = node.attributes;
 
+				// Prefixes declared on this node and on the ancestors that are
+				// written, and the node and attributes with other prefixes
+				var scope = prefixes;
+				var prefixed = (node.prefix != null) ? [node] : null;
+
 				if (attrs != null)
 				{
 					for (var i = 0; i < attrs.length; i++)
@@ -1371,6 +1396,43 @@ var mxUtils =
 						var val = mxUtils.htmlEntities(mxUtils.zapGremlins(
 							attrs[i].value)).replace(/\r/g, '&#xd;');
 						result.push(' ' + attrs[i].nodeName + '="' + val + '"');
+
+						if (attrs[i].prefix == 'xmlns')
+						{
+							// Prototype-free so that prefixes such as __proto__
+							// or constructor are plain keys
+							scope = (scope !== prefixes) ? scope : Object.create(prefixes || null);
+							scope[attrs[i].localName] = attrs[i].value;
+						}
+						else if (attrs[i].prefix != null)
+						{
+							prefixed = prefixed || [];
+							prefixed.push(attrs[i]);
+						}
+					}
+				}
+
+				// Declares the prefixes that are not declared on this node or on
+				// an ancestor that is written, eg. as they were declared on an
+				// ancestor of the given node, as the result would not parse. A
+				// prefix that this node declares for another namespace, which
+				// the DOM allows, is not declared again.
+				if (prefixed != null)
+				{
+					for (var i = 0; i < prefixed.length; i++)
+					{
+						var prefix = prefixed[i].prefix;
+						var uri = prefixed[i].namespaceURI;
+
+						if (prefix != 'xml' && prefix != 'xmlns' && uri != null &&
+							(scope == null || scope[prefix] != uri) &&
+							!node.hasAttribute('xmlns:' + prefix))
+						{
+							scope = (scope !== prefixes) ? scope : Object.create(prefixes || null);
+							scope[prefix] = uri;
+							result.push(' xmlns:' + prefix + '="' + mxUtils.htmlEntities(
+								mxUtils.zapGremlins(uri)).replace(/\r/g, '&#xd;') + '"');
+						}
 					}
 				}
 
@@ -1384,7 +1446,7 @@ var mxUtils =
 					
 					while (tmp != null)
 					{
-						result.push(mxUtils.getPrettyXml(tmp, tab, indent + tab, newline, ns));
+						result.push(mxUtils.getPrettyXml(tmp, tab, indent + tab, newline, ns, scope));
 						tmp = tmp.nextSibling;
 					}
 					

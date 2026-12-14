@@ -1173,6 +1173,8 @@ Editor.themes.push('atlas');
 				
 				var freehandElt = this.createMenuItem('insertFreehand', (value == 'simple') ?
 					Editor.thinGestureImage : Editor.freehandImage, true);
+				// Shown or not by the width (EditorUi.isFreehandButtonShown)
+				this.freehandElt = freehandElt;
 				var insertElt = this.createMenu('insert', (value == 'simple') ?
 					Editor.thinAddCircleImage : Editor.addBoxImage);
 				var shapesElt = insertElt.cloneNode(true);

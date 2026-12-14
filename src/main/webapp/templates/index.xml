@@ -55,15 +55,15 @@
 <template url="basic/placeholder.xml" title="placeholders" tags="placeholder;Network;Subnet;;Folding;Collapse;Expand;" svg="1"/>
 <template url="basic/mindmap.xml" title="mindmaps" tags="mindmap;Folding;Collapse;Expand;Tree;Subtree" svg="1"/>
 <template url="business/accd.xml" name="Accd" libs="general" tags="Accd" svg="1"/>
-<template url="business/archimate.xml" name="Archimate" libs="general;archimate3" tags="Archimate" svg="1"/>
-<template url="business/bpmn.xml" name="Bpmn" libs="general;bpmn" tags="Bpmn" svg="1"/>
+<template url="business/archimate.xml" name="ArchiMate" libs="general;archimate3" tags="Archimate" svg="1"/>
+<template url="business/bpmn.xml" name="BPMN" libs="general;bpmn" tags="Bpmn" svg="1"/>
 <template url="business/business_model_1.xml" name="Business model 1" libs="general;signs" tags="Business;model" svg="1"/>
 <template url="business/business_model_2.xml" name="Business model 2" libs="general" tags="Business;model" svg="1"/>
 <template url="business/business_model_canvas_1.xml" name="Business model canvas 1" libs="general;signs" tags="Business;model;canvas" svg="1"/>
 <template url="business/ishikawa_1.xml" name="Ishikawa 1" libs="general" tags="Ishikawa" svg="1"/>
 <template url="business/ishikawa_2.xml" name="Ishikawa 2" libs="general" tags="Ishikawa" svg="1"/>
-<template url="business/pert_1.xml" name="Pert 1" libs="general" tags="Pert" svg="1"/>
-<template url="business/pert_2.xml" name="Pert 2" libs="general" tags="Pert" svg="1"/>
+<template url="business/pert_1.xml" name="PERT 1" libs="general" tags="Pert" svg="1"/>
+<template url="business/pert_2.xml" name="PERT 2" libs="general" tags="Pert" svg="1"/>
 <template url="business/swimlane.xml" name="Swimlane" tags="Swimlane" svg="1"/>
 <template url="business/timeline_1.xml" name="Timeline 1" libs="general" tags="Timeline" svg="1"/>
 <template url="business/timeline_2.xml" name="Timeline 2" libs="general" tags="Timeline" svg="1"/>
@@ -74,18 +74,18 @@
 <template url="charts/org_chart_1.xml" name="Org chart 1" libs="general" tags="Org;chart" svg="1"/>
 <template url="charts/org_chart_2.xml" name="Org chart 2" libs="general" tags="Org;chart" svg="1"/>
 <template url="charts/work_breakdown_structure.xml" name="Work breakdown structure" libs="general" tags="Work;breakdown;structure" svg="1"/>
-<template url="charts/processbar.xml" name="Process Bar" libs="general" tags="Process;bar;stack;steps" svg="1"/>
-<template url="cloud/aws/aws_1.xml" name="Aws 1" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_2.xml" name="Aws 2" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_3.xml" name="Aws 3" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_4.xml" name="Aws 4" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_5.xml" name="Aws 5" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_6.xml" name="Aws 6" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_7.xml" name="Aws 7" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_8.xml" name="Aws 8" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_9.xml" name="Aws 9" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_10.xml" name="Aws 10" libs="general;aws4" tags="Aws" svg="1"/>
-<template url="cloud/aws/aws_3d.xml" name="Aws 3d" libs="general;aws3d" tags="Aws;3d" svg="1"/>
+<template url="charts/processbar.xml" name="Process bar" libs="general" tags="Process;bar;stack;steps" svg="1"/>
+<template url="cloud/aws/aws_1.xml" name="AWS 1" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_2.xml" name="AWS 2" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_3.xml" name="AWS 3" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_4.xml" name="AWS 4" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_5.xml" name="AWS 5" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_6.xml" name="AWS 6" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_7.xml" name="AWS 7" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_8.xml" name="AWS 8" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_9.xml" name="AWS 9" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_10.xml" name="AWS 10" libs="general;aws4" tags="Aws" svg="1"/>
+<template url="cloud/aws/aws_3d.xml" name="AWS 3D" libs="general;aws3d" tags="Aws;3d" svg="1"/>
 <template url="cloud/azure/azure_1.xml" name="Azure 1" libs="general;azure;mscae" clibs="azure" tags="Azure" svg="1"/>
 <template url="cloud/azure/azure_2.xml" name="Azure 2" libs="general;azure;mscae" clibs="azure" tags="Azure" svg="1"/>
 <template url="cloud/azure/azure_3.xml" name="Azure 3" libs="general;azure;mscae" clibs="azure" tags="Azure" svg="1"/>
@@ -95,27 +95,27 @@
 <template url="cloud/azure/azure_7.xml" name="Azure 7" libs="general;azure;mscae" clibs="azure" tags="Azure" svg="1"/>
 <template url="cloud/azure/azure_8.xml" name="Azure 8" libs="general;azure;mscae" clibs="azure" tags="Azure" svg="1"/>
 <template url="cloud/azure/azure_9.xml" name="Azure 9" libs="general;azure;mscae" clibs="azure" tags="Azure" svg="1"/>
-<template url="cloud/gcp/gcp_backup_and_archive_api_hosting.xml" name="Gcp backup and archive api hosting" libs="gcp2" tags="Gcp;backup;and;archive;api;hosting" svg="1"/>
-<template url="cloud/gcp/gcp_big_data_complex_event_processing.xml" name="Gcp big data complex event processing" libs="gcp2" tags="Gcp;big;data;complex;event;processing" svg="1"/>
-<template url="cloud/gcp/gcp_dev_test_continuous_delivery_with_spinnaker.xml" name="Gcp dev test continuous delivery with spinnaker" libs="gcp2" tags="Gcp;dev;test;continuous;delivery;with;spinnaker" svg="1"/>
-<template url="cloud/gcp/gcp_digital_marketing_dmp_data_warehouse.xml" name="Gcp digital marketing dmp data warehouse" libs="gcp2" tags="Gcp;digital;marketing;dmp;data;warehouse" svg="1"/>
-<template url="cloud/gcp/gcp_financial_services_monte_carlo_simulations.xml" name="Gcp financial services monte carlo simulations" libs="gcp2" tags="Gcp;financial;services;monte;carlo;simulations" svg="1"/>
-<template url="cloud/gcp/gcp_gaming_backend_database.xml" name="Gcp gaming backend database" libs="gcp2" tags="Gcp;gaming;backend;database" svg="1"/>
-<template url="cloud/gcp/gcp_general_app_engine_and_cloud_endpoints.xml" name="Gcp general app engine and cloud endpoints" libs="gcp2" tags="Gcp;general;app;engine;and;cloud;endpoints" svg="1"/>
-<template url="cloud/gcp/gcp_internet_of_things_mqtt_to_pubsub_broker.xml" name="Gcp internet of things mqtt to pubsub broker" libs="gcp2" tags="Gcp;internet;of;things;mqtt;to;pubsub;broker" svg="1"/>
-<template url="cloud/gcp/gcp_lifesciences_genomics_secondary_analysis.xml" name="Gcp lifesciences genomics secondary analysis" libs="gcp2" tags="Gcp;lifesciences;genomics;secondary;analysis" svg="1"/>
-<template url="cloud/gcp/gcp_media_hybrid_rendering.xml" name="Gcp media hybrid rendering" libs="gcp2" tags="Gcp;media;hybrid;rendering" svg="1"/>
-<template url="cloud/gcp/gcp_retail_beacons_and_targeted_marketing.xml" name="Gcp retail beacons and targeted marketing" libs="gcp2" tags="Gcp;retail;beacons;and;targeted;marketing" svg="1"/>
-<template url="cloud/gcp/gcp_websites_content_hosting.xml" name="Gcp websites content hosting" libs="gcp2" tags="Gcp;websites;content;hosting" svg="1"/>
-<template url="cloud/ibm/ibm_bda_reference_architecture.xml" name="Ibm bda reference architecture" libs="general;ibm" tags="Ibm;bda;reference;architecture" svg="1"/>
-<template url="cloud/ibm/ibm_blockchain.xml" name="Ibm blockchain" libs="general;ibm" tags="Ibm;blockchain" svg="1"/>
-<template url="cloud/ibm/ibm_cognitive_conversation.xml" name="Ibm cognitive conversation" libs="general;ibm" tags="Ibm;cognitive;conversation" svg="1"/>
-<template url="cloud/ibm/ibm_cognitive_discovery.xml" name="Ibm cognitive discovery" libs="general;ibm" tags="Ibm;cognitive;discovery" svg="1"/>
-<template url="cloud/ibm/ibm_iot_architecture.xml" name="Ibm iot architecture" libs="general;ibm" tags="Ibm;iot;architecture" svg="1"/>
-<template url="cloud/ibm/ibm_microservices.xml" name="Ibm microservices" libs="general;ibm" tags="Ibm;microservices" svg="1"/>
-<template url="cloud/ibm/ibm_private_cloud.xml" name="Ibm private cloud" libs="general;ibm" tags="Ibm;private;cloud" svg="1"/>
-<template url="cloud/ibm/ibm_vcenter_server_platform.xml" name="Ibm vcenter server platform" libs="general;ibm" tags="Ibm;vcenter;server;platform" svg="1"/>
-<template url="cloud/ibm/ibm_vpc_architecture.xml" name="Ibm vpc architecture" libs="general;ibm" tags="Ibm;vpc;architecture" svg="1"/>
+<template url="cloud/gcp/gcp_backup_and_archive_api_hosting.xml" name="GCP backup and archive API hosting" libs="gcp2" tags="Gcp;backup;and;archive;api;hosting" svg="1"/>
+<template url="cloud/gcp/gcp_big_data_complex_event_processing.xml" name="GCP big data complex event processing" libs="gcp2" tags="Gcp;big;data;complex;event;processing" svg="1"/>
+<template url="cloud/gcp/gcp_dev_test_continuous_delivery_with_spinnaker.xml" name="GCP dev test continuous delivery with Spinnaker" libs="gcp2" tags="Gcp;dev;test;continuous;delivery;with;spinnaker" svg="1"/>
+<template url="cloud/gcp/gcp_digital_marketing_dmp_data_warehouse.xml" name="GCP digital marketing DMP data warehouse" libs="gcp2" tags="Gcp;digital;marketing;dmp;data;warehouse" svg="1"/>
+<template url="cloud/gcp/gcp_financial_services_monte_carlo_simulations.xml" name="GCP financial services Monte Carlo simulations" libs="gcp2" tags="Gcp;financial;services;monte;carlo;simulations" svg="1"/>
+<template url="cloud/gcp/gcp_gaming_backend_database.xml" name="GCP gaming backend database" libs="gcp2" tags="Gcp;gaming;backend;database" svg="1"/>
+<template url="cloud/gcp/gcp_general_app_engine_and_cloud_endpoints.xml" name="GCP general App Engine and Cloud Endpoints" libs="gcp2" tags="Gcp;general;app;engine;and;cloud;endpoints" svg="1"/>
+<template url="cloud/gcp/gcp_internet_of_things_mqtt_to_pubsub_broker.xml" name="GCP internet of things MQTT to Pub/Sub broker" libs="gcp2" tags="Gcp;internet;of;things;mqtt;to;pubsub;broker" svg="1"/>
+<template url="cloud/gcp/gcp_lifesciences_genomics_secondary_analysis.xml" name="GCP lifesciences genomics secondary analysis" libs="gcp2" tags="Gcp;lifesciences;genomics;secondary;analysis" svg="1"/>
+<template url="cloud/gcp/gcp_media_hybrid_rendering.xml" name="GCP media hybrid rendering" libs="gcp2" tags="Gcp;media;hybrid;rendering" svg="1"/>
+<template url="cloud/gcp/gcp_retail_beacons_and_targeted_marketing.xml" name="GCP retail beacons and targeted marketing" libs="gcp2" tags="Gcp;retail;beacons;and;targeted;marketing" svg="1"/>
+<template url="cloud/gcp/gcp_websites_content_hosting.xml" name="GCP websites content hosting" libs="gcp2" tags="Gcp;websites;content;hosting" svg="1"/>
+<template url="cloud/ibm/ibm_bda_reference_architecture.xml" name="IBM BDA reference architecture" libs="general;ibm" tags="Ibm;bda;reference;architecture" svg="1"/>
+<template url="cloud/ibm/ibm_blockchain.xml" name="IBM blockchain" libs="general;ibm" tags="Ibm;blockchain" svg="1"/>
+<template url="cloud/ibm/ibm_cognitive_conversation.xml" name="IBM cognitive conversation" libs="general;ibm" tags="Ibm;cognitive;conversation" svg="1"/>
+<template url="cloud/ibm/ibm_cognitive_discovery.xml" name="IBM cognitive discovery" libs="general;ibm" tags="Ibm;cognitive;discovery" svg="1"/>
+<template url="cloud/ibm/ibm_iot_architecture.xml" name="IBM IoT architecture" libs="general;ibm" tags="Ibm;iot;architecture" svg="1"/>
+<template url="cloud/ibm/ibm_microservices.xml" name="IBM microservices" libs="general;ibm" tags="Ibm;microservices" svg="1"/>
+<template url="cloud/ibm/ibm_private_cloud.xml" name="IBM private cloud" libs="general;ibm" tags="Ibm;private;cloud" svg="1"/>
+<template url="cloud/ibm/ibm_vcenter_server_platform.xml" name="IBM vCenter Server platform" libs="general;ibm" tags="Ibm;vcenter;server;platform" svg="1"/>
+<template url="cloud/ibm/ibm_vpc_architecture.xml" name="IBM VPC architecture" libs="general;ibm" tags="Ibm;vpc;architecture" svg="1"/>
 <template url="engineering/cabinet.xml" name="Cabinet" libs="general;cabinets" tags="Cabinet" svg="1"/>
 <template url="engineering/electrical_1.xml" name="Electrical 1" libs="general;electrical" tags="Electrical" svg="1"/>
 <template url="engineering/electrical_2.xml" name="Electrical 2" libs="general;electrical" tags="Electrical" svg="1"/>
@@ -124,7 +124,7 @@
 <template url="flowcharts/data_flow_1.xml" name="Data flow 1" libs="general;uml" tags="Data;flow" svg="1"/>
 <template url="flowcharts/data_flow_2.xml" name="Data flow 2" libs="general;uml" tags="Data;flow" svg="1"/>
 <template url="flowcharts/data_flow_3.xml" name="Data flow 3" libs="general;uml" tags="Data;flow" svg="1"/>
-<template url="flowcharts/epc.xml" name="Epc" libs="general;flowchart" tags="Epc" svg="1"/>
+<template url="flowcharts/epc.xml" name="EPC" libs="general;flowchart" tags="Epc" svg="1"/>
 <template url="flowcharts/flowchart_1.xml" name="Flowchart 1" libs="general;flowchart" tags="Flowchart" svg="1"/>
 <template url="flowcharts/flowchart_2.xml" name="Flowchart 2" libs="general;flowchart" tags="Flowchart" svg="1"/>
 <template url="flowcharts/workflow_1.xml" name="Workflow 1" libs="general;flowchart" tags="Workflow" svg="1"/>
@@ -133,7 +133,7 @@
 <template url="maps/living_beings_mind_map.xml" name="Living beings mind map" libs="general" tags="Living;beings;mind;map" svg="1"/>
 <template url="maps/mind_map.xml" name="Mind map" libs="general" tags="Mind;map" svg="1"/>
 <template url="maps/site_map.xml" name="Site map" libs="general" tags="Site;map" svg="1"/>
-<template url="network/active_directory.xml" name="Active directory" libs="general;citrix" tags="Active;directory" svg="1"/>
+<template url="network/active_directory.xml" name="Active Directory" libs="general;citrix" tags="Active;directory" svg="1"/>
 <template url="network/arista.xml" name="Arista" libs="general" clibs="Uhttps%3A%2F%2Fjgraph.github.io%2Fdrawio-libs%2Flibs%2F%2Farista.xml" tags="Arista" svg="1"/>
 <template url="network/cisco_1.xml" name="Cisco 1" libs="general;cisco" tags="Cisco" svg="1"/>
 <template url="network/cisco_2.xml" name="Cisco 2" libs="general;cisco" tags="Cisco" svg="1"/>
@@ -141,7 +141,7 @@
 <template url="network/enterprise_1.xml" name="Enterprise 1" libs="general;citrix" tags="Enterprise" svg="1"/>
 <template url="network/fortinet.xml" name="Fortinet" libs="general" clibs="fortinet" tags="Fortinet" svg="1"/>
 <template url="network/internet.xml" name="Internet" libs="general;network" tags="Internet" svg="1"/>
-<template url="network/lan.xml" name="Lan" libs="general;network" tags="Lan" svg="1"/>
+<template url="network/lan.xml" name="LAN" libs="general;network" tags="Lan" svg="1"/>
 <template url="network/network.xml" name="Network" libs="general" clibs="Uhttps%3A%2F%2Fjgraph.github.io%2Fdrawio-libs%2Flibs%2F%2Fflat-color-icons.xml" tags="Network" svg="1"/>
 <template url="network/telecomm.xml" name="Telecomm" libs="general;network" tags="Telecomm" svg="1"/>
 <template url="network/veeam.xml" name="Veeam" libs="general;veeam" tags="Veeam" svg="1"/>
@@ -156,15 +156,15 @@
 <template url="other/infographic_2.xml" name="Infographic 2" libs="general;mockups;signs" tags="Infographic" svg="1"/>
 <template url="other/infographic_3.xml" name="Infographic 3" libs="general;mockups;signs" tags="Infographic" svg="1"/>
 <template url="other/infographic_4.xml" name="Infographic 4" libs="general;mockups;signs" tags="Infographic" svg="1"/>
-<template url="other/lan_plan.xml" name="Lan plan" libs="general;floorplan" tags="Lan;plan" svg="1"/>
-<template url="other/water_cycle.xml" name="Lan plan" libs="general;floorplan" tags="Lan;plan" svg="1"/>
+<template url="other/lan_plan.xml" name="LAN plan" libs="general;floorplan" tags="Lan;plan" svg="1"/>
+<template url="other/water_cycle.xml" name="LAN plan" libs="general;floorplan" tags="Lan;plan" svg="1"/>
 <template url="software/class_1.xml" name="Class 1" libs="general;uml" tags="Class" svg="1"/>
 <template url="software/class_2.xml" name="Class 2" libs="general;uml" tags="Class" svg="1"/>
 <template url="software/component.xml" name="Component" libs="general;uml" tags="Component" svg="1"/>
 <template url="software/database_1.xml" name="Database 1" libs="general;uml" tags="Database" svg="1"/>
 <template url="software/database_2.xml" name="Database 2" libs="general;uml" tags="Database" svg="1"/>
 <template url="software/database_3.xml" name="Database 3" libs="general;uml" tags="Database" svg="1"/>
-<template url="software/eip.xml" name="Eip" libs="general;eip" tags="Eip" svg="1"/>
+<template url="software/eip.xml" name="EIP" libs="general;eip" tags="Eip" svg="1"/>
 <template url="software/entity_relationship.xml" name="Entity relationship" libs="general;uml;er" tags="Entity;relationship" svg="1"/>
 <template url="software/git_flow_1.xml" name="Git flow 1" libs="general" tags="Git;flow" svg="1"/>
 <template url="software/git_flow_2.xml" name="Git flow 2" libs="general" tags="Git;flow" svg="1"/>
@@ -178,9 +178,9 @@
 <template url="uml/sequence_1.xml" name="Sequence 1" libs="general;uml" tags="Sequence" svg="1"/>
 <template url="uml/sequence_2.xml" name="Sequence 2" libs="general;uml" tags="Sequence" svg="1"/>
 <template url="uml/state_machine.xml" name="State machine" libs="general;uml" tags="State;machine" svg="1"/>
-<template url="uml/sysml.xml" name="Sysml" libs="general;uml;sysml" tags="Sysml" svg="1"/>
-<template url="uml/uml_1.xml" name="Uml 1" libs="general;uml" tags="Uml" svg="1"/>
-<template url="uml/uml_2.xml" name="Uml 2" libs="general;uml" tags="Uml" svg="1"/>
+<template url="uml/sysml.xml" name="SysML" libs="general;uml;sysml" tags="Sysml" svg="1"/>
+<template url="uml/uml_1.xml" name="UML 1" libs="general;uml" tags="Uml" svg="1"/>
+<template url="uml/uml_2.xml" name="UML 2" libs="general;uml" tags="Uml" svg="1"/>
 <template url="venn/spider_1.xml" name="Spider 1" libs="general" tags="Spider" svg="1"/>
 <template url="venn/spider_2.xml" name="Spider 2" libs="general" tags="Spider" svg="1"/>
 <template url="venn/venn_1.xml" name="Venn 1" libs="general" tags="Venn" svg="1"/>

@@ -852,6 +852,20 @@ BaseFormatPanel = function(format, editorUi, container)
 BaseFormatPanel.prototype.buttonBackgroundColor = 'transparent';
 
 /**
+ * Returns the given name of a property of a shape (the dispName of its
+ * customProperties, or the resource of it) as the panel shows it: as it is
+ * here. A look that writes the names of the panel in another case changes it
+ * (the sentence case of Fusion, SimpleWording.js), but not the names that
+ * the diagram gives, whose property has userName (see
+ * EditorUi.findCommonProperties). The optional prop is the property of the
+ * name.
+ */
+BaseFormatPanel.prototype.getPropertyName = function(name, prop)
+{
+	return name;
+};
+
+/**
  * Install input handler. The returned update function takes an optional
  * stepped argument which is true if the value was changed by a stepper.
  */
@@ -8086,7 +8100,7 @@ StyleFormatPanel.prototype.getCustomColors = function()
 					prop.subDefVal : prop.defVal;
 				defaultColor = (defaultColor != null) ?
 					defaultColor : graph.shapeBackgroundColor;
-				result.push({title: prop.dispName,
+				result.push({title: this.getPropertyName(prop.dispName, prop),
 					defaultValue: defaultColor,
 					defaultColorValue: (prop.defaultColor != null) ?
 						prop.defaultColor : defaultColor,
@@ -9197,7 +9211,7 @@ StyleFormatPanel.prototype.addEffects = function(div)
 					(typeof(prop.isVisible) !== 'function' ||
 					prop.isVisible(ss, this)))
 				{
-					addOption(prop.dispName, key, prop.defVal ? '1' : '0');
+					addOption(this.getPropertyName(prop.dispName, prop), key, prop.defVal ? '1' : '0');
 				}
 			}
 		}
@@ -9216,7 +9230,9 @@ StyleFormatPanel.prototype.addEffects = function(div)
  * Adds the fine-tuning rows of the flow animation of the selected connectors
  * under the effects in the given panel and returns them, or null if the
  * selection has none: Type (Off, Dashes, Dots and Rings), Speed (Slow to
- * Fast), Direction and for dots and rings Repeat, their count and Size, with
+ * Fast), Direction and for dots and rings Repeat, their count, Size, their
+ * Slot in the flow cycle of the page and the number of Slots of the cycle
+ * (Repeat and the count hide while each connector has a slot), with
  * the style keys and the rules of the flow rows of Fusion
  * (EditorUi.createFlowAnimationModel; the driver, 25 November 2026: "diese
  * optionen fehlen im simple UI. die müssen in allen themes sichtbar sein.").
@@ -9421,6 +9437,56 @@ StyleFormatPanel.prototype.addFlowAnimationRows = function(div)
 	mxEvent.addListener(sizeInput, 'change', applySize);
 	var sizeRow = addRow(mxResources.get('size'), sizeField);
 
+	// The slot of the connectors in the flow cycle of the page (empty for
+	// none) and the number of slots of the cycle (see Graph.getFlowSlotCycle)
+	var createSlotField = mxUtils.bind(this, function(label, apply)
+	{
+		var field = document.createElement('div');
+		field.style.display = 'flex';
+		field.style.alignItems = 'center';
+		field.style.gap = '2px';
+		var input = document.createElement('input');
+		input.setAttribute('title', label);
+		input.setAttribute('aria-label', label);
+		input.setAttribute('inputmode', 'numeric');
+		input.style.width = '52px';
+		field.appendChild(input);
+
+		var change = function(evt)
+		{
+			var value = parseInt(input.value);
+			apply((isFinite(value) && value > 0) ? value : 0);
+			update(null, null, true);
+
+			if (evt != null)
+			{
+				mxEvent.consume(evt);
+			}
+		};
+
+		var stepper = this.createStepper(input, change, 1);
+		stepper.style.position = 'relative';
+		stepper.style.left = '0';
+		field.appendChild(stepper);
+		mxEvent.addListener(input, 'change', change);
+
+		// Escape shows the value of the connectors again (update is defined
+		// after the fields)
+		this.addKeyHandler(input, function(sender, evt, force)
+		{
+			update(sender, evt, force);
+		});
+
+		field.input = input;
+
+		return field;
+	});
+
+	var slotField = createSlotField(mxResources.get('flowSlot'), model.setSlot);
+	var slotRow = addRow(mxResources.get('flowSlot'), slotField);
+	var slotCountField = createSlotField(mxResources.get('flowSlots'), model.setSlotCount);
+	var slotCountRow = addRow(mxResources.get('flowSlots'), slotCountField);
+
 	var update = mxUtils.bind(this, function(sender, evt, force)
 	{
 		if (!ui.isFlowAnimationCells(cells))
@@ -9465,9 +9531,25 @@ StyleFormatPanel.prototype.addFlowAnimationRows = function(div)
 				showSize();
 			}
 
-			loopRow.setVisible(rings);
-			countRow.setVisible(rings);
+			var slot = model.getSlot();
+
+			if (force || document.activeElement != slotField.input)
+			{
+				slotField.input.value = (slot > 0) ? slot : '';
+			}
+
+			if (force || document.activeElement != slotCountField.input)
+			{
+				slotCountField.input.value = (slot != 0) ? model.getCycleCount() : '';
+			}
+
+			// Repeat and the count do not apply to connectors in the cycle
+			var slotted = rings && model.hasSlot();
+			loopRow.setVisible(rings && !slotted);
+			countRow.setVisible(rings && !slotted);
 			sizeRow.setVisible(rings);
+			slotRow.setVisible(rings);
+			slotCountRow.setVisible(rings && slot != 0);
 
 			var countLabel = (type == 'dot') ? mxResources.get('dots') :
 				((type == 'ring') ? mxResources.get('rings') : mxResources.get('count'));

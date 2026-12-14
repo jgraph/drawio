@@ -111,8 +111,11 @@ if (!mxIsElectron)
 			// decides which), and embedders name their own hosts for files,
 			// libraries and fonts (cors URL parameter, configure): no
 			// frame-ancestors, and any host for connections and stylesheets.
-			// Also for import.diagrams.net, whose editor only runs framed.
-			var embed_diagrams_net = hashes.replace(/%script-src%/g, '').replace(/  /g, ' ') +
+			// Scripts of api.trello.com: the editor of the Trello Power-Up
+			// (connect/trello) runs here and loads Trello's client.js
+			// (App.TRELLO_URL), as on app.diagrams.net. Also for
+			// import.diagrams.net, whose editor only runs framed.
+			var embed_diagrams_net = hashes.replace(/%script-src%/g, 'https://api.trello.com') +
 				'connect-src *; img-src * data: blob:; media-src * data:; font-src * data:; ' +
 				directives.match(/frame-src [^;]*;/)[0].replace(/%frame-src% /g, '') + ' ' +
 				'style-src * \'unsafe-inline\'; base-uri \'none\'; child-src \'self\'; object-src \'none\';';

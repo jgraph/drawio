@@ -502,8 +502,9 @@
 	 * If a base entry of the same type and its values when the form showed
 	 * it are given, then the config of the base gets the values that differ
 	 * from the initial values and keeps all other keys, eg. the keys that
-	 * the form does not show (see EditorUi.mergeLayoutConfig). Else flows
-	 * and trees get directionSides, as the tiles.
+	 * the form does not show (see EditorUi.mergeLayoutConfig), and a flow or
+	 * a tree whose direction changes gets directionSides if its config has
+	 * no value for it. Else flows and trees get directionSides, as the tiles.
 	 */
 	EditorUi.createLayoutFormEntry = function(values, base, initial)
 	{
@@ -518,6 +519,18 @@
 			entry.layout = t.layout;
 			config = EditorUi.mergeLayoutConfig(EditorUi.copyLayoutObject(base.config),
 				EditorUi.getLayoutFormConfig(initial), config);
+
+			// A new direction frees the connection points on the sides of the
+			// old one once, as the tiles do, also in a layout container, whose
+			// childLayout never has directionSides (a one-shot, see
+			// containerOneShotOptions; Codex's review of #2063: from top to
+			// bottom switched to left to right, the connectors kept starting
+			// at the bottom). A value in the config, eg. false, stays.
+			if ((t.elk == 'layered' || t.elk == 'mrtree') && values.direction != initial.direction &&
+				config.directionSides == null)
+			{
+				config.directionSides = true;
+			}
 		}
 
 		else if (t.elk == 'layered' || t.elk == 'mrtree')
@@ -880,7 +893,10 @@
 	 * the end of the edit: directionSides is never in their childLayout
 	 * (containerOneShotOptions), so a connection point that the user sets
 	 * afterwards stays. This includes the connectors in the groups in the
-	 * containers, which the layout lays out too (Codex's review of #2056).
+	 * containers, which the layout lays out too (Codex's review of #2056),
+	 * and the connectors to the shapes in the shapes that the layout lays out
+	 * as one shape, eg. a layout container in the container, which lose the
+	 * connection point at the other end only (Codex's review of #2064).
 	 * Connectors to cells outside a container keep theirs,
 	 * as do hidden connectors and connectors to hidden shapes, and the
 	 * writes to the cells that cannot move are dropped (see
@@ -889,15 +905,33 @@
 	EditorUi.resetContainerDirectionSides = function(graph, containers, direction)
 	{
 		var model = graph.model;
+		var climbed = new mxDictionary();
 
 		// Skips the connectors to hidden shapes, as the layout does, and
 		// takes those in the groups that the layout lays out too
-		var edges = EditorUi.getContainerConnectors(graph, containers, true).filter(function(edge)
+		var edges = EditorUi.getContainerConnectors(graph, containers, true, climbed).filter(function(edge)
 		{
 			return graph.isCellVisible(edge) && graph.isCellVisible(model.getTerminal(edge, true)) &&
 				graph.isCellVisible(model.getTerminal(edge, false));
 		});
-		var ends = graph.getOffSideConnectionEnds(edges, direction);
+
+		// The layout moves the end of a connector at a shape in a shape that it
+		// lays out as one shape up to that shape and never keeps its connection
+		// point, so only the other end is freed, as on the page (the bridge
+		// reads the connection points of the ends at their terminal only, see
+		// Graph.addDirectionSides)
+		var ends = graph.getOffSideConnectionEnds(edges, direction).filter(function(end)
+		{
+			var up = climbed.get(end.cell);
+
+			if (up != null)
+			{
+				end.source = end.source && !up.source;
+				end.target = end.target && !up.target;
+			}
+
+			return end.source || end.target;
+		});
 
 		if (ends.length > 0)
 		{
@@ -914,9 +948,16 @@
 	 * If groups is true, then the children of the visible, expanded groups
 	 * without a childLayout in the containers count as children too, at any
 	 * depth and without the parts of shapes (children with a relative
-	 * geometry), as the ELK layouts lay them out. Takes linear time.
+	 * geometry), as the ELK layouts lay them out. If the optional
+	 * mxDictionary climbed is given, then the connectors from such a child
+	 * to a cell inside another, visible child (eg. a shape in a layout
+	 * container in the container, a part of a shape or a shape in a
+	 * collapsed group) count too, as the ELK layouts move their end at that
+	 * cell up to the other child (Codex's review of #2064), and climbed gets
+	 * {source, target} for each of them, with true for the moved end.
+	 * Takes linear time, times the depth of the moved ends.
 	 */
-	EditorUi.getContainerConnectors = function(graph, containers, groups)
+	EditorUi.getContainerConnectors = function(graph, containers, groups, climbed)
 	{
 		var model = graph.model;
 		var seen = new mxDictionary();
@@ -951,6 +992,26 @@
 
 			add(containers[i], false);
 
+			// Returns the visible child that the layout of the given container
+			// moves the end at the given cell up to, or null if the cell is
+			// outside the container
+			var climb = function(cell, container)
+			{
+				var parent = model.getParent(cell);
+
+				while (parent != null && parent != container)
+				{
+					if (cells.get(parent) != null && graph.isCellVisible(parent))
+					{
+						return parent;
+					}
+
+					parent = model.getParent(parent);
+				}
+
+				return null;
+			};
+
 			for (var j = 0; j < vertices.length; j++)
 			{
 				var connected = model.getEdges(vertices[j]);
@@ -960,11 +1021,23 @@
 					var src = model.getTerminal(connected[k], true);
 					var trg = model.getTerminal(connected[k], false);
 
-					if (seen.get(connected[k]) == null && src != null && trg != null &&
-						cells.get(src) != null && cells.get(trg) != null)
+					if (seen.get(connected[k]) == null && src != null && trg != null)
 					{
-						seen.put(connected[k], true);
-						edges.push(connected[k]);
+						var srcIn = cells.get(src) != null;
+						var trgIn = cells.get(trg) != null;
+
+						if (srcIn && trgIn)
+						{
+							seen.put(connected[k], true);
+							edges.push(connected[k]);
+						}
+						else if (climbed != null && srcIn != trgIn &&
+							climb((srcIn) ? trg : src, containers[i]) != null)
+						{
+							seen.put(connected[k], true);
+							edges.push(connected[k]);
+							climbed.put(connected[k], {source: !srcIn, target: !trgIn});
+						}
 					}
 				}
 			}
@@ -1443,6 +1516,26 @@
 			result.config = EditorUi.mergeLayoutConfig(EditorUi.copyLayoutObject(now.config),
 				EditorUi.copyLayoutObject(prev.config), EditorUi.copyLayoutObject(entry.config));
 
+			// The form gives a new direction directionSides, which frees the
+			// connection points of the old direction once (see
+			// createLayoutFormEntry). If the layout has that direction now
+			// already (eg. a collaborator chose it and then set a connection
+			// point), then the direction does not change and nothing is freed
+			// (Codex's review of #2064). A directionSides of base stays.
+			var direction = function(e)
+			{
+				var values = EditorUi.getLayoutFormValues(e);
+
+				return (values != null) ? values.direction : null;
+			};
+
+			if (result.config.directionSides === true && (prev.config == null ||
+				typeof prev.config !== 'object' || prev.config.directionSides == null) &&
+				direction(result) != null && direction(result) == direction(now))
+			{
+				delete result.config.directionSides;
+			}
+
 			return [result];
 		}
 
@@ -1784,6 +1877,72 @@
 		}
 
 		return result;
+	};
+
+	/**
+	 * Returns a function that runs the given function, a layout of the given
+	 * cells and their descendants (wrapped in keepLockedGeometries, so that
+	 * the labels are placed on the final routes), and then moves apart the
+	 * labels of the connectors among them between the same two shapes that
+	 * are on top of each other (see Graph.separateEdgeLabels; Kym, 7 Dec
+	 * 2026), in the same edit. The labels of connectors that keep their
+	 * geometries (see keepLockedGeometries with the given isLocked and
+	 * routing) stay, the others go next to them.
+	 */
+	EditorUi.separateLayoutEdgeLabels = function(graph, cells, fn, isLocked, routing)
+	{
+		return function()
+		{
+			var result = fn.apply(this, arguments);
+			var model = graph.getModel();
+			var seen = new mxDictionary();
+			var edges = [];
+
+			var isKept = function(cell)
+			{
+				return cell != null && ((isLocked != null) ? isLocked(cell) :
+					!graph.isCellMovable(cell));
+			};
+
+			var isFixed = function(edge)
+			{
+				var source = isKept(model.getTerminal(edge, true));
+				var target = isKept(model.getTerminal(edge, false));
+
+				return isKept(edge) || (source && target) ||
+					(routing === true && (source || target));
+			};
+
+			// Connectors of Orthogonal Routing get their routes at the end of
+			// the edit (see LibavoidRouting), so their labels stay
+			var isAuto = function(cell)
+			{
+				return typeof LibavoidRouting !== 'undefined' &&
+					typeof LibavoidRouting.isAutoEdge === 'function' &&
+					LibavoidRouting.isAutoEdge(graph, cell);
+			};
+
+			for (var i = 0; i < cells.length; i++)
+			{
+				if (cells[i] != null && model.contains(cells[i]))
+				{
+					var found = model.filterDescendants(function(cell)
+					{
+						return model.isEdge(cell) && !seen.get(cell) && !isAuto(cell);
+					}, cells[i]);
+
+					for (var j = 0; j < found.length; j++)
+					{
+						seen.put(found[j], true);
+						edges.push(found[j]);
+					}
+				}
+			}
+
+			graph.separateEdgeLabels(edges, isFixed);
+
+			return result;
+		};
 	};
 
 	/**
@@ -2152,6 +2311,12 @@
 		var lockedCells = (scope.cells != null) ? scope.cells :
 			((parent == graph.getDefaultParent()) ? [graph.model.getRoot()] : [parent]);
 
+		// The labels that a layout moves apart are those of the cells that it
+		// lays out: on the page, of the active layer, which the picture of the
+		// tile shows (Codex's review of #2168); Connectors only takes all
+		// layers, as it routes the connectors of all layers
+		var labelCells = (scope.cells != null) ? scope.cells : [parent];
+
 		// Ends the list once, also after an error or if the parent is gone
 		// (the layouts after it do not run)
 		var finish = function()
@@ -2191,8 +2356,10 @@
 				run.depth++;
 			}
 
-			this.executeLayout(EditorUi.keepLockedGeometries(graph, lockedCells,
-				exec, null, routing), animate, function()
+			this.executeLayout(EditorUi.separateLayoutEdgeLabels(graph,
+				(routing) ? lockedCells : labelCells,
+				EditorUi.keepLockedGeometries(graph, lockedCells, exec, null, routing),
+				null, routing), animate, function()
 			{
 				if (!ended)
 				{
@@ -2324,6 +2491,9 @@
 		var editorUi = this.editorUi;
 		var cells = editorUi.getLayoutScopeCells(scope, LayoutPreviews.maxCells);
 		this.parent = (scope != null) ? scope.parent : null;
+		// Selected layout containers get the layout as their child layout,
+		// which leaves the labels (see applyLayoutList)
+		this.containers = scope != null && scope.containers != null;
 		this.cells = null;
 		this.sources = null;
 		this.locked = null;
@@ -2728,6 +2898,11 @@
 		var t0 = Date.now();
 		var example = job.example || this.cells == null || this.time > LayoutPreviews.timeLimit;
 		var container = job.container;
+		// The labels of connectors between the same shapes go apart as Apply
+		// moves them (see separateLayoutEdgeLabels): not for a function, which
+		// draws the picture of what it applies (Tidy up, which does not move
+		// labels apart), nor for layout containers (Codex's review of #2165)
+		var separate = typeof job.list !== 'function' && !this.containers;
 
 		// Replaces the previous picture of the container
 		for (var i = this.graphs.length - 1; i >= 0; i--)
@@ -2862,7 +3037,16 @@
 											try
 											{
 												// Locked shapes stay, as in applyLayoutList
-												EditorUi.keepLockedGeometries(graph, [parent], apply, isLocked, routing)();
+												var exec = EditorUi.keepLockedGeometries(graph, [parent],
+													apply, isLocked, routing);
+
+												if (separate)
+												{
+													exec = EditorUi.separateLayoutEdgeLabels(graph, [parent],
+														exec, isLocked, routing);
+												}
+
+												exec();
 											}
 											finally
 											{
@@ -2884,10 +3068,18 @@
 							model.beginUpdate();
 							try
 							{
-								EditorUi.keepLockedGeometries(graph, [parent], function()
+								var exec = EditorUi.keepLockedGeometries(graph, [parent], function()
 								{
 									layout.execute(parent);
-								}, isLocked, routing)();
+								}, isLocked, routing);
+
+								if (separate)
+								{
+									exec = EditorUi.separateLayoutEdgeLabels(graph, [parent],
+										exec, isLocked, routing);
+								}
+
+								exec();
 							}
 							finally
 							{
@@ -5967,6 +6159,20 @@
 		if (this.editorUi.inlineToolbar != null)
 		{
 			hide(this.editorUi.inlineToolbar.toolbar);
+		}
+
+		// The arrows of the hovered or selected shape (HoverIcons, in the
+		// container of the graph, not in its panes) are at the shape of the
+		// diagram, not where the picture shows it, and would add a shape to
+		// it (the driver, 10 December 2026: they stayed next to the picture).
+		// The class also hides the arrows that are not on the canvas yet, as
+		// they keep it when they are added while the picture shows (eg. the
+		// arrows of the selected shape in Fusion, a hover that ends after the
+		// pointer left the shape, see HoverIcons.update); restoreHidden shows
+		// them again where the shape is, also after a layout is applied
+		if (this.editorUi.hoverIcons != null)
+		{
+			this.editorUi.hoverIcons.visitNodes(hide);
 		}
 	};
 

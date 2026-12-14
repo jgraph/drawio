@@ -790,6 +790,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="SimpleShapeLibraries.js" />
 				<file name="SimpleUsedShapes.js" />
 				<file name="SimpleTidy.js" />
+				<file name="SimpleTables.js" />
 			</sources>
 		</jscomp>
 
@@ -807,6 +808,13 @@ OUTPUT FILES (in src/main/webapp/js/):
 		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="^[ \t]+" flags="gm" replace=""/>
 		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="[ \t]+$" flags="gm" replace=""/>
 		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="(\r?\n)\s*\n" flags="g" replace="\1"/>
+
+		<!-- The release of the stylesheet, which must equal EditorUi.VERSION of
+		     app.min.js (the custom property fusion-css-version of the rule
+		     .geSmCssVersion, SimpleUi.isCssVersion), so that a page never runs
+		     the scripts of one release with the stylesheet of another; no two
+		     hyphens in a row in a comment, which XML forbids -->
+		<replace if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" token="@DRAWIO-VERSION@" value="${version}"/>
 
 		<!-- Final cleanup -->
 		<delete file="${basedir}/Graph-Stylesheet.js"/>

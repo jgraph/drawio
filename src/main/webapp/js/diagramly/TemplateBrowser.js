@@ -2112,7 +2112,11 @@ EditorUi.prototype.createNewDialogPlace = function(dlg, skin)
 
 		if (modes.length > 1)
 		{
-			place.className = cls.place + ' ' + cls.placePick;
+			// geSelectIndent: the room for the logo where the browser drops
+			// the padding of the list (Safari on macOS; Fusion's list has no
+			// native look and keeps its padding)
+			place.className = cls.place + ' ' + cls.placePick +
+				((EditorUi.isSelectPaddingDropped()) ? ' geSelectIndent' : '');
 			select = document.createElement('select');
 			select.className = cls.placeSelect;
 			select.setAttribute('aria-label', where);
@@ -2127,6 +2131,24 @@ EditorUi.prototype.createNewDialogPlace = function(dlg, skin)
 
 			select.value = (mxUtils.indexOf(modes, chosen) >= 0) ? chosen : initial;
 			place.appendChild(select);
+
+			// Safari sizes the list by its longest entry without the indent,
+			// which cut that entry (Google D): the indent is added to the
+			// width once the list is shown (not shown: the entry stays cut)
+			if (EditorUi.isSelectPaddingDropped())
+			{
+				var shown = select;
+
+				window.setTimeout(function()
+				{
+					var indent = (shown.offsetWidth > 0) ? parseFloat(window.getComputedStyle(shown).textIndent) : 0;
+
+					if (indent > 0)
+					{
+						shown.style.minWidth = (shown.offsetWidth + indent) + 'px';
+					}
+				}, 0);
+			}
 
 			mxEvent.addListener(select, 'change', function()
 			{

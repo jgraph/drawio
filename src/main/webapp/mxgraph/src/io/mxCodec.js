@@ -132,6 +132,16 @@ function mxCodec(document)
 mxCodec.allowlist = null;
 
 /**
+ * Variable: directives
+ *
+ * Array of the node names that <mxObjectCodec> reads as directives and not
+ * as values: add in <mxObjectCodec.decodeChild> and include in
+ * <mxObjectCodec.processInclude>. <normalizeElement> replaces them as local
+ * names of nodes in a namespace. Default is ['add', 'include'].
+ */
+mxCodec.directives = ['add', 'include'];
+
+/**
  * Variable: document
  *
  * The owner document of the codec.
@@ -531,12 +541,82 @@ mxCodec.prototype.decode = function(node, into)
 		}
 		else
 		{
-			obj = node.cloneNode(true);
+			// A node in a namespace, eg. a field of a cell in a file whose
+			// model is in the XHTML namespace, is a plain element like any
+			// other, as mxUtils.clone, which clones the pages of realtime
+			// files, cannot copy an HTML element and the encoder drops it
+			obj = this.normalizeElement(node.cloneNode(true));
 			obj.removeAttribute('as');
 		}
 	}
-	
+
 	return obj;
+};
+
+/**
+ * Function: normalizeElement
+ *
+ * Returns the given clone of an XML node as a plain element. A node in the
+ * XHTML, SVG or MathML namespace is an HTML, SVG or MathML element, which
+ * <mxUtils.isNode> does not accept, so that it would be lost when it is
+ * encoded, and which <mxUtils.clone> cannot copy (eg. "Failed to construct
+ * 'HTMLUnknownElement': Illegal constructor"). Such a node is moved into an
+ * element without a namespace with the same local name, the same attributes
+ * except for the default namespace declaration and the same child nodes. A
+ * local name that is the name of a codec or of a constructor that <decode>
+ * looks up (<getConstructor>) is replaced with UserObject, as the name
+ * decides how the node is decoded when it is encoded and decoded again, eg.
+ * h:mxCell is a user object but mxCell is a cell, and a field h:mxPoint is an
+ * element but mxPoint is a point. The codecs of some constructors such as
+ * mxPoint are only registered when they are first used. A local name in
+ * <directives> is replaced too, as the object codec reads such a node as a
+ * directive and not as a value, eg. a field h:add is an element but add is a
+ * primitive value without its child nodes, and include is skipped. Other
+ * nodes are returned unchanged.
+ *
+ * Parameters:
+ *
+ * clone - Clone of the XML node to be normalized. Its child nodes are moved
+ * into the result.
+ */
+mxCodec.prototype.normalizeElement = function(clone)
+{
+	if (!mxUtils.isNode(clone))
+	{
+		var name = clone.localName;
+
+		if (mxCodecRegistry.codecs[name] != null ||
+			mxCodecRegistry.aliases[name] != null ||
+			mxUtils.indexOf(mxCodec.directives, name) >= 0 ||
+			this.getConstructor(name) != null)
+		{
+			name = 'UserObject';
+		}
+
+		var elt = clone.ownerDocument.createElementNS(null, name);
+
+		for (var i = 0; i < clone.attributes.length; i++)
+		{
+			var attr = clone.attributes[i];
+
+			// The default namespace declaration would put the element
+			// back into the namespace when it is encoded and decoded
+			// again. Prefixed declarations are kept.
+			if (attr.name != 'xmlns')
+			{
+				elt.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
+			}
+		}
+
+		while (clone.firstChild != null)
+		{
+			elt.appendChild(clone.firstChild);
+		}
+
+		clone = elt;
+	}
+
+	return clone;
 };
 
 /**

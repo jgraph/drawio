@@ -397,6 +397,31 @@
 	EditorUi.enableHtmlEditOption = true;
  
 	/**
+	 * Returns true if the browser drops the padding of a styled list (select):
+	 * Safari on macOS computes 0px for it, whatever the stylesheet says
+	 * (measured in the WebKit of macOS 27.2, 12 December 2026), so a logo
+	 * inside a list cannot get its room from the padding there. Asked once
+	 * with a hidden list, when the first such list is built. Lists with a
+	 * logo inside take the class geSelectIndent then, which makes the room
+	 * with a text-indent (not in every browser: Firefox applies the indent
+	 * of a list twice and hides its arrow).
+	 */
+	EditorUi.isSelectPaddingDropped = function()
+	{
+		if (EditorUi.selectPaddingDropped == null && document.body != null)
+		{
+			var select = document.createElement('select');
+			select.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;' +
+				'border:1px solid gray;padding-left:20px;';
+			document.body.appendChild(select);
+			EditorUi.selectPaddingDropped = parseFloat(window.getComputedStyle(select).paddingLeft) < 20;
+			document.body.removeChild(select);
+		}
+
+		return EditorUi.selectPaddingDropped == true;
+	};
+
+	/**
 	 * Returns true when Mermaid support is usable. This is the central
 	 * feature gate for all Mermaid entry points (insert dialog and menu,
 	 * AI generation, embed descriptors, double-click edit, headless
@@ -660,6 +685,19 @@
 	};
 
 	/**
+	 * Returns true if the given window.onerror arguments describe Firefox's
+	 * error for code that touches an object of a window or an add-on that the
+	 * browser has already released ("dead object"), without a location. Such
+	 * errors come from browser extensions that keep references into the page
+	 * after it or they were reloaded: errors of the app's scripts always carry
+	 * a line number.
+	 */
+	EditorUi.isDeadObjectError = function(message, linenumber)
+	{
+		return message == 'TypeError: can\'t access dead object' && !linenumber;
+	};
+
+	/**
 	 * Returns true if the given window.onerror message is the notice of a
 	 * ResizeObserver loop: the browser delivers the remaining notifications
 	 * in the next frame, so nothing failed and the app keeps working. Older
@@ -696,12 +734,23 @@
 	 * the desktop app are file: URLs like its page). An error of the app's
 	 * scripts whose message quotes such a text (JSON.parse quotes its input,
 	 * a property read its key, and both can come from a diagram) is still
-	 * logged and shown.
+	 * logged and shown. Errors of a script file that a security product
+	 * loads into every page from its own host (see injectedScriptHosts) are
+	 * matched by the host of that URL, whatever the message.
 	 */
 	EditorUi.isInjectedScriptError = function(message, url)
 	{
 		var u = (url != null) ? String(url) : '';
 		var scheme = /^([a-z][a-z0-9+.\-]*:)/i.exec(u);
+		var host = /^https?:\/\/([^\/?#:@]+)(:\d+)?([\/?#]|$)/i.exec(u);
+
+		for (var i = 0; host != null && i < EditorUi.injectedScriptHosts.length; i++)
+		{
+			if (host[1].toLowerCase() == EditorUi.injectedScriptHosts[i])
+			{
+				return true;
+			}
+		}
 
 		if (typeof message === 'string' && (u === '' || u.split('#')[0] ===
 			window.location.href.split('#')[0] || (scheme != null &&
@@ -721,6 +770,15 @@
 	};
 
 	/**
+	 * Hosts of script files that isInjectedScriptError matches by the URL of
+	 * the error: zerophishing.iaas.checkpoint.com serves zp.js, the
+	 * anti-phishing script that Check Point's browser protection loads into
+	 * every page (it reads its own zp_token). The app loads no script from
+	 * these hosts.
+	 */
+	EditorUi.injectedScriptHosts = ['zerophishing.iaas.checkpoint.com'];
+
+	/**
 	 * Texts in the messages of errors that isInjectedScriptError matches:
 	 * zaloJSV2 is the bridge object of the in-app browser of the Zalo app,
 	 * window.ethereum. is the provider object that the script of the built-in
@@ -730,12 +788,39 @@
 	 * app calls a native object that the app has already released,
 	 * __firefox__ is the object that the scripts of Firefox for iOS (reader
 	 * mode and others) expect in the page, SCDynimacBridge is the bridge
-	 * object that the script of an iOS in-app browser expects there, and
-	 * WeixinJSBridge is the bridge object of the WeChat in-app browser.
+	 * object that the script of an iOS in-app browser expects there,
+	 * WeixinJSBridge is the bridge object of the WeChat in-app browser and
+	 * _pcmBridgeCallbackHandler is the callback that the script of another
+	 * iOS in-app browser calls in the page. "Identifier 'nativeIframe' has
+	 * already been declared" is the error of a script that an extension or
+	 * in-app browser evaluates in the page a second time (it declares
+	 * nativeIframe with let or const; the app has no such name).
+	 * "evaluating 'current.offsetLeft'" is Safari's error of a script that
+	 * an extension or in-app browser evaluates in the page, whose function
+	 * getElementViewLeft walks the offsetParent chain past its end (the app
+	 * reads no variable named current there).
+	 * "Can't find variable: isSpecial" is Safari's error of a script that
+	 * an in-app browser evaluates in the page and that calls its own isSpecial
+	 * (the app has no such global; an error of its isSpecialColor comes from
+	 * a script file of the app and is still logged).
+	 * QQHDVideoObj is the video object of the QQ in-app browser, which its
+	 * script calls in the page.
+	 * LanxinJsBridge is the bridge object of the in-app browser of the
+	 * Lanxin messenger.
+	 * "evaluating 'grandParentNode.parentNode'" is Safari's error of a script
+	 * that an extension or in-app browser evaluates in the page, whose
+	 * functions textNodesUnder and processExtraInfo walk the text nodes of
+	 * the page past the root (the app has no variable named grandParentNode).
 	 */
 	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.',
 		'Error invoking postMessage: Java object is gone', '__firefox__',
-		'SCDynimacBridge', 'WeixinJSBridge'];
+		'SCDynimacBridge', 'WeixinJSBridge', '_pcmBridgeCallbackHandler',
+		'Identifier \'nativeIframe\' has already been declared',
+		'evaluating \'current.offsetLeft\'',
+		'Can\'t find variable: isSpecial',
+		'QQHDVideoObj',
+		'LanxinJsBridge',
+		'evaluating \'grandParentNode.parentNode\''];
 
 	/**
 	 * Returns the given file hash for logs: the type character (eg. G for
@@ -8105,9 +8190,28 @@
 			{
 				this.scratchpad = null;
 			}
+
+			this.updateLibraryHeadings();
 		}
 	};
-	
+
+	/**
+	 * Closes the given libraries (see closeLibrary) and updates the headings
+	 * of the libraries once at the end: closing k of L libraries one by one
+	 * updated the headings k times, each time of all open libraries (31.8 s
+	 * to close 1,000 in the theme Fusion in 32.8.5).
+	 */
+	EditorUi.prototype.closeLibraries = function(files)
+	{
+		this.updateLibraryHeadingsAfter(mxUtils.bind(this, function()
+		{
+			for (var i = 0; i < files.length; i++)
+			{
+				this.closeLibrary(files[i]);
+			}
+		}));
+	};
+
 	/**
 	 * Removes the palette of the library with the given ID from the sidebar.
 	 */
@@ -8189,6 +8293,168 @@
 	EditorUi.prototype.getLibraryStorageHint = function(file)
 	{
 		return '';
+	};
+
+	/**
+	 * Returns the name of the storage of the given library, Device or
+	 * Browser, or null if it is unknown. App adds the storages of the cloud.
+	 */
+	EditorUi.prototype.getLibraryStorageName = function(file)
+	{
+		if (typeof LocalLibrary !== 'undefined' && file.constructor == LocalLibrary)
+		{
+			return mxResources.get('device');
+		}
+		else if (typeof StorageLibrary !== 'undefined' && file.constructor == StorageLibrary)
+		{
+			return mxResources.get('browser');
+		}
+
+		return null;
+	};
+
+	/**
+	 * Returns the name of the given open library ({file, title} of
+	 * openLibraries): its title, else the title of its file without .xml, as
+	 * libraryLoaded names its palette.
+	 */
+	EditorUi.prototype.getLibraryName = function(lib)
+	{
+		var name = lib.title;
+
+		if (name == null)
+		{
+			name = lib.file.getTitle();
+
+			if (name != null && /(\.xml)$/i.test(name))
+			{
+				name = name.substring(0, name.lastIndexOf('.'));
+			}
+		}
+
+		return (name != null) ? String(name) : '';
+	};
+
+	/**
+	 * Gives every open library a heading that no other library in the
+	 * shapes has, as two libraries of the same name could not be told apart
+	 * (Kym, 8 December 2026), eg. the scratchpad and its export opened from
+	 * the device: a name that another open library or the scratchpad has
+	 * gets the name of its storage in brackets, Icons (Device), and a number
+	 * if it is still taken. The scratchpad keeps its name, and a heading is
+	 * the plain name again once no other library has it. Keeps the heading in
+	 * the entry of openLibraries (heading) and shows it in the title of the
+	 * palette. Called when a library is loaded or closed, and once at the end
+	 * of updateLibraryHeadingsAfter for all libraries that it loads.
+	 */
+	EditorUi.prototype.updateLibraryHeadings = function()
+	{
+		if (this.libraryHeadingsPaused > 0)
+		{
+			// Updated at the end of updateLibraryHeadingsAfter
+			this.libraryHeadingsChanged = true;
+
+			return;
+		}
+
+		this.libraryHeadingsChanged = false;
+		var libs = this.openLibraries || [];
+		// The keys have a prefix, as the names come from files
+		var count = {};
+		var used = {};
+		var names = [];
+		// The number after the last that each heading was given
+		var next = {};
+
+		var add = function(map, name)
+		{
+			map['n:' + name] = (map['n:' + name] || 0) + 1;
+		};
+
+		if (this.scratchpad != null)
+		{
+			var pad = String(this.scratchpad.getTitle());
+			add(count, pad);
+			add(used, pad);
+		}
+
+		for (var i = 0; i < libs.length; i++)
+		{
+			names.push(this.getLibraryName(libs[i]));
+			add(count, names[i]);
+		}
+
+		for (var i = 0; i < libs.length; i++)
+		{
+			var lib = libs[i];
+			var heading = names[i];
+
+			if (count['n:' + heading] > 1)
+			{
+				var storage = this.getLibraryStorageName(lib.file);
+
+				if (storage != null && storage.length > 0)
+				{
+					heading += ' (' + storage + ')';
+				}
+			}
+
+			// Taken names stay taken, so the numbers below the last that
+			// this heading was given are taken and the search goes on from
+			// there: starting at 2 for each library took n^2 / 2 tests for
+			// n libraries of the same name
+			var unique = heading;
+			var n = next['n:' + heading] || 2;
+
+			while (used['n:' + unique] != null)
+			{
+				unique = heading + ' ' + n;
+				n++;
+			}
+
+			next['n:' + heading] = n;
+			add(used, unique);
+			lib.heading = unique;
+
+			var elts = (this.sidebar != null) ? this.sidebar.palettes[lib.file.getHash()] : null;
+			var label = (elts != null && elts.length > 0 && elts[0] != null) ?
+				elts[0].querySelector('.geTitleLabel') : null;
+
+			if (label != null && label.textContent != unique)
+			{
+				label.textContent = unique;
+			}
+		}
+	};
+
+	/**
+	 * Runs the given function, which loads or closes libraries, and updates
+	 * the headings of the libraries once at the end instead of for each
+	 * library (see updateLibraryHeadings). Loading n libraries updated the
+	 * headings n times, each time of all open libraries: 10.8 s for 1,000
+	 * libraries of the same name on every start in 32.8.4. Updates nothing
+	 * if fn loaded and closed no library: loadLibraries runs it for each
+	 * stored ID that fails at once, eg. of a storage that the user is signed
+	 * out of, which walked all open libraries for each such ID (3.4 s for
+	 * 2,000 IDs and 2,000 libraries on every start in 32.8.5).
+	 */
+	EditorUi.prototype.updateLibraryHeadingsAfter = function(fn)
+	{
+		this.libraryHeadingsPaused = (this.libraryHeadingsPaused || 0) + 1;
+
+		try
+		{
+			fn();
+		}
+		finally
+		{
+			this.libraryHeadingsPaused--;
+
+			if (this.libraryHeadingsChanged)
+			{
+				this.updateLibraryHeadings();
+			}
+		}
 	};
 
 	/**
@@ -8860,6 +9126,7 @@
 		}
 		
 		title.appendChild(buttons);
+		this.updateLibraryHeadings();
 		this.editor.fireEvent(new mxEventObject('libraryLoaded'));
 	};
 
@@ -9034,6 +9301,73 @@
 		this.showDialog(dlg.container, 660, 480, true, false,
 			null, null, null, new mxRectangle(0, 0, w, 280));
 		dlg.init();
+	};
+
+	/**
+	 * The keys of the configuration that the Configuration dialog applies
+	 * without a restart (applyLiveConfig): keys of Editor.featureDefaults that
+	 * are read at the time of the check, such as the phone layout of Fusion
+	 * (fusionPhoneLayout, EditorUi.getSimplePhoneLayout).
+	 */
+	EditorUi.liveConfigKeys = ['fusionPhoneLayout'];
+
+	/**
+	 * Applies the keys of EditorUi.liveConfigKeys that differ between the
+	 * given stored configurations (before and after Apply in the
+	 * Configuration dialog) and lays out the UI again. Returns true if the
+	 * configurations differ in no other key, so that no restart is needed.
+	 * Only where App.main applies the stored configuration at the start (not
+	 * with local=1, in embed mode or with the configuration of the host,
+	 * configure=1): elsewhere a restart does not apply it either, and the
+	 * notice stays as before.
+	 */
+	EditorUi.prototype.applyLiveConfig = function(before, after)
+	{
+		if (!isLocalStorage || urlParams['embed'] == '1' || urlParams['configure'] == '1')
+		{
+			return false;
+		}
+
+		var keys = Object.keys(before).concat(Object.keys(after));
+		var changed = false;
+		var live = true;
+
+		for (var i = 0; i < keys.length; i++)
+		{
+			var name = keys[i];
+
+			if (JSON.stringify(before[name]) != JSON.stringify(after[name]))
+			{
+				if (mxUtils.indexOf(EditorUi.liveConfigKeys, name) >= 0)
+				{
+					// A removed key falls back to the global configuration
+					// below the stored one (window.DRAWIO_CONFIG, App.main; the
+					// settings of the organization do not have these keys),
+					// as after a restart
+					var value = after[name];
+
+					if (value == null && window.DRAWIO_CONFIG != null &&
+						Object.prototype.hasOwnProperty.call(window.DRAWIO_CONFIG, name))
+					{
+						value = window.DRAWIO_CONFIG[name];
+					}
+
+					Editor.setFeatureConfig(name, value);
+					changed = true;
+				}
+				else
+				{
+					live = false;
+				}
+			}
+		}
+
+		if (changed)
+		{
+			this.refresh();
+		}
+
+		return live;
 	};
 
 	/**
@@ -9562,7 +9896,31 @@
 
 					modified = false;
 					closeDialog();
-					editorUi.alert(mxResources.get('restartForChangeRequired'));
+
+					// The keys that apply without a restart (eg. the phone
+					// layout of Fusion) change the UI now, and the notice
+					// is only for the other keys
+					var before = null;
+
+					try
+					{
+						before = (value != null && value.length > 0) ? JSON.parse(value) : {};
+					}
+					catch (e)
+					{
+						// Invalid JSON before: every key may have changed
+					}
+
+					// What was stored, with the values of the managed keys of
+					// the company configuration of the desktop app
+					var stored = localStorage.getItem(key);
+					var after = (stored != null && stored.length > 0) ? JSON.parse(stored) : {};
+
+					if (key != Editor.configurationKey || !isConfigObject(before) ||
+						!isConfigObject(after) || !editorUi.applyLiveConfig(before, after))
+					{
+						editorUi.alert(mxResources.get('restartForChangeRequired'));
+					}
 				}
 			}
 			catch (e)
@@ -12848,13 +13206,21 @@
 	 * names of the layers are written as data-tags and data-layer for CSS (Tags
 	 * and Layers, off by default as they can be private, see
 	 * createSvgImageExport).
+	 * If labelsAsImages and embedFonts are true then each HTML label is only
+	 * the picture of its text, without the foreignObject, so that it keeps
+	 * its font where the font is not installed (Labels as Images, off by
+	 * default: the text cannot be selected or searched, is a raster image and
+	 * the file is bigger, see replaceAlternateContent).
 	 */
 	EditorUi.prototype.exportSvg = function(scale, transparentBackground, ignoreSelection, addShadow,
 		editable, embedImages, border, noCrop, currentPage, linkTarget, theme, exportType,
 		embedFonts, saveFn, addSvgData, grid, icons, allPages, timeout, optimize,
-		imageSize, errorFn, cancelled, tags)
+		imageSize, errorFn, cancelled, tags, labelsAsImages)
 	{
 		var quiet = typeof errorFn === 'function';
+
+		// The pictures of the labels need the fonts in the SVG
+		labelsAsImages = labelsAsImages == true && embedFonts == true;
 
 		// The given step of a quiet export that runs only while it is wanted
 		var step = function(fn)
@@ -12915,7 +13281,7 @@
 							editable, embedImages, border, noCrop, currentPage, linkTarget,
 							theme, exportType, embedFonts, saveFn, addSvgData, grid, icons,
 							allPages, this.exportRetryTimeout, optimize, imageSize,
-							null, null, tags);
+							null, null, tags, labelsAsImages);
 					}
 				}));
 
@@ -12960,7 +13326,7 @@
 					// Removes global foreignObject warning if image fallback is added for text
 					var graphAddForeignObjectWarning = graph.addForeignObjectWarning;
 
-					if (Editor.foreignObjectImages)
+					if (Editor.foreignObjectImages || labelsAsImages)
 					{
 						graph.addForeignObjectWarning = function() {};
 					}
@@ -12985,7 +13351,11 @@
 							return graph.getSvg(bg, scale, border, noCrop, null,
 								ignoreSelection, null, imgExport, (linkTarget == 'blank') ? '_blank' :
 								((linkTarget == 'self') ? '_top' : null), null, null,
-								theme, exportType, null, null, null, grid, optimize);
+								theme, exportType, null, null, null, grid,
+								// The labels as images replace the switches
+								// (see replaceAlternateContent), which Optimize
+								// leaves out
+								optimize && !labelsAsImages);
 						});
 					}
 					finally
@@ -13136,10 +13506,11 @@
 						this.editor.graph.updateFileBaseLinks(svgRoot);
 					}
 
-					// Improves foreignObject fallback for Office/Inkscape
-					if (Editor.foreignObjectImages && embedFonts)
+					// Improves foreignObject fallback for Office/Inkscape, or
+					// replaces the labels with their pictures
+					if ((Editor.foreignObjectImages || labelsAsImages) && embedFonts)
 					{
-						this.replaceAlternateContent(svgRoot, theme, doSave);
+						this.replaceAlternateContent(svgRoot, theme, doSave, labelsAsImages);
 					}
 					else
 					{
@@ -13763,10 +14134,20 @@
 	};
 
 	/**
-	 * Replaces SVG data URIs in images with the actual SVG for
-	 * the images to be supported in apps like Powerpoint.
+	 * Replaces the fallback text of each HTML label (the last child of its
+	 * switch) with the picture of its HTML for viewers without foreignObject
+	 * (Office, Inkscape). If labelsAsImages is true then the picture replaces
+	 * the whole switch, so that viewers with foreignObject show it too and the
+	 * label keeps its font where the font is not installed (Labels as Images,
+	 * see exportSvg); a label whose picture fails or with an image that the
+	 * SVG only links keeps its switch. With the theme auto a label with
+	 * adaptive colors (light-dark() or a custom property, see
+	 * Graph.addAdaptiveColors) then gets a second picture in the colors of the
+	 * dark scheme of its page, which a rule of the root shows instead of the
+	 * first in the dark scheme where light-dark() works, as the colors of the
+	 * rest of the SVG.
 	 */
-	EditorUi.prototype.replaceAlternateContent = function(root, theme, callback)
+	EditorUi.prototype.replaceAlternateContent = function(root, theme, callback, labelsAsImages)
 	{
 		// Collects CSS
 		var css = '';
@@ -13776,6 +14157,203 @@
 		for (var i = 0; i < styles.length; i++)
 		{
 			css += styles[i].innerHTML;
+		}
+
+		// Adds the lower case names of the font families in the given value
+		// of font-family to the given lookup
+		function addFamilies(lookup, value)
+		{
+			var names = String(value).split(',');
+
+			for (var i = 0; i < names.length; i++)
+			{
+				var name = mxUtils.trim(names[i].replace(/\\(.)/g, '$1')).replace(/^['"]|['"]$/g, '');
+
+				if (name != '')
+				{
+					lookup[name.toLowerCase()] = true;
+				}
+			}
+		};
+
+		// The font families that the SVG loads from a URL: Embed Fonts keeps
+		// the URL of a web font that it could not load in its @font-face (see
+		// Editor.embedCssFonts) and the CSS of Google Fonts that it could not
+		// load as an @import (see Editor.embedExtFonts). A picture (an SVG in
+		// an image) loads no URLs, so a label in such a font keeps its switch,
+		// as its picture would show a fallback font for good. Null prototype,
+		// as the names come from the diagram
+		var linkedFonts = null;
+
+		if (labelsAsImages)
+		{
+			linkedFonts = Object.create(null);
+
+			// The @font-face rules up to the next }, which ends the search
+			// where there is none, as [^}]* read the rest of the CSS from each
+			// of many @font-face { that are not closed
+			var faces = [];
+			var face = /@font-face\s*\{/gi;
+			var start = face.exec(css);
+
+			while (start != null)
+			{
+				var end = css.indexOf('}', face.lastIndex);
+
+				if (end < 0)
+				{
+					break;
+				}
+
+				faces.push(css.substring(start.index, end + 1));
+				face.lastIndex = end + 1;
+				start = face.exec(css);
+			}
+
+			for (var i = 0; i < faces.length; i++)
+			{
+				var family = /font-family\s*:\s*([^;}]+)/i.exec(faces[i]);
+
+				// A url() that is not a data URI, with the spaces after the
+				// quote in the optional group, as url\(\s*['"]?\s* tried each
+				// split of a run of spaces between its two \s* (the CSS of a
+				// label can hold such a run in a string, see
+				// Graph.scopeStyleElements: 14.5 s for 100,000 spaces)
+				if (family != null && /url\(\s*(?:['"]\s*)?(?![\s'"]|data:)/i.test(faces[i]))
+				{
+					addFamilies(linkedFonts, family[1]);
+				}
+			}
+
+			// The families of Google Fonts are in the query of the URL, such as
+			// family=IBM+Plex+Sans:wght@400 or family=Roboto|Lato (the & of
+			// the query is &amp; in the CSS of the SVG)
+			var imports = css.match(/@import\s+url\(\s*['"]?[^'")]*/gi) || [];
+
+			for (var i = 0; i < imports.length; i++)
+			{
+				var params = imports[i].match(/[?&;]family=[^&]*/g) || [];
+
+				for (var j = 0; j < params.length; j++)
+				{
+					var names = params[j].substring(params[j].indexOf('=') + 1).split('|');
+
+					for (var k = 0; k < names.length; k++)
+					{
+						try
+						{
+							addFamilies(linkedFonts, decodeURIComponent(
+								names[k].split(':')[0].replace(/\+/g, ' ')));
+						}
+						catch (e)
+						{
+							// ignores malformed URI
+						}
+					}
+				}
+			}
+		}
+
+		// The lower case names of the font families of the given label: the
+		// font-family of each element and the face of each font element, or
+		// null if a font-family has a custom property (var()), whose font is
+		// only known where the label is painted
+		function getLabelFontFamilies(elt)
+		{
+			var lookup = Object.create(null);
+			var elts = [elt].concat(Array.prototype.slice.call(elt.getElementsByTagName('*')));
+
+			for (var i = 0; i < elts.length; i++)
+			{
+				if (elts[i].style != null && elts[i].style.fontFamily)
+				{
+					if (/var\(/i.test(elts[i].style.fontFamily))
+					{
+						return null;
+					}
+
+					addFamilies(lookup, elts[i].style.fontFamily);
+				}
+
+				if (elts[i].nodeName.toLowerCase() == 'font' && elts[i].getAttribute('face'))
+				{
+					addFamilies(lookup, elts[i].getAttribute('face'));
+				}
+			}
+
+			return Object.keys(lookup);
+		};
+
+		// The CSS of the pictures in the dark scheme by the ID of the SVG of
+		// their labels (see getDarkCss)
+		var darkCss = {};
+		var darkLabels = false;
+
+		// The color schemes of the SVGs of the labels (see
+		// Graph.getSvgNodeColorScheme)
+		var schemes = new Map();
+
+		// The ID and the CSS of the picture in the dark scheme of a label in
+		// the given element: the custom properties of the SVG of the label
+		// (see Graph.addAdaptiveColors), which is the root or in an SVG of all
+		// pages its page (see Graph.createSvgWithViews), on the root of the
+		// picture, in the dark scheme
+		function getDarkCss(elt)
+		{
+			var id = '';
+
+			while (elt != null && elt.nodeType == mxConstants.NODETYPE_ELEMENT)
+			{
+				if (elt.nodeName.toLowerCase() == 'svg' && elt.getAttribute('id'))
+				{
+					id = elt.getAttribute('id');
+
+					break;
+				}
+
+				elt = (elt != root) ? elt.parentNode : null;
+			}
+
+			if (darkCss[id] == null)
+			{
+				darkCss[id] = ((id != '') ? css.split('#' + id).join('svg') : css) +
+					' svg { color-scheme: dark; }';
+			}
+
+			return {id: id, css: darkCss[id]};
+		};
+
+		if (labelsAsImages && theme == 'auto')
+		{
+			// Adds the rule that shows the dark pictures, once (callback can
+			// be called twice, see doSave in exportSvg)
+			var cb = callback;
+
+			callback = function(root)
+			{
+				if (darkLabels)
+				{
+					darkLabels = false;
+					var id = root.getAttribute('id');
+
+					if (id == null || id == '')
+					{
+						id = 'ge-svg-' + Editor.guid();
+						root.setAttribute('id', id);
+					}
+
+					// The ID is generated here or in Graph.addAdaptiveColors,
+					// so the rule holds no input of the diagram
+					var style = mxUtils.createElementNs(root.ownerDocument, mxConstants.NS_SVG, 'style');
+					style.setAttribute('type', 'text/css');
+					style.appendChild(root.ownerDocument.createTextNode('@supports (color: light-dark(#000, #fff)) { ' +
+						'@media (prefers-color-scheme: dark) { #' + id + ' .ge-label-light { display: none; } #' +
+						id + ' .ge-label-dark { display: inline; } } }'));
+					root.insertBefore(style, root.firstChild);
+				}
+
+				cb(root);
+			};
 		}
 		
 		// Replaces alternate content with image of text
@@ -13797,7 +14375,7 @@
 		var imgCache = {};
 		var convert = [];
 
-		function replaceElt(switchElt, x, y, size, src)
+		function createImage(x, y, size, src)
 		{
 			var node = mxUtils.createElementNs(root.ownerDocument,
 				mxConstants.NS_SVG, 'image');
@@ -13816,9 +14394,62 @@
 			{
 				node.setAttributeNS(mxConstants.NS_XLINK, 'xlink:href', src);
 			}
-			
-			switchElt.replaceChild(node, switchElt.lastChild);
+
+			return node;
+		};
+
+		// The picture replaces the switch if picture is true, the dark picture
+		// is null where the label has none
+		function replaceElt(switchElt, x, y, size, src, picture, dark, darkSrc)
+		{
+			if (!picture)
+			{
+				// A picture that failed keeps the fallback text
+				if (src != null)
+				{
+					switchElt.replaceChild(createImage(x, y, size, src), switchElt.lastChild);
+				}
+			}
+			else if (src != null && (!dark || darkSrc != null))
+			{
+				var parent = switchElt.parentNode;
+				var node = createImage(x, y, size, src);
+				parent.insertBefore(node, switchElt);
+
+				if (dark)
+				{
+					node.setAttribute('class', 'ge-label-light');
+					var darkNode = createImage(x, y, size, darkSrc);
+					darkNode.setAttribute('class', 'ge-label-dark');
+					// Shown by the rule of the root (see callback)
+					darkNode.setAttribute('display', 'none');
+					parent.insertBefore(darkNode, switchElt);
+					darkLabels = true;
+				}
+
+				parent.removeChild(switchElt);
+			}
+
 			done();
+		};
+
+		// The picture of the given HTML, cached by the given key
+		function toPng(key, html, size, css, fn)
+		{
+			var cachedSrc = imgCache[key];
+
+			if (cachedSrc == null)
+			{
+				Graph.htmlToPng(html, size.width, size.height, function(src)
+				{
+					imgCache[key] = src;
+					fn(src);
+				}, css);
+			}
+			else
+			{
+				fn(cachedSrc);
+			}
 		};
 
 		// Create an image for the given foreignObject
@@ -13836,6 +14467,35 @@
 						var x = parseInt(temp.style.marginLeft);
 						var y = parseInt(temp.style.paddingTop);
 						var measure = temp.getElementsByTagName('div')[1];
+
+						// The picture replaces the label, except where the label
+						// has an image that the SVG only links or a font that it
+						// only links (see linkedFonts), or where it may have one
+						// (a font of a custom property), as the picture (an SVG
+						// in an image) loads no URLs
+						var families = (labelsAsImages) ? getLabelFontFamilies(temp) : null;
+						var picture = labelsAsImages && !Array.prototype.some.call(
+							temp.getElementsByTagName('img'), function(img)
+						{
+							var src = img.getAttribute('src');
+
+							return src != null && src != '' && src.substring(0, 5) != 'data:';
+						}) && ((families != null) ? !families.some(function(name)
+						{
+							return linkedFonts[name] == true;
+						}) : Object.keys(linkedFonts).length == 0);
+
+						// A foreignObject above the top of the SVG has its
+						// position (see mxSvgCanvas2D.text), which the picture
+						// that replaces the label takes; the fallback picture
+						// stays as it was
+						var fo = divs[0].parentNode;
+
+						if (picture && fo != null && fo.nodeName == 'foreignObject')
+						{
+							x += parseFloat(fo.getAttribute('x')) || 0;
+							y += parseFloat(fo.getAttribute('y')) || 0;
+						}
 
 						var rl = false;
 						var vertical = false;
@@ -13905,11 +14565,61 @@
 								h = parseInt(temp.style.height);
 							}
 
+							// The parts of the text outside the box of the label (a
+							// word longer than the width of a wrapped label), which
+							// the foreignObject shows and a picture keeps
+							var overflow = null;
+							var fontSize = parseFloat(measure.style.fontSize) || 0;
+
+							if (picture && !vertical)
+							{
+								var tb = temp.getBoundingClientRect();
+								var mb = measure.getBoundingClientRect();
+								var ink = {left: mb.left, top: mb.top, right: mb.right, bottom: mb.bottom};
+
+								var add = function(b)
+								{
+									if (b.width > 0 || b.height > 0)
+									{
+										ink.left = Math.min(ink.left, b.left);
+										ink.top = Math.min(ink.top, b.top);
+										ink.right = Math.max(ink.right, b.right);
+										ink.bottom = Math.max(ink.bottom, b.bottom);
+									}
+								};
+
+								// The text and the elements of the label, which
+								// overflow the inner div where it has a width
+								// (overflow Block, a child that is wider), and the
+								// largest font size of the label for the margin
+								var range = document.createRange();
+								range.selectNodeContents(measure);
+								add(range.getBoundingClientRect());
+								var elts = measure.getElementsByTagName('*');
+
+								for (var j = 0; j < elts.length; j++)
+								{
+									add(elts[j].getBoundingClientRect());
+									fontSize = Math.max(fontSize, parseFloat(
+										mxUtils.getCurrentStyle(elts[j]).fontSize) || 0);
+								}
+
+								overflow = {left: Math.max(0, Math.ceil(tb.left - ink.left)),
+									top: Math.max(0, Math.ceil(tb.top - ink.top)),
+									right: Math.max(0, Math.ceil(ink.right - tb.left - w)),
+									bottom: Math.max(0, Math.ceil(ink.bottom - tb.top - h))};
+							}
+
 							document.body.removeChild(temp);
 							size = new mxRectangle(x, y, w, h);
+							size.overflow = overflow;
+							size.fontSize = fontSize;
 							sizeCache[html] = size;
 						}
-						
+
+						var over = size.overflow;
+						var maxFontSize = size.fontSize;
+
 						if (temp.style.height == '1px')
 						{
 							if (alignItems == 'unsafe center')
@@ -13941,25 +14651,71 @@
 						size = new mxRectangle(x, y, size.width, size.height +
 							(parseInt(measure.style.fontSize) / 4));
 
+						// A picture that replaces the text keeps the text outside
+						// the box of the label (see overflow above) and the parts
+						// of the glyphs outside the box of the text (italic and
+						// script fonts) up to half the largest font size of the
+						// label on each side; the fallback picture stays as it was
+						if (picture && !vertical)
+						{
+							var pad = Math.ceil((maxFontSize || 0) / 2);
+							var padLeft = pad + ((over != null) ? over.left : 0);
+							var padTop = pad + ((over != null) ? over.top : 0);
+							// Without the styles of the measuring above
+							temp.style.position = '';
+							temp.style.visibility = '';
+							temp.style.paddingLeft = padLeft + 'px';
+							temp.style.paddingTop = padTop + 'px';
+							html = temp.outerHTML;
+							x -= padLeft;
+							y -= padTop;
+							size = new mxRectangle(x, y, size.width + padLeft + pad + ((over != null) ? over.right : 0),
+								size.height + padTop + pad + ((over != null) ? over.bottom : 0));
+						}
+
+						// The picture has the colors of the scheme of the SVG of
+						// its label (see getSvg and Graph.createSvgWithViews),
+						// which the foreignObject has: in the dark scheme the
+						// colors of the dark scheme, in a light scheme or without
+						// a scheme the light colors, and with both (the theme
+						// auto) the light colors and a second picture in the
+						// dark colors for adaptive colors (see getDarkCss)
+						var scheme = (picture) ? Graph.getSvgNodeColorScheme(switchElt, schemes) : null;
+						var pictureCss = css;
+						var key = html;
+						var dark = null;
+
+						if (scheme == 'dark')
+						{
+							var schemeCss = getDarkCss(switchElt);
+							pictureCss = schemeCss.css;
+							key = 'dark:' + schemeCss.id + ':' + html;
+						}
+						else if (picture && scheme == null && theme == 'auto' &&
+							/light-dark\(|var\(/.test(html))
+						{
+							dark = getDarkCss(switchElt);
+						}
+
 						// Sequence of async conversion to images
 						convert.push(mxUtils.bind(this, function(next)
 						{
-							var cachedSrc = imgCache[html];
-
-							if (cachedSrc == null)
+							toPng(key, html, size, pictureCss, function(src)
 							{
-								Graph.htmlToPng(html, size.width, size.height, mxUtils.bind(this, function(src)
+								if (dark != null && src != null)
 								{
-									replaceElt(switchElt, x, y, size, src);
-									imgCache[html] = src;
+									toPng('dark:' + dark.id + ':' + html, html, size, dark.css, function(darkSrc)
+									{
+										replaceElt(switchElt, x, y, size, src, picture, true, darkSrc);
+										next();
+									});
+								}
+								else
+								{
+									replaceElt(switchElt, x, y, size, src, picture, dark != null, null);
 									next();
-								}), css);
-							}
-							else
-							{
-								replaceElt(switchElt, x, y, size, cachedSrc);
-								next();
-							}
+								}
+							});
 						}));
 					}
 					catch (e)
@@ -14066,15 +14822,18 @@
 	};
 
 	/**
-	 * Appends an "Advanced" collapsible section to the given container. Returns the
-	 * inner content element to which callers append rows. The dialog grows naturally
-	 * when expanded because showDialog is called with null height.
+	 * Appends a collapsible section to the given container, named by the
+	 * resource of the given key or More options (Kym, 9 December 2026: the
+	 * sections of the export dialogs of Classic and Simple said More options
+	 * or Advanced; "they should all be More options"). Returns the inner
+	 * content element to which callers append rows. The dialog grows
+	 * naturally when expanded because showDialog is called with null height.
 	 */
 	EditorUi.prototype.addAdvancedSection = function(parent, labelKey)
 	{
 		var title = document.createElement('div');
 		title.className = 'geCollapsibleTitle';
-		mxUtils.write(title, mxResources.get(labelKey || 'advanced'));
+		mxUtils.write(title, mxResources.get(labelKey || 'moreOptions'));
 
 		var contentWrapper = document.createElement('div');
 		contentWrapper.className = 'geCollapsibleContent geCollapsed';
@@ -14185,6 +14944,8 @@
 		var editSelect = document.createElement('select');
 		editSelect.style.maxWidth = '200px';
 		editSelect.className = 'geBtn';
+		// What Edit opens (the label belongs to the check box)
+		editSelect.setAttribute('aria-label', mxResources.get('edit'));
 
 		var blankOption = document.createElement('option');
 		blankOption.setAttribute('value', 'blank');
@@ -14275,9 +15036,13 @@
 		mxUtils.write(linkLabel, mxResources.get('links') + ':');
 		linkRow.appendChild(linkLabel);
 
+		// Keeps the left padding of the other selects of the section, so its
+		// text starts where theirs does (Chrome draws the padding of a select,
+		// Safari does not); no padding on the right, as the row has no room
+		// for a wider select next to the border color
 		var linkSelect = document.createElement('select');
 		linkSelect.style.width = '100px';
-		linkSelect.style.padding = '0px';
+		linkSelect.style.paddingRight = '0px';
 		linkSelect.style.marginRight = '10px';
 		linkSelect.className = 'geBtn';
 
@@ -14450,9 +15215,10 @@
 		}
 		else
 		{
+			// The padding of the other selects, so the text starts where
+			// theirs does (as the select of the links)
 			select.style.flex = 'none';
 			select.style.width = '160px';
-			select.style.padding = '0px';
 		}
 
 		if (linkSection != null && linkSection.row != null && linkSection.row.parentNode == div)
@@ -14867,6 +15633,8 @@
 		linkSelect.style.margin = '0 4px 8px 4px';
 		linkSelect.style.width = 'calc(100% - 8px)';
 		linkSelect.style.boxSizing = 'border-box';
+		// The list has no label: a copy of the diagram or its URL
+		linkSelect.setAttribute('aria-label', mxResources.get('diagram'));
 
 		var makeCopy = document.createElement('option');
 		mxUtils.write(makeCopy, mxResources.get('includeCopyOfMyDiagram'));
@@ -15100,6 +15868,8 @@
 		linkSelect.style.margin = '0 4px 8px 4px';
 		linkSelect.style.width = 'calc(100% - 8px)';
 		linkSelect.style.boxSizing = 'border-box';
+		// The list has no label: a copy of the diagram or its URL
+		linkSelect.setAttribute('aria-label', mxResources.get('diagram'));
 
 		helpLink = (helpLink != null) ? helpLink :
 			'https://www.drawio.com/docs/manual/export/publish-link/';
@@ -15741,7 +16511,7 @@
 
 				var flags = ['transparent', 'include', 'shadow', 'grid', 'embedImages',
 					'embedFonts', 'embedCellMetadata', 'embedTagsAndLayers', 'embedIcons',
-					'optimize'];
+					'optimize', 'labelsAsImages'];
 
 				for (var i = 0; i < flags.length; i++)
 				{
@@ -16626,6 +17396,15 @@
 		cb10.setAttribute('type', 'checkbox');
 		cb10.id = 'geCheckbox-' + Editor.guid();
 
+		// Labels as Images: each HTML label only the picture of its text, off
+		// by default (see EditorUi.exportSvg), with the choice of the user
+		// while Embed Fonts grays it out
+		var cb13 = document.createElement('input');
+		cb13.setAttribute('type', 'checkbox');
+		cb13.id = 'geCheckbox-' + Editor.guid();
+		var labelsAsImagesChoice = this.lastExportLabelsAsImages == true;
+		var updateLabelsAsImages = function() {};
+
 		// The size of the embedded bitmaps (see EditorUi.resampleSvgImages),
 		// only where a page of the file has bitmaps; the pages that were not
 		// shown are read once while the dialog is open (bitmapSources)
@@ -17086,6 +17865,37 @@
 			embedFontRow.appendChild(lbl);
 			advSection.appendChild(embedFontRow);
 
+			// Labels as Images (jgraph/drawio#5880): the label keeps its font
+			// where the font is not installed. Grayed out without Embed Fonts,
+			// which the pictures need, and checked again with it if it was
+			var labelsRow = document.createElement('div');
+			labelsRow.className = 'geDialogCheckRow';
+			cb13.setAttribute('data-info', 'labelsAsImagesInfo');
+			labelsRow.appendChild(cb13);
+			var lbl = document.createElement('label');
+			mxUtils.write(lbl, mxResources.get('labelsAsImages'));
+			lbl.setAttribute('for', cb13.id);
+			labelsRow.appendChild(lbl);
+			advSection.appendChild(labelsRow);
+
+			updateLabelsAsImages = function()
+			{
+				EditorUi.setOptionDisabledReason(cb13, (!cb7.checked) ?
+					mxResources.get('onlyWithOption', [mxResources.get('embedFonts')]) : null);
+				cb13.checked = cb7.checked && labelsAsImagesChoice;
+			};
+
+			mxEvent.addListener(cb13, 'change', function()
+			{
+				if (!cb13.disabled)
+				{
+					labelsAsImagesChoice = cb13.checked;
+				}
+			});
+
+			mxEvent.addListener(cb7, 'change', updateLabelsAsImages);
+			updateLabelsAsImages();
+
 			cb8.checked = (this.lastEmbedCellMetadata != null) ?
 				this.lastEmbedCellMetadata : false;
 
@@ -17318,6 +18128,8 @@
 					values.embedTagsAndLayers = cb12.checked;
 					values.embedIcons = cb9.checked;
 					values.optimize = cb10.checked;
+					// The choice, also while Embed Fonts grays it out
+					values.labelsAsImages = labelsAsImagesChoice;
 				}
 
 				// Only a choice that applies, as the remembered choice: a
@@ -17450,6 +18262,11 @@
 					// A preset without optimize was saved before the option and
 					// exported with the fallback text, so it turns Optimize off
 					cb10.checked = values.optimize === true;
+
+					// A preset without labelsAsImages was saved before the option
+					// and exported the labels as text, so it turns it off
+					labelsAsImagesChoice = values.labelsAsImages === true;
+					updateLabelsAsImages();
 				}
 
 				// A preset without imageSize exported the images as they are
@@ -17489,6 +18306,7 @@
 			embedTags: (embedOption) ? cb12 : null,
 			embedIcons: (embedOption) ? cb9 : null,
 			optimize: (embedOption) ? cb10 : null,
+			labelsAsImages: (embedOption) ? cb13 : null,
 			imageSize: (imageSizeVisible) ? imageSizeSelect : null, presets: presetsRow};
 
 		// The arguments of the callback, with the given value of Optimize for
@@ -17506,7 +18324,7 @@
 				cb9.checked && embedOption, pagesVisible && pagesSelect.value == 'allPages',
 				((optimize != null) ? optimize : cb10.checked) && embedOption,
 				(imageSizeVisible && !imageSizeSelect.disabled) ? imageSizeSelect.value : null,
-				cb12.checked && embedOption];
+				cb12.checked && embedOption, cb13.checked && embedOption];
 		};
 
 		// Every control of the dialog (the skins of the Export dialog move them
@@ -17578,6 +18396,8 @@
 				this.lastEmbedTagsAndLayers = cb12.checked;
 				this.lastEmbedIcons = cb9.checked;
 				this.lastExportOptimize = (cb10.checked) ? true : null;
+				// The choice, also while Embed Fonts grays it out
+				this.lastExportLabelsAsImages = (labelsAsImagesChoice) ? true : null;
 
 				// Only while the choice applies, so that a grayed out Original
 				// does not clear it
@@ -17791,6 +18611,37 @@
 	};
 
 	/**
+	 * Returns the URL of the lightbox window that a click on a diagram of
+	 * Embed > Image or Embed > SVG opens, which waits for the diagram in a
+	 * message (client=1). lightbox=1 shows it in the lightbox on every lightbox
+	 * host: viewer.diagrams.net shows each page as a lightbox, any other server
+	 * (eg. DRAWIO_LIGHTBOX_URL of the Docker image) only with the parameter,
+	 * else in its editor.
+	 *
+	 * The URL is a string in single quotes of the JavaScript of an onclick
+	 * attribute (in double quotes in the HTML of Embed > Image), so the
+	 * characters of the lightbox host that could end the string or the
+	 * attribute (also as an entity such as &apos;) are percent-encoded, which
+	 * keeps the address: the host is a setting of the server (Init.js), and a
+	 * quote in it ran its text as script on every page with such an embed.
+	 * The other parts are fixed and the index of a page.
+	 */
+	EditorUi.prototype.getEmbedLightboxUrl = function(page, edit, layers, linkIcons, tooltipIcons)
+	{
+		var host = String(EditorUi.lightboxHost).replace(/['"\\<>&\s]/g, function(c)
+		{
+			return (c == '\'') ? '%27' : encodeURIComponent(c);
+		});
+
+		return host + '/?client=1&lightbox=1' +
+			((page != null) ? '&page=' + page : '') +
+			((edit) ? '&edit=_blank' : '') +
+			((layers) ? '&layers=1' : '') +
+			((linkIcons) ? '&link-icons=1' : '') +
+			((tooltipIcons) ? '&tooltip-icons=1' : '');
+	};
+
+	/**
 	 *
 	 */
 	EditorUi.prototype.createEmbedImage = function(fit, shadow, retina, lightbox, edit, layers, linkIcons, tooltipIcons, fn, err)
@@ -17798,6 +18649,7 @@
 		var bounds = this.editor.graph.getGraphBounds();
 		var page = this.getSelectedPageIndex();
 		var alt = this.getEmbedImageAlt();
+		var lightboxUrl = this.getEmbedLightboxUrl(page, edit, layers, linkIcons, tooltipIcons);
 
 		function doUpdate(dataUri)
 		{
@@ -17809,12 +18661,7 @@
 			{
 				// KNOWN: Message passing does not seem to work in IE11
 				onclick = " onclick=\"(function(img){if(img.wnd!=null&&!img.wnd.closed){img.wnd.focus();}else{var r=function(evt){if(evt.data=='ready'&&evt.source==img.wnd){img.wnd.postMessage(decodeURIComponent(" +
-					"img.getAttribute('src')),'*');window.removeEventListener('message',r);}};window.addEventListener('message',r);img.wnd=window.open('" + EditorUi.lightboxHost + "/?client=1" +
-					((page != null) ? ("&page=" + page) : "") +
-					((edit) ? "&edit=_blank" : "") +
-					((layers) ? '&layers=1' : '') +
-					((linkIcons) ? '&link-icons=1' : '') +
-					((tooltipIcons) ? '&tooltip-icons=1' : '') + "');}})(this);\"";
+					"img.getAttribute('src')),'*');window.removeEventListener('message',r);}};window.addEventListener('message',r);img.wnd=window.open('" + lightboxUrl + "');}})(this);\"";
 				css += 'cursor:pointer;';
 			}
    			
@@ -17968,11 +18815,9 @@
 			{
 				// KNOWN: Message passing does not seem to work in IE11
 				onclick = "onclick=\"(function(img){if(img.wnd!=null&&!img.wnd.closed){img.wnd.focus();}else{var r=function(evt){if(evt.data=='ready'&&evt.source==img.wnd){img.wnd.postMessage(decodeURIComponent(" +
-					"img.getAttribute('src')),'*');window.removeEventListener('message',r);}};window.addEventListener('message',r);img.wnd=window.open('" + EditorUi.lightboxHost + "/?client=1" +
-					((allPages && page != null) ? ("&page=" + page) : "") +
-					((edit) ? "&edit=_blank" : "") + ((layers) ? '&layers=1' : '') +
-					((linkIcons) ? '&link-icons=1' : '') +
-					((tooltipIcons) ? '&tooltip-icons=1' : '') + "');}})(this);\"";
+					"img.getAttribute('src')),'*');window.removeEventListener('message',r);}};window.addEventListener('message',r);img.wnd=window.open('" +
+					this.getEmbedLightboxUrl((allPages) ? page : null, edit, layers, linkIcons, tooltipIcons) +
+					"');}})(this);\"";
 				css += 'cursor:pointer;';
 			}
    			
@@ -18007,11 +18852,8 @@
 					"svg.getAttribute('content')),'*');window.removeEventListener('message',r);}};" +
 					"window.addEventListener('message',r);" +
 					// Opens lightbox window
-					"svg.wnd=window.open('" + EditorUi.lightboxHost + "/?client=1" +
-					((allPages && page != null) ? ("&page=" + page) : "") +
-					((edit) ? "&edit=_blank" : "") + ((layers) ? '&layers=1' : '') +
-					((linkIcons) ? '&link-icons=1' : '') +
-					((tooltipIcons) ? '&tooltip-icons=1' : '') + "');}}})(this);";
+					"svg.wnd=window.open('" + this.getEmbedLightboxUrl((allPages) ? page : null, edit,
+					layers, linkIcons, tooltipIcons) + "');}}})(this);";
 				svgRoot.setAttribute('onclick', js);
 				css += 'cursor:pointer;';
 			}
@@ -29576,7 +30418,7 @@
 		// the browser does not pass it into them (Safari and every browser on iOS)
 		graph.writeColorSchemeToSvgImages = true;
 
-		this.addListener('darkModeChanged', function()
+		this.addListener('darkModeChanged', mxUtils.bind(this, function()
 		{
 			if (mxClient.IS_SF)
 			{
@@ -29584,9 +30426,15 @@
 				graph.view.validateBackground();
 			}
 
-			// SVG images that get the scheme written into them
+			// SVG images that get the scheme written into them, also in the
+			// thumbnails of the sidebar, which are not repainted
 			graph.updateSvgImageColorSchemes();
-		});
+
+			if (this.sidebar != null)
+			{
+				this.sidebar.updateThumbColorSchemes();
+			}
+		}));
 		
 		graph.addListener('enabledChanged', mxUtils.bind(this, function()
 		{
@@ -31906,6 +32754,46 @@
 	EditorUi.smallHelpers = ['topBarKeys', 'tabWheel', 'ellipsisTitles'];
 
 	/**
+	 * Returns true if a Freehand button (insertFreehand) is shown in the
+	 * window: in the toolbar of Classic and Atlas, or in the tools of Simple
+	 * and Sketch (freehandElt of SimpleClassic.js). Phones and narrow windows
+	 * leave it out, and Minimal has it in Insert only: there the hidden
+	 * Freehand window leaves a handle (FreehandWindow.updateHandle).
+	 */
+	EditorUi.prototype.isFreehandButtonShown = function()
+	{
+		var elts = [this.freehandElt];
+
+		if (this.toolbar != null && this.toolbar.container != null)
+		{
+			for (var node = this.toolbar.container.firstChild; node != null; node = node.nextSibling)
+			{
+				if (node.omniboxAction == 'insertFreehand')
+				{
+					elts.push(node);
+				}
+			}
+		}
+
+		var iw = window.innerWidth || document.documentElement.clientWidth;
+		var ih = window.innerHeight || document.documentElement.clientHeight;
+
+		for (var i = 0; i < elts.length; i++)
+		{
+			var r = (elts[i] != null && elts[i].offsetWidth > 0 && document.body.contains(elts[i])) ?
+				elts[i].getBoundingClientRect() : null;
+
+			if (r != null && r.width > 0 && r.height > 0 && r.left >= 0 &&
+				r.top >= 0 && r.right <= iw && r.bottom <= ih)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+	/**
 	 * Overrides image dialog to add image search and Google+.
 	 */
 	EditorUi.prototype.createMenuItem = function(key, img, ignoreState)
@@ -33475,14 +34363,26 @@
 	};
 
 	/**
-	 * Returns the clipboard types of an image of the given type.
+	 * Returns the clipboard types of an image of the given type. With plain
+	 * the text of the image is added as text/plain (an SVG, see copySvg).
+	 * Without ClipboardItem.supports (Chrome before 121, Safari before 17.4)
+	 * an image/png is written as such, as every async clipboard must take
+	 * that type (Codex on #2176: it was written as text/html only there),
+	 * and other images as text/html only.
 	 */
-	EditorUi.prototype.getImageClipboardTypes = function(type)
+	EditorUi.prototype.getImageClipboardTypes = function(type, plain)
 	{
 		// Firefox does not support image/svg+xml in ClipboardItem
-		return (ClipboardItem.supports != null &&
-			ClipboardItem.supports(type)) ?
-			['text/html', type] : ['text/html'];
+		var supported = (ClipboardItem.supports != null) ?
+			ClipboardItem.supports(type) : type == 'image/png';
+		var types = (supported) ? ['text/html', type] : ['text/html'];
+
+		if (plain)
+		{
+			types.push('text/plain');
+		}
+
+		return types;
 	};
 
 	/**
@@ -33508,11 +34408,11 @@
 	/**
 	 * Copies the given cells and XML to the clipboard as an embedded image.
 	 */
-	EditorUi.prototype.writeImageToClipboard = function(dataUrl, w, h, type, success, error)
+	EditorUi.prototype.writeImageToClipboard = function(dataUrl, w, h, type, success, error, plain)
 	{
 		type = (type != null) ? type : 'image/png';
 		var data = this.createImageClipboardData(dataUrl, w, h,
-			this.getImageClipboardTypes(type));
+			this.getImageClipboardTypes(type, plain));
 		var cbi = new ClipboardItem(data);
 		navigator.clipboard.write([cbi]).then(success)['catch'](error);
 		EditorUi.debug('EditorUi.writeImageToClipboard', [this],
@@ -33528,8 +34428,10 @@
 	 * resolve, or an error to reject after handling it. error is called with
 	 * the error and the data URI if the clipboard refuses the image. Browsers
 	 * whose ClipboardItem takes no promises write the image when it is ready.
+	 * With plain the text of the image is also written as text/plain (see
+	 * getImageClipboardTypes).
 	 */
-	EditorUi.prototype.writeImageToClipboardAsync = function(createImage, type, success, error)
+	EditorUi.prototype.writeImageToClipboardAsync = function(createImage, type, success, error, plain)
 	{
 		type = (type != null) ? type : 'image/png';
 		var resolveImage = null;
@@ -33549,7 +34451,7 @@
 
 		try
 		{
-			var types = this.getImageClipboardTypes(type);
+			var types = this.getImageClipboardTypes(type, plain);
 			var blobs = image.then(mxUtils.bind(this, function(img)
 			{
 				return this.createImageClipboardData(img.dataUrl, img.w, img.h, types);
@@ -33598,7 +34500,7 @@
 						type, success, function(e)
 					{
 						error(e, img.dataUrl);
-					});
+					}, plain);
 				}
 				catch (e)
 				{
@@ -33650,38 +34552,140 @@
 	};
 
 	/**
-	 * Copies the given cells to the clipboard as an SVG image.
+	 * Copies the given cells to the clipboard as an SVG image. The optional
+	 * border, transparent and theme are those of the Export dialog (see
+	 * copyExportImage): with transparent false the SVG has the background of
+	 * the page, a given theme of light or dark paints the adaptive colors in
+	 * that theme as the export does, as the clipboard has no theme, and auto
+	 * keeps the colors of both looks (color-scheme light dark) as Export SVG
+	 * keeps them. With embed the SVG needs nothing else, as Export SVG saves
+	 * it: its images are data URIs, its fonts are embedded and the CSS of
+	 * math is added, as an SVG on the clipboard (image/svg+xml or the img of
+	 * text/html) loads no external images or fonts. The write then starts at
+	 * once, in the click, and waits for them (see writeImageToClipboardAsync).
+	 * With plain the text of the SVG is also written as text/plain (Copy as
+	 * SVG of the Export dialog, see getExportCopyTypes), so that it is copied
+	 * as an SVG where the clipboard takes no image/svg+xml.
 	 */
-	EditorUi.prototype.copySvg = function(cells, xml, scale)
+	EditorUi.prototype.copySvg = function(cells, xml, scale, border, transparent, theme, embed, plain)
 	{
+		var spinning = false;
+
 		try
 		{
 			if (navigator.clipboard != null && typeof window.ClipboardItem === 'function')
 			{
 				var graph = this.editor.graph;
-				var svgRoot = graph.getSvg(null, scale, null, null, null, null,
-					null, null, null, null, null,
-					(Editor.isDarkMode()) ? 'dark' : 'light', null,
-					(cells.length > 0) ? cells : null);
+				var bg = null;
+
+				// The background of the page as exportSvg has it
+				if (transparent === false)
+				{
+					bg = graph.background;
+
+					if (bg == null || bg == mxConstants.NONE)
+					{
+						bg = graph.shapeBackgroundColor;
+					}
+				}
+
+				var fixed = theme == 'light' || theme == 'dark';
+				var prevLightDarkColorSupported = mxUtils.lightDarkColorSupported;
+				var prevPreferDarkColor = mxUtils.preferDarkColor;
+				var imgExport = (embed) ? graph.createSvgImageExport() : null;
+				var fontLookup = (embed) ? Object.create(null) : null;
+				var svgRoot = null;
+
+				if (fixed)
+				{
+					mxUtils.lightDarkColorSupported = false;
+					mxUtils.preferDarkColor = theme == 'dark';
+				}
+
+				try
+				{
+					var getSvg = function()
+					{
+						return graph.getSvg(bg, scale, border, null, null, null,
+							null, imgExport, null, null, null, (theme != null) ? theme :
+							((Editor.isDarkMode()) ? 'dark' : 'light'), null,
+							(cells.length > 0) ? cells : null);
+					};
+
+					// Embeds the fonts of the painted cells only (see exportSvg)
+					svgRoot = (embed) ? this.getSvgWithFontLookup(fontLookup,
+						imgExport, getSvg) : getSvg();
+				}
+				finally
+				{
+					mxUtils.lightDarkColorSupported = prevLightDarkColorSupported;
+					mxUtils.preferDarkColor = prevPreferDarkColor;
+				}
 
 				if (xml != null)
 				{
 					svgRoot.setAttribute('content', xml);
 				}
 
-				var dataUrl = Editor.createSvgDataUri(mxUtils.getXml(svgRoot));
-				var w = parseInt(svgRoot.getAttribute('width'));
-				var h = parseInt(svgRoot.getAttribute('height'));
-				
-				this.writeImageToClipboard(dataUrl, w, h, 'image/svg+xml', null,
-					mxUtils.bind(this, function(e)
+				var error = mxUtils.bind(this, function(e)
+				{
+					this.handleError(e);
+				});
+
+				if (!embed)
+				{
+					var dataUrl = Editor.createSvgDataUri(mxUtils.getXml(svgRoot));
+					var w = parseInt(svgRoot.getAttribute('width'));
+					var h = parseInt(svgRoot.getAttribute('height'));
+
+					this.writeImageToClipboard(dataUrl, w, h, 'image/svg+xml', null, error, plain);
+				}
+				else if (this.spinner.spin(document.body, mxResources.get('exporting')))
+				{
+					spinning = true;
+
+					if (graph.mathEnabled)
 					{
-						this.handleError(e);
-					}));
+						this.editor.addMathCss(svgRoot);
+					}
+
+					this.writeImageToClipboardAsync(mxUtils.bind(this, function(resolve, reject)
+					{
+						this.embedFonts(svgRoot, mxUtils.bind(this, function(svgRoot)
+						{
+							if (this.thumbImageCache == null)
+							{
+								this.thumbImageCache = new Object();
+							}
+
+							this.editor.convertImages(svgRoot, mxUtils.bind(this, function(svgRoot)
+							{
+								this.spinner.stop();
+
+								try
+								{
+									resolve(Editor.createSvgDataUri(mxUtils.getXml(svgRoot)),
+										parseInt(svgRoot.getAttribute('width')),
+										parseInt(svgRoot.getAttribute('height')));
+								}
+								catch (e)
+								{
+									this.handleError(e);
+									reject(e);
+								}
+							}), this.thumbImageCache);
+						}), true, fontLookup);
+					}), 'image/svg+xml', null, error, plain);
+				}
 			}
 		}
 		catch (e)
 		{
+			if (spinning)
+			{
+				this.spinner.stop();
+			}
+
 			this.handleError(e);
 		}
 	};
@@ -35426,6 +36430,11 @@
 					};
 				}
 
+				// Leaves out the sheets with nothing on them, but never all
+				// sheets of the output: the last page keeps one
+				pv.skipEmptyPages = args.skipEmptyPages == true;
+				pv.keepOnePage = !forcePageBreaks;
+
 				pv.open(null, null, forcePageBreaks, true, anchorId, pf,
 					(args.selection) ? thisGraph.getSelectionCells() : null);
 			}
@@ -35466,6 +36475,9 @@
 						return thisGraph.isCellVisible(cell);
 					};
 				}
+
+				pv.skipEmptyPages = args.skipEmptyPages == true;
+				pv.keepOnePage = !forcePageBreaks;
 
 				pv.appendGraph(thisGraph, scale, x0, y0, forcePageBreaks, true, anchorId, pf,
 					(args.selection) ? thisGraph.getSelectionCells() : null);
@@ -40604,6 +41616,10 @@
 		select.className = 'geBtn';
 		select.style.marginRight = '8px';
 		select.style.maxWidth = '180px';
+
+		// The items are names of the app (resources) with their index as their
+		// value, not names of the user (see SimpleUi.isSentenceCaseOption)
+		select.setAttribute('data-option-names', 'resources');
 
 		var placeholder = document.createElement('option');
 		placeholder.value = '';
@@ -48228,26 +49244,29 @@
 
 		if (temp != null)
 		{
-			for (var i = 0; i < temp.length; i++)
+			this.updateLibraryHeadingsAfter(mxUtils.bind(this, function()
 			{
-				try
+				for (var i = 0; i < temp.length; i++)
 				{
-					this.libraryLoaded(temp[i].file, temp[i].images,
-						temp[i].title, (temp[i].div != null) ?
-							temp[i].div.style.display != 'none' :
-							temp[i].expand, temp[i].tags);
-				}
-				catch (e)
-				{
-					// Keeps the library open for the next refresh
-					if (this.openLibraries == null)
+					try
 					{
-						this.openLibraries = [];
+						this.libraryLoaded(temp[i].file, temp[i].images,
+							temp[i].title, (temp[i].div != null) ?
+								temp[i].div.style.display != 'none' :
+								temp[i].expand, temp[i].tags);
 					}
+					catch (e)
+					{
+						// Keeps the library open for the next refresh
+						if (this.openLibraries == null)
+						{
+							this.openLibraries = [];
+						}
 
-					this.openLibraries.push(temp[i]);
+						this.openLibraries.push(temp[i]);
+					}
 				}
-			}
+			}));
 		}
 	};
 
@@ -48880,13 +49899,18 @@
 				}))(selectedLibs[id]);
 			}
 			
+			var removed = [];
+
 			for (var id in loadedLibs)
 			{
 				if (!selectedLibs[id]) //Removed
 				{
-					this.closeLibrary(new RemoteLibrary(this, null, loadedLibs[id])); //create a dummy library such that we can call closeLibrary
+					removed.push(new RemoteLibrary(this, null, loadedLibs[id])); //create a dummy library such that we can call closeLibrary
 				}
 			}
+
+			// Updates the headings of the libraries once
+			this.closeLibraries(removed);
 			
 			if (pendingLibs == 0) this.spinner.stop();
 		}), null, null, 'https://www.drawio.com/doc/faq/custom-libraries-confluence-cloud');
@@ -48896,10 +49920,7 @@
 	//Remote invokation, currently limited to functions in EditorUi (and its sub objects) for security reasons
 	//White-listed functions and some info about it
 	EditorUi.prototype.remoteInvokableFns = {
-		getDiagramTextContent: {isAsync: false},
-		getLocalStorageFile: {isAsync: false, allowedDomains: ['app.diagrams.net']},
-		getLocalStorageFileNames: {isAsync: false, allowedDomains: ['app.diagrams.net']},
-		setMigratedFlag: {isAsync: false, allowedDomains: ['app.diagrams.net']}
+		getDiagramTextContent: {isAsync: false}
 	};
 	
 	EditorUi.prototype.remoteInvokeCallbacks = [];
@@ -49142,155 +50163,6 @@
 								EditorUi.migrateStorageFiles = false;
 							}
 
-							if (location.host == 'app.diagrams.net' && !this.drawioMigrationStarted)
-							{
-								this.drawioMigrationStarted = true;
-								
-								this.getDatabaseItem('.drawioMigrated3', mxUtils.bind(this, function(value)
-								{
-									if (value && urlParams['forceMigration'] != '1') //Already migrated
-									{
-										return;
-									}
-									
-									if (urlParams['forceMigration'] == '1')
-									{
-										var drawioFrame = document.createElement('iframe');
-										drawioFrame.style.display = 'none';
-										drawioFrame.setAttribute('src', 'https://www.draw.io?embed=1&proto=json&forceMigration=' + urlParams['forceMigration']);
-										document.body.appendChild(drawioFrame);
-										var collectNames = true, allDone = false;
-										var fileNames, index = 0;
-										
-										var markAsMigrated = mxUtils.bind(this, function()
-										{
-											allDone = true;
-											this.setDatabaseItem('.drawioMigrated3', true);
-											drawioFrame.contentWindow.postMessage(JSON.stringify({action: 'remoteInvoke', funtionName: 'setMigratedFlag'}), '*');
-										});
-										
-										var next = mxUtils.bind(this, function()
-										{
-											index++;
-											fetchOneFile();
-										});
-										
-										var fetchOneFile = mxUtils.bind(this, function()
-										{
-											try
-											{
-												if (index >= fileNames.length)
-												{
-													markAsMigrated();
-													return;
-												}
-												
-												var fileTitle = fileNames[index];
-												
-												StorageFile.getFileContent(this, fileTitle, mxUtils.bind(this, function(data)
-												{
-													if (data == null || (fileTitle == '.scratchpad' && data == this.emptyLibraryXml)) //Don't overwrite
-													{
-														drawioFrame.contentWindow.postMessage(JSON.stringify({action: 'remoteInvoke', funtionName: 'getLocalStorageFile', functionArgs: [fileTitle]}), '*');
-													}
-													else
-													{
-														next();
-													}
-												}), next);  //Ignore errors
-											}
-											catch(e)
-											{
-												//Log error
-												console.log(e);
-											}
-										});
-										
-										var importOneFile = mxUtils.bind(this, function(file)
-										{
-											try
-											{
-												this.setDatabaseItem(null, [{
-													title: file.title,
-													size: file.data.length,
-													lastModified: Date.now(),
-													type: file.isLib? 'L' : 'F'
-												}, {
-													title: file.title,
-													data: file.data
-												}], next, next /* Ignore errors */, ['filesInfo', 'files']);
-											}
-											catch(e)
-											{
-												//Log error
-												console.log(e);
-											}
-										});
-												
-										var messageListener = mxUtils.bind(this, function(evt)
-										{
-											try
-											{
-												//Only accept messages from migration iframe
-												if (evt.source != drawioFrame.contentWindow)
-												{
-													return;
-												}
-												
-												var drawMsg = {};
-												
-												try
-												{
-													drawMsg = JSON.parse(evt.data);
-												}
-												catch(e){} //Ignore
-											
-												if (drawMsg.event == 'init')
-												{
-													drawioFrame.contentWindow.postMessage(JSON.stringify({action: 'remoteInvokeReady'}), '*');
-													drawioFrame.contentWindow.postMessage(JSON.stringify({action: 'remoteInvoke', funtionName: 'getLocalStorageFileNames'}), '*');
-												}
-												else if (drawMsg.event == 'remoteInvokeResponse' && !allDone)
-												{
-													if (collectNames)
-													{
-														if (drawMsg.resp != null && drawMsg.resp.length > 0 && drawMsg.resp[0] != null)
-														{
-															fileNames = drawMsg.resp[0];
-															collectNames = false;
-															fetchOneFile();
-														}
-														else
-														{
-															//Nothing in draw.io localStorage
-															markAsMigrated();
-														}
-													}
-													else
-													{
-														//Add the file, then move to the next
-														if (drawMsg.resp != null && drawMsg.resp.length > 0 && drawMsg.resp[0] != null)
-														{
-															importOneFile(drawMsg.resp[0]);
-														}
-														else
-														{
-															next();
-														}
-													}
-												}
-											}
-											catch(e)
-											{
-												console.log(e);
-											}
-										});
-			
-										window.addEventListener('message', messageListener);
-									}
-								})); //Ignore errors
-							}
-								
 							success(db);
 							
 							db.onversionchange = function() 
@@ -50532,52 +51404,6 @@
 	};
 	
 	//=======End of To Be Removed Soon==========
-	
-	EditorUi.prototype.getLocalStorageFileNames = function()
-	{
-		if (localStorage.getItem('.localStorageMigrated') == '1' && urlParams['forceMigration'] != '1')
-		{
-			return null;
-		}
-		
-		var files = [];
-		
-		for (var i = 0; i < localStorage.length; i++)
-		{
-			var key = localStorage.key(i);
-			var value = localStorage.getItem(key);
-			
-			if (key.length > 0 && (key == '.scratchpad' || key.charAt(0) != '.') && value.length > 0)
-			{
-				var isFile = (value.substring(0, 8) === '<mxfile ' ||
-							value.substring(0, 5) === '<?xml' || value.substring(0, 12) === '<!--[if IE]>');
-				var isLib = (value.substring(0, 11) === '<mxlibrary>');
-
-				if (isFile || isLib)
-				{
-					files.push(key);
-				}	
-			}
-		}
-		
-		return files;
-	};
-	
-	EditorUi.prototype.getLocalStorageFile = function(key)
-	{
-		if (localStorage.getItem('.localStorageMigrated') == '1' && urlParams['forceMigration'] != '1')
-		{
-			return null;
-		}
-		
-		var value = localStorage.getItem(key);
-		return {title: key, data: value, isLib: value.substring(0, 11) === '<mxlibrary>'};
-	};
-	
-	EditorUi.prototype.setMigratedFlag = function()
-	{
-		localStorage.setItem('.localStorageMigrated', '1');	
-	};
 })();
 
 /**

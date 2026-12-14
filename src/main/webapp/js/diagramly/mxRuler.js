@@ -102,6 +102,9 @@ function mxRuler(editorUi, unit, isVertical, isSecondery)
 		resizeRulerContainer();
 	};
 
+	// For a layout that moves the diagram container without a refresh
+	this.resizeContainer = resizeRulerContainer;
+
 	resizeRulerContainer();
     	
     var canvas = document.createElement('canvas');
@@ -727,6 +730,17 @@ mxDualRuler.prototype.updateStyle = function()
 	this.hRuler.updateStyle();
 	this.vRuler.drawRuler();
 	this.hRuler.drawRuler();
+};
+
+/**
+ * Places both rulers at the diagram container again, for a layout that
+ * moves it without a refresh of the UI (Fusion, a resize that changes its
+ * layout).
+ */
+mxDualRuler.prototype.resizeContainer = function()
+{
+	this.vRuler.resizeContainer();
+	this.hRuler.resizeContainer();
 };
 
 mxDualRuler.prototype.setUnit = function(unit) 

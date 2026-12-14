@@ -614,7 +614,7 @@
 	/**
 	 * Returns the open toast that this toast is above or null: the card of
 	 * Draw a tie (showTieToolHint) below the undo toast, which a change shows
-	 * that keeps the tool drawing (Bundle of the menus, a layout of Arrange
+	 * that keeps the tool drawing (Bundle of the context menu, a layout of Arrange
 	 * my diagram, a page deleted; a deletion of cells stops the tool
 	 * with graph.escape). Codex's review of #1735: both were at the same
 	 * place, one over the other. The card keeps its place at the bottom.

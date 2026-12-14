@@ -171,6 +171,180 @@ EditorUi.prototype.isPreviewPageEmpty = function(graph)
 };
 
 /**
+ * Returns true if the given page of the file has nothing to print: no
+ * background image and no visible vertex or edge in a visible layer or
+ * expanded group, where an edge counts only if both of its ends are painted
+ * (a terminal that the output shows, as mxGraphView.getVisibleTerminal finds
+ * it, or a terminal point), as mxPrintPreview.getContentBounds has it. This
+ * is how the print dialog counts the pages that Skip Empty Pages leaves out
+ * (see createPrintPreview) without a graph for each page. It is an
+ * approximation of the output, which paints each page (mxPrintPreview.
+ * isPageEmpty): hidden tags and the layers and cells that are shown or
+ * hidden only in this window are not checked. Returns false for a page that
+ * cannot be read.
+ */
+EditorUi.prototype.isPrintPageEmpty = function(page)
+{
+	try
+	{
+		if (page.root == null)
+		{
+			this.updatePageRoot(page);
+		}
+
+		if (page.root == null || (page.viewState != null && page.viewState.backgroundImage != null))
+		{
+			return false;
+		}
+
+		var root = page.root;
+		var shown = new mxDictionary();
+		var painted = new mxDictionary();
+		var cells = [];
+		var stack = [root];
+
+		// Cells in visible layers and groups that are not collapsed
+		while (stack.length > 0)
+		{
+			var cell = stack.pop();
+
+			if (cell == root || cell.isVisible())
+			{
+				shown.put(cell, true);
+				cells.push(cell);
+
+				if (cell == root || !cell.isCollapsed())
+				{
+					for (var i = 0; i < cell.getChildCount(); i++)
+					{
+						stack.push(cell.getChildAt(i));
+					}
+				}
+			}
+		}
+
+		// The terminal that the view shows for an end of the edge in the
+		// model of the page (mxGraphView.getVisibleTerminal)
+		var getVisibleTerminal = function(edge, source)
+		{
+			var result = edge.getTerminal(source);
+			var best = result;
+			var top = null;
+
+			while (result != null)
+			{
+				if (!best.isVisible() || result.isCollapsed())
+				{
+					best = result;
+				}
+
+				top = result;
+				result = result.getParent();
+			}
+
+			return (best == null || top != root || best.getParent() == root) ? null : best;
+		};
+
+		// The condition with the given index of the given cell, as in
+		// mxPrintPreview.getContentBounds: 0 is the parent, 1 the source and
+		// 2 the target, true or false, or the cell that must be painted
+		var getCondition = function(cell, index)
+		{
+			if (cell == root || (index > 0 && !cell.isEdge()))
+			{
+				return true;
+			}
+			else if (index == 0)
+			{
+				var parent = cell.getParent();
+
+				return (shown.get(cell) != null && parent != null) ? parent : false;
+			}
+			else if (cell.getTerminal(index == 1) != null)
+			{
+				var terminal = getVisibleTerminal(cell, index == 1);
+
+				return (terminal != null) ? terminal : false;
+			}
+			else
+			{
+				var geo = cell.getGeometry();
+
+				return geo != null && typeof geo.getTerminalPoint === 'function' &&
+					geo.getTerminalPoint(index == 1) != null;
+			}
+		};
+
+		// With a stack instead of a recursion, as in getContentBounds, as a
+		// chain of edges whose terminals are edges can be longer than the
+		// call stack
+		var isPainted = function(cell)
+		{
+			var result = painted.get(cell);
+
+			if (result == null)
+			{
+				var cells = [cell];
+				var conditions = [0];
+
+				// A cycle of edges counts as painted, as in getContentBounds
+				painted.put(cell, true);
+
+				while (cells.length > 0)
+				{
+					var top = cells.length - 1;
+					var value = (result != null) ? result : getCondition(cells[top], conditions[top]);
+					result = null;
+
+					if (typeof value !== 'boolean')
+					{
+						var known = painted.get(value);
+
+						if (known == null)
+						{
+							painted.put(value, true);
+							cells.push(value);
+							conditions.push(0);
+
+							continue;
+						}
+
+						value = known;
+					}
+
+					if (value && conditions[top] < 2)
+					{
+						conditions[top]++;
+					}
+					else
+					{
+						painted.put(cells.pop(), value);
+						conditions.pop();
+						result = value;
+					}
+				}
+			}
+
+			return result;
+		};
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			if ((cells[i].isVertex() || cells[i].isEdge()) && isPainted(cells[i]))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+	catch (e)
+	{
+		return false;
+	}
+};
+
+/**
  * Returns the options of the export that the preview of an export shows,
  * read from the given controls of the dialog of the format (exportControls
  * of showExportDialog): svg (the zoom scales the SVG, not the border),
@@ -1829,7 +2003,8 @@ EditorUi.prototype.createPaperChanges = function(div, buttons, manual)
  * Returns the controls of the given print dialog (PrintDialog.prototype.create
  * in diagramly/Editor.js): allPages, pages (the radio of the range), from,
  * to, selection, pageView, crop, fit, across, down, border, zoom, grid,
- * shadows, the title, the scrollWrapper with the fields, the buttons, the
+ * shadows, skipEmpty (Skip Empty Pages, null in the PDF of the export
+ * service), the title, the scrollWrapper with the fields, the buttons, the
  * pageCount and the currentPage (its number). Returns null if the dialog has
  * changed (files with one page have no page radios in the dialog).
  */
@@ -1846,6 +2021,7 @@ EditorUi.prototype.getPrintControls = function(div)
 		selection: q('gePrintDlgSelectionOnly'), pageView: q('gePrintDlgPageView'),
 		crop: q('gePrintDlgCrop'), border: q('gePrintDlgBorder'), zoom: q('gePrintDlgZoom'),
 		grid: q('gePrintDlgGrid'), shadows: q('gePrintDlgShadows'),
+		skipEmpty: q('gePrintDlgSkipEmpty'),
 		fit: div.querySelector('input[name="printSize"]:not([id])'),
 		scrollWrapper: div.firstChild, buttons: div.lastChild,
 		pageCount: (this.pages != null) ? this.pages.length : 1};
@@ -1893,6 +2069,13 @@ EditorUi.prototype.getPrintControls = function(div)
  * makes the pictures (once the dialog is shown, as they take seconds for
  * large diagrams), and destroy, which removes the graph of another page.
  *
+ * With Skip Empty Pages (c.skipEmpty) the preview shows what the output
+ * keeps: only the sheets of the page in the picture with something on them
+ * (as mxPrintPreview.isPageEmpty finds them), their number, and the pages
+ * with something to print (EditorUi.isPrintPageEmpty, an approximation, once
+ * the dialog is shown). The output is never without a sheet: if all is
+ * empty, it has the first sheet of the last page.
+ *
  * The picture is the SVG of Graph.getSvg, which sanitizes the labels, shown
  * as a data URI in an image.
  */
@@ -1907,6 +2090,12 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 	var allPages = c.allPages;
 	var from = c.from, to = c.to, across = c.across, down = c.down;
 	var zoom = c.zoom, crop = c.crop, fit = c.fit, border = c.border, grid = c.grid;
+	var skipEmpty = c.skipEmpty;
+
+	var isSkipEmpty = function()
+	{
+		return skipEmpty != null && skipEmpty.checked;
+	};
 
 	var sheet = document.createElement('div');
 	sheet.className = classes.sheet;
@@ -2110,6 +2299,62 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 		result.count = result.across * result.down;
 		result.scale = scale;
 
+		// The sheets with something on them, as the output finds them (the
+		// clip of a sheet in mxPrintPreview.open and getClipBounds, with a
+		// border of 0 as in EditorUi.print): result.sheets has their indices
+		// in the grid of the sheets and count is their number. A page with
+		// nothing on any sheet is skipped and shows its first sheet. Not for
+		// more sheets than the output allows (it prints nothing then).
+		if (isSkipEmpty() && result.count <= ui.maxPrintPageCount)
+		{
+			var pv = new mxPrintPreview(g);
+			pv.printBackgroundImage = true;
+			pv.isCellVisible = function(cell)
+			{
+				return (!selected || graph.isCellSelected(cell)) && g.isCellVisible(cell);
+			};
+
+			var sw = (pf.width + 1) / scale;
+			var sh = (pf.height + 1) / scale;
+			var sheets = [];
+
+			// An error never stops the dialog: all sheets count then
+			try
+			{
+				var content = pv.getContentBounds();
+
+				for (var i = 0; i < result.count; i++)
+				{
+					var col = i % result.across;
+					var row = Math.floor(i / result.across);
+
+					if (!pv.isClipEmpty(new mxRectangle((result.x + col * (sw - 1) + 1.5) * vs,
+						(result.y + row * (sh - 1) + 1.5) * vs, (pf.width - 0.5) * vs / scale,
+						(pf.height - 0.5) * vs / scale), content))
+					{
+						sheets.push(i);
+					}
+				}
+			}
+			catch (e)
+			{
+				sheets = null;
+			}
+
+			if (sheets != null)
+			{
+				result.sheets = sheets;
+				result.skipped = sheets.length == 0;
+
+				if (result.skipped)
+				{
+					sheets.push(0);
+				}
+
+				result.count = sheets.length;
+			}
+		}
+
 		// The viewBox of the SVG of a page is the sheet and 2 more
 		var m = Math.max(0, parseInt(border.value) || 0);
 		var vw = pf.width + 2;
@@ -2172,8 +2417,82 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 		}
 	};
 
+	// With Skip Empty Pages: true if the page with the given number has
+	// nothing to print (EditorUi.isPrintPageEmpty), which is read once per
+	// page after the dialog is shown, as it parses the pages of the file.
+	// The current page is read from its graph, as the output does: with its
+	// hidden tags, the layers and cells hidden in this window and the
+	// background image of now.
+	var emptyPages = {};
+
+	var isPageSkipped = function(n)
+	{
+		if (!ready || ui.pages == null || ui.pages[n - 1] == null)
+		{
+			return false;
+		}
+
+		if (emptyPages[n] == null)
+		{
+			if (n == currentPage)
+			{
+				var pv = new mxPrintPreview(graph);
+				pv.printBackgroundImage = true;
+
+				// An error never stops the dialog: the page is not empty then
+				try
+				{
+					emptyPages[n] = pv.getContentBounds().length == 0;
+				}
+				catch (e)
+				{
+					emptyPages[n] = false;
+				}
+			}
+			else
+			{
+				emptyPages[n] = ui.isPrintPageEmpty(ui.pages[n - 1]);
+			}
+		}
+
+		return emptyPages[n];
+	};
+
+	// With Skip Empty Pages: the numbers of the pages that the output has,
+	// those of the pages or the range with something to print, or the last
+	// of them if all are empty (the output keeps one sheet of it). Null
+	// without the option, for the selection and for a file with one page.
+	var getKeptPages = function()
+	{
+		if (!isSkipEmpty() || selection.checked || pageCount == 1)
+		{
+			return null;
+		}
+
+		var first = (allPages.checked) ? 1 : Math.max(1, Math.min(pageCount, parseInt(from.value) || 1));
+		var last = (allPages.checked) ? pageCount : Math.max(first, Math.min(pageCount, parseInt(to.value) || first));
+		var result = [];
+
+		for (var i = first; i <= last; i++)
+		{
+			if (!isPageSkipped(i))
+			{
+				result.push(i);
+			}
+		}
+
+		return (result.length > 0) ? result : [last];
+	};
+
 	var getPrintedPages = function()
 	{
+		var kept = getKeptPages();
+
+		if (kept != null)
+		{
+			return kept.length;
+		}
+
 		if (selection.checked || pageCount == 1)
 		{
 			return 1;
@@ -2190,6 +2509,14 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 	// printed page if a range does not have the current page
 	var getPicturePage = function()
 	{
+		// With Skip Empty Pages a page that the output has
+		var kept = getKeptPages();
+
+		if (kept != null)
+		{
+			return (mxUtils.indexOf(kept, currentPage) >= 0) ? currentPage : kept[0];
+		}
+
 		if (selection.checked || pageCount == 1 || allPages.checked)
 		{
 			return currentPage;
@@ -2291,7 +2618,9 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 		sheet.classList.toggle(classes.landscape, layout.width > layout.height);
 		sheet.classList.toggle(classes.grid, grid.checked);
 		sheet.style.backgroundColor = paperColor;
-		updateSheetArea(sheetArea, layout, 0);
+		// (with Skip Empty Pages the first sheet with something on it)
+		var sheets = layout.sheets;
+		updateSheetArea(sheetArea, layout, (sheets != null) ? sheets[0] : 0);
 
 		// Cropped sheets have the size of the diagram, not of the paper
 		var count = layout.count;
@@ -2311,7 +2640,7 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 			tile.style.aspectRatio = layout.width + ' / ' + layout.height;
 			tile.style.setProperty(classes.ratio, ratio.toFixed(4));
 			tile.style.backgroundColor = paperColor;
-			updateSheetArea(createSheetArea(tile), layout, i);
+			updateSheetArea(createSheetArea(tile), layout, (sheets != null) ? sheets[i] : i);
 			strip.appendChild(tile);
 		}
 
@@ -2327,7 +2656,9 @@ EditorUi.prototype.createPrintPreview = function(pane, c, skin, remote)
 		}
 
 		var all = pageCount > 1 && allPages.checked;
-		var first = (all || selection.checked || pageCount == 1) ? 1 : (parseInt(from.value) || 1);
+		var kept = getKeptPages();
+		var first = (kept != null) ? kept[0] : ((all || selection.checked || pageCount == 1) ? 1 :
+			(parseInt(from.value) || 1));
 
 		return {page: n, pages: pages, first: first, count: count, paper: paperName,
 			empty: empty, waiting: waiting};
@@ -3062,7 +3393,7 @@ EditorUi.lastExportSettings = {lastExportSelectionOnly: 'boolean', lastExportZoo
 	lastExportPages: ['allPages'], lastEmbedInclude: ['allPages', 'currentPage'],
 	lastEmbedImages: 'boolean', lastEmbedFonts: 'boolean', lastEmbedCellMetadata: 'boolean',
 	lastEmbedTagsAndLayers: 'boolean',
-	lastEmbedIcons: 'boolean', lastExportOptimize: 'boolean',
+	lastEmbedIcons: 'boolean', lastExportOptimize: 'boolean', lastExportLabelsAsImages: 'boolean',
 	lastExportImageSize: ['actual', 'small'],
 	lastExportPngEditable: 'boolean',
 	lastExportSvgEditable: 'boolean',
@@ -3079,7 +3410,7 @@ EditorUi.lastExportPrintSettings = {lastPrintZoom: 'zoom', lastPrintBorder: 'num
 	lastPrintInclude: 'boolean', lastPrintIcons: 'boolean', lastPrintSheetsAcross: 'number',
 	lastPrintSheetsDown: 'number', lastPrintCropRadioChecked: 'boolean',
 	lastPrintFitRadioChecked: 'boolean', lastPrintPagesRadioChecked: 'boolean',
-	lastPrintSelectionOnlyChecked: 'boolean'};
+	lastPrintSelectionOnlyChecked: 'boolean', lastPrintSkipEmptyPages: 'boolean'};
 
 /**
  * Returns true if the format and the settings of the last export can be
@@ -3564,26 +3895,285 @@ EditorUi.formatExportSize = function(size)
 };
 
 /**
- * Returns true if the Export dialog of the given format has Copy (a PNG of
- * what is exported to the clipboard, for pictures).
+ * The formats of the Export dialog that Copy puts on the clipboard, named
+ * with the format that it copies (Kym, request 2jdz, and the driver, 10
+ * December 2026: the SVG dialog said Copy as PNG; Copy only where the
+ * clipboard of the browser takes what it copies, never another format behind
+ * its label). image is the type of the picture of PNG and SVG (see
+ * copyExportImage), text is true for a format that is text, which is copied
+ * as text/plain, and types are the further types of that text, written where
+ * the browser takes them (see getExportCopyTypes). HTML has none: a rich-text
+ * editor (a mail, a document) takes text/html before text/plain and removes
+ * the script of the viewer, which alone draws the diagram of the exported
+ * document, so text/html of it pasted an empty block (review of #2176), while
+ * text/plain pastes its source everywhere. JPEG, WebP, PDF, VSDX and
+ * Animation are binary and no clipboard takes them, so they have no Copy (they
+ * are never copied as a PNG). As measured in December 2026 (the driver,
+ * request j9p2: Chrome 159, Firefox 159 and WebKit 2388, the engine of Safari
+ * 27.2) ClipboardItem.supports('image/jpeg') and ('image/webp') are false in
+ * all three; Chrome and Firefox refuse a write of image/jpeg, Chrome takes it
+ * only as the custom format "web image/jpeg" and WebKit only as its own custom
+ * data of the page, which other apps do not read, and a File of type
+ * image/jpeg in the clipboardData of a copy event puts only text/plain on the
+ * clipboard. A PNG in the dialog of JPEG would be another format than the
+ * dialog's, without its quality and background, while the dialog of PNG copies
+ * that picture, so JPEG has no Copy rather than Copy as PNG.
+ */
+EditorUi.exportCopyFormats = {
+	png: {image: 'image/png'},
+	svg: {image: 'image/svg+xml', text: true},
+	xml: {text: true, types: ['application/xml', 'text/xml']},
+	html: {text: true, types: []},
+	json: {text: true, types: ['application/json']},
+	url: {text: true, types: ['text/uri-list']}
+};
+
+/**
+ * Returns the item of exportCopyFormats of the given format or null.
+ */
+EditorUi.getExportCopySpec = function(format)
+{
+	return (format != null && Object.prototype.hasOwnProperty.call(
+		EditorUi.exportCopyFormats, format.id)) ?
+		EditorUi.exportCopyFormats[format.id] : null;
+};
+
+/**
+ * Returns true if the clipboard of the browser takes the given type. Without
+ * ClipboardItem.supports (Chrome before 121, Safari before 17.4) only the
+ * types that every async clipboard must take, text/plain, text/html and
+ * image/png (see getImageClipboardTypes).
+ */
+EditorUi.prototype.isClipboardTypeSupported = function(type)
+{
+	return typeof window.ClipboardItem === 'function' &&
+		((typeof ClipboardItem.supports === 'function') ?
+		ClipboardItem.supports(type) === true :
+		(type == 'text/plain' || type == 'text/html' || type == 'image/png'));
+};
+
+/**
+ * Returns the types that Copy of the Export dialog of the given format writes
+ * to the clipboard, or null if it has no Copy in this browser. PNG writes a
+ * picture of type image/png (and an img of it as text/html) wherever there
+ * is ClipboardItem (see getImageClipboardTypes). SVG writes its text as
+ * text/plain, an img of it as text/html and the picture as image/svg+xml
+ * where the clipboard takes that (Chrome and WebKit; not Firefox). XML (the
+ * draw.io file), HTML, JSON and URL write what Export would save as
+ * text/plain (HTML only so, see exportCopyFormats) and as their own type
+ * where the clipboard takes it: application/xml, text/xml, application/json
+ * and text/uri-list only where ClipboardItem.supports says so, as a write
+ * with a type that the clipboard does not take fails as a whole in Chrome
+ * and Firefox. As measured in December 2026 (request b2wp: Chrome 159,
+ * Firefox 159 and WebKit 2388, the engine of Safari 27.2) no browser takes
+ * an XML or JSON type: Chrome and Firefox refuse application/xml and
+ * text/xml, Chrome takes XML only as the custom format "web application/xml"
+ * and WebKit only as its own custom data of the page, neither of which other
+ * apps read, so they are not used; WebKit takes text/uri-list. Without
+ * ClipboardItem the text is written as text/plain alone (writeText).
+ */
+EditorUi.prototype.getExportCopyTypes = function(format)
+{
+	var spec = EditorUi.getExportCopySpec(format);
+	var types = null;
+
+	if (spec != null && navigator.clipboard != null)
+	{
+		if (spec.image != null)
+		{
+			if (typeof window.ClipboardItem === 'function')
+			{
+				// The same types as the write (see copyImage and copySvg)
+				var written = this.getImageClipboardTypes(spec.image, spec.text);
+
+				types = (spec.text || mxUtils.indexOf(written, spec.image) >= 0) ?
+					written : null;
+			}
+		}
+		else if (typeof window.ClipboardItem === 'function')
+		{
+			types = ['text/plain'];
+
+			for (var i = 0; i < spec.types.length; i++)
+			{
+				if (this.isClipboardTypeSupported(spec.types[i]))
+				{
+					types.push(spec.types[i]);
+				}
+			}
+		}
+		else if (typeof navigator.clipboard.writeText === 'function')
+		{
+			types = ['text/plain'];
+		}
+	}
+
+	return types;
+};
+
+/**
+ * Returns the format that Copy of the Export dialog of the given format puts
+ * on the clipboard: the format of the dialog where the clipboard of the
+ * browser takes it (see getExportCopyTypes), or null where it has no Copy.
+ */
+EditorUi.prototype.getExportCopyFormat = function(format)
+{
+	return (this.getExportCopyTypes(format) != null) ? format.id : null;
+};
+
+/**
+ * Returns true if Copy of the Export dialog of the given format puts a
+ * picture on the clipboard (PNG and SVG, see copyExportImage) rather than
+ * the text that Export would save (see copyExportText).
+ */
+EditorUi.prototype.isExportCopyImage = function(format)
+{
+	var spec = EditorUi.getExportCopySpec(format);
+
+	return spec != null && spec.image != null;
+};
+
+/**
+ * Returns true if the Export dialog of the given format has Copy: where the
+ * native clipboard is on (Editor.enableNativeClipboard) and the clipboard of
+ * the browser takes what it copies (see getExportCopyTypes); for PNG and SVG
+ * where Edit › Copy as Image and Copy as SVG are visible and enabled.
  */
 EditorUi.prototype.isExportCopyEnabled = function(format)
 {
-	var copyAction = this.actions.get('copyAsImage');
+	var type = this.getExportCopyFormat(format);
 
-	return (format.id == 'png' || format.id == 'jpeg' || format.id == 'webp' || format.id == 'svg') &&
-		this.editor.isExportToCanvas() && navigator.clipboard != null &&
-		typeof window.ClipboardItem === 'function' && copyAction != null &&
-		copyAction.visible !== false && copyAction.isEnabled();
+	if (type == null || !Editor.enableNativeClipboard)
+	{
+		return false;
+	}
+	else if (this.isExportCopyImage(format))
+	{
+		var copyAction = this.actions.get((type == 'svg') ? 'copyAsSvg' : 'copyAsImage');
+
+		return this.editor.isExportToCanvas() && copyAction != null &&
+			copyAction.visible !== false && copyAction.isEnabled();
+	}
+	else
+	{
+		return true;
+	}
+};
+
+/**
+ * Returns the label of Copy of the Export dialog of the given format, with the
+ * format that it copies as the export button has its format (Copy as PNG,
+ * Copy as SVG, Copy as XML; Kym, 9 December 2026: Copy alone did not say what
+ * it does), or null where it has no Copy.
+ */
+EditorUi.prototype.getExportCopyLabel = function(format)
+{
+	return (this.getExportCopyFormat(format) != null) ?
+		mxResources.get('copyAsFormat', [mxResources.get(format.name)]) : null;
+};
+
+/**
+ * Disables the given Copy of the Export dialog with the reason as its tooltip
+ * while there is nothing to copy with the given controls of the dialog: the
+ * current page is empty and no selection is copied (an empty page put nothing
+ * on the clipboard without a word), or Selection is on with nothing selected
+ * (not the whole page instead); enables it otherwise. Returns true if Copy
+ * is enabled. Its click calls it again, as the page may change while the
+ * dialog is open (a collaborator removes the last shape or the selection).
+ * The formats that are text (the given format, see isExportCopyImage) copy
+ * what Export saves, also of an empty page, so Copy stays enabled there; with
+ * Selection on and nothing selected it is disabled for them too (see
+ * getExportCopyControls).
+ */
+EditorUi.prototype.updateExportCopy = function(copy, controls, format)
+{
+	var graph = this.editor.graph;
+	var selection = controls != null && controls.selection != null &&
+		controls.selection.checked;
+	var text = format != null && !this.isExportCopyImage(format);
+
+	// The selected shapes removed while the dialog is open (a collaborator)
+	// leave Selection on with nothing selected: Export exports nothing, so
+	// Copy copies nothing rather than the whole page (Codex on #2121), and
+	// Export of XML and JSON would save the whole page, so their Copy copies
+	// nothing either (Codex's pre-review of request 8z4m)
+	if (selection && graph.isSelectionEmpty())
+	{
+		this.setDisabledReason(copy, {text: mxResources.get('nothingIsSelected')});
+
+		return false;
+	}
+	else if (!text && !selection && this.isPreviewPageEmpty(graph))
+	{
+		this.setDisabledReason(copy, {text: mxResources.get('pageIsEmpty')});
+
+		return false;
+	}
+	else if (copy.hasAttribute('aria-disabled'))
+	{
+		copy.removeAttribute('disabled');
+		this.clearDisabledReason(copy);
+	}
+
+	return true;
+};
+
+/**
+ * Returns the controls of Copy of the Export dialog (see updateExportCopy):
+ * the given controls of a picture, else Selection of the form of the given
+ * content (XML and JSON, data-export-what in Menus.js) or null.
+ */
+EditorUi.prototype.getExportCopyControls = function(controls, content)
+{
+	var selection = (controls == null && content != null) ? content.querySelector(
+		'input[type="checkbox"][data-export-what="selection"]') : null;
+
+	return (controls != null) ? controls : ((selection != null) ?
+		{selection: selection} : null);
+};
+
+/**
+ * Handles a click on the given Copy of the Export dialog of the given format
+ * with the given controls and primary button of the dialog: copies the
+ * picture of PNG and SVG (see copyExportImage) or the text of the other
+ * formats that Export would save (see copyExportText).
+ */
+EditorUi.prototype.clickExportCopy = function(copy, controls, format, primary)
+{
+	// Checks again, as the page may have changed while the dialog was open
+	// (see updateExportCopy)
+	if (this.updateExportCopy(copy, controls, format))
+	{
+		if (this.isExportCopyImage(format))
+		{
+			this.copyExportImage(controls, format);
+		}
+		else
+		{
+			this.copyExportText(format, primary);
+		}
+	}
 };
 
 /**
  * Closes the Export dialog and copies what Export would save with the given
- * controls of the dialog of the format: the size, the border, the look and
- * the transparent background.
+ * controls of the dialog of the given format: the size, the border, the look
+ * and the transparent background, as an SVG for SVG (with its text as
+ * text/plain) and as a PNG for PNG (see getExportCopyTypes). The SVG keeps
+ * the look Automatic and has its images and fonts embedded, as an SVG on the
+ * clipboard loads nothing else; the PNG takes Automatic as the look of the
+ * editor. The clipboard refusing it shows the error (see copyImage and
+ * copySvg). Other formats copy nothing here.
  */
-EditorUi.prototype.copyExportImage = function(controls)
+EditorUi.prototype.copyExportImage = function(controls, format)
 {
+	var type = (format != null) ? this.getExportCopyFormat(format) : 'png';
+
+	if (type != 'png' && type != 'svg')
+	{
+		return;
+	}
+
 	var graph = this.editor.graph;
 	var cells = (controls != null && controls.selection.checked) ?
 		mxUtils.sortCells(graph.model.getTopmostCells(graph.getSelectionCells())) : [];
@@ -3591,11 +4181,127 @@ EditorUi.prototype.copyExportImage = function(controls)
 	var zoom = (controls != null) ? parseFloat(controls.zoom.value) : NaN;
 	var border = (controls != null) ? parseInt(controls.border.value) : NaN;
 	var theme = (controls != null && controls.theme != null) ? controls.theme.value : null;
+	var scale = (isFinite(zoom) && zoom > 0) ? zoom / 100 : null;
+	var transparent = (controls != null && controls.transparent != null) ?
+		controls.transparent.checked : null;
 	this.hideDialog(true);
-	this.copyImage(cells, null, (isFinite(zoom) && zoom > 0) ? zoom / 100 : null,
-		(border >= 0) ? border : null, (controls != null && controls.transparent != null) ?
-		controls.transparent.checked : null, (theme == 'auto') ?
-		((Editor.isDarkMode()) ? 'dark' : 'light') : theme);
+
+	// The SVG keeps Automatic (the colors of both looks) as Export SVG does
+	// and needs nothing else on the clipboard (images and fonts embedded);
+	// a PNG is in one look
+	if (type == 'svg')
+	{
+		this.copySvg(cells, null, scale, (border >= 0) ? border : null,
+			transparent, theme, true, true);
+	}
+	else
+	{
+		this.copyImage(cells, null, scale, (border >= 0) ? border : null,
+			transparent, (theme == 'auto') ? ((Editor.isDarkMode()) ?
+			'dark' : 'light') : theme);
+	}
+};
+
+/**
+ * Copies the text that Export of the dialog of the given format would save
+ * (XML, HTML, JSON) or the link of URL, with all the choices of the dialog, as
+ * the types of getExportCopyTypes. The given primary button of the dialog
+ * runs the export of the format, which closes the dialog, while saveData of
+ * this editor (also that of the desktop app) and exportCopyCapture (the link
+ * of URL, see exportUrl in Menus.js) take the text instead of saving it, and
+ * the export is not stored as the last export. These exports make their text
+ * in the click, so the write keeps the activation of the click; an export
+ * that saves nothing in the click (an error) copies nothing.
+ */
+EditorUi.prototype.copyExportText = function(format, primary)
+{
+	var types = this.getExportCopyTypes(format);
+
+	if (types != null && primary != null && this.exportCopyCapture == null)
+	{
+		var ui = this;
+		var own = Object.prototype.hasOwnProperty.call(this, 'saveData');
+		var saveData = this.saveData;
+		var text = null;
+
+		this.exportCopyCapture = function(data)
+		{
+			if (text == null && typeof data === 'string')
+			{
+				text = data;
+			}
+		};
+
+		this.saveData = function(filename, f, data, mime, base64Encoded)
+		{
+			// Binary data is not text (not expected for these formats)
+			if (!base64Encoded)
+			{
+				ui.exportCopyCapture(data);
+			}
+		};
+
+		try
+		{
+			primary.click();
+		}
+		finally
+		{
+			if (own)
+			{
+				this.saveData = saveData;
+			}
+			else
+			{
+				delete this.saveData;
+			}
+
+			this.exportCopyCapture = null;
+		}
+
+		if (text != null)
+		{
+			this.writeExportTextToClipboard(text, types);
+		}
+	}
+};
+
+/**
+ * Writes the given text to the clipboard as each of the given types (see
+ * copyExportText), with writeText where the browser has no ClipboardItem.
+ * The clipboard refusing it shows the error.
+ */
+EditorUi.prototype.writeExportTextToClipboard = function(text, types)
+{
+	var error = mxUtils.bind(this, function(e)
+	{
+		this.handleError(e);
+	});
+
+	try
+	{
+		if (typeof window.ClipboardItem === 'function')
+		{
+			var data = {};
+
+			for (var i = 0; i < types.length; i++)
+			{
+				data[types[i]] = new Blob([text], {type: types[i]});
+			}
+
+			// Some browsers return no promise
+			Promise.resolve(navigator.clipboard.write(
+				[new ClipboardItem(data)]))['catch'](error);
+		}
+		else
+		{
+			this.writeTextToClipboard(text, error);
+		}
+	}
+	catch (e)
+	{
+		error(e);
+	}
 };
 
 /**
@@ -4334,11 +5040,16 @@ EditorUi.prototype.createExportLayout = function(elt, format)
 	{
 		mxEvent.addListener(primary, 'click', function()
 		{
-			ui.lastExportFormat = format.id;
-
-			if (!print)
+			// Not for Copy, which runs the export of a text (see
+			// copyExportText)
+			if (ui.exportCopyCapture == null)
 			{
-				ui.storeLastExport(format.id);
+				ui.lastExportFormat = format.id;
+
+				if (!print)
+				{
+					ui.storeLastExport(format.id);
+				}
 			}
 		});
 
@@ -4404,12 +5115,18 @@ EditorUi.prototype.createExportLayout = function(elt, format)
 	// The info buttons of the options that need explaining
 	this.addOptionInfos(scrollWrapper, [mxResources.get(format.name)]);
 
-	// Copy (a PNG of what is exported) for pictures
+	// Copy (a PNG or an SVG of what is exported, or the text of a format that
+	// is text) where the clipboard takes it, named with the format that it
+	// copies and for pictures disabled with the reason on an empty page (see
+	// getExportCopyTypes)
+	var copy = null;
+	var copyControls = this.getExportCopyControls(controls, scrollWrapper);
+
 	if (this.isExportCopyEnabled(format))
 	{
-		var copy = mxUtils.button(mxResources.get('copy'), function()
+		copy = mxUtils.button(this.getExportCopyLabel(format), function()
 		{
-			ui.copyExportImage(controls);
+			ui.clickExportCopy(copy, copyControls, format, primary);
 		});
 
 		copy.className = 'geBtn';
@@ -4431,6 +5148,11 @@ EditorUi.prototype.createExportLayout = function(elt, format)
 		var text = ui.getExportSubtitle(result.options);
 		layout.subtitle.textContent = text;
 		layout.subtitle.style.display = (text != '') ? '' : 'none';
+
+		if (copy != null)
+		{
+			ui.updateExportCopy(copy, copyControls, format);
+		}
 
 		if (update != null)
 		{
@@ -4697,6 +5419,129 @@ EditorUi.createOptionInfoGlyph = function()
 };
 
 /**
+ * The page of the docs of the text alternative of a page (Alt text of Page
+ * setup, addPageAltInfo). Fusion links to it from its panel
+ * (simpleAltTextHelpUrl of SimplePageSetup.js).
+ */
+EditorUi.pageAltTextHelpUrl = 'https://www.drawio.com/docs/manual/pages/page-alt-text/';
+
+/**
+ * Adds the info button of Alt text of Page setup after the text of the given
+ * label of its row (Kym, 9 December 2026, as Fusion has it in its panel):
+ * its tooltip says what the text is for and links to its page of the docs
+ * where the other links of help are shown (online, in the Chrome app and in
+ * the desktop app). The sentence describes the button and the given field.
+ * Returns the button, which the field keeps in geLabelInfo (the Form
+ * template moves it with the field, placeLabelInfo).
+ */
+EditorUi.prototype.addPageAltInfo = function(label, field)
+{
+	var text = mxResources.get('altTextInfo', null, 'Describe the diagram for a screen reader.');
+
+	var desc = document.createElement('span');
+	desc.id = 'geOptionInfo-' + Editor.guid();
+	desc.className = 'geOptionInfoText';
+	desc.style.display = 'none';
+	mxUtils.write(desc, text);
+
+	var button = document.createElement('button');
+	button.setAttribute('type', 'button');
+	button.className = 'geOptionInfo';
+	button.setAttribute('aria-label', mxResources.get('details'));
+	button.setAttribute('aria-describedby', desc.id);
+	button.appendChild(EditorUi.createOptionInfoGlyph());
+	button.geInfoText = desc;
+
+	var described = field.getAttribute('aria-describedby');
+	field.setAttribute('aria-describedby', ((described != null && described != '') ?
+		described + ' ' : '') + desc.id);
+	field.geLabelInfo = button;
+
+	this.placeLabelInfo(button, label);
+	this.installOptionInfo(button, text, null, (!this.isOffline() ||
+		mxClient.IS_CHROMEAPP || EditorUi.isElectronApp) ?
+		{label: mxResources.get('learnMore'), href: EditorUi.pageAltTextHelpUrl} : null);
+
+	return button;
+};
+
+/**
+ * Places the given info button after the text of the given label of a row of
+ * a form (geDialogFormLabel, which keeps the width of the column of the
+ * labels), level with the text, and its hidden sentence after the row, so
+ * that the text of the label stays its own. A label element gets a wrapper
+ * with its class and style, as a button in it would be a second control of
+ * the label.
+ */
+EditorUi.prototype.placeLabelInfo = function(button, label)
+{
+	var host = label;
+
+	if (label.nodeName == 'LABEL')
+	{
+		host = document.createElement('span');
+		host.className = label.className;
+		host.style.cssText = label.style.cssText;
+		label.className = '';
+		label.style.cssText = '';
+		label.parentNode.insertBefore(host, label);
+		host.appendChild(label);
+	}
+
+	host.classList.add('geOptionInfoLabel');
+	host.appendChild(button);
+	var row = host.parentNode;
+
+	if (button.geInfoText != null && row != null && row.parentNode != null)
+	{
+		row.parentNode.insertBefore(button.geInfoText, row.nextSibling);
+	}
+};
+
+/**
+ * Removes the given info button of addPageAltInfo and its sentence, and the
+ * sentence from the description of the given field (a form that does not
+ * show the button, such as the form of Page setup in Fusion, which has the
+ * button in its panel).
+ */
+EditorUi.prototype.removeLabelInfo = function(button, field)
+{
+	var desc = button.geInfoText;
+
+	if (desc != null)
+	{
+		var ids = (field.getAttribute('aria-describedby') || '').split(' ').filter(function(id)
+		{
+			return id != '' && id != desc.id;
+		});
+
+		if (ids.length > 0)
+		{
+			field.setAttribute('aria-describedby', ids.join(' '));
+		}
+		else
+		{
+			field.removeAttribute('aria-describedby');
+		}
+
+		if (desc.parentNode != null)
+		{
+			desc.parentNode.removeChild(desc);
+		}
+	}
+
+	if (button.parentNode != null)
+	{
+		button.parentNode.removeChild(button);
+	}
+
+	if (field.geLabelInfo == button)
+	{
+		field.geLabelInfo = null;
+	}
+};
+
+/**
  * Delay in milliseconds before the tooltip of an info button goes after the
  * pointer left it, so that the pointer can move onto the tooltip.
  */
@@ -4747,26 +5592,73 @@ EditorUi.hideOptionInfo = null;
  * that does not). The tooltip is a child of the frame of the dialog,
  * under the button or above it where there is no room below, inside the
  * frame (which clips its children), so the scrolling options do not cut it
- * and it goes with the dialog; it is hidden from screen readers, as the
+ * and it goes with the dialog; where neither side has room for all of it, it
+ * takes the side with more room and scrolls (the explanations of the chips
+ * of Include in Export of Fusion on a phone in landscape, which went out of
+ * the window); it is hidden from screen readers, as the
  * explanation describes the button. The tooltip of another info button goes
  * when this one shows its own (EditorUi.hideOptionInfo), and the direction
  * of the tooltip is the one of its text, as the translations of the
  * languages that are written from right to left have no marks of their
  * direction and the frame is left to right. The given class is added to the
- * tooltip.
+ * tooltip. The text may be a function that returns it when the tooltip shows
+ * (the explanations of the chips of Include in Export of Fusion, which follow
+ * the chips that the format shows).
+ *
+ * The optional link ({label, href}, an http or https URL) adds a link after
+ * the text that opens with openLink, as the other links of help (Alt text of
+ * Page setup of Fusion and its page of the docs). Such a tooltip is not hidden
+ * from screen readers, only its text, which describes the button: the pointer
+ * moves into the tooltip to click the link, and Tab on the button moves the
+ * focus to the link while the tooltip is shown, Shift+Tab back to the button
+ * and Tab on to what follows the button (the tooltip is at the end of the
+ * frame, so the link is no stop of Tab elsewhere, as when a hover shows it
+ * with the focus in another control). The focus in the tooltip keeps it, and
+ * when it closes with the focus in it (Escape, Enter on the link), the focus
+ * returns to the button.
  */
-EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
+EditorUi.prototype.installOptionInfo = function(button, text, tipClass, link)
 {
+	var ui = this;
 	var tip = null;
+	var anchor = null;
 	var pinned = false;
 	var timer = null;
 	var frame = null;
+	var quiet = false;
+
+	link = (link != null && link.label != null && typeof link.href === 'string' &&
+		/^https?:\/\//i.test(link.href)) ? link : null;
+
+	// The focus is in the tooltip (on its link)
+	var hasFocus = function()
+	{
+		return tip != null && document.activeElement != null &&
+			tip.contains(document.activeElement);
+	};
 
 	var hide = function()
 	{
 		window.clearTimeout(timer);
 		timer = null;
 		pinned = false;
+
+		// The focus in the tooltip returns to the button before the tooltip
+		// goes, which does not show it again, and does not scroll the button
+		// back into view after a scroll took it out (see scrollListener)
+		if (hasFocus() && document.body.contains(button))
+		{
+			quiet = true;
+
+			try
+			{
+				button.focus({preventScroll: true});
+			}
+			finally
+			{
+				quiet = false;
+			}
+		}
 
 		if (EditorUi.hideOptionInfo == hide)
 		{
@@ -4781,6 +5673,7 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 			}
 
 			tip = null;
+			anchor = null;
 			document.removeEventListener('keydown', keyListener, true);
 			document.removeEventListener('pointerdown', downListener, true);
 			window.removeEventListener('resize', hide);
@@ -4823,10 +5716,11 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 	// is partly out of view scrolls the options), and closes it once the
 	// button is out of view (the point in its middle is not on it). The
 	// tooltip, which is not moved yet, is left out of the hit test, as the
-	// middle of the button may now be where it is
-	var scrollListener = function()
+	// middle of the button may now be where it is. A scroll of the tooltip
+	// itself (where it scrolls, see place) changes nothing
+	var scrollListener = function(evt)
 	{
-		if (tip != null)
+		if (tip != null && (evt == null || evt.target != tip))
 		{
 			var bb = button.getBoundingClientRect();
 			tip.style.visibility = 'hidden';
@@ -4855,17 +5749,34 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 		var oy = (fixed) ? 0 : fb.top + frame.clientTop - frame.scrollTop;
 		var width = (fixed) ? window.innerWidth : frame.clientWidth;
 		tip.style.maxWidth = Math.max(0, Math.min(280, width - 2 * inset)) + 'px';
+		tip.style.width = '';
+		tip.style.maxHeight = '';
+		tip.style.overflowY = '';
+		tip.style.boxSizing = '';
 
 		var w = tip.offsetWidth;
 		var h = tip.offsetHeight;
 		var left = Math.max(inset, Math.min(bb.left + bb.width / 2 - w / 2 - ox, width - w - inset));
 		var top = bb.bottom + 4;
+		var below = Math.min(fb.bottom, window.innerHeight) - inset - top;
+		var above = bb.top - 4 - (Math.max(fb.top, 0) + inset);
 
 		// Above the button where there is no room below it
-		if (top + h > Math.min(fb.bottom, window.innerHeight) - inset &&
-			bb.top - 4 - h >= Math.max(fb.top, 0) + inset)
+		if (h > below && h <= above)
 		{
 			top = bb.top - 4 - h;
+		}
+		// Neither side has room for all of it: the side with more room,
+		// where it scrolls
+		else if (h > below)
+		{
+			tip.style.boxSizing = 'border-box';
+			tip.style.maxHeight = Math.max(0, Math.floor(Math.max(above, below))) + 'px';
+			tip.style.overflowY = 'auto';
+			tip.style.maxWidth = w + 'px';
+			tip.style.width = w + 'px';
+			h = tip.offsetHeight;
+			top = (above > below) ? bb.top - 4 - h : top;
 		}
 
 		tip.style.left = Math.round(left + ((fixed) ? 0 : frame.scrollLeft)) + 'px';
@@ -4889,7 +5800,6 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 			frame = button.closest('.geDialog') || document.body;
 			tip = document.createElement('div');
 			tip.className = 'geOptionInfoTip' + ((tipClass != null) ? ' ' + tipClass : '');
-			tip.setAttribute('aria-hidden', 'true');
 			tip.setAttribute('dir', 'auto');
 			tip.style.position = (frame == document.body) ? 'fixed' : 'absolute';
 
@@ -4906,7 +5816,28 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 				}
 			}
 
-			mxUtils.write(tip, text);
+			if (link == null)
+			{
+				tip.setAttribute('aria-hidden', 'true');
+				mxUtils.write(tip, (typeof text === 'function') ? text() : text);
+			}
+			else
+			{
+				var span = document.createElement('span');
+				span.setAttribute('aria-hidden', 'true');
+				mxUtils.write(span, ((typeof text === 'function') ? text() : text) + ' ');
+				tip.appendChild(span);
+				anchor = createLink();
+				tip.appendChild(anchor);
+
+				// A click in the tooltip keeps the focus where it is (the
+				// button keeps it, and the tooltip stays until the click)
+				mxEvent.addListener(tip, 'mousedown', function(evt)
+				{
+					evt.preventDefault();
+				});
+			}
+
 			frame.appendChild(tip);
 			place();
 
@@ -4931,9 +5862,68 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 		}
 	};
 
+	// The link of the tooltip (see above), a constant URL of the caller that is
+	// checked to be http or https. It is no stop of Tab in the order of the
+	// page, where the tooltip of a hover is at the end of the frame while the
+	// focus is elsewhere (Tab on it goes on after the button, review of #2130):
+	// the keyboard reaches it from the button only (see keydown of the button)
+	var createLink = function()
+	{
+		var a = document.createElement('a');
+		a.className = 'geOptionInfoLink';
+		a.setAttribute('tabindex', '-1');
+		a.setAttribute('href', link.href);
+		a.setAttribute('target', '_blank');
+		a.setAttribute('rel', 'nofollow noopener noreferrer');
+		mxUtils.write(a, link.label);
+
+		mxEvent.addListener(a, 'click', function(evt)
+		{
+			mxEvent.consume(evt);
+			ui.openLink(link.href);
+			hide();
+		});
+
+		mxEvent.addListener(a, 'keydown', function(evt)
+		{
+			if (evt.keyCode == 9 /* Tab */ && !evt.ctrlKey && !evt.metaKey && !evt.altKey)
+			{
+				// Shift+Tab goes back to the button, Tab on to what follows
+				// the button: the default of the key moves the focus from the
+				// button, whose blur then closes the tooltip
+				quiet = true;
+
+				try
+				{
+					button.focus();
+				}
+				finally
+				{
+					quiet = false;
+				}
+
+				if (evt.shiftKey)
+				{
+					mxEvent.consume(evt);
+				}
+			}
+		});
+
+		mxEvent.addListener(a, 'blur', function(evt)
+		{
+			if (evt.relatedTarget != button && (tip == null ||
+				evt.relatedTarget == null || !tip.contains(evt.relatedTarget)))
+			{
+				hide();
+			}
+		});
+
+		return a;
+	};
+
 	var hideLater = function()
 	{
-		if (!pinned && document.activeElement != button)
+		if (!pinned && document.activeElement != button && !hasFocus())
 		{
 			window.clearTimeout(timer);
 			timer = window.setTimeout(hide, EditorUi.optionInfoHideDelay);
@@ -4958,12 +5948,29 @@ EditorUi.prototype.installOptionInfo = function(button, text, tipClass)
 
 	mxEvent.addListener(button, 'focus', function()
 	{
-		show(false);
+		if (!quiet)
+		{
+			show(false);
+		}
 	});
 
-	mxEvent.addListener(button, 'blur', function()
+	mxEvent.addListener(button, 'blur', function(evt)
 	{
-		hide();
+		if (tip == null || evt.relatedTarget == null || !tip.contains(evt.relatedTarget))
+		{
+			hide();
+		}
+	});
+
+	// Tab moves the focus to the link of the shown tooltip
+	mxEvent.addListener(button, 'keydown', function(evt)
+	{
+		if (anchor != null && tip != null && evt.keyCode == 9 /* Tab */ &&
+			!evt.shiftKey && !evt.ctrlKey && !evt.metaKey && !evt.altKey)
+		{
+			anchor.focus();
+			mxEvent.consume(evt);
+		}
 	});
 
 	// A click or tap pins the tooltip, a second one closes it

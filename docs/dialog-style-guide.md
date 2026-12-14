@@ -2346,6 +2346,23 @@ not add per-control `marginLeft` inside a form row, and if a longer label needs
 more room, increase the dialog width rather than overriding `min-width` on
 individual labels.
 
+### Header rows (a title with controls)
+
+A title row with controls holds a primary button with its key, icon
+buttons, a toggle, or a help icon beside a label. Lay it out as one flex
+or grid row:
+
+- `align-items: center` and `gap: 8px`.
+- The inset of the row is its padding.
+- No control gets an absolute offset of its own, and the title gets no
+  padding that keeps room free for the controls.
+- The key of a button sits 8 after its label inside the button
+  (`inline-flex`, `gap: 8px`).
+- A help icon sits on the line of its label, right after it.
+
+Fusion's values and its test are in `docs/claude/fusion-style-guide.md`,
+*Header rows*.
+
 ## Multi-Line Rows (`geDialogFormRowTop`)
 
 `geDialogFormRow` centers the label vertically, which is correct for

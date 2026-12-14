@@ -14757,7 +14757,7 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 		btn.appendChild(tempDiv);
 		row.appendChild(btn);
 
-		mxEvent.addListener(settings, 'click', mxUtils.bind(this, function(evt)
+		var promptSmoothing = function()
 		{
 			var smoothing = graph.freehand.getSmoothing();
 
@@ -14768,6 +14768,81 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 					graph.freehand.setSmoothing(parseInt(newValue));
 				}
 			});
+		};
+
+		// The level of Pressure of Brush from 0 (off) to 10, the effect of
+		// mxFreehand.setPressureEffect in tenths (mxSettings.getPenPressureLevel),
+		// as a string, as the field of the prompt would be empty for 0
+		var promptPressure = function()
+		{
+			editorUi.prompt(mxResources.get('pressure') + ' (0-' + mxSettings.maxPenPressureLevel + ')',
+				String(mxSettings.getPenPressureLevel()), function(value)
+			{
+				if (!isNaN(value) && isFinite(value))
+				{
+					mxSettings.setPenPressureLevel(value);
+					mxSettings.save();
+					applyPenSettings();
+				}
+			});
+		};
+
+		// The gear has a menu with the smoothing, with the feature penDrawing
+		// on a device with a touch screen or a pen the options of the pen, and
+		// Hide on start (jgraph/drawio#5875)
+		mxEvent.addListener(settings, 'click', mxUtils.bind(this, function(evt)
+		{
+			var offset = mxUtils.getOffset(settings);
+			var pen = editorUi.isFeatureEnabled('penDrawing') && graph.freehand.isPenAvailable();
+
+			editorUi.showPopupMenu(mxUtils.bind(this, function(menu, parent)
+			{
+				menu.addItem(mxResources.get('smoothing') + '...', null, promptSmoothing, parent);
+
+				// The pressure sets the width of the brush
+				if (pen && modeSelect.value == 'brush')
+				{
+					menu.addItem(mxResources.get('pressure') + '...', null, promptPressure, parent);
+				}
+
+				menu.addSeparator(parent);
+
+				var addOption = mxUtils.bind(this, function(key, isOn, setOn)
+				{
+					var item = menu.addItem(mxResources.get(key), null, mxUtils.bind(this, function()
+					{
+						setOn(!isOn());
+						mxSettings.save();
+						applyPenSettings();
+					}), parent);
+
+					if (isOn())
+					{
+						menu.addCheckmark(item, Editor.checkmarkImage);
+					}
+
+					return item;
+				});
+
+				if (pen)
+				{
+					// Pen only with the help icon of the menus, which opens
+					// its help and leaves the option as it is
+					var penOnly = addOption('penOnly', mxSettings.isPenOnly, mxSettings.setPenOnly);
+					editorUi.menus.addLinkToItem(penOnly, FreehandWindow.penOnlyHelpLink);
+					var help = (penOnly != null) ? penOnly.querySelector('.geHelpIcon') : null;
+
+					if (help != null)
+					{
+						help.setAttribute('aria-label', mxResources.get('help') + ': ' + mxResources.get('penOnly'));
+					}
+
+					menu.addSeparator(parent);
+				}
+
+				addOption('hideOnStart', mxSettings.isFreehandHiddenOnStart,
+					mxSettings.setFreehandHiddenOnStart);
+			}), offset.x, offset.y + settings.offsetHeight + 4, evt);
 		}));
 
 		var brushSize = document.createElement('input');
@@ -14859,9 +14934,25 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 		else
 		{
 			// Stops the polygon tool (freehandStateChanged)
+			applyPenSettings();
 			graph.freehand.startDrawing();
 		}
 	};
+
+	/**
+	 * Applies the options of the pen of the settings of the browser to the
+	 * freehand tool, if the feature penDrawing is on.
+	 */
+	var applyPenSettings = function()
+	{
+		var on = editorUi.isFeatureEnabled('penDrawing');
+		graph.freehand.setPenOnly(on && mxSettings.isPenOnly());
+		var level = mxSettings.getPenPressureLevel();
+		graph.freehand.setPenPressure(on && level > 0);
+		graph.freehand.setPressureEffect((level > 0) ? level / mxSettings.maxPenPressureLevel : null);
+	};
+
+	this.applyPenSettings = applyPenSettings;
 
 	/**
 	 * Stops drawing and discards an unfinished polygon.
@@ -14881,6 +14972,14 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 		if (graph.freehand.isDrawing())
 		{
 			graph.freehand.stopDrawing();
+		}
+
+		// The end of drawing ends Hide (see hideOptions)
+		this.optionsHidden = false;
+
+		if (this.updateHandle != null)
+		{
+			this.updateHandle();
 		}
 	};
 
@@ -14928,10 +15027,213 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 	this.window.setMaximizable(false);
 	this.window.setResizable(false);
 	this.window.setClosable(true);
-	
+
+	// Hide (the driver, 10 December 2026, jgraph/drawio#5875: "dass wir den
+	// Freehand-Dialog irgendwie auch ausschalten können"): the window goes
+	// and drawing goes on with its settings. The Draw action shows it again
+	// (insertFreehand), Hide on start (mxSettings.isFreehandHiddenOnStart)
+	// starts drawing without it, and the end of drawing ends the state.
+	this.optionsHidden = false;
+
+	/**
+	 * Returns true if the window can be hidden while drawing goes on. Not in
+	 * the Tie mode: each tie is selected (TieTool), and in Fusion a selection
+	 * on a phone puts the format bar in the place of Draw and Done, so with
+	 * the window hidden nothing was left to end drawing.
+	 */
+	this.canHideOptions = function()
+	{
+		return this.isDrawing() && getActiveMode() != 'tie';
+	};
+
+	// True while Hide hides the window (hideOptions): only that hide keeps
+	// drawing. Every other hide ends it, also of a hidden window, such as
+	// hideWindows when the diagram is closed (setGraphEnabled), as
+	// mxWindow.setVisible fires the hide of a hidden window again
+	var hidingOptions = false;
+
+	/**
+	 * Hides the window while drawing goes on.
+	 */
+	this.hideOptions = function()
+	{
+		if (this.canHideOptions())
+		{
+			this.optionsHidden = true;
+			hidingOptions = true;
+
+			try
+			{
+				this.window.setVisible(false);
+			}
+			finally
+			{
+				hidingOptions = false;
+			}
+
+			// Fusion shows Draw in its tool pill from now on (isSimpleDrawInPill)
+			editorUi.fireEvent(new mxEventObject('freehandOptionsHidden'));
+			this.updateHandle();
+		}
+	};
+
+	/**
+	 * Shows the hidden window again.
+	 */
+	this.showOptions = function()
+	{
+		this.optionsHidden = false;
+		this.window.setVisible(true);
+	};
+
+	/**
+	 * Returns true if the window is hidden while drawing goes on.
+	 */
+	this.isOptionsHidden = function()
+	{
+		return this.optionsHidden && this.isDrawing() && !this.window.isVisible();
+	};
+
+	// Hide in the title before Minimize, while drawing. It acts on the click,
+	// so the title does not move the window with its press and the release
+	// of a tap does not reach the diagram under it.
+	var hideImg = document.createElement('img');
+	hideImg.setAttribute('src', Graph.createSvgImage(18, 12, '<path d="M 2 6 Q 9 -1 16 6 Q 9 13 2 6 Z" ' +
+		'stroke="#707070" stroke-width="1.5" fill="none"/><circle cx="9" cy="6" r="2" fill="#707070"/>' +
+		'<path d="M 4 11 L 14 1" stroke="#707070" stroke-width="1.5"/>').src);
+	hideImg.setAttribute('title', mxResources.get('hide'));
+	hideImg.setAttribute('aria-label', mxResources.get('hide'));
+	hideImg.className = 'geFreehandHide';
+	hideImg.style.cursor = 'pointer';
+	hideImg.style.marginLeft = '2px';
+	hideImg.style.display = 'none';
+	this.window.buttons.insertBefore(hideImg, this.window.buttons.firstChild);
+
+	var hideFunct = mxUtils.bind(this, function(evt)
+	{
+		this.hideOptions();
+		mxEvent.consume(evt);
+	});
+
+	mxEvent.addGestureListeners(hideImg, function(evt)
+	{
+		evt.stopPropagation();
+	});
+
+	mxEvent.addListener(hideImg, 'click', hideFunct);
+	this.window.installKeyboardButton(hideImg, hideFunct);
+
+	// The handle of the hidden window (the driver, 10 December 2026: "an easy
+	// way to bring it back, for example a small settings handle"): where no
+	// Freehand button is shown (EditorUi.isFreehandButtonShown), as on phones
+	// and in Minimal, where Insert holds Freehand, a small button at the end
+	// of the title of the window shows it again. It never ends drawing.
+	var handle = null;
+	var handleSize = 0;
+	var resizeThread = null;
+
+	var showFunct = mxUtils.bind(this, function(evt)
+	{
+		this.showOptions();
+		mxEvent.consume(evt);
+	});
+
+	/**
+	 * Shows the handle while the window is hidden and no Freehand button is
+	 * shown, else hides it.
+	 */
+	this.updateHandle = function()
+	{
+		var show = this.isOptionsHidden() && !editorUi.isFreehandButtonShown();
+
+		if (show && handle == null)
+		{
+			handle = document.createElement('button');
+			handle.setAttribute('type', 'button');
+			handle.setAttribute('title', mxResources.get('freehand'));
+			handle.setAttribute('aria-label', mxResources.get('freehand'));
+			handle.setAttribute('aria-expanded', 'false');
+			handle.className = 'geFreehandHandle';
+
+			var img = document.createElement('img');
+			img.setAttribute('src', Editor.freehandImage);
+			img.setAttribute('alt', '');
+			img.className = 'geAdaptiveAsset';
+			handle.appendChild(img);
+
+			// A press on the handle never reaches the diagram under it
+			mxEvent.addGestureListeners(handle, function(evt)
+			{
+				evt.stopPropagation();
+			});
+
+			mxEvent.addListener(handle, 'click', showFunct);
+			document.body.appendChild(handle);
+		}
+
+		if (handle != null)
+		{
+			handle.style.display = (show) ? '' : 'none';
+
+			if (show)
+			{
+				// At the end of the title, where Hide was, in the window: 44 for
+				// a finger (EditorUi.isCoarsePointer), else 32
+				handleSize = (editorUi.isCoarsePointer()) ? 44 : 32;
+				var iw = window.innerWidth || document.documentElement.clientWidth;
+				var ih = window.innerHeight || document.documentElement.clientHeight;
+				var ww = parseInt(this.window.div.style.width) || w;
+				var hx = this.window.getX() + ww - handleSize - 4;
+				var hy = this.window.getY() + 2;
+
+				handle.style.width = handleSize + 'px';
+				handle.style.height = handleSize + 'px';
+				handle.style.left = Math.max(8, Math.min(hx, iw - handleSize - 8)) + 'px';
+				handle.style.top = Math.max(8, Math.min(hy, ih - handleSize - 8)) + 'px';
+				handle.style.zIndex = this.window.div.style.zIndex || '3';
+			}
+		}
+	};
+
+	// A resize (a turn of the device) changes the buttons of the toolbar
+	// (data-min-width) and the place of the handle, after its own update
+	var resizeListener = mxUtils.bind(this, function()
+	{
+		if (handle != null || this.isOptionsHidden())
+		{
+			window.clearTimeout(resizeThread);
+
+			resizeThread = window.setTimeout(mxUtils.bind(this, function()
+			{
+				resizeThread = null;
+				this.updateHandle();
+			}), 100);
+		}
+	});
+
+	mxEvent.addListener(window, 'resize', resizeListener);
+
+	// The title text is centered and the buttons lie over its right end: with
+	// Hide the buttons are wider than the padding of the title, so it keeps
+	// clear of them. Only where the eye is drawn: Fusion hides the images of
+	// its popovers by CSS (and clears what the first show measured before
+	// it was a popover, decorateSimpleFreehandWindow).
+	var updateTitlePadding = mxUtils.bind(this, function()
+	{
+		var w = (hideImg.offsetWidth > 0) ? this.window.buttons.offsetWidth : 0;
+		this.window.title.style.paddingRight = (w > 0) ? (w + 8) + 'px' : '';
+	});
+
 	var updateButton = mxUtils.bind(this, function()
 	{
 		var drawing = this.isDrawing();
+		hideImg.style.display = (this.canHideOptions()) ? '' : 'none';
+		updateTitlePadding();
+
+		// Each stroke ends drawing and starts it again in one go (autoInsert),
+		// any other end of drawing hides the handle
+		this.updateHandle();
+
 		startBtn.innerText = '';
 		mxUtils.write(startBtn, mxResources.get(drawing ? 'stopDrawing' : 'startDrawing'));
 
@@ -14948,15 +15250,32 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 	graph.addListener('freehandStateChanged', updateButton);
 	graph.addListener('polygonStateChanged', updateButton);
 	graph.addListener('tieToolStateChanged', updateButton);
+
+	// Escape ends drawing in every mode (mxFreehand, PolygonTool, TieTool)
+	// without stopDrawing, and with it Hide, so a later Draw is not hidden
+	var escapeListener = mxUtils.bind(this, function()
+	{
+		this.optionsHidden = false;
+		this.updateHandle();
+	});
+
+	graph.addListener(mxEvent.ESCAPE, escapeListener);
 	
+	// Shown again, the window is no longer hidden: not at the end of drawing,
+	// as each stroke ends drawing and starts it again (mxFreehand.autoInsert),
+	// and isOptionsHidden is false while nothing draws
 	this.window.addListener('show', mxUtils.bind(this, function()
 	{
+		this.optionsHidden = false;
+		this.updateHandle();
+		updateTitlePadding();
 		this.window.fit();
 	}));
 	
+	// Closing the window ends drawing, Hide does not (hideOptions)
 	this.window.addListener('hide', mxUtils.bind(this, function()
 	{
-		if (this.isDrawing())
+		if (this.isDrawing() && !hidingOptions)
 		{
 			this.stopDrawing();
 		}
@@ -14966,9 +15285,24 @@ var FreehandWindow = function(editorUi, x, y, w, h, withBrush)
 	editorUi.installResizeHandler(this, false, mxUtils.bind(this, function()
 	{
 		graph.removeListener(updateButton);
+		graph.removeListener(escapeListener);
+		mxEvent.removeListener(window, 'resize', resizeListener);
+		window.clearTimeout(resizeThread);
 		this.stopDrawing();
+
+		if (handle != null)
+		{
+			handle.parentNode.removeChild(handle);
+			handle = null;
+		}
 	}));
 };
+
+/**
+ * The help of Pen only of the Draw dialog (the gear of Classic, the row of
+ * Fusion), jgraph/drawio#5875.
+ */
+FreehandWindow.penOnlyHelpLink = 'https://www.drawio.com/docs/manual/shapes/freehand-pen-only/';
 
 /**
  * 
@@ -17736,6 +18070,23 @@ var AnimationDialog = function(editorUi, x, y, w, h, opts)
 	containDragEvents(stepList);
 	div.appendChild(stepList);
 
+	// Chrome fires the change of a field that has the focus while renderList
+	// removes its row, so after the steps changed: Delete or Duplicate in
+	// the … of a card in Fusion leaves the focus in the field. Its handler
+	// holds the index of its step from before the change, so it wrote into
+	// the step that is now at that index, or threw where there was none
+	// (client error log, 32.8.3). The fields commit on input, so the change
+	// of a row that is removed is stopped before it reaches the field.
+	var removingRows = false;
+
+	stepList.addEventListener('change', function(evt)
+	{
+		if (removingRows)
+		{
+			evt.stopPropagation();
+		}
+	}, true);
+
 	// Raw textarea (toggled via advanced checkbox). Same flex behavior.
 	var list = document.createElement('textarea');
 	list.spellcheck = false;
@@ -19012,7 +19363,18 @@ var AnimationDialog = function(editorUi, x, y, w, h, opts)
 	// inherently parallel, so multi-cell picks already collapse into one entry.
 	var renderList = function()
 	{
-		stepList.innerHTML = '';
+		// Without the changes of the removed rows (see removingRows)
+		removingRows = true;
+
+		try
+		{
+			stepList.innerHTML = '';
+		}
+		finally
+		{
+			removingRows = false;
+		}
+
 		updateExploreOption();
 
 		if (data.steps.length == 0)
@@ -19624,6 +19986,14 @@ var AnimationDialog = function(editorUi, x, y, w, h, opts)
 			}
 			else
 			{
+				// A known style key is stored in its case as it is typed: the
+				// change that corrects the field (below) does not arrive when
+				// the row is removed first (removingRows)
+				if (spec.styleKey && !isPrimary)
+				{
+					v = AnimationDialog.canonicalStyleKey(v) || v;
+				}
+
 				set(v === '' ? undefined : v);
 			}
 		};
@@ -19637,9 +20007,10 @@ var AnimationDialog = function(editorUi, x, y, w, h, opts)
 			// "fillcolor" never paints anything and the step looks
 			// broken (Kym, 2026-09-18, chasing adaptive light-dark()
 			// colors that were fine all along). Fix the case of known
-			// keys once the field is committed — on change, not on
-			// every keystroke, so typing isn't fought. Unknown keys are
-			// left alone: custom shapes define their own.
+			// keys in the field once it is committed — on change, not on
+			// every keystroke, so typing isn't fought (the stored key has
+			// its case already, see commit). Unknown keys are left alone:
+			// custom shapes define their own.
 			inp.addEventListener('change', function()
 			{
 				var canonical = AnimationDialog.canonicalStyleKey(inp.value);
@@ -20011,14 +20382,20 @@ var AnimationDialog = function(editorUi, x, y, w, h, opts)
 				var durInput = inlineNumberInput(sel.delay,
 					{min: 0, step: 100, width: 55, placeholder: '900'});
 				durInput.title = mxResources.get('duration');
-				durInput.addEventListener('change', function()
+
+				// Commits on input like the other fields, since the change
+				// of a row that is removed does not arrive (removingRows)
+				var commitDuration = function()
 				{
 					var ms = parseFloat(durInput.value);
 					var d = (durInput.value === '' || isNaN(ms) || ms < 0) ? undefined : ms;
 					if (d == null) delete data.steps[idx][key].delay;
 					else data.steps[idx][key].delay = d;
 					syncOnly();
-				});
+				};
+
+				durInput.addEventListener('change', commitDuration);
+				durInput.addEventListener('input', commitDuration);
 				tail.appendChild(durInput);
 
 				var msLbl = document.createElement('span');
@@ -33132,6 +33509,9 @@ PolygonTool.prototype.mouseDown = function(me)
 			point: this.getPoint(x, y, this.last.shift, this.last.alt)};
 		this.stroke = null;
 		this.updatePreview();
+
+		// A corner or a stretch starts, unlike panning (Draw of Fusion collapses)
+		this.graph.fireEvent(new mxEventObject('drawStrokeStarted'));
 	}
 };
 
@@ -33630,6 +34010,9 @@ TieTool.prototype.init = function()
 				this.first = new mxPoint(me.getGraphX(), me.getGraphY());
 				this.current = this.first;
 				this.updatePreview();
+
+				// A tie line starts, unlike panning (Draw of Fusion collapses)
+				graph.fireEvent(new mxEventObject('drawStrokeStarted'));
 			}
 		}),
 		mouseMove: mxUtils.bind(this, function(sender, me)

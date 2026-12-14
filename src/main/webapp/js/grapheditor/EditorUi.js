@@ -1810,10 +1810,13 @@ EditorUi.prototype.findCommonProperties = function(cell, properties, addAll, sst
 								defaultValue = 'default';
 							}
 
+							// A name of the stencil is a name of its author, which
+							// the panel shows as it is (getPropertyName)
 							props.push({name: name, type: 'color', primary:
 								nodes[i].getAttribute('primary') != 'false',
 								defVal: defaultValue, defaultColor: defaultColor,
-								undefinedColor: undefinedValue, dispName: label});
+								undefinedColor: undefinedValue, dispName: label,
+								userName: nodes[i].getAttribute('name') != null});
 						}
 					}
 					
@@ -1868,7 +1871,20 @@ EditorUi.prototype.findCommonProperties = function(cell, properties, addAll, sst
 	{
 		try
 		{
-			addProperties(JSON.parse(userCustomProp));
+			var userProps = JSON.parse(userCustomProp);
+
+			// The names of these properties are texts of the user, which the
+			// panel shows as they are (getPropertyName); only a list, as the
+			// length of another object is a value of the user
+			for (var i = 0; Array.isArray(userProps) && i < userProps.length; i++)
+			{
+				if (userProps[i] != null && typeof userProps[i] === 'object')
+				{
+					userProps[i].userName = true;
+				}
+			}
+
+			addProperties(userProps);
 		}
 		catch(e)
 		{
@@ -2301,7 +2317,11 @@ EditorUi.prototype.isFlowAnimationCells = function(cells)
  * flowAnimationType, flowAnimationDuration, flowAnimationDirection,
  * flowAnimationLoop, flowAnimationCount and flowAnimationSize) of each
  * connector that can be changed in one edit, defaults left out, and fires
- * styleChanged.
+ * styleChanged. The slot of dots and rings in the flow cycle of the page
+ * (flowAnimationSlot, 0 for none) and the number of slots of the cycle
+ * (flowAnimationSlotCount, 0 for the highest slot of the page, see
+ * Graph.getFlowSlotCycle) are numbers, or null if they differ; the rows
+ * show the number of slots of the cycle (getCycleCount).
  */
 EditorUi.prototype.createFlowAnimationModel = function(cells)
 {
@@ -2344,6 +2364,21 @@ EditorUi.prototype.createFlowAnimationModel = function(cells)
 		return (isFinite(size) && size >= 0) ? size : ((getTypeKey(style) == 'dot') ?
 			Math.max(Graph.defaultFlowDotSize, 3 * sw) :
 			Math.max(Graph.defaultFlowRingSize, 4 * sw));
+	};
+
+	// The slot in the flow cycle and the number of slots, 0 for none
+	var getSlot = function(style)
+	{
+		return graph.getFlowAnimationSlot(style);
+	};
+
+	var getSlotCount = function(style)
+	{
+		// A number of 22 digits or more is in exponent notation (see
+		// Graph.getFlowAnimationSlot)
+		var value = Math.floor(parseFloat(mxUtils.getValue(style, 'flowAnimationSlotCount', 0)));
+
+		return (value > 0) ? Math.min(value, Graph.maxFlowSlotCount) : 0;
 	};
 
 	// The value of all connectors or null if they differ
@@ -2512,6 +2547,89 @@ EditorUi.prototype.createFlowAnimationModel = function(cells)
 			{
 				return {flowAnimationSize: value};
 			});
+		},
+		getSlot: function()
+		{
+			return common(getSlot);
+		},
+		getSlotCount: function()
+		{
+			return common(getSlotCount);
+		},
+		// True if each connector has a slot, which ignores Repeat and the count
+		hasSlot: function()
+		{
+			for (var i = 0; i < cells.length; i++)
+			{
+				if (getSlot(graph.getCurrentCellStyle(cells[i])) == 0)
+				{
+					return false;
+				}
+			}
+
+			return cells.length > 0;
+		},
+		// The number of slots of the cycle of the page
+		getCycleCount: function()
+		{
+			return graph.getFlowSlotCycle().count;
+		},
+		// 0 takes the connectors out of the cycle with their number of slots
+		setSlot: function(value)
+		{
+			value = (isFinite(value)) ? Math.max(0, Math.min(Graph.maxFlowSlotCount,
+				Math.round(value))) : 0;
+
+			edit(function()
+			{
+				return (value > 0) ? {flowAnimationSlot: String(value)} :
+					{flowAnimationSlot: null, flowAnimationSlotCount: null};
+			});
+		},
+		// A number up to the highest slot of the page has no effect, so it
+		// removes the key. The higher counts of the other connectors of the
+		// page would keep the cycle longer, so they are removed in the same
+		// edit and the cycle has the given number of slots.
+		setSlotCount: function(value)
+		{
+			value = (isFinite(value)) ? Math.max(0, Math.min(Graph.maxFlowSlotCount,
+				Math.round(value))) : 0;
+			var maxSlot = graph.getFlowSlotCycle().maxSlot;
+			value = (value > maxSlot) ? value : 0;
+			var count = Math.max(value, maxSlot);
+			var others = [];
+
+			graph.view.states.visit(function(key, state)
+			{
+				if (graph.model.isEdge(state.cell) && mxUtils.indexOf(cells, state.cell) < 0 &&
+					graph.getFlowAnimationSlot(state.style) > 0 && parseFloat(mxUtils.getValue(
+					state.style, 'flowAnimationSlotCount', 0)) > count)
+				{
+					others.push(state.cell);
+				}
+			});
+
+			graph.stopEditing(false);
+			graph.getModel().beginUpdate();
+
+			try
+			{
+				others = graph.getEditableCells(others);
+
+				if (others.length > 0)
+				{
+					graph.setCellStyles('flowAnimationSlotCount', null, others);
+				}
+
+				edit(function()
+				{
+					return {flowAnimationSlotCount: (value > 0) ? String(value) : null};
+				});
+			}
+			finally
+			{
+				graph.getModel().endUpdate();
+			}
 		}
 	};
 };
@@ -8045,6 +8163,9 @@ EditorUi.prototype.initCanvas = function()
 		graph.view.getDrawPane();
 	graph.cumulativeZoomFactor = 1;
 	var updateZoomTimeout = null;
+	// True while the preview of a fast zoom hides the handles and hints,
+	// also of a zoom that went back to its scale (factor 1)
+	var zoomPreview = false;
 	var cursorPosition = null;
 	var scrollPosition = null;
 	var forcedZoom = null;
@@ -8061,7 +8182,8 @@ EditorUi.prototype.initCanvas = function()
 		return (smoothZoom || graph.isFineZoom()) ? 100 : 20;
 	};
 	
-	var scheduleZoom = function(delay)
+	// Commits the zoom after the given delay, or at once if now is true
+	var scheduleZoom = function(delay, now)
 	{
 		if (updateZoomTimeout != null)
 		{
@@ -8070,11 +8192,11 @@ EditorUi.prototype.initCanvas = function()
 
 		if (delay >= 0)
 		{
-			window.setTimeout(function()
+			var schedule = function()
 			{
-				if (!graph.isMouseDown || forcedZoom)
+				if (!graph.isMouseDown || forcedZoom || now)
 				{
-					updateZoomTimeout = window.setTimeout(mxUtils.bind(this, function()
+					var commit = mxUtils.bind(this, function()
 					{
 						if (graph.isFastZoomEnabled())
 						{
@@ -8210,16 +8332,50 @@ EditorUi.prototype.initCanvas = function()
 						committedScale = graph.view.scale;
 						graph.cumulativeZoomFactor = 1;
 						updateZoomTimeout = null;
+						zoomPreview = false;
 						scrollPosition = null;
 						cursorPosition = null;
 						forcedZoom = null;
 						filter = null;
-					}), (delay != null) ? delay : ((graph.isFastZoomEnabled()) ? ui.wheelZoomDelay : ui.lazyZoomDelay));
+					});
+
+					if (now)
+					{
+						commit();
+					}
+					else
+					{
+						updateZoomTimeout = window.setTimeout(commit, (delay != null) ? delay :
+							((graph.isFastZoomEnabled()) ? ui.wheelZoomDelay : ui.lazyZoomDelay));
+					}
 				}
-			}, 0);
+			};
+
+			if (now)
+			{
+				schedule();
+			}
+			else
+			{
+				window.setTimeout(schedule, 0);
+			}
 		}
 	};
 	
+	// Commits a pending zoom at once (eg. of a pinch whose fingers are still
+	// down), before input whose points are in the coordinates of the screen
+	// starts (the stroke of a pen in Freehand). A zoom that went back to its
+	// scale (factor 1) is pending as long as its preview hides the handles
+	// and hints, also before its timer is set or after a press cleared it,
+	// and is ended as well.
+	graph.commitZoom = function()
+	{
+		if (graph.cumulativeZoomFactor != 1 || zoomPreview)
+		{
+			scheduleZoom(0, true);
+		}
+	};
+
 	graph.lazyZoom = function(zoomIn, ignoreCursorPosition, delay, factor, smooth, percent)
 	{
 		ui.setFitWindowEnabled(false);
@@ -8321,6 +8477,7 @@ EditorUi.prototype.initCanvas = function()
 
 			graph.view.getDecoratorPane().style.opacity = '0';
 			graph.view.getOverlayPane().style.opacity = '0';
+			zoomPreview = true;
 
 			var hints = graph.container.querySelectorAll('.geHint');
 
@@ -8344,7 +8501,9 @@ EditorUi.prototype.initCanvas = function()
 		}
 	}, null, function(evt)
 	{
-		if (graph.cumulativeZoomFactor != 1)
+		// Also ends the preview of a zoom that went back to its scale
+		// (factor 1), whose timer the press cleared
+		if (graph.cumulativeZoomFactor != 1 || zoomPreview)
 		{
 			scheduleZoom(0);
 		}
@@ -8363,7 +8522,18 @@ EditorUi.prototype.initCanvas = function()
 	{
 		graph.fireEvent(new mxEventObject('wheel'));
 
-		if (graph.freehand != null && graph.freehand.isDrawing())
+		// While freehand drawing is on, the wheel is ignored during a stroke
+		// and while strokes are not yet inserted (autoInsert off), whose points
+		// are in the coordinates of the screen, and so is the pinch of fingers
+		// or a pen on a touch screen (pinch is its factor), which zoomed in the
+		// middle of strokes (jgraph/drawio#3959) and zooms with pen only
+		// between them. Between strokes Ctrl+wheel and the pinch of trackpads
+		// zoom as without it (jgraph/drawio#5883).
+		if (graph.freehand != null && graph.freehand.isDrawing() &&
+			(((graph.freehand.hasStrokes != null) ? graph.freehand.hasStrokes() :
+			(graph.freehand.isActive != null && graph.freehand.isActive())) ||
+			(force && pinch != null && !(graph.freehand.isPinchEnabled != null &&
+			graph.freehand.isPinchEnabled()))))
 		{
 			return;
 		}
@@ -9245,7 +9415,133 @@ EditorUi.prototype.setCurrentMenu = function(menu, elt)
 	{
 		this.inlineToolbar.currentMenuShown(menu);
 	}
+
+	// The lists of the fields of the Format panel (Fusion places its own
+	// menus, geSmMenu)
+	if (menu != null && menu.div != null && elt != null && elt.classList != null &&
+		elt.classList.contains('geStyleBtn') && !menu.div.classList.contains('geSmMenu') &&
+		menu.div.parentNode != null && elt.closest('.geFormatContainer') != null)
+	{
+		this.placeFormatListMenu(menu, elt);
+	}
 };
+
+/**
+ * Places the list of the given field of the Format panel (a.geStyleBtn of
+ * BaseFormatPanel.addArrow: Connection, Pattern, Waypoints, Line start and
+ * Line end, and the Font and the text style of the Text tab) at its field (Kym, 9 December 2026): as wide as the field, or as
+ * its items where they are wider (geFormatListMenu), level with the left edge
+ * of the field and below it, or above it where only there it has the room,
+ * inside the window; where it fits neither below nor above, it is shortened
+ * to the side with more room and scrolls. It is placed again when an image
+ * of its items has loaded (the arrows of Line start and Line end, which make
+ * it higher), where it keeps its scroll and its focused item in view, unless
+ * the user scrolled it away from that item (formatListKeepFocus). The
+ * lists were narrower than their field, and those of Line
+ * start and Line end, higher than the window, opened at its top, away from
+ * the field. Fusion places its lists itself (placeSimpleListMenu).
+ */
+EditorUi.prototype.placeFormatListMenu = function(menu, elt)
+{
+	var div = menu.div;
+	var margin = EditorUi.formatListMenuMargin;
+
+	if (div.formatListPlace == null)
+	{
+		// Load events of images do not bubble
+		div.formatListPlace = mxUtils.bind(this, function()
+		{
+			if (menu.div == div && div.parentNode != null && elt.isConnected)
+			{
+				this.placeFormatListMenu(menu, elt);
+			}
+		});
+
+		div.addEventListener('load', div.formatListPlace, true);
+
+		// The focused item is kept in view until the user scrolls the list
+		// away from it (the wheel, touch, its scrollbar, Page Up and Page
+		// Down), and again once the focus moves (the keyboard, the mouse
+		// over an item): a later load leaves the list where it was scrolled to
+		div.formatListKeepFocus = true;
+
+		var scrolled = function(evt)
+		{
+			if ((evt.type != 'pointerdown' || evt.target == div) &&
+				(evt.type != 'keydown' || evt.keyCode == 33 || evt.keyCode == 34))
+			{
+				div.formatListKeepFocus = false;
+			}
+		};
+
+		div.addEventListener('focusin', function()
+		{
+			div.formatListKeepFocus = true;
+		}, true);
+
+		div.addEventListener('wheel', scrolled, {capture: true, passive: true});
+		div.addEventListener('touchmove', scrolled, {capture: true, passive: true});
+		div.addEventListener('pointerdown', scrolled, true);
+		div.addEventListener('keydown', scrolled, true);
+	}
+
+	var b = elt.getBoundingClientRect();
+	var origin = mxUtils.getDocumentScrollOrigin(document);
+	var scrollTop = div.scrollTop;
+	div.classList.add('geFormatListMenu');
+	div.style.setProperty('--ge-list-w', b.width + 'px');
+	div.style.overflowY = 'auto';
+	div.style.overflowX = 'hidden';
+
+	// Measured at the left edge, where the window does not limit its width
+	div.style.left = origin.x + 'px';
+	div.style.maxHeight = Math.max(0, window.innerHeight - 2 * margin) + 'px';
+	var w = div.offsetWidth;
+	var h = div.offsetHeight;
+	var below = window.innerHeight - margin - b.bottom;
+	var above = b.top - margin;
+
+	// Below the field, or above it where only there it has the room, at most
+	// as high as the room on its side (a list that grows scrolls)
+	var down = h <= below || below >= above;
+	div.style.maxHeight = Math.max(0, Math.min(window.innerHeight - 2 * margin,
+		(down) ? below : above)) + 'px';
+	h = div.offsetHeight;
+
+	var x = Math.max(margin, Math.min(window.innerWidth - margin - w, b.left));
+	var y = (down) ? b.bottom : b.top - h;
+	y = Math.max(margin, Math.min(window.innerHeight - margin - h, y));
+	div.style.left = (origin.x + x) + 'px';
+	div.style.top = (origin.y + y) + 'px';
+
+	// Placed again, the list keeps where it was scrolled to (the measure at
+	// the height of the window resets it) and its focused item in view,
+	// unless the user scrolled it away from that item
+	div.scrollTop = scrollTop;
+	var active = document.activeElement;
+
+	if (div.formatListKeepFocus && active != null && active != div && div.contains(active))
+	{
+		var db = div.getBoundingClientRect();
+		var ab = active.getBoundingClientRect();
+		var top = db.top + div.clientTop;
+
+		if (ab.top < top)
+		{
+			div.scrollTop -= top - ab.top;
+		}
+		else if (ab.bottom > top + div.clientHeight)
+		{
+			div.scrollTop += ab.bottom - top - div.clientHeight;
+		}
+	}
+};
+
+/**
+ * Distance of the lists of the fields of the Format panel to the edges of
+ * the window (placeFormatListMenu).
+ */
+EditorUi.formatListMenuMargin = 8;
 
 /**
  * Resets the current menu and element.
@@ -14246,12 +14542,33 @@ EditorUi.prototype.createHelpIcon = function(href, noCssClass)
 	link.setAttribute('src', Editor.helpImage);
 	link.setAttribute('title', mxResources.get('help') + ' (' + href + ')');
 	link.className = 'geHelpIcon';
-	
+
+	// A mouse opens the link on the press, a finger or a pen at the end of
+	// the tap: only the end of a tap gives the user activation that lets a
+	// window open, the browser blocks a window of its start (iOS, Android)
+	var helpTap = false;
+
 	mxEvent.addGestureListeners(link, mxUtils.bind(this, function(evt)
 	{
-		this.hideCurrentMenu();
-		this.openLink(href);
+		helpTap = evt.pointerType == 'touch' || evt.pointerType == 'pen' ||
+			evt.type.indexOf('touch') == 0;
+
+		if (!helpTap)
+		{
+			this.hideCurrentMenu();
+			this.openLink(href);
+		}
+
 		mxEvent.consume(evt);
+	}), null, mxUtils.bind(this, function(evt)
+	{
+		if (helpTap)
+		{
+			helpTap = false;
+			this.hideCurrentMenu();
+			this.openLink(href);
+			mxEvent.consume(evt);
+		}
 	}));
 
 	// Opens the link with Enter and Space

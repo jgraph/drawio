@@ -1238,12 +1238,14 @@ App.main = function main(callback, createUi)
 		// Handles uncaught errors before the app is loaded
 		window.onerror = function(message, url, linenumber, colno, err)
 		{
-			// Ignores errors of foreign scripts which carry no information, the
-			// notices of ResizeObserver loops (see isResizeObserverLoopError) and
-			// errors of scripts that in-app browsers evaluate in the page, which
-			// are not errors of the app: neither logged nor shown in an alert
-			// (see isInjectedScriptError)
+			// Ignores errors of foreign scripts which carry no information,
+			// Firefox's dead object errors of extensions without a location
+			// (see isDeadObjectError), the notices of ResizeObserver loops
+			// (see isResizeObserverLoopError) and errors of scripts that in-app
+			// browsers evaluate in the page, which are not errors of the app:
+			// neither logged nor shown in an alert (see isInjectedScriptError)
 			if (EditorUi.isOpaqueScriptError(message, linenumber) ||
+				EditorUi.isDeadObjectError(message, linenumber) ||
 				EditorUi.isResizeObserverLoopError(message) ||
 				EditorUi.isInjectedScriptError(message, url))
 			{
@@ -4904,12 +4906,14 @@ App.prototype.start = function()
 			// Ignores the notices of ResizeObserver loops (Grammarly [1344], and
 			// any observer that loops in a frame of a resize of the window, see
 			// isResizeObserverLoopError), errors of foreign scripts, eg.
-			// in-app browsers, which carry no information, and errors of scripts
+			// in-app browsers, which carry no information, Firefox's dead object
+			// errors of extensions (see isDeadObjectError), and errors of scripts
 			// that in-app browsers evaluate in the page, which are not errors of
 			// the app (see isInjectedScriptError): neither logged nor shown in the
 			// error dialog (the app keeps working)
 			if (!EditorUi.isResizeObserverLoopError(message) &&
 				!EditorUi.isOpaqueScriptError(message, linenumber) &&
+				!EditorUi.isDeadObjectError(message, linenumber) &&
 				!EditorUi.isInjectedScriptError(message, url))
 			{
 				// "Invalid or unexpected token" is a JS engine parse error that can only
@@ -9091,6 +9095,40 @@ App.prototype.getLibraryStorageHint = function(file)
 };
 
 /**
+ * Returns the name of the storage of the given library, as its tooltip
+ * (getLibraryStorageHint) names it, or null if it is unknown.
+ */
+App.prototype.getLibraryStorageName = function(file)
+{
+	if (file.constructor == DriveLibrary)
+	{
+		return mxResources.get('googleDrive');
+	}
+	else if (typeof GitLabLibrary !== 'undefined' && file.constructor == GitLabLibrary)
+	{
+		return mxResources.get('gitlab');
+	}
+	else if (file.constructor == GitHubLibrary)
+	{
+		return mxResources.get('github');
+	}
+	else if (file.constructor == TrelloLibrary)
+	{
+		return mxResources.get('trello');
+	}
+	else if (file.constructor == OneDriveLibrary)
+	{
+		return mxResources.get('oneDrive');
+	}
+	else if (typeof UrlLibrary !== 'undefined' && file.constructor == UrlLibrary)
+	{
+		return mxResources.get('url');
+	}
+
+	return EditorUi.prototype.getLibraryStorageName.apply(this, arguments);
+};
+
+/**
  * Loads the custom libraries from the settings and the clibs URL parameter.
  */
 App.prototype.restoreLibraries = function()
@@ -9155,22 +9193,26 @@ App.prototype.loadLibraries = function(libs, done)
 					// loaded in reverse, or in-order if they are appended
 					var append = this.sidebar.appendCustomLibraries;
 
-					for (var j = 0; j < libs.length; j++)
+					// Updates the headings once for all libraries
+					this.updateLibraryHeadingsAfter(mxUtils.bind(this, function()
 					{
-						var i = (append) ? j : libs.length - 1 - j;
-
-						if (files[i] != null)
+						for (var j = 0; j < libs.length; j++)
 						{
-							try
+							var i = (append) ? j : libs.length - 1 - j;
+
+							if (files[i] != null)
 							{
-								this.loadLibrary(files[i], i <= idx);
-							}
-							catch (e)
-							{
-								// ignore
+								try
+								{
+									this.loadLibrary(files[i], i <= idx);
+								}
+								catch (e)
+								{
+									// ignore
+								}
 							}
 						}
-					}
+					}));
 				}
 				
 				if (done != null)

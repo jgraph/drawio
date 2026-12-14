@@ -186,17 +186,21 @@
 
 	/**
 	 * Items of menus keep their menu, the menu or item they are in and their
-	 * function for taps (see installMenuTouches) while touch is on.
+	 * function for taps (see installMenuTouches) while touch is on. An item
+	 * with content of its own (noHover) is a panel, such as the size picker
+	 * of Insert › Table.
 	 */
 	var mxPopupMenuAddItem = mxPopupMenu.prototype.addItem;
 
-	mxPopupMenu.prototype.addItem = function(title, image, funct, parent)
+	mxPopupMenu.prototype.addItem = function(title, image, funct, parent,
+		iconCls, enabled, active, noHover)
 	{
 		var tr = mxPopupMenuAddItem.apply(this, arguments);
 
 		if (tr != null && Editor.isTouchSupportOn())
 		{
-			tr.touchMenuTap = {menu: this, parent: parent || this, funct: funct};
+			tr.touchMenuTap = {menu: this, parent: parent || this, funct: funct,
+				panel: noHover == true};
 		}
 
 		return tr;
@@ -283,8 +287,11 @@
 	 * the touch first (capture), so the listeners of the item do not run for
 	 * it. A move of more than touchSlop, a scroll of the menu during the touch
 	 * or in the touchScrollDelay before it (a tap that stops a fling) and a
-	 * second finger are no tap. Controls in items (buttons, fields), mouse and
-	 * pen keep their behaviour. Once per window.
+	 * second finger are no tap. Controls in items (buttons, fields, labels of
+	 * options), mouse and pen keep their behaviour. A tap on a panel without
+	 * a function (the options and the free space around the size picker of
+	 * Insert › Table) keeps the menu: only its own controls act there. Once
+	 * per window.
 	 */
 	EditorUi.installMenuTouches = function()
 	{
@@ -336,7 +343,7 @@
 
 			var tr = evt.target.closest('tr');
 			var scroller = (tr != null) ? getMenu(tr) : null;
-			var control = evt.target.closest('button, input, select, textarea, a[href], [contenteditable]');
+			var control = evt.target.closest('button, input, select, textarea, label, a[href], [contenteditable]');
 
 			if (tr != null && tr.touchMenuTap != null && tr.activate != null &&
 				scroller != null && (control == null || !tr.contains(control)))
@@ -399,9 +406,12 @@
 					evt.preventDefault();
 				}
 
+				var tap = touch.row.touchMenuTap;
+
 				// A menu that scrolled or closed during the touch runs nothing
 				if (!touch.moved && touch.scroller.scrollTop == touch.scrollTop &&
-					isConnected(touch.row) && isConnected(touch.scroller))
+					isConnected(touch.row) && isConnected(touch.scroller) &&
+					(!tap.panel || tap.funct != null || touch.row.div != null))
 				{
 					tapMenuItem(touch.row, evt);
 				}

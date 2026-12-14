@@ -88,7 +88,7 @@ mxShapeGCP2HexIcon.prototype.customProperties = [
 				   {val: 'highcomp', dispName: 'High-Comp'},
 				   {val: 'backend', dispName: 'Backend'},
 				   {val: 'input', dispName: 'Input'}]},
-	{name: 'prIcon', dispName: 'Instance Icon', defVal: 'compute_engine', type: 'enum', 
+	{name: 'prIcon', dispName: 'Instance Icon', defVal: 'compute_engine', type: 'enum', enumNames: true,
 			enumList: [{val: 'compute_engine', dispName: 'Compute Engine'}, 
 				       {val: 'gpu', dispName: 'GPU'},
 				       {val: 'app_engine', dispName: 'App Engine'},

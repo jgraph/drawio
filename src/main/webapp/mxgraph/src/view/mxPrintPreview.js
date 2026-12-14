@@ -362,6 +362,33 @@ mxPrintPreview.prototype.targetWindow = null;
 mxPrintPreview.prototype.pageCount = 0;
 
 /**
+ * Variable: skipEmptyPages
+ *
+ * Specifies if the pages (sheets) with no content should be left out in
+ * <open> (see <isPageEmpty>). Default is false.
+ */
+mxPrintPreview.prototype.skipEmptyPages = false;
+
+/**
+ * Variable: keepOnePage
+ *
+ * Specifies if <open> should add its first page even if it is empty while
+ * <skipEmptyPages> is true and no page was added to the preview so far, so
+ * that the output of the last graph is never without a page. Default is
+ * false.
+ */
+mxPrintPreview.prototype.keepOnePage = false;
+
+/**
+ * Variable: renderedPageCount
+ *
+ * Holds the number of pages that <open> has added to the preview for all
+ * graphs so far, without cover pages and appendices. This is less than the
+ * sum of <pageCount> if <skipEmptyPages> is true.
+ */
+mxPrintPreview.prototype.renderedPageCount = 0;
+
+/**
  * Variable: lastPageDiv
  * 
  * Holds the last page DIV that was added to the preview.
@@ -709,22 +736,63 @@ mxPrintPreview.prototype.open = function(css, targetWindow, forcePageBreaks, kee
 		
 		var apx = this.getAppendices(pw, ph);
 
+		var getPageClip = mxUtils.bind(this, function(i, j)
+		{
+			return new mxRectangle(j * availableWidth / this.scale - this.x0 / this.scale +
+				(bounds.x - tr.x * currentScale) / currentScale - j,
+				i * availableHeight / this.scale - this.y0 / this.scale +
+				(bounds.y - tr.y * currentScale) / currentScale - i,
+				availableWidth, availableHeight);
+		});
+
+		// Finds the pages with no content, which are left out. The first
+		// page is kept if all pages are empty and the preview has no page
+		// so far (see keepOnePage).
+		var emptyPages = null;
+
+		if (this.skipEmptyPages)
+		{
+			var content = this.getContentBounds();
+			var allEmpty = true;
+			emptyPages = [];
+
+			for (var i = 0; i < vpages; i++)
+			{
+				for (var j = 0; j < hpages; j++)
+				{
+					var empty = this.isPageEmpty(getPageClip(i, j), content);
+					allEmpty = allEmpty && empty;
+					emptyPages.push(empty);
+				}
+			}
+
+			if (allEmpty && this.keepOnePage && this.renderedPageCount == 0)
+			{
+				emptyPages[0] = false;
+			}
+		}
+
+		var anchored = false;
+
 		// Appends each page to the page output for printing, making
 		// sure there will be a page break after each page (ie. div)
 		for (var i = 0; i < vpages; i++)
 		{
-			var dy = i * availableHeight / this.scale - this.y0 / this.scale +
-				(bounds.y - tr.y * currentScale) / currentScale - i;
-			
 			for (var j = 0; j < hpages; j++)
 			{
 				if (this.wnd == null)
 				{
 					return null;
 				}
-				
-				var dx = j * availableWidth / this.scale - this.x0 / this.scale +
-					(bounds.x - tr.x * currentScale) / currentScale - j;
+
+				if (emptyPages != null && emptyPages[i * hpages + j])
+				{
+					continue;
+				}
+
+				var clip = getPageClip(i, j);
+				var dx = clip.x;
+				var dy = clip.y;
 				var pageNum = i * hpages + j + 1;
 				div = doc.createElement('div');
 				div.style.display = 'flex';
@@ -735,14 +803,17 @@ mxPrintPreview.prototype.open = function(css, targetWindow, forcePageBreaks, kee
 				// in the document, which gives no sizes for detached nodes
 				addPage(div, true);
 
-				var clip = new mxRectangle(dx, dy, availableWidth, availableHeight);
 				this.addGraphFragment(-dx, -dy, this.scale, pageNum, div, clip);
+				this.renderedPageCount++;
 
 				// Adds given ID as anchor for internal links in first page
-				if (id != null && i == 0 && j == 0)
+				// (the first page that is not left out)
+				if (id != null && !anchored)
 				{
 					div.setAttribute('id', id);
 				}
+
+				anchored = true;
 			}
 		}
 
@@ -780,6 +851,273 @@ mxPrintPreview.prototype.open = function(css, targetWindow, forcePageBreaks, kee
 	}
 
 	return this.wnd;
+};
+
+/**
+ * Function: getClipBounds
+ *
+ * Returns the given clipping rectangle of a page (see <addGraphFragment>)
+ * for the given scale of the output in the coordinates of the view of the
+ * graph, where it is compared with the bounding boxes of the cell states.
+ * It starts 1.5 pixels after the start of the page, so that a cell that
+ * ends on the boundary of two pages is not on the next page. The optional
+ * translate is the translate of the view to be used (the view has another
+ * one while a page is painted).
+ */
+mxPrintPreview.prototype.getClipBounds = function(clip, scale, translate)
+{
+	var view = this.graph.getView();
+	var tr = (translate != null) ? translate : view.getTranslate();
+	var s = view.scale;
+
+	return new mxRectangle((clip.x + tr.x + 1.5) * s, (clip.y + tr.y + 1.5) * s,
+		(clip.width - 1.5) * s / scale, (clip.height - 1.5) * s / scale);
+};
+
+/**
+ * Function: getContentBounds
+ *
+ * Returns the bounding boxes of what is painted on the pages as an array of
+ * <mxRectangles> in the coordinates of the view of the graph: the shape and
+ * the label of each vertex and edge for which <isCellVisible> returns true
+ * and the background image if <printBackgroundImage> is true. The background
+ * color and the grid are not content. See <isPageEmpty>.
+ *
+ * The cells are the ones that <addGraphFragment> paints, which validates them
+ * again (see <mxTemporaryCellStates>): a cell that the graph shows with all
+ * its ancestors and that is in no collapsed cell (see
+ * <mxGraphView.validateCell>), and of these only the edges whose terminals
+ * are painted and the cells in such edges, as the view clears an edge whose
+ * terminal has no state with its descendants (see
+ * <mxGraphView.updateEdgeState>). The state of such a cell in
+ * the view gives its bounding box. A state of a cell that the graph no longer
+ * shows (eg. after the hidden tags of the graph changed without a
+ * validation) is ignored, and a cell that the graph shows now but that has
+ * no state in the view is painted on every page, as <addGraphFragment> clips
+ * only cells with a state: the result then has a rectangle that covers all
+ * pages. The background image is half a unit and one pixel larger on each
+ * side than it is, as <addGraphFragment> rounds its position in units.
+ */
+mxPrintPreview.prototype.getContentBounds = function()
+{
+	var view = this.graph.getView();
+	var model = this.graph.getModel();
+	var root = this.getRoot();
+	var result = [];
+
+	// The cells that the view shows as it validates them
+	var shown = new mxDictionary();
+	var cells = [];
+	var stack = [root];
+
+	while (stack.length > 0)
+	{
+		var cell = stack.pop();
+
+		if (this.graph.isCellVisible(cell))
+		{
+			shown.put(cell, true);
+
+			// The view does not paint its current root
+			if (cell != root && (model.isVertex(cell) || model.isEdge(cell)) && this.isCellVisible(cell))
+			{
+				cells.push(cell);
+			}
+
+			if (!view.isCellCollapsed(cell) || cell == root)
+			{
+				for (var i = model.getChildCount(cell) - 1; i >= 0; i--)
+				{
+					stack.push(model.getChildAt(cell, i));
+				}
+			}
+		}
+	}
+
+	// A shown cell is painted if its parent is painted and, for an edge, if
+	// each end has a painted terminal or, without a terminal, a terminal
+	// point, as the view clears an edge without one with its descendants.
+	// Returns the condition with the given index of the given cell, which
+	// are checked in order until one fails (0 is the parent, 1 the source
+	// and 2 the target): true or false, or the cell that must be painted.
+	var getCondition = function(cell, index)
+	{
+		if (cell == root || (index > 0 && !model.isEdge(cell)))
+		{
+			return true;
+		}
+		else if (index == 0)
+		{
+			var parent = model.getParent(cell);
+
+			return (shown.get(cell) != null && parent != null) ? parent : false;
+		}
+		else if (model.getTerminal(cell, index == 1) != null)
+		{
+			var terminal = view.getVisibleTerminal(cell, index == 1);
+
+			return (terminal != null) ? terminal : false;
+		}
+		else
+		{
+			var geo = model.getGeometry(cell);
+
+			return geo != null && typeof geo.getTerminalPoint === 'function' &&
+				geo.getTerminalPoint(index == 1) != null;
+		}
+	};
+
+	var painted = new mxDictionary();
+
+	// Uses a stack of the cells whose conditions are being checked instead
+	// of a recursion, as a chain of edges whose terminals are edges can be
+	// longer than the call stack. Each cell waits for the cell above it.
+	var isPainted = function(cell)
+	{
+		var result = painted.get(cell);
+
+		if (result == null)
+		{
+			var cells = [cell];
+			var conditions = [0];
+
+			// A cycle of edges counts as painted, as the view finds the state
+			// of the edge it validates first when it reaches it again
+			painted.put(cell, true);
+
+			while (cells.length > 0)
+			{
+				var top = cells.length - 1;
+
+				// The result of the cell that was checked last is the value of
+				// the condition of the cell below it
+				var value = (result != null) ? result : getCondition(cells[top], conditions[top]);
+				result = null;
+
+				if (typeof value !== 'boolean')
+				{
+					var known = painted.get(value);
+
+					if (known == null)
+					{
+						painted.put(value, true);
+						cells.push(value);
+						conditions.push(0);
+
+						continue;
+					}
+
+					value = known;
+				}
+
+				if (value && conditions[top] < 2)
+				{
+					conditions[top]++;
+				}
+				else
+				{
+					painted.put(cells.pop(), value);
+					conditions.pop();
+					result = value;
+				}
+			}
+		}
+
+		return result;
+	};
+
+	var everywhere = false;
+
+	for (var i = 0; i < cells.length; i++)
+	{
+		var cell = cells[i];
+
+		if (isPainted(cell))
+		{
+			var state = view.getState(cell);
+
+			if (state != null)
+			{
+				var bbox = view.getBoundingBox(state, false);
+				result.push((bbox != null) ? bbox : mxRectangle.fromRectangle(state));
+			}
+			else
+			{
+				everywhere = true;
+			}
+		}
+	}
+
+	if (everywhere)
+	{
+		// As large as mxUtils.intersects allows (the sum of x and width must
+		// be finite), so that it reaches every sheet
+		result.push(new mxRectangle(-Number.MAX_VALUE / 2, -Number.MAX_VALUE / 2,
+			Number.MAX_VALUE, Number.MAX_VALUE));
+	}
+
+	if (this.printBackgroundImage)
+	{
+		var bg = this.getBackgroundImage();
+
+		if (bg != null && bg.width != null && bg.height != null)
+		{
+			var tr = view.getTranslate();
+			var s = view.scale;
+
+			// Half a unit for the rounding of the position (which is s / 2
+			// pixels of the view, more than one pixel if zoomed in) and one
+			// pixel for the error of the comparison
+			var pad = s / 2 + 1;
+
+			result.push(new mxRectangle((tr.x + (bg.x || 0)) * s - pad, (tr.y + (bg.y || 0)) * s - pad,
+				bg.width * s + 2 * pad, bg.height * s + 2 * pad));
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Function: isClipEmpty
+ *
+ * Returns true if none of the given bounding boxes (see <getContentBounds>)
+ * intersects the given rectangle in the coordinates of the view of the graph
+ * (see <getClipBounds>).
+ */
+mxPrintPreview.prototype.isClipEmpty = function(rect, content)
+{
+	for (var i = 0; i < content.length; i++)
+	{
+		if (mxUtils.intersects(rect, content[i]))
+		{
+			return false;
+		}
+	}
+
+	return true;
+};
+
+/**
+ * Function: isPageEmpty
+ *
+ * Returns true if the page with the given clipping rectangle has no content,
+ * that is, if no bounding box of the given content (see <getContentBounds>)
+ * intersects it. This is an approximation by bounding boxes: a page that
+ * only the empty part of the bounding box of a cell reaches (eg. the box
+ * around a diagonal edge) is not empty. If <clipping> is false, then all
+ * content is painted on each page and a page is only empty if there is no
+ * content.
+ *
+ * Parameters:
+ *
+ * clip - <mxRectangle> that is passed to <addGraphFragment> for the page.
+ * content - Array of <mxRectangles> returned by <getContentBounds>.
+ */
+mxPrintPreview.prototype.isPageEmpty = function(clip, content)
+{
+	return (this.clipping) ? this.isClipEmpty(this.getClipBounds(clip, this.scale), content) :
+		content.length == 0;
 };
 
 /**
@@ -1024,10 +1362,13 @@ mxPrintPreview.prototype.addGraphFragment = function(dx, dy, scale, pageNumber, 
 		
 		if (bg != null)
 		{
+			// Places the image in the output like the cells, which are painted
+			// at (x + dx) * scale (with CSS transforms, dx = dy = 0 and scale = 1
+			// here and the transform of the canvas does the rest)
 			var bounds = new mxRectangle(
-				Math.round(dx * s + bg.x),
-				Math.round(dy * s + bg.y),
-				bg.width - 1, bg.height - 1);
+				Math.round((dx + (bg.x || 0)) * scale),
+				Math.round((dy + (bg.y || 0)) * scale),
+				(bg.width - 1) * scale, (bg.height - 1) * scale);
 			
 			var bgImg = new mxImageShape(bounds, bg.src);
 			bgImg.dialect = this.graph.dialect;
@@ -1037,11 +1378,7 @@ mxPrintPreview.prototype.addGraphFragment = function(dx, dy, scale, pageNumber, 
 	// Gets the transformed clip for intersection check below
 	if (this.clipping)
 	{
-		var tempClip = new mxRectangle(
-			(clip.x + translate.x + 1.5) * s,
-			(clip.y + translate.y + 1.5) * s,
-			(clip.width - 1.5) * s / realScale,
-			(clip.height - 1.5) * s / realScale);
+		var tempClip = this.getClipBounds(clip, realScale, translate);
 		var self = this;
 
 		// Checks clipping rectangle for speedup
@@ -1077,11 +1414,12 @@ mxPrintPreview.prototype.addGraphFragment = function(dx, dy, scale, pageNumber, 
 
 		if (bgImg != null)
 		{
+			// Image in the coordinates of the view, as the clip
 			var temp = new mxRectangle(
-				bgImg.bounds.x * s + (translate.x - dx) * s,
-				bgImg.bounds.y * s + (translate.y - dy) * s,
-				bgImg.bounds.width * s,
-				bgImg.bounds.height * s);
+				(bgImg.bounds.x / scale - dx + translate.x) * s,
+				(bgImg.bounds.y / scale - dy + translate.y) * s,
+				bgImg.bounds.width / scale * s,
+				bgImg.bounds.height / scale * s);
 			
 			if (!mxUtils.intersects(tempClip, temp))
 			{
