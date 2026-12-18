@@ -338,8 +338,8 @@ LayoutForms.getSkin = function()
  * Returns true if the options of the layouts (ELK, Org Chart, Balloon Tree,
  * Mindmap) are shown as the form of Fusion: the feature layoutDialogs of
  * Editor.featureDefaults (layoutDialogs in the configuration and the URL), on
- * in Simple, off in Classic, Sketch, Minimal and Atlas. The theme Fusion
- * always has it.
+ * in Simple, and since 16 December 2026 in Classic, Sketch, Minimal and
+ * Atlas online and in the desktop app. The theme Fusion always has it.
  */
 Editor.isLayoutDialogsEnabled = function()
 {
@@ -349,8 +349,9 @@ Editor.isLayoutDialogsEnabled = function()
 /**
  * Returns true if Layout Settings is shown on the layout of Fusion: the
  * feature layoutSettingsDialog of Editor.featureDefaults
- * (layoutSettingsDialog in the configuration and the URL), on in Simple, off
- * in Classic, Sketch, Minimal and Atlas. The theme Fusion always has it.
+ * (layoutSettingsDialog in the configuration and the URL), on in Simple, and
+ * since 16 December 2026 in Classic, Sketch, Minimal and Atlas online and in
+ * the desktop app. The theme Fusion always has it.
  */
 Editor.isLayoutSettingsDialogEnabled = function()
 {

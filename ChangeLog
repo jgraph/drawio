@@ -1,3 +1,150 @@
+17-DEC-2026: 33.0.2
+
+- selfhost-contract: both servers behind nginx and Apache at a public sub-path
+- selfhost-contract: the sub-path rule only in the behind- scenarios (security review)
+- selfhost-contract: a deadline for the TLS handshake with a reverse proxy; CHOWN in the README (review of #2372)
+- Teams app V2: fixes for the store certification of 2.0.0 (17 Dec 2026)
+- Teams app V2: no email in the consent URL, one prompt for every waiting request, late folder lookups dropped (review of #2376)
+- Teams app V2: the authorize prompt can be cancelled and stays away during background renewals, Contact Owner is back for real tabs (review of #2378)
+- Teams app V2 tests: Cancel of the authorize prompt found by position, not by its English label (review of #2380)
+
+17-DEC-2026: 33.0.1
+
+- Self-hosted https on 8443 opens the Java image's keystore with KEY_PASS too
+- selfhost-server: the legacy keystore fixture also on LibreSSL and OpenSSL 1.1 (review of #2358)
+- Shape-kind tokens of the omnibox and Find take linear time (F1 of the 33.0.0 release test)
+- Shape-kind test selection: addShapeKindName and maxShapeKindNameLength select the find-shape tests (review of #2362)
+- Stops logging errors of Chrome for iOS's missing __gCrWeb
+- Stops logging errors of a page script's safeSetNodeHash
+- Self-signed certificate of the selfhost image: subject in keytool's order
+- Skips the layout of open dialogs when the document has no body
+- Records client error log groups gbf9b3fc00d7b and g4ef2e790d3dd as noise
+- Records client error log group g69aa00da7ab5 as noise
+- Records client error log group gb009e32e7295 as fixed
+- Records client error log groups g99375bf1fe70, gbedf8288b5b1, g4e77bdace0b9, g50c825166162 and gbd1a60015d2d
+- Find: Shift+Enter finds the previous match however Shift is released
+- embed2 fetch=: a network error leaves out that file, and the image leaves the ports to egress.mjs (D9 (b), D9 (c))
+- /proxy reads http and https in any case of the scheme (D9 (d))
+- Find: Shift and Alt keep only a pending search of Enter (review of #2365)
+- Deploys serve no CLAUDE.md: App Engine and the Pages build strip them
+- /proxy: the metadata check is called a check of its text; the egress shown refusing the other spellings (review of #2367)
+- Find: closing Find and Reset clear a pending search of Enter (review of #2365)
+- Tests the update of open dialogs when the document has no body
+- Declares the move to Forge in the 2.x Confluence manifest, so Atlassian's Connect end of support warning no longer shows inside the macros
+- Declares the move to Forge in the 2.x Jira manifest, so Atlassian's Connect end of support warning no longer shows in the issue panel
+- The WAR no longer maps /embed2.js; the Docker image serves it from the embed2 worker since 33.0.0
+- The WAR serves /embed2.js as a static viewer loader that reads no URL, so its embeds keep showing
+- On a WAR, the files of File > Embed > HTML (embed2.js) load in the browser and need CORS headers on their server
+- Self-hosted sign-in from a cross-site iframe: the missing code relay is accepted (D10)
+
+17-DEC-2026: 33.0.0
+
+- Codex's findings on #2249: Trello reload after a save, dark parameter vs. system theme (#2254)
+- The self-hosted server serves https on 8443 as the Java image did (tls.capnp), with the certificate of DRAWIO_TLS_CERT_FILE and DRAWIO_TLS_KEY_FILE, of the Java image's PKCS12 keystore, or one of its own; openssl rewrites and checks it so that no certificate can stop workerd, and anything unusable leaves https off with 8080 on (plan of the Java retirement, phase 4)
+- The self-hosted https leaves https off for a chain of more than 10 certificates, which stopped workerd at the start (8080 with it), and reads KEYSTORE_PASS from KEYSTORE_PASS_FILE like the config's variables (review of jgraph/drawio-dev#2259)
+- Children that keep their distance to the parent's edges: pinX / pinY
+- Keeps pins out of the resize of rotated groups
+- Format panel: the mouse wheel steps a focused number field (drawio-desktop#2624) (#2263)
+- Menus: Draw (Freehand) in an open menu follows drawing (Kym, 12 Dec) (#2265)
+- Presentation mode: no focus ring on the diagram after closing with a click or tap (#2266)
+- The self-hosted server's https requests trust the authorities of DRAWIO_EXTRA_CA_CERTS besides the system's, such as the internal CA of a self-managed GitLab (jgraph/docker-drawio#90, #124); workerd has no list of authorities of its own, corrected in the docs (plan phase 4, step 4)
+- Comment icons: a switch showCommentIcons and a flash of the shape's comments (Kym) (#2267)
+- DRAWIO_EXTRA_CA_CERTS is also refused with a certificate that has extensions on version 1 or 2, or unique IDs on version 1, which openssl reads and workerd does not, so workerd dropped the whole file with the system's authorities (review of jgraph/drawio-dev#2268)
+- no-flag: declare the toggle Show Comment Icons of the Configuration dialog (#2267; bundle brp7 of #2269) (#2272)
+- Pages overview: drag a page to move it, its menus close with it (Kym, 14 Dec 2026) (#2271)
+- Format panel: a step over a number typed into Mixed Opacity applies to all shapes, invalid text shows Mixed again (Codex on #2269) (#2273)
+- The self-hosted server's shutdown on SIGTERM is checked and documented: workerd answers the requests in progress and ends with 0, does not wait for waitUntil, and as process 1 ignores SIGINT, which goes to the Dockerfile step (plan phase 4, step 5)
+- Format panel: Mixed in every number field of cells with different values (drawio-desktop#2624) (#2275)
+- Updates jQuery from 3.6.0 to 3.8.0 for the Trello client, the Connect admin pages and the Lucid import, and checks that the security manifest names the jQuery that is served (instead of jgraph/drawio-dev#2258)
+- Self-hosted server: contract tests against the last Tomcat image (static files, context path, PreConfig.js and PostConfig.js)
+- selfhost-contract review fixes: page scripts in a process of their own, a copy of the workerd pin, readable copies of the server, host-aware labels, narrower rules
+- selfhost-contract: page.js and run.js refuse Node before 22.8, where createContext(undefined) made an ordinary context whose globals reach Node's
+- selfhost-contract: /proxy and fetch= of /embed2.js against a fake upstream on isolated Docker networks
+- selfhost-contract review fixes: a long fetch= difference is reported, not a crash; proxy scenarios SKIP below Docker Engine 28
+- Shows the error when the scratchpad in the browser storage is not a library
+- Records the client error log groups of 15 December 2026
+- Shows pinned children in the resize preview where the resize puts them
+- Turns the scratchpad switch off when the scratchpad cannot be loaded
+- Locked and turned children keep the old resize, aspect=fixed with one pin keeps the proportions
+- selfhost-contract part C1: https on 8443 and https upstreams of /proxy and fetch=, with a test authority made for each run
+- selfhost-contract: certs.sh writes no folder of the machine, so rootless Docker and Podman work
+- Presentation mode: no focus ring on the diagram after Escape either (Kym, 14 Dec 2026) (#2282)
+- Round composite templates keep their proportions when resized
+- Fusion: line menus keep their halves with property tooltips, More results in sentence case (Kym, 15 Dec 2026) (#2284)
+- Kym's feedback of 15 December 2026: Select shapes/connectors in Fusion's context menu, fixed connection points in green, Find by shape name (#2283)
+- Acronyms in capitals in the names of icon sets and shapes (Kym, 15 Dec 2026) (#2287)
+- Fusion: Style group first in More options, Set as default style in the context menu (Kym, 15 Dec 2026) (#2288)
+- Fusion Draw: Show in toolbar instead of the eye and Hide on start, the X of Done centred (Kym, 15 Dec 2026) (#2285)
+- Page groups collapse again: Fusion hides the tabs of collapsed groups, the group of the current page collapses (Kym, 15 Dec 2026) (#2289)
+- Inline toolbar: popovers open at their button near the top of the canvas (Kym, 15 Dec 2026) (#2290)
+- Replace All: matches that change nothing no longer use up the limit of 100 replaced labels (Codex on #2291)
+- Fusion More options: 8 between All properties and the Edit menu (Kym, 15 Dec 2026) (#2293)
+- Shapes search on the previews of drawio-dev: the chips of the icon sets again, from the icon service of app.diagrams.net (Kym, 15 Dec 2026) (#2292)
+- Replace All: an empty match or a replacement that contains the term is replaced once per match (review of #2291 on #2283) (#2294)
+- The workerd pin of the Docker image moves to src/main/server/selfhost/package.json and package-lock.json, which the public repository has: jgraph/docker-drawio's Dockerfile took it from test/selfhost-server, which github_excludes drops with test/, so no image could be built from jgraph/drawio
+- Review fixes: selfhost-network checks its own workerd pin, the staged tree has the public PreConfig.js and PostConfig.js, node_modules of selfhost is ignored
+- Replace All no longer stops after two labels, Replace/Find goes on after the replacement (Claude on #2294) (#2295)
+- Replace and Replace/Find no longer hang on an empty match after a capital dotted I, and replace the match where Find shows it (Codex on #2297) (#2299)
+- The next four dialogs of Fusion in Classic: Edit Link, Edit Data, Edit Tooltip and Edit Note, Rename (web app; Classic's menus unchanged) (#2301)
+- Contract tests: name the reference as the v32.8.8 tag build
+- Replace and Replace/Find change a label only where its text is the text that Find shows (Claude on #2297) (#2300)
+- Classic: Fusion's image dialog, Crop, Page Setup and Keyboard Shortcuts in the web app (driver, 15 Dec 2026) (#2302)
+- no-flag: Print's paper list may change its generated number after Classic's Page Setup form (bundle b25a of #2297) (#2305)
+- simple-modern dialog-message: Classic shows Rename on the Message template in the Classic skin since #2301 (bundle bsfk of #2297) (#2310)
+- dev-ga into dev (15 Dec, 3): Replace All no longer stops after two labels, Replace/Find goes on after the replacement (#2295) (#2297)
+- The desktop app uses the dialogs of Fusion as the web app does, in Classic, Simple, Sketch, Minimal and Atlas (#2303)
+- Codex on #2298: a scratchpad load that the switch's retry replaced ends without a change or an error (#2304)
+- simple-modern-ux: the walkthroughs follow today's Export, Page Setup, Print and phone callouts (#2309)
+- Classic, Sketch, Minimal and Atlas: Fusion's link, data, note, rename, image, crop, page setup and shortcuts dialogs in the desktop app too; About draw.io there in every theme (#2306)
+- Classic, Sketch, Minimal and Atlas: Fusion's Embed forms (Image, SVG, HTML, IFrame, Notion) and the code to embed, in the web app and the desktop app (follows up #2302) (#2311)
+- Contract tests, part C2: the sign-ins of Google, Microsoft, GitLab and GitHub against fake providers, step by step on both servers; the code relay of an app in a cross-site iframe is open (the self-hosted auth worker refuses it)
+- About draw.io in the desktop app shows the version of the desktop app (#2306) (#2313)
+- selfhost-contract C2: every sign-in field and problem goes through one mask of the run's secrets, and every sign-in body is compared as text, never as the fields that the rule error-page accepts
+- Fusion omnibox: Find '…' shapes in the diagram, with Previous and Next in its toast (#2314)
+- Live region: hidden inline as well, so it never moves the diagram
+- The selfhost suites in CI: selfhost-server, selfhost-network and selfhost-contract on the pull requests and pushes that change src/main/server or the suites, and every night on dev and dev-db (a run of its own); a SKIP fails a job, and the contract job must catch three --inject modes
+- selfhost-contract: the 304 of app.min.js may name any time, as the reference's builds for amd64 and arm64 have files of other times (the delta named the arm64 build's, and failed in CI on amd64)
+- selfhost-server ci-paths: the job check takes CRLF line ends, and the ! globs of a test map, which only take files out, are not required to be under a path of the workflow (review of #2317)
+- Desktop app: Export... after a file that could not be written or while another export was made opens the last file that was saved (Codex on the merge of dev-ga into dev)
+- Fusion omnibox, Find '…' shapes: shapes hidden by tags do not count, and a page decoded for it counts all its cells against the limit (Codex on the merge of dev-ga into dev)
+- Desktop app: Export... after two exports of the same format that overlap, a file that could not be made, a failed Save dialog or a cancelled MP4 opens the last file that was saved (Codex on #2319)
+- Fusion omnibox, Find '…' shapes: the click of the row finds the shapes that the row counted (Codex on #2319)
+- Classic, Sketch, Minimal and Atlas: Fusion's Edit Geometry, Connection Points, Polygon, color and font dialogs, in the web app and the desktop app (#2318)
+- data-sources: the Page Setup tests find the Data Sources row of the form of Page Setup (#2324)
+- classic-simple: inline-toolbar-menus selects the large shape on desktops too (test red on dev since #2290) (#2308)
+- Branch flow: dev-ga for series and bigger packages, small fixes straight into dev, dev merged back into dev-ga after every merge into dev (#2315)
+- Classic, Sketch, Minimal and Atlas: Fusion's library editor, Plugins, Configuration, Language, Properties and Style Rules, in the web app and the desktop app (#2320)
+- Classic, Sketch, Minimal and Atlas: All settings... opens Fusion's Settings dialog (#2322)
+- Classic, Sketch, Minimal and Atlas: Fusion's start screen, Save as and Publish › Link (every dialog of Fusion in every theme, group D) (#2323)
+- Classic, Simple, Sketch, Minimal and Atlas: Fusion's text dialogs (showTextDialog and the merge of a revision) on the Code template, in the web app and the desktop app (#2328)
+- Desktop app, Export...: a cancelled XML, a busy PNG and a cancelled MP4 end their own export, so Export... opens the last file saved (findings of the reviews of #2326 already on dev) (#2327)
+- Classic, Sketch, Minimal and Atlas: Fusion's Data Sources, Layout Settings, layout dialogs and Text Outline window, in the web app and the desktop app (#2321)
+- Classic, Sketch, Minimal and Atlas: Fusion's Drafts and Recovery, My diagrams, Revision History, More Shapes and Edit Shape, in the web app and the desktop app (every dialog of Fusion in every theme, group files) (#2329)
+- Omnibox in every theme: Find Shape '…' in Diagram finds the shapes of a kind one after the other (#2325)
+- Classic, Simple, Sketch, Minimal and Atlas: Fusion's Open, Import and Library from › Device and Browser and Create (every dialog of Fusion in every theme) (#2331)
+- Classic, Simple, Sketch, Minimal and Atlas: Fusion's source of Mermaid and PlantUML shapes with its live preview, in the web app and the desktop app (every dialog of Fusion in every theme) (#2335)
+- Edit Polygon: the curve switch of each point says Curved (Fusion and the Classic skin) (#2336)
+- 53-child-pins: drag() keeps the handle on the canvas, as dragBox() does
+- 53-child-pins: the guards of locked, turned and rotated-group children also fail without pins
+- Child pins: a child without pins costs no more than before (getChildPins)
+- Child pins: aspect=fixed with scale pins keeps the proportions, as without pins
+- Child pins: resizeWidth and resizeHeight win over aspect=fixed, as without pins
+- Child pins: pinX=both / pinY=both no longer grow a child smaller than 1 px
+- Child pins: Ctrl with the box of several shapes leaves the styles of pinned children
+- Child pins: the comment of scaleCell says what a locked child does
+- no-flag: declares the toggles of textareaDialogs, openDialog and sourceDialog, the hidden Shape Type of the Find window and the menu allSettings of Classic with one Autosave
+- style-rules: the dialog tests on the Style Rules dialog of before, page-setup on the visible rows of the Page Setup form, --filter with a comma list (#2343)
+- Infographic Circular Dial keeps its proportions when resized, like the Circular Dial Lists
+- Self-hosted server: /proxy and the fetch= files of /embed2.js refuse the server's own addresses (Java retirement, phase 4)
+- selfhost-server own-addresses: the fake resolver sleeps by the path of sleep, which the test's PATH of the entrypoint's tools lacks (it answered at once on Linux, and the 5-second timeout went untested)
+- selfhost-server own-addresses: the slow resolver's check requires 4 to 12 s, so a fake resolver that does not wait fails it instead of proving nothing (review of #2348)
+- Self-hosted server: a workerd serve command of its own gets the deny list too, and DRAWIO_BASE_URL's addresses are no longer refused (review of #2348)
+- simple-modern: seven tests red on dev since 16 Dec (bundle bp5v); Find names its checkboxes again, the help of Find on touch no longer covers Regular Expression (#2349)
+- Fusion in embeds: the title once, the tiles of Recent in their column, libraries of the host
+- Libraries of the host: a new image replaces the preview, the focus stays in the list
+- Self-hosted /embed2.js answers without DRAWIO_BASE_URL (D9 (a)): the stencils from the webapp, the viewer next to the script
+- embed2: fetch= needs SITE_URL, so a self-hosted server without DRAWIO_BASE_URL is no open relay (review of #2356)
+
 14-DEC-2026: 32.8.8
 
 - A code of a sign-in counts only with the PKCE verifier of its state (RFC 7636, S256), so a code that leaks before the browser redeems it can no longer be redeemed through the auth worker with a state of one's own (follow-up of the release check of 32.8.6)

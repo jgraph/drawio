@@ -434,6 +434,20 @@ var mxSettings =
 	{
 		mxSettings.settings.freehandHiddenOnStart = value;
 	},
+	/**
+	 * Show in toolbar of Draw in Fusion (EditorUi.isSimpleDrawInPill): true
+	 * or false as the user chose it, null for the default of the theme.
+	 */
+	getFreehandInToolbar: function()
+	{
+		var value = mxSettings.settings.freehandInToolbar;
+
+		return (value === true || value === false) ? value : null;
+	},
+	setFreehandInToolbar: function(value)
+	{
+		mxSettings.settings.freehandInToolbar = (value === true || value === false) ? value : null;
+	},
 	// The view of the page overview (PageOverview.js): tiles, list or null
 	// for the default of the theme
 	getPageOverviewView: function()

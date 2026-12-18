@@ -1,0 +1,5 @@
+// /embed2.js of the WAR (github-deploy.xml copies this file into the webapp):
+// the viewer loader of the embed2 worker (src/main/server/workers/embed2) as
+// it answers without a site, where it reads no file of fetch=. The viewer
+// then reads the files of an embed itself (they need CORS).
+window.onDrawioViewerLoad = function() {mxStencilRegistry.parseStencilSets([]);GraphViewer.processElements(); };(function(c){var a=false;try{if(typeof HTMLScriptElement!='undefined'&&c instanceof HTMLScriptElement){var u=new URL(String(c.getAttribute('src')));if(u.protocol=='http:'||u.protocol=='https:'){var t=document.getElementsByTagName('script');if(t!=null&&t.length>0){var e=document.createElement('script');e.type='text/javascript';e.src=new URL('js/viewer-static.min.js',u).href;t[0].parentNode.appendChild(e);a=true;}}}}catch(x){}if(!a&&typeof console!='undefined'&&console.warn){console.warn('draw.io: embed2.js adds no viewer: load it with an absolute http or https src, or set DRAWIO_BASE_URL or DRAWIO_VIEWER_URL on its server');}})(document.currentScript);

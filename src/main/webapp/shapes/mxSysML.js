@@ -3125,9 +3125,13 @@ mxShapeSysMLUseCaseExtensionPoints.prototype.background = function(c, x, y, w, h
 
 mxShapeSysMLUseCaseExtensionPoints.prototype.foreground = function(c, x, y, w, h)
 {
+	// The line at 35 % of the height ends on the ellipse: there (y - h / 2) / (h / 2) is -0.3, so it
+	// spans w / 2 +- w / 2 * sqrt(1 - 0.09) (it ran from 2 % to 98 % of the width and stuck out a little)
+	var dx = w * 0.5 * Math.sqrt(1 - 0.3 * 0.3);
+
 	c.begin();
-	c.moveTo(w * 0.02, h * 0.35);
-	c.lineTo(w * 0.98, h * 0.35);
+	c.moveTo(w * 0.5 - dx, h * 0.35);
+	c.lineTo(w * 0.5 + dx, h * 0.35);
 	c.stroke();
 };
 

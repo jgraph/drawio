@@ -25,7 +25,7 @@
  *
  * Each panel has a row in Editor.featureDefaults (layersPanel, tagsPanel,
  * textOutlinePanel, generatePanel; panelResize for the width), on in Simple
- * in the web app and off in Classic, Sketch, Minimal and Atlas unless the URL
+ * in the web app (the panels also in the desktop app) and off in Classic, Sketch, Minimal and Atlas unless the URL
  * or the configuration switches them on (Sketch and Minimal have the Format
  * panel in a window and keep the windows). Generate is the panel in every
  * theme on every platform (the driver, 30 November 2026: "in classic, switch

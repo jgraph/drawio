@@ -126,6 +126,20 @@ mxStencilRegistry.allowEval = false;
 		return [];
 	};
 
+	// About draw.io and the version at the end of the Help menu show the
+	// version of the desktop app (app.getVersion() of its main process), not
+	// the one of the editor that it bundles (EditorUi.VERSION, the placeholder
+	// @DRAWIO-VERSION@ where it runs the sources). Electron puts the name and
+	// the version of the app into its user agent ("draw.io/32.7.4 Chrome/...
+	// Electron/..."); without them, the version of the editor. Only digits,
+	// letters, dots, plus and minus are taken, so the text stays plain.
+	EditorUi.prototype.getAppVersion = function()
+	{
+		var match = /(?:^|\s)draw\.io\/(\d+(?:\.\d+)+[0-9A-Za-z.+-]*)/.exec(navigator.userAgent);
+
+		return (match != null) ? match[1] : EditorUi.VERSION;
+	};
+
 	// Disables preview option in embed dialog
 	EmbedDialog.showPreviewOption = false;
 
@@ -3273,8 +3287,24 @@ mxStencilRegistry.allowEval = false;
 	
 	EditorUi.prototype.saveRequest = function(filename, format, fn, data, base64Encoded, mimeType)
 	{
+		// The export that the Export dialog stores for this file after this
+		// call, in the same click (beginLastExport in PreviewDialog.js): a file
+		// that the main process does not make ends it as not saved, also if it
+		// finds the main process busy with the file of another export of its
+		// format, and the file that is made is saved with it
+		var exportHandle = (typeof this.beginLastExport === 'function') ?
+			this.beginLastExport(format) : null;
 		var xhr = fn(filename, '1');
-		
+
+		var notMade = mxUtils.bind(this, function()
+		{
+			if (exportHandle != null)
+			{
+				this.endLastExport(format, false, exportHandle);
+				exportHandle = null;
+			}
+		});
+
 		if (xhr != null && this.spinner.spin(document.body, mxResources.get('saving')))
 		{
 			xhr.send(mxUtils.bind(this, function()
@@ -3283,17 +3313,23 @@ mxStencilRegistry.allowEval = false;
 				
 				if (xhr.getStatus() >= 200 && xhr.getStatus() <= 299)
 				{
-					this.saveData(filename, format, xhr.getText(), mimeType, true);
+					this.saveData(filename, format, xhr.getText(), mimeType, true, null, exportHandle);
 				}
 				else
 				{
+					notMade();
 					this.handleError({message: mxResources.get('errorSavingFile')});
 				}
 			}), mxUtils.bind(this, function(resp)
 			{
+				notMade();
 				this.spinner.stop();
 				this.handleError(resp);
 			}));
+		}
+		else
+		{
+			notMade();
 		}
 	};
 
@@ -3512,111 +3548,164 @@ mxStencilRegistry.allowEval = false;
 		}
 	};
 	
-	EditorUi.prototype.saveData = async function(filename, format, data, mimeType, base64Encoded)
+	EditorUi.prototype.saveData = async function(filename, format, data, mimeType, base64Encoded,
+		defaultMode, exportHandle)
 	{
+		// The export that the Export dialog stored for this file
+		// (beginLastExport in PreviewDialog.js), the given handle of the
+		// request of the file (saveRequest, exportPageAnimation) or taken
+		// before the first await, so that the files of two exports of the same
+		// format end each its own export. A file that is not saved (a cancelled
+		// Save dialog, a request that failed, no data or an error while
+		// writing it) takes it back
+		var exportEntry = (exportHandle != null) ? exportHandle :
+			((typeof this.beginLastExport === 'function') ?
+			this.beginLastExport(format) : null);
+
+		var endExport = mxUtils.bind(this, function(saved)
+		{
+			if (exportEntry != null)
+			{
+				this.endLastExport(format, saved, exportEntry);
+				exportEntry = null;
+			}
+		});
+
+		var failed = mxUtils.bind(this, function(e)
+		{
+			endExport(false);
+			this.spinner.stop();
+			this.handleError(e, mxResources.get('errorSavingFile'));
+		});
+
 		var resume = (this.spinner != null && this.spinner.pause != null) ? this.spinner.pause() : function() {};
 		var file = this.getCurrentFile();
-		// Defaults to the folder of the current file like saveAs [jgraph/drawio-desktop#2132]
-		var lastDir = (file != null && file.fileObject != null && file.fileObject.path != null) ?
-			await requestSync({action: 'dirname', path: file.fileObject.path}) :
-			localStorage.getItem('.lastExpDir');
-		
+		var lastDir = null;
+
+		try
+		{
+			// Defaults to the folder of the current file like saveAs [jgraph/drawio-desktop#2132]
+			lastDir = (file != null && file.fileObject != null && file.fileObject.path != null) ?
+				await requestSync({action: 'dirname', path: file.fileObject.path}) :
+				localStorage.getItem('.lastExpDir');
+		}
+		catch (e)
+		{
+			failed(e);
+
+			return;
+		}
+
 		// Spinner.stop is asynchronous so we must invoke save dialog asynchronously
 		// to give the spinner some time to stop spinning
 		window.setTimeout(mxUtils.bind(this, async function()
 		{
-			var dlgConfig = {
-				action: 'showSaveDialog',
-				defaultPath: (lastDir || (await requestSync('getDocumentsFolder'))) + '/' + filename
-			};
-			var filters = null;
-			
-			switch (format)
+			try
 			{
-				case 'xmlpng':
-				case 'png':
-					filters = [
-				          { name: 'PNG Images', extensions: ['png'] }
-				       ];
-				break;
-				case 'jpg':
-				case 'jpeg':
-					filters = [
-				          { name: 'JPEG Images', extensions: ['jpg', 'jpeg'] }
-				       ];
-				break;
-				case 'svg':
-					filters = [
-				          { name: 'SVG Images', extensions: ['svg'] }
-				       ];
-				break;
-				case 'pdf':
-					filters = [
-				          { name: 'PDF Documents', extensions: ['pdf'] }
-				       ];
-				break;
-				case 'vsdx':
-					filters = [
-				          { name: 'VSDX Documents', extensions: ['vsdx'] }
-				       ];
-				break;
-				case 'html':
-					filters = [
-				          { name: 'HTML Documents', extensions: ['html'] }
-				       ];
-				break;
-				case 'xml':
-					filters = [
-				          { name: 'XML Documents', extensions: ['xml'] }
-				       ];
-				break;
-				case 'txt':
-					filters = [
-				          { name: 'Plain Text', extensions: ['txt'] }
-				       ];
-				break;
-				case 'gif':
-					filters = [
-				          { name: 'GIF Images', extensions: ['gif'] }
-				       ];
-				break;
-				case 'mp4':
-					filters = [
-				          { name: 'MP4 Videos', extensions: ['mp4'] }
-				       ];
-				break;
-			};
+				var dlgConfig = {
+					action: 'showSaveDialog',
+					defaultPath: (lastDir || (await requestSync('getDocumentsFolder'))) + '/' + filename
+				};
+				var filters = null;
 			
-			dlgConfig['filters'] = filters;
-			//showSaveDialog
-			var path = await requestSync(dlgConfig);
-
-	        if (path != null)
-	        {
-	        	localStorage.setItem('.lastExpDir', await requestSync({action: 'dirname', path: path}));
-
-	        	if (data == null || data.length == 0)
+				switch (format)
 				{
-					this.handleError({message: mxResources.get('errorSavingFile')});
+					case 'xmlpng':
+					case 'png':
+						filters = [
+					          { name: 'PNG Images', extensions: ['png'] }
+					       ];
+					break;
+					case 'jpg':
+					case 'jpeg':
+						filters = [
+					          { name: 'JPEG Images', extensions: ['jpg', 'jpeg'] }
+					       ];
+					break;
+					case 'svg':
+						filters = [
+					          { name: 'SVG Images', extensions: ['svg'] }
+					       ];
+					break;
+					case 'pdf':
+						filters = [
+					          { name: 'PDF Documents', extensions: ['pdf'] }
+					       ];
+					break;
+					case 'vsdx':
+						filters = [
+					          { name: 'VSDX Documents', extensions: ['vsdx'] }
+					       ];
+					break;
+					case 'html':
+						filters = [
+					          { name: 'HTML Documents', extensions: ['html'] }
+					       ];
+					break;
+					case 'xml':
+						filters = [
+					          { name: 'XML Documents', extensions: ['xml'] }
+					       ];
+					break;
+					case 'txt':
+						filters = [
+					          { name: 'Plain Text', extensions: ['txt'] }
+					       ];
+					break;
+					case 'gif':
+						filters = [
+					          { name: 'GIF Images', extensions: ['gif'] }
+					       ];
+					break;
+					case 'mp4':
+						filters = [
+					          { name: 'MP4 Videos', extensions: ['mp4'] }
+					       ];
+					break;
+				};
+			
+				dlgConfig['filters'] = filters;
+				//showSaveDialog
+				var path = await requestSync(dlgConfig);
+
+		        if (path == null)
+		        {
+		        	endExport(false);
+		        }
+		        else
+		        {
+		        	localStorage.setItem('.lastExpDir', await requestSync({action: 'dirname', path: path}));
+
+		        	if (data == null || data.length == 0)
+					{
+						endExport(false);
+						this.handleError({message: mxResources.get('errorSavingFile')});
+					}
+					else
+					{
+						resume();
+
+						electron.request({
+							action: 'writeFile',
+							path: path,
+							data: data,
+							enc: (base64Encoded) ? 'base64' : 'utf-8'
+						}, mxUtils.bind(this, function ()
+					    {
+							endExport(true);
+							this.spinner.stop();
+			        	}), mxUtils.bind(this, function (e)
+					    {
+							endExport(false);
+							this.spinner.stop();
+							this.handleError(e, mxResources.get('errorSavingFile'));
+			        	}));
+					}
 				}
-				else
-				{
-					resume();
-					
-					electron.request({
-						action: 'writeFile',
-						path: path,
-						data: data,
-						enc: (base64Encoded) ? 'base64' : 'utf-8'
-					}, mxUtils.bind(this, function ()
-				    {
-						this.spinner.stop();
-		        	}), mxUtils.bind(this, function (e)
-				    {
-						this.spinner.stop();
-						this.handleError(e, mxResources.get('errorSavingFile'));
-		        	}));
-				}
+			}
+			catch (e)
+			{
+				failed(e);
 			}
 		}), 50);
 	};

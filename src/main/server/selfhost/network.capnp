@@ -29,10 +29,23 @@
 #   192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, 2001:db8::/32,
 #   3fff::/20 and 100::/63
 #
+# The addresses of the server itself: both networks take their deny list
+# from /denied.capnp of workerd's import path (-I). The image's entrypoint
+# (entrypoint.sh) writes one at the start with the list above and the
+# machine's own addresses: those of its network interfaces as the server
+# sees them, and those of DRAWIO_PROXY_DENIED_ADDRESSES. Without it,
+# selfhost's own denied.capnp gives the list above alone.
+#
 # ALLOW_INTERNAL_10_NET of the Java image becomes the network
-# publicAnd10Net: 10.0.0.0/8 too, nothing else internal. Where the machine
-# itself has a 10.x address (Kubernetes, a cloud network), that reaches its
-# own services too, as with the Java image.
+# publicAnd10Net: 10.0.0.0/8 too, nothing else internal, and not the
+# machine's own 10.x addresses (Kubernetes, a cloud network), which the
+# Java image reached. workerd lets a deny entry win only where its prefix
+# is at least as long as that of the allow entry that matches, the bare
+# length for IPv4 and IPv6 alike ("public" weighs 0). So a deny entry
+# shorter than /8 does not refuse 10.x here (entrypoint.sh adds 10.0.0.0/8
+# for one of DRAWIO_PROXY_DENIED_ADDRESSES that covers it), while ::/8 above
+# ties with it and refuses ::ffff:10.x too. An IPv6 entry never matches an
+# IPv4 address; an IPv4 entry also matches its IPv4-mapped form.
 #
 # Limits:
 # - embed2 also reads the files of its own site (SITE_URL: stencils,
@@ -46,19 +59,28 @@
 #   workers in front of it, checks both on every request, redirects
 #   included: the default ports and DRAWIO_PROXY_ALLOWED_PORTS, and none of
 #   Java's local names (.internal, .local, .arpa, localhost).
-# - It does not know the machine's own public addresses (the public IPv4 or
-#   IPv6 address of a cloud server): they count as public, so a service that
-#   listens on all addresses and that only a firewall outside the machine
-#   hides is reachable. The image must add them to deny when it starts, or
-#   run behind an egress firewall (plan phase 4). The machine's private
-#   addresses are refused as any other.
+# - The machine's own public addresses are refused only where the server
+#   sees them on its interfaces (the host's network; entrypoint.sh). Behind
+#   Docker's bridge network, NAT or a load balancer the machine's public
+#   address is hidden from it (DRAWIO_BASE_URL's addresses may be those of
+#   a load balancer that other sites share, so they are not taken), and a
+#   service that listens on all addresses and that only a firewall outside
+#   the machine hides stays reachable through that address, unless
+#   DRAWIO_PROXY_DENIED_ADDRESSES names it (the start says so in a NOTICE)
+#   or an egress firewall blocks it. The machine's private addresses are
+#   refused as any other.
 # - Never add "local" or "unix" to allow: http://unix:<path>/ would then
 #   reach a Unix socket of the machine.
 #
-# TLS: trustBrowserCas trusts the authorities that browsers trust, as
-# workerd bundles them. Without tlsOptions workerd makes no https request.
+# TLS: trustBrowserCas trusts the system's authorities: workerd has no list
+# of its own, its BoringSSL reads the file of SSL_CERT_FILE (else
+# /etc/ssl/cert.pem) and the hashed folder of SSL_CERT_DIR (else
+# /etc/ssl/certs), so the image needs its system's authorities there.
+# entrypoint.sh adds those of DRAWIO_EXTRA_CA_CERTS through SSL_CERT_FILE.
+# Without tlsOptions workerd makes no https request.
 
 using Workerd = import "/workerd/workerd.capnp";
+using Denied = import "/denied.capnp";
 
 const denied :List(Text) = [
   "0.0.0.0/8",
@@ -81,13 +103,13 @@ const denied :List(Text) = [
 
 const publicOnly :Workerd.Network = (
   allow = ["public"],
-  deny = .denied,
+  deny = Denied.denied,
   tlsOptions = (trustBrowserCas = true),
 );
 
 const publicAnd10Net :Workerd.Network = (
   allow = ["public", "10.0.0.0/8"],
-  deny = .denied,
+  deny = Denied.denied,
   tlsOptions = (trustBrowserCas = true),
 );
 

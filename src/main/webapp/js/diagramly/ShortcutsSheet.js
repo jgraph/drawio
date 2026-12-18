@@ -14,8 +14,10 @@
  * (EditorUi.showShortcutsSheet) take a skin: the Classic skin
  * (ShortcutsSheet.skins.classic, docs/dialog-style-guide.md, its CSS in
  * grapheditor.css under .geShortcuts, which takes the colors, the font and
- * the corners of the other dialogs of the theme) for Simple behind the
- * feature shortcutsDialog of Editor.featureDefaults
+ * the corners of the other dialogs of the theme) for Simple, and for
+ * Classic, Sketch, Minimal and Atlas in the web app and the desktop app,
+ * behind the feature
+ * shortcutsDialog of Editor.featureDefaults
  * (Editor.isShortcutsDialogEnabled), or the skin of Fusion, which
  * SimpleHelp.js adds (ShortcutsSheet.skins.fusion), so the code exists once.
  * Where the feature is off, or without the omnibox (a bundle without
@@ -43,7 +45,9 @@ ShortcutsSheet.windowMargin = 32;
 ShortcutsSheet.skins = {};
 
 /**
- * The Classic skin (docs/dialog-style-guide.md), for Simple: the headline of
+ * The Classic skin (docs/dialog-style-guide.md), for Simple and for Classic,
+ * Sketch, Minimal and Atlas in the web app and the desktop app: the headline
+ * of
  * the dialogs, a search field, the titles of the sections of the Preview
  * template, the rows of the name and the keys in a key box, the colors of the
  * dialogs light and dark and the focus rings as outlines inside of the
@@ -189,8 +193,11 @@ ShortcutsSheet.getSkin = function()
  * Returns true if Help › Keyboard Shortcuts shows the sheet: the feature
  * shortcutsDialog of Editor.featureDefaults (shortcutsDialog in the
  * configuration and the URL), on in Simple (the driver, 18 November 2026:
- * the dialogs of Fusion for Simple), off in Classic, Sketch, Minimal and
- * Atlas. The theme Fusion always has it.
+ * the dialogs of Fusion for Simple) and in the web app of Classic, Sketch,
+ * Minimal and Atlas (the driver, 15 December 2026), since 16 December 2026
+ * also in their desktop app (instead of shortcuts.svg in a dialog of its
+ * own); embeds, Confluence and Jira keep shortcuts.svg. The theme Fusion
+ * always has it.
  */
 Editor.isShortcutsDialogEnabled = function()
 {

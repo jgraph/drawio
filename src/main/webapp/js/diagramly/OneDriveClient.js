@@ -387,10 +387,12 @@ OneDriveClient.prototype.authenticate = function(success, error, failOnAuth, isS
 {
 	if (this.isExtAuth)
 	{
+		// failOnAuth: the renewal in the background (resetTokenRefresh) fails
+		// rather than ask the user (connect/teamsV2/js/extAuth.js)
 		this.getExtAuth()(mxUtils.bind(this, function(newAuthInfo)
 		{
 			this.updateAuthInfo(newAuthInfo, true, this.endpointHint == null, success, error);
-		}), error, window.urlParams != null && urlParams['odAuthCancellable'] == '1');
+		}), error, window.urlParams != null && urlParams['odAuthCancellable'] == '1', failOnAuth == true);
 		return;
 	}
 	
@@ -1034,8 +1036,21 @@ OneDriveClient.prototype.getFile = function(id, success, error, denyConvert, asL
 		{
 			if (this.isExtAuth)
 			{
-				error({message: mxResources.get('fileNotFoundOrDenied'),
-						ownerEmail: window.urlParams != null? urlParams['ownerEml'] : null});
+				var ownerEmail = (window.urlParams != null) ? urlParams['ownerEml'] : null;
+
+				// The tabs of Teams encode it in their URL and urlParams keeps it
+				// encoded. Decoded once only, so that EditorUi.getAccessRequestLink
+				// sees what a second encoding would hide.
+				try
+				{
+					ownerEmail = (ownerEmail != null) ? decodeURIComponent(ownerEmail) : null;
+				}
+				catch (e)
+				{
+					ownerEmail = null;
+				}
+
+				error({message: mxResources.get('fileNotFoundOrDenied'), ownerEmail: ownerEmail});
 			}
 			else
 			{

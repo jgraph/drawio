@@ -24,16 +24,21 @@
  * - LOG: a service binding that takes the log lines. Without it the lines
  *   go to the console.
  *
- * Private addresses: the URL check below refuses only the metadata host by
- * name. The runtime's network must refuse loopback, private, link-local
- * and other internal addresses, as Cloudflare's does and workerd's default
- * network (allow = ["public"]) does. Never run it where the network allows
- * them, such as wrangler dev (Miniflare allows private addresses): it would
- * fetch internal pages for anyone. The self-hosted image runs it behind
- * src/main/server/selfhost/egress.mjs, which checks the port and the local
- * names of Java (.internal, .local, .arpa, localhost) on every request,
- * redirects included (DRAWIO_PROXY_ALLOWED_PORTS), and the network of
- * network.capnp there, which refuses internal addresses
+ * The URL (url=) must be http or https, its scheme in any case (HTTP:// is
+ * http://, as for the URL standard and the Java proxy; refused until December
+ * 2026). The proxy writes the scheme in lower case once (getTargetUrl) and
+ * fetches and checks that one string; it changes nothing else in it.
+ *
+ * Private addresses: the URL check below refuses only the metadata host, by
+ * its text (getTargetUrl). The runtime's network must refuse loopback,
+ * private, link-local and other internal addresses, as Cloudflare's does and
+ * workerd's default network (allow = ["public"]) does. Never run it where
+ * the network allows them, such as wrangler dev (Miniflare allows private
+ * addresses): it would fetch internal pages for anyone. The self-hosted
+ * image runs it behind src/main/server/selfhost/egress.mjs, which checks the
+ * port and the local names of Java (.internal, .local, .arpa, localhost) on
+ * every request, redirects included (DRAWIO_PROXY_ALLOWED_PORTS), and the
+ * network of network.capnp there, which refuses internal addresses
  * (test/selfhost-network).
  */
 
@@ -132,8 +137,10 @@
 	  let reqUrl = new URL(request.url);
 	  let params = reqUrl.searchParams;
 	  let urlParam = params.get('url');
+	  // The one URL that every check below and fetch see
+	  let url = getTargetUrl(urlParam);
 	  
-	  if (checkUrlParameter(urlParam))
+	  if (url != null)
 	  {
 		  // build the UML source from the compressed request parameter
 		  let ref = request.headers.get('referer');
@@ -161,7 +168,7 @@
 				  headers['Access-Control-Allow-Origin'] = dom;
 			  }
 			  
-			  let response = await fetchProxied(urlParam, auth, timeout);
+			  let response = await fetchProxied(url, auth, timeout);
 			  
 			  let status = response.status;
 			  
@@ -171,14 +178,14 @@
 
 				  if (body == null)
 				  {
-					  event.waitUntil(log('FINE', 'proxy response too large', urlParam, ref));
+					  event.waitUntil(log('FINE', 'proxy response too large', url, ref));
 					  return new Response('BAD_REQUEST', { status: 400 });
 				  }
 				  // Copies input stream to output stream
-				  else if (contentAlwaysAllowed(urlParam) || checkStreamContent(body))
+				  else if (contentAlwaysAllowed(url) || checkStreamContent(body))
 				  {
 					  let base64 = params.get('base64') == '1';
-  //					event.waitUntil(log('FINEST', 'processed proxy request', urlParam, ref));
+  //					event.waitUntil(log('FINEST', 'processed proxy request', url, ref));
 					  return new Response(base64? bytesToBase64(body) : body, {
 						  status: status,
 						  headers: headers
@@ -186,23 +193,23 @@
 				  }
 				  else
 				  {
-					  event.waitUntil(log('SEVERE', 'proxy request with invalid content', urlParam, ref));
+					  event.waitUntil(log('SEVERE', 'proxy request with invalid content', url, ref));
 					  return new Response('BAD_REQUEST', { status: 400 });
 				  }
 			  }
 			  else if (status == 404)
 			  {
-				  event.waitUntil(log('FINE', 'proxy request not found', urlParam, ref));
+				  event.waitUntil(log('FINE', 'proxy request not found', url, ref));
 				  return new Response('BAD_REQUEST', { status: 400 });
 			  }
 			  else if (status == 408 || status == 504)
 			  {
-				  event.waitUntil(log('FINE', 'proxy request time out', urlParam, ref));
+				  event.waitUntil(log('FINE', 'proxy request time out', url, ref));
 				  return new Response('BAD_REQUEST', { status: 400 });
 			  }
 			  else
 			  {
-				  event.waitUntil(log('SEVERE', 'proxy request failed with status ' + status, urlParam, ref));
+				  event.waitUntil(log('SEVERE', 'proxy request failed with status ' + status, url, ref));
 				  return new Response('BAD_REQUEST', { status: 400 });
 			  }
 		  }
@@ -210,14 +217,14 @@
 		  {
 			  if (e != null && e.name == 'TimeoutError')
 			  {
-				  event.waitUntil(log('FINE', 'proxy request time out', urlParam, ref));
+				  event.waitUntil(log('FINE', 'proxy request time out', url, ref));
 				  return new Response('BAD_REQUEST', { status: 400 });
 			  }
 
 			  // Fetch errors quote the full URL, redirect targets included,
 			  // after a fixed phrase ("Fetch API cannot load: <url>", "Too
 			  // many redirects.<urls>"), so only that phrase is logged
-			  event.waitUntil(log('SEVERE', 'proxy request failed with error ' + String(e.message).split(/[:.]/)[0], urlParam, ref));
+			  event.waitUntil(log('SEVERE', 'proxy request failed with error ' + String(e.message).split(/[:.]/)[0], url, ref));
 			  return new Response('BAD_REQUEST', { status: 400 });			
 		  }
 		  finally
@@ -272,13 +279,41 @@
   }
 
   /**
-   * Checks if the URL parameter is legal.
+   * Returns the URL that the proxy fetches for the parameter url, or null if
+   * it fetches none: an http or https URL in any case of its scheme, as the
+   * URL standard, browsers and the Java proxy's URL class read it (D9 (d) of
+   * the Java retirement; until December 2026 HTTP:// got a 400), without
+   * the text ://metadata.google.internal/ in any case. That is a check of the
+   * text only, as before: a port, user info, a trailing dot or ?, # or \
+   * right after the host get past it, so the network must refuse the host
+   * (see the top of this file; on Cloudflare the name does not resolve, the
+   * self-hosted egress refuses .internal in all these forms, and fetch a \).
+   * It is url with its scheme in lower case and the rest as it was sent:
+   * every check below and fetch see this one string. The
+   * Authorization (getAuthPrefix) and the Wikimedia widths compare it with
+   * prefixes that end with the slash after the host, in lower case, so a
+   * host in another case fails them (closed: no Authorization, the width as
+   * asked); the content check of contentAlwaysAllowed compares it in lower
+   * case, also with the slash after the host.
+   *
+   * Not the href of the URL class: at production's compatibility date
+   * (2022-07-12) that is workerd's legacy parser, which writes the query
+   * anew (%20 becomes +, = in a value %3D, ; %3B: a signed URL would break)
+   * and throws on a stray % or a host beyond ASCII, which fetch sends as
+   * they are.
    */
-  function checkUrlParameter( url)
+  function getTargetUrl(url)
   {
-	  return url != null
-			  && (url.startsWith("http://") || url.startsWith("https://"))
-			  && url.toLowerCase().indexOf("://metadata.google.internal/") == -1;
+	  let scheme = (url != null) ? /^https?:\/\//i.exec(url) : null;
+
+	  if (scheme == null)
+	  {
+		  return null;
+	  }
+
+	  url = scheme[0].toLowerCase() + url.substring(scheme[0].length);
+
+	  return (url.toLowerCase().indexOf('://metadata.google.internal/') < 0) ? url : null;
   }
   
   /**

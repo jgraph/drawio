@@ -3449,12 +3449,12 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	center.style.alignItems = 'center';
 	center.style.justifyContent = 'center';
 
-	var button = mxUtils.button(mxResources.get('moreResults'), function()
+	var button = mxUtils.button(this.editorUi.getMoreResultsLabel(), function()
 	{
 		find();
 	});
 	
-	button.setAttribute('title', mxResources.get('moreResults'));
+	button.setAttribute('title', this.editorUi.getMoreResultsLabel());
 	button.className = 'geBtn gePrimaryBtn';
 	button.style.borderRadius = '16px';
 	button.style.padding = '8px 12px';
@@ -3664,7 +3664,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 								{
 									button.removeAttribute('disabled');
 									button.innerHTML = '';
-									mxUtils.write(button, mxResources.get('moreResults'));
+									mxUtils.write(button, this.editorUi.getMoreResultsLabel());
 								}
 								else
 								{

@@ -15,8 +15,9 @@
  * dialogs do what they did before.
  *
  * The Classic skin is for Simple behind the rows layoutDialogs and
- * outlineDialog of Editor.featureDefaults (on in Simple, off in Classic,
- * Sketch, Minimal and Atlas; .geLayoutCode in grapheditor.css); the theme
+ * outlineDialog of Editor.featureDefaults (on in Simple, and in Classic,
+ * Sketch, Minimal and Atlas online and in the desktop app, layoutDialogs
+ * since 16 December 2026; .geLayoutCode in grapheditor.css); the theme
  * Fusion adds its skin in SimpleLayouts.js (fusion.css). The live previews
  * of code (the budget, the graph of its own, the scheduler and the pane, and
  * the previews of what From Text, Mermaid, PlantUML, SQL and CSV insert and
@@ -114,8 +115,8 @@ LayoutCode.getSkin = function()
  * outlineDialog (Edit Outline and Edit Text) of Editor.featureDefaults (the
  * configuration and the URL), on in Simple (the driver, 18 November 2026:
  * all dialogs of Fusion in Simple); Edit Outline and Edit Text also in
- * Classic, Sketch, Minimal and Atlas in the web app (since 22 November 2026),
- * the custom layout not. The theme Fusion always has them (its skin).
+ * Classic, Sketch, Minimal and Atlas in the web app (since 22 November 2026)
+ * and the desktop app (since 15 December 2026), the custom layout not. The theme Fusion always has them (its skin).
  */
 LayoutCode.isEnabled = function(kind)
 {

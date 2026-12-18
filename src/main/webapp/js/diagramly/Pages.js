@@ -3099,9 +3099,10 @@ EditorUi.prototype.isPageGroupCollapsed = function(group)
 /**
  * Collapses or expands the given page group in the tabs. The collapsed
  * groups are view state like the scroll position of a page: they are saved
- * with the file, but collapsing a group does not modify the file.
+ * with the file, but collapsing a group does not modify the file. The tabs
+ * are not updated if noUpdate is true.
  */
-EditorUi.prototype.setPageGroupCollapsed = function(group, collapsed)
+EditorUi.prototype.setPageGroupCollapsed = function(group, collapsed, noUpdate)
 {
 	if (this.fileNode != null && collapsed != this.isPageGroupCollapsed(group))
 	{
@@ -3127,7 +3128,112 @@ EditorUi.prototype.setPageGroupCollapsed = function(group, collapsed)
 			this.fileNode.removeAttribute('collapsedPageGroups');
 		}
 
-		this.updateTabContainer();
+		if (!noUpdate)
+		{
+			this.updateTabContainer();
+		}
+	}
+};
+
+/**
+ * Returns the page to select when the group of the current page, the
+ * consecutive pages of the given group around the page at the given index
+ * (see getPageGroupRun), is collapsed, like the tab groups of Chrome: the
+ * next page after the group that the tabs show (in no group or in an
+ * expanded group), else the one before it, else the next or the previous
+ * page in another group, which is then shown expanded as the group of the
+ * current page. Returns null if all pages are in the group.
+ */
+EditorUi.prototype.getPageOutsideGroup = function(group, index)
+{
+	var run = this.getPageGroupRun(group, index);
+	var result = null;
+
+	if (run != null)
+	{
+		var lookup = this.getCollapsedPageGroups();
+		var pages = this.pages;
+
+		// The pages of the group in other runs are hidden with it
+		var outside = function(i)
+		{
+			return pages[i] != null && pages[i].getGroup() != group;
+		};
+
+		var shown = function(i)
+		{
+			var other = (pages[i] != null) ? pages[i].getGroup() : null;
+
+			return outside(i) && (other == null || lookup[other] !== true);
+		};
+
+		var find = function(accept)
+		{
+			for (var i = run.end + 1; i < pages.length; i++)
+			{
+				if (accept(i))
+				{
+					return pages[i];
+				}
+			}
+
+			for (var i = run.start - 1; i >= 0; i--)
+			{
+				if (accept(i))
+				{
+					return pages[i];
+				}
+			}
+
+			return null;
+		};
+
+		result = find(shown) || find(outside);
+	}
+
+	return result;
+};
+
+/**
+ * Returns true if the given page group, which starts with the page at the
+ * given index, can be collapsed or expanded: the group of the current page
+ * only if another page can be selected (see getPageOutsideGroup).
+ */
+EditorUi.prototype.isPageGroupCollapsible = function(group, index)
+{
+	return !this.isCurrentPageGroup(group, index) ||
+		this.getPageOutsideGroup(group, index) != null;
+};
+
+/**
+ * Collapses the given page group, which starts with the page at the given
+ * index, if collapsed is true, else expands it. The group of the current
+ * page is shown expanded, so collapsing it selects the page that
+ * getPageOutsideGroup returns, like the tab groups of Chrome (Kym, 15
+ * December 2026: "Collapsing page groups is not working", as a click on the
+ * group of the current page did nothing), and does nothing if all pages are
+ * in the group.
+ */
+EditorUi.prototype.collapsePageGroup = function(group, index, collapsed)
+{
+	if (collapsed && this.isCurrentPageGroup(group, index))
+	{
+		var page = this.getPageOutsideGroup(group, index);
+
+		if (page != null)
+		{
+			// Selecting the page updates the tabs. The page switch is an undo
+			// step like a click on a tab, so that Undo returns to the page in
+			// the collapsed group, which is then shown expanded as the group of
+			// the current page, before it changes the cells of that page
+			// (Claude's review of #2289). Collapsing stays view state.
+			this.setPageGroupCollapsed(group, true, true);
+			this.selectPage(page);
+		}
+	}
+	else
+	{
+		this.setPageGroupCollapsed(group, collapsed);
 	}
 };
 
@@ -4500,18 +4606,21 @@ EditorUi.prototype.isCurrentPageGroup = function(group, index)
  * Returns a new tab for the given page group, which starts with the page at
  * the given index. A click on the tab collapses or expands the group and its
  * button or a right click shows the menu of the group (see
- * createPageGroupMenu). The group of the current page is always expanded, so
- * that the tab of the current page is with the other pages of the group, and
- * the tabs of the other groups are inactive (see updateTabContainer).
+ * createPageGroupMenu). The group of the current page is shown expanded, so
+ * that the tab of the current page is with the other pages of the group,
+ * and collapsing it selects a page outside of it (see collapsePageGroup).
+ * The tabs of the other groups are inactive (see updateTabContainer).
  */
 EditorUi.prototype.createTabForPageGroup = function(group, index)
 {
 	var run = this.getPageGroupRun(group, index);
 	var current = this.isCurrentPageGroup(group, index);
 	var collapsed = !current && this.isPageGroupCollapsed(group);
+	var enabled = !current || this.getPageOutsideGroup(group, index) != null;
 	var tab = this.createTab();
 	tab.className = 'geTab gePageGroupTab' + ((current) ?
-		' gePageGroupCurrent' : ' gePageGroupInactive');
+		' gePageGroupCurrent' : ' gePageGroupInactive') +
+		((enabled) ? '' : ' gePageGroupDisabled');
 	tab.setAttribute('title', group + ' (' + (run.end - run.start + 1) + ')');
 	tab.pageGroupCurrent = current;
 	tab.pageGroupCollapsed = collapsed;
@@ -4531,7 +4640,7 @@ EditorUi.prototype.createTabForPageGroup = function(group, index)
 	label.setAttribute('tabindex', '0');
 	label.setAttribute('aria-expanded', (collapsed) ? 'false' : 'true');
 
-	if (current)
+	if (!enabled)
 	{
 		label.setAttribute('aria-disabled', 'true');
 	}
@@ -4580,9 +4689,9 @@ EditorUi.prototype.createTabForPageGroup = function(group, index)
 		{
 			showMenu(evt);
 		}
-		else if (!current)
+		else if (enabled)
 		{
-			this.setPageGroupCollapsed(group, !collapsed);
+			this.collapsePageGroup(group, index, !collapsed);
 		}
 
 		mxEvent.consume(evt);
@@ -4618,15 +4727,16 @@ EditorUi.prototype.createPageGroupMenu = function(group, index)
 {
 	return mxUtils.bind(this, function(menu, parent)
 	{
-		// The group of the current page cannot be collapsed
+		// The group of the current page is shown expanded and cannot be
+		// collapsed if it has all pages (see collapsePageGroup)
 		var current = this.isCurrentPageGroup(group, index);
 		var collapsed = !current && this.isPageGroupCollapsed(group);
 
 		menu.addItem(mxResources.get((collapsed) ? 'expand' : 'collapse'), null,
 			mxUtils.bind(this, function()
 		{
-			this.setPageGroupCollapsed(group, !collapsed);
-		}), parent, null, !current);
+			this.collapsePageGroup(group, index, !collapsed);
+		}), parent, null, this.isPageGroupCollapsible(group, index));
 
 		if (this.editor.graph.isEnabled())
 		{

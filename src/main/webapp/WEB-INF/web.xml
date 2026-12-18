@@ -16,16 +16,9 @@
     <servlet-name>ProxyServlet</servlet-name>
     <url-pattern>/proxy</url-pattern>
   </servlet-mapping>
-  <servlet>
-    <description/>
-    <display-name>EmbedServlet2</display-name>
-    <servlet-name>EmbedServlet2</servlet-name>
-    <servlet-class>com.mxgraph.online.EmbedServlet2</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>EmbedServlet2</servlet-name>
-    <url-pattern>/embed2.js</url-pattern>
-  </servlet-mapping>
+  <!-- No servlet for /embed2.js: the WAR serves the static file embed2.js,
+       a viewer loader that reads no URL, and the Docker image the embed2
+       worker (src/main/server/workers/embed2) since 33.0.0. -->
   <servlet>
     <description/>
     <display-name>ImgurRedirect</display-name>

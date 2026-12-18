@@ -46,8 +46,12 @@
  * and under .geForm for the others) behind the rows linkDialog, saveDialog,
  * geometryDialog, connectionPointsDialog, polygonDialog, colorDialog,
  * fontDialog, pageSetupDialog, editDataDialog and markupDialog of
- * Editor.featureDefaults (on in Simple in the web app), or the
- * skin of Fusion, which SimpleForms.js adds (FormTemplate.skins.fusion, the
+ * Editor.featureDefaults (on in Simple, saveDialog only in its web app and
+ * linkDialog in its web app and desktop app; linkDialog, editDataDialog,
+ * markupDialog and
+ * pageSetupDialog also in Classic, Sketch, Minimal and Atlas in the web app
+ * and the desktop app), or the skin of Fusion,
+ * which SimpleForms.js adds (FormTemplate.skins.fusion, the
  * parts of the color dialog in SimpleColor.js), so the code exists once. The
  * dialogs of before are shown as they were where a row is off.
  */
@@ -108,9 +112,11 @@ FormTemplate.fontSample = 'AaBbCc 0123456789';
 /**
  * Returns true if the dialogs of the given kind (see FormTemplate.features)
  * show the layout: the row of the kind in Editor.featureDefaults (its key
- * in the configuration and the URL), on in Simple, off in Classic, Sketch,
- * Minimal and Atlas (the driver, 18 November 2026, named only Simple). The
- * theme Fusion always has them.
+ * in the configuration and the URL), on in Simple (the driver, 18 November
+ * 2026); Edit Data, Edit Tooltip and Edit Note and Page Setup also in
+ * Classic, Sketch, Minimal and Atlas, in the web app (the driver, 15
+ * December 2026) and the desktop app (since 16 December 2026), the other
+ * kinds off there. The theme Fusion always has them.
  */
 FormTemplate.isEnabled = function(kind)
 {
@@ -498,8 +504,8 @@ FormTemplate.skins.classic = {
 		connectionPoints: 'geFormConnectionPoints', connectionPoint: 'geFormConnectionPoint',
 		pointList: 'geFormPointList', pointRow: 'geFormPointRow', pointChoice: 'geFormPointChoice',
 		pointNumber: 'geFormPointNumber', polygon: 'geFormPolygon', polygonPoints: 'geFormPolygonPoints',
-		polygonRow: 'geFormPolygonRow', font: 'geFormFont', fontPreview: 'geFormFontPreview',
-		fontSample: 'geFormFontSample', fontSample2: 'geFormFontSample2',
+		polygonRow: 'geFormPolygonRow', polygonCurve: 'geFormPolygonCurve', font: 'geFormFont',
+		fontPreview: 'geFormFontPreview', fontSample: 'geFormFontSample', fontSample2: 'geFormFontSample2',
 		fontCaption: 'geDialogHint geFormFontCaption', color: 'geFormColor', colorNoRecent: 'geFormColorNoRecent',
 		colorPad: 'geFormColorPad', colorCurrent: 'geFormColorCurrent', colorPalettes: 'geFormColorPalettes',
 		colorInherit: 'geFormColorInherit', colorDark: 'geFormColorDark', colorAdvanced: 'geFormColorAdvanced',
@@ -1284,8 +1290,10 @@ FormTemplate.skins.classic = {
 /**
  * Returns true if Edit Link and Insert Link show the Form template: the
  * feature linkDialog of Editor.featureDefaults (linkDialog in the
- * configuration and the URL), on in Simple in the web app. The theme Fusion
- * always has it.
+ * configuration and the URL), on in Simple in the web app and the desktop
+ * app, and in Classic, Sketch, Minimal and Atlas in the web app (Classic
+ * since 15 December 2026) and the desktop app (since 16 December 2026). The
+ * theme Fusion always has it.
  */
 Editor.isLinkDialogEnabled = function()
 {
@@ -1296,11 +1304,17 @@ Editor.isLinkDialogEnabled = function()
  * Returns true if Save as (and Make a Copy, Move to Folder and the place of
  * an export) show the Form template: the feature saveDialog of
  * Editor.featureDefaults (saveDialog in the configuration and the URL), on in
- * Simple in the web app. The theme Fusion always has it.
+ * Simple, Classic, Sketch, Minimal and Atlas in the web app (Classic, Sketch,
+ * Minimal and Atlas since 16 December 2026; the desktop app keeps its native
+ * Save dialog). The theme Fusion always has it. Microsoft Teams (extAuth=1)
+ * keeps the dialog of before.
  */
 Editor.isSaveDialogEnabled = function()
 {
-	return Editor.isFeatureEnabled('saveDialog');
+	// Teams (extAuth=1, which Init.js turns into Sketch) counts as the web app
+	// for the rows (Editor.getFeaturePlatform), but the Form template with the
+	// folder picker of OneDrive inline was never shipped there
+	return urlParams['extAuth'] != '1' && Editor.isFeatureEnabled('saveDialog');
 };
 
 /**
@@ -2591,6 +2605,25 @@ EditorUi.prototype.createPolygonLayout = function(dlg, cell, insertFn, skin)
 						}
 
 						inputs[j].setAttribute('aria-label', mxResources.get('curved'));
+						var curve = inputs[j].parentNode;
+
+						// The switch says Curved after it, as the labelled checkboxes
+						// of the dialogs (the dialog of before has only its tooltip)
+						if (curve != null && curve.nodeName == 'LABEL')
+						{
+							curve.style.cssText = '';
+							curve.className = classes.polygonCurve;
+							var text = document.createElement('span');
+							mxUtils.write(text, mxResources.get('curved'));
+							curve.appendChild(text);
+
+							// A click on the text toggles the curve without choosing
+							// the point, as a click on the switch
+							mxEvent.addListener(curve, 'click', function(evt)
+							{
+								evt.stopPropagation();
+							});
+						}
 					}
 					else
 					{

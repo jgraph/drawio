@@ -2792,7 +2792,8 @@ EditorUi.prototype.installPrintRefresh = function(div, elts, update, preview, ac
  * the preview of the sheets on the left (above the fields below 700 px) and
  * the fields of the dialog on the right in their order, with Paper before
  * Advanced (the size and orientation of Page Setup, see
- * createPaperChanges), and the footer with Cancel, Preview and Print. The
+ * createPaperChanges), and the footer with Cancel, Preview and Print
+ * (Cancel and Print in the desktop app, which has no Preview). The
  * fields keep their behavior, so printing is unchanged (EditorUi.print).
  * The PDF of the Export dialog has the same layout (remote is true for the
  * PDF of the export service, see createPrintPreview). Returns the preview
@@ -2814,6 +2815,21 @@ EditorUi.prototype.createPrintLayout = function(div, remote)
 	var layout = PreviewDialog.createLayout(skin, {title: c.title, subtitle: true});
 	layout.attach(div, c.scrollWrapper, c.buttons);
 	div.classList.add('gePrint');
+
+	// The desktop app has no Preview (PrintDialog.previewEnabled is false in
+	// ElectronApp.js), where the dialog of before says OK: its primary
+	// button opens the print dialog of the system, so it says Print as in
+	// the web app (since 15 December 2026, when the desktop app got this
+	// layout). The PDF of the Export dialog (remote) keeps its label
+	if (!remote && !PrintDialog.previewEnabled)
+	{
+		var primary = c.buttons.querySelector('.gePrimaryBtn');
+
+		if (primary != null && mxUtils.getTextContent(primary) == mxResources.get('ok'))
+		{
+			primary.textContent = mxResources.get('print');
+		}
+	}
 
 	// The radio of Fit to is centred on the first line of its fields, next to
 	// the field of the sheets across, not at the top of the field (the driver,
@@ -3069,7 +3085,8 @@ EditorUi.prototype.installExportDialogActions = function()
 	// Export dialog is off that is the dialog of the format of the last export
 	// of this session, PNG for the first (see showExportFormatDialog), which
 	// has the fields of ExportDialog. ExportDialog itself stays for the
-	// desktop app, which overrides ExportDialog.exportFile.
+	// desktop app with the Export dialog off (exportDialog=0; it is on there
+	// since 15 December 2026), which overrides ExportDialog.exportFile.
 	var advanced = this.actions.get('export');
 
 	if (advanced != null)
@@ -3521,6 +3538,12 @@ EditorUi.sanitizeLastExport = function(stored)
 };
 
 /**
+ * The number of exports whose file is not saved yet that storeLastExport
+ * keeps to be ended (see endLastExport). Default is 10.
+ */
+EditorUi.maxLastExportsPending = 10;
+
+/**
  * Stores the format with the given ID and the current settings of the dialogs
  * of the formats in the browser as the last export, if Export... with the last
  * settings is on (isLastExportEnabled). Called by the primary button of the
@@ -3557,7 +3580,273 @@ EditorUi.prototype.storeLastExport = function(id)
 				stored[key] = last.values[key];
 			}
 
-			mxSettings.setLastExport({format: last.format, values: stored});
+			// What the file of this export takes back if it is not saved, one
+			// entry per export that is not ended yet, as the file of one export
+			// can still be made while another export starts (see endLastExport).
+			// Exports that save no file through saveData (URL, the web app)
+			// never end, so only the last entries are kept
+			var record = {format: last.format, values: stored};
+			var pending = (this.lastExportsPending != null) ? this.lastExportsPending : [];
+			// The event of the click (window.event, see beginLastExport)
+			var entry = {format: last.format, before: mxSettings.getLastExport(),
+				stored: record, event: window.event};
+			pending.push(entry);
+			this.lastExportsPending = pending.slice(-EditorUi.maxLastExportsPending);
+			mxSettings.setLastExport(record);
+
+			// The click of the Export dialog makes the file of a format that is
+			// made at once (XML) or the request of a file (a PNG of the main
+			// process, the Animation export) before it stores its export, so
+			// the last file of its format that began in this task in the same
+			// event belongs to it (see beginLastExport)
+			var task = this.getLastExportTask();
+			var handle = null;
+
+			for (var i = task.handles.length - 1; i >= 0 && handle == null; i--)
+			{
+				if (task.handles[i].format == entry.format &&
+					task.handles[i].event === entry.event)
+				{
+					handle = task.handles.splice(i, 1)[0];
+				}
+			}
+
+			task.entries.push(entry);
+
+			if (handle != null)
+			{
+				entry.begun = true;
+				this.bindLastExport(handle, entry);
+			}
+		}
+	}
+};
+
+/**
+ * Returns the files and the exports of the current task (see beginLastExport
+ * and storeLastExport). The task ends with a timeout of 0 ms, after the
+ * listeners of the click that started it: files of the task that no export of
+ * the task took (of the same event) then belong to the first stored export of
+ * their format that no file belongs to yet, as files that are made later (a
+ * PNG of the main process, an SVG with images) come in the order of the
+ * clicks.
+ */
+EditorUi.prototype.getLastExportTask = function()
+{
+	if (this.lastExportTask == null)
+	{
+		var task = {handles: [], entries: []};
+		this.lastExportTask = task;
+
+		window.setTimeout(mxUtils.bind(this, function()
+		{
+			if (this.lastExportTask === task)
+			{
+				this.lastExportTask = null;
+			}
+
+			for (var i = 0; i < task.handles.length; i++)
+			{
+				task.handles[i].event = null;
+				this.bindLastExport(task.handles[i], this.claimLastExport(task.handles[i].format));
+			}
+
+			// Keeps no events in the stored exports
+			for (var i = 0; i < task.entries.length; i++)
+			{
+				task.entries[i].event = null;
+			}
+
+			task.handles = [];
+			task.entries = [];
+		}), 0);
+	}
+
+	return this.lastExportTask;
+};
+
+/**
+ * Returns the first stored export of the given format (an ID of
+ * EditorUi.exportFormats) that no file belongs to yet, or null, and marks it
+ * as begun (see beginLastExport).
+ */
+EditorUi.prototype.claimLastExport = function(id)
+{
+	var pending = (this.lastExportsPending != null) ? this.lastExportsPending : [];
+	var result = null;
+
+	for (var i = 0; i < pending.length && result == null; i++)
+	{
+		if (pending[i].format == id && !pending[i].begun)
+		{
+			result = pending[i];
+			result.begun = true;
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Binds the given handle of a file (see beginLastExport) to the given stored
+ * export or to none, and ends it if the file ended before (see endLastExport).
+ */
+EditorUi.prototype.bindLastExport = function(handle, entry)
+{
+	handle.entry = entry;
+	handle.bound = true;
+
+	if (handle.ended)
+	{
+		handle.ended = false;
+		this.endLastExport(handle.format, handle.saved, handle);
+	}
+};
+
+/**
+ * Returns the ID of the export format (see EditorUi.exportFormats) of a file
+ * with the given format (the extension that the file is saved with): a PNG
+ * with the diagram (xmlpng) is a PNG, jpg a JPEG and the MP4 of the Animation
+ * dialog an animation (gif).
+ */
+EditorUi.getLastExportFormat = function(format)
+{
+	return (format == 'xmlpng') ? 'png' : ((format == 'jpg') ? 'jpeg' :
+		((format == 'mp4') ? 'gif' : format));
+};
+
+/**
+ * Returns the handle of the file with the given format that the desktop app
+ * is about to save (saveData in ElectronApp.js) or asks the main process to
+ * make (saveRequest), or of the Animation export that the desktop app starts
+ * (exportPageAnimation in EditorUi.js). The file ends it with endLastExport.
+ * The handle belongs to the export of its format that is stored in the same
+ * task and in the same event (window.event, the click or key of the dialog;
+ * see storeLastExport), before the file (Print stores the PDF before it
+ * makes it; the first of them that no file belongs to yet) or after it (the
+ * Export dialog stores its export after the click made the file; the last
+ * file of the task that waits for it), so the file of a click ends the export
+ * of that click, also if it ends at once (a request that finds the main
+ * process busy) or is made at once (XML). A file that is made later comes in
+ * another event (a timeout, the load of an image or of the request: none or
+ * not the click), so it never takes the export of a click whose file is made
+ * later too, also if both come in the same task (Codex on the fix of #2326).
+ * A file of a task that stores no export of its format in its event belongs
+ * to the first stored export of its format that no file belongs to yet, at the
+ * end of the task (see getLastExportTask): exports of the same format that
+ * overlap get their files in the order in which they were stored, as files
+ * that are made later come in the order of the clicks. The tolerance of this:
+ * files of the same format that are made in another order end each other's
+ * exports, and files and exports that come without an event (window.event is
+ * undefined, such as calls of a plugin from a timeout) in the same task belong
+ * to each other as if they came in the same click.
+ */
+EditorUi.prototype.beginLastExport = function(format)
+{
+	var id = EditorUi.getLastExportFormat(format);
+	var task = this.getLastExportTask();
+	var handle = {format: id, entry: null, bound: false, event: window.event};
+	var entry = null;
+
+	for (var i = 0; i < task.entries.length && entry == null; i++)
+	{
+		if (task.entries[i].format == id && !task.entries[i].begun &&
+			task.entries[i].event === handle.event)
+		{
+			entry = task.entries[i];
+			entry.begun = true;
+		}
+	}
+
+	if (entry != null)
+	{
+		this.bindLastExport(handle, entry);
+	}
+	else
+	{
+		task.handles.push(handle);
+	}
+
+	return handle;
+};
+
+/**
+ * Ends the export of the given handle of a file (see beginLastExport), or of a
+ * new handle of the given format (the extension that the file is saved with),
+ * saved or not: the Export dialog stored its format and settings as the last
+ * export when the file was made (storeLastExport), so a file that is not
+ * saved (a cancelled Save dialog, a cancelled Animation export, a file that
+ * the desktop app could not make, no data or an error while writing it) takes
+ * them back and Export... opens the last file that was exported again (Codex
+ * on #2303). Called by the desktop app, which saves with its native Save
+ * dialog (saveData and saveRequest in ElectronApp.js, exportPageAnimation in
+ * EditorUi.js). An export that saves no file
+ * (URL) leaves the record for the next file; each export is ended once. An
+ * export that is taken back while a later export replaced its record leaves
+ * that record and hands what it would have taken back to the later export,
+ * so an export of another format that ends meanwhile takes nothing of it. The
+ * web app saves its exports without a dialog that it sees.
+ */
+EditorUi.prototype.endLastExport = function(format, saved, handle)
+{
+	var pending = (this.lastExportsPending != null) ? this.lastExportsPending : [];
+
+	if (handle == null)
+	{
+		handle = this.beginLastExport(format);
+	}
+
+	// A file that ends before the export of its task is stored (a request
+	// that finds the main process busy) ends once its export is known, at the
+	// end of the task at the latest (see bindLastExport)
+	if (!handle.bound)
+	{
+		handle.ended = true;
+		handle.saved = saved;
+
+		return;
+	}
+
+	// Each export is ended once
+	if (handle.done)
+	{
+		return;
+	}
+
+	handle.done = true;
+	var entry = handle.entry;
+
+	if (entry != null)
+	{
+		var k = mxUtils.indexOf(pending, entry);
+
+		if (k >= 0)
+		{
+			pending.splice(k, 1);
+		}
+
+		if (!saved && EditorUi.isLastExportStorable())
+		{
+			if (mxSettings.getLastExport() === entry.stored)
+			{
+				mxSettings.setLastExport(entry.before);
+				var last = this.getLastExport();
+
+				// Export... without a stored export opens the format of the last
+				// export of the session (see showExportFormatDialog)
+				this.lastExportFormat = (last != null) ? last.format : null;
+			}
+			else
+			{
+				// A later export stored its record over this one
+				for (var i = 0; i < pending.length; i++)
+				{
+					if (pending[i].before === entry.stored)
+					{
+						pending[i].before = entry.before;
+					}
+				}
+			}
 		}
 	}
 };

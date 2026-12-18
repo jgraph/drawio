@@ -21,9 +21,11 @@
  * and .geEmbedResult: the colors of the theme light and dark, checkboxes
  * instead of switches, the Advanced section of the guide for More options)
  * for Simple behind the rows publishLinkDialog and embedDialog of
- * Editor.featureDefaults, or the skin of Fusion, which SimpleMoreForms.js adds
- * (EmbedLayout.skins.fusion), so the code exists once. The dialogs of before
- * are shown where the rows are off.
+ * Editor.featureDefaults (both also for Classic, Sketch, Minimal and Atlas
+ * since 16 December 2026, publishLinkDialog in the web app only), or the
+ * skin of Fusion, which
+ * SimpleMoreForms.js adds (EmbedLayout.skins.fusion), so the code exists
+ * once. The dialogs of before are shown where the rows are off.
  */
 var EmbedLayout = {};
 
@@ -49,8 +51,10 @@ EmbedLayout.skins = {};
 /**
  * Returns true if Publish › Link shows the Form template: the feature
  * publishLinkDialog of Editor.featureDefaults (publishLinkDialog in the
- * configuration and the URL), on in Simple, off in Classic, Sketch, Minimal
- * and Atlas unless it is switched on. The theme Fusion always has it.
+ * configuration and the URL), on in Simple, Classic, Sketch, Minimal and
+ * Atlas in the web app (Classic, Sketch, Minimal and Atlas since 16 December
+ * 2026; the desktop app has no Publish, a link of a file in the cloud). The
+ * theme Fusion always has it.
  */
 Editor.isPublishLinkDialogEnabled = function()
 {
@@ -60,8 +64,10 @@ Editor.isPublishLinkDialogEnabled = function()
 /**
  * Returns true if Embed (IFrame, Notion, HTML, Image and SVG) and the dialog
  * of the link or the code to embed (EmbedDialog) show the templates of
- * Fusion: the feature embedDialog of Editor.featureDefaults (as
- * publishLinkDialog).
+ * Fusion: the feature embedDialog of Editor.featureDefaults, on in Simple,
+ * Classic, Sketch, Minimal and Atlas in the web app and the desktop app;
+ * embeds, Confluence and Jira keep the dialogs of before. The theme Fusion
+ * always has it (in its skin).
  */
 Editor.isEmbedDialogEnabled = function()
 {
@@ -148,8 +154,9 @@ EmbedLayout.addEnter = function(elt, primary)
 };
 
 /**
- * The Classic skin (docs/dialog-style-guide.md), for Simple: the head of the
- * Preview template (the title and the file), the sections of the form as
+ * The Classic skin (docs/dialog-style-guide.md), for Simple, Classic,
+ * Sketch, Minimal and Atlas: the head of the Preview template (the title and
+ * the file), the sections of the form as
  * titled section cards of form rows and checkbox rows, More options as the
  * Advanced section of the guide, the checkboxes stay checkboxes and the
  * buttons have no glyphs. The result shows the link or the code in a field
@@ -1025,12 +1032,15 @@ EditorUi.prototype.layoutEmbedOptionsDialog = function(elt, kind, controls, widt
 
 /**
  * Lays out the given EmbedDialog in the Classic skin where the row
- * embedDialog is on (Fusion lays it out in SimpleMoreForms.js when the dialog
- * is made). Called at the end of the constructor.
+ * embedDialog is on, or the given row of the dialog that made the result
+ * (publishLinkDialog for the link of Publish › Link, so that Classic, where
+ * only embedDialog is on, keeps its result with its form of before; Fusion
+ * lays it out in SimpleMoreForms.js when the dialog is made). Called at the
+ * end of the constructor.
  */
-EmbedDialog.prototype.installLayout = function(editorUi, filename)
+EmbedDialog.prototype.installLayout = function(editorUi, filename, feature)
 {
-	if (EmbedLayout.isClassic(editorUi, 'embedDialog'))
+	if (EmbedLayout.isClassic(editorUi, (feature != null) ? feature : 'embedDialog'))
 	{
 		try
 		{

@@ -16,6 +16,12 @@
  * subPaths) the token cookies' path and the redirect URI keep it; the app
  * sends its redirect path in the state, as for the Java servlets.
  *
+ * No code relay (accepted, plan D10, 17 Dec 2026): an app in an iframe on
+ * another site, whose sign-in popup has none of its cookies, gets a 401
+ * and no token, as no state is taken without its cookie. The Java servlets
+ * relayed the code (processCodeRelay). An app in a tab of its own is not
+ * affected.
+ *
  * Variables: those of the image, the names of the Java image kept, which
  * coreEnv turns into the core's:
  * - DRAWIO_GOOGLE_CLIENT_ID and DRAWIO_GOOGLE_CLIENT_SECRET, then

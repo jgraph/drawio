@@ -29294,11 +29294,12 @@ Graph.prototype.getCellTypeName = function(cell)
 	}
 
 	// Words of camel case and underscores without the version suffix,
-	// capitalized like the names of the resources, eg. Rectangle
+	// capitalized like the names of the resources, eg. Rectangle, with
+	// the acronyms in capitals, eg. UML actor for umlActor
 	name = mxUtils.trim(name.replace(/[0-9]+$/, '').replace(/_/g, ' ').
 		replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
 
-	return name.charAt(0).toUpperCase() + name.substring(1);
+	return Editor.fixTitleCase(name.charAt(0).toUpperCase() + name.substring(1));
 };
 
 /**
@@ -31319,21 +31320,26 @@ Graph.paintCasedRectangle = function(c, x, y, w, h)
 /**
  * Returns the given color of the feedback of the canvas (a connection, a
  * drop) in the colors of the canvas: the danger color for invalid targets,
+ * the success color for the outline of a fixed point of a connection (the
+ * green of before, mxConstants.OUTLINE_HIGHLIGHT_COLOR, where connect is
+ * true; as the fixed end of a connector, fixedHandle of getCanvasImages),
  * else the accent. Transparent stays transparent.
  */
-Graph.getCanvasFeedbackColor = function(palette, color)
+Graph.getCanvasFeedbackColor = function(palette, color, connect)
 {
 	var accent = Graph.getCanvasColor(palette, 'accent');
 	var danger = Graph.getCanvasColor(palette, 'danger');
+	var success = Graph.getCanvasColor(palette, 'success');
 
-	if (color != null && color != accent && color != danger &&
+	if (color != null && color != accent && color != danger && color != success &&
 		color != mxConstants.NONE && String(color).toLowerCase() != 'transparent')
 	{
 		var c = String(color).toLowerCase();
 		color = (c == String(mxConstants.DEFAULT_INVALID_COLOR).toLowerCase() ||
 			c == String(mxConstants.INVALID_COLOR).toLowerCase() ||
 			c == String(mxConstants.INVALID_CONNECT_TARGET_COLOR).toLowerCase()) ?
-			danger : accent;
+			danger : ((connect && c == String(mxConstants.OUTLINE_HIGHLIGHT_COLOR).toLowerCase()) ?
+			success : accent);
 	}
 
 	return color;
@@ -42050,7 +42056,11 @@ if (typeof mxVertexHandler !== 'undefined')
 		};
 
 		// Overrides highlight shape for connection points: a ring of 2 in the
-		// accent in the colors of the canvas (Graph.getCanvasPalette)
+		// success color of the canvas (Graph.getCanvasPalette), the green of
+		// before and of the fixed end of a connector, so that a fixed point
+		// differs from a floating target in the accent (Kym, 15 December
+		// 2026: "fixed connector drop is blue in Fusion (same as floating -
+		// confusing), in the old themes it is green")
 		mxConstraintHandler.prototype.createHighlightShape = function()
 		{
 			var palette = Graph.getCanvasPalette();
@@ -42058,7 +42068,7 @@ if (typeof mxVertexHandler !== 'undefined')
 
 			if (palette != null)
 			{
-				hl = new mxEllipse(null, null, Graph.getCanvasColor(palette, 'accent'), 2);
+				hl = new mxEllipse(null, null, Graph.getCanvasColor(palette, 'success'), 2);
 			}
 			else
 			{
@@ -42083,8 +42093,11 @@ if (typeof mxVertexHandler !== 'undefined')
 		 * The feedback of connections and drops (the targets of connections, of
 		 * moved cells and of shapes dropped on the diagram, canvasFeedback)
 		 * in the colors of the canvas: solid lines of 2 in the accent, or in the
-		 * danger color for invalid targets (Graph.getCanvasFeedbackColor),
-		 * instead of the green and blue of before at 50 %.
+		 * danger color for invalid targets and the success color for the
+		 * outline of a fixed point of a connection (connectFeedback, the
+		 * markers of mxConnectionHandler and mxEdgeHandler;
+		 * Graph.getCanvasFeedbackColor), instead of the green and blue of
+		 * before at 50 %.
 		 */
 		mxCellHighlight.prototype.isCanvasFeedback = function()
 		{
@@ -42100,7 +42113,8 @@ if (typeof mxVertexHandler !== 'undefined')
 
 			if (palette != null)
 			{
-				this.shape.stroke = Graph.getCanvasFeedbackColor(palette, this.shape.stroke);
+				this.shape.stroke = Graph.getCanvasFeedbackColor(palette, this.shape.stroke,
+					this.connectFeedback == true);
 				this.shape.opacity = 100;
 			}
 
@@ -42119,6 +42133,7 @@ if (typeof mxVertexHandler !== 'undefined')
 		{
 			var marker = edgeHandlerCreateMarkerCanvas.apply(this, arguments);
 			marker.highlight.canvasFeedback = true;
+			marker.highlight.connectFeedback = true;
 
 			return marker;
 		};
@@ -42245,6 +42260,7 @@ if (typeof mxVertexHandler !== 'undefined')
 
 			// Connections show their targets in the colors of the canvas
 			marker.highlight.canvasFeedback = true;
+			marker.highlight.connectFeedback = true;
 		
 			var markerGetCell = marker.getCell;
 			marker.getCell = mxUtils.bind(this, function(me)
@@ -45071,12 +45087,297 @@ if (typeof mxVertexHandler !== 'undefined')
 			if (this.isRotatedGroupResize(cell))
 			{
 				var alpha = this.getFiniteRotation(this.getCurrentCellStyle(cell));
-				this.resizeRotatedGroupChildren(cell, this.model.getGeometry(cell),
-					newGeo, alpha, alpha);
+
+				// The pins of children (scaleCell) are not used in the turned
+				// frame of a rotated group, nested groups included
+				this.rotatedGroupResizeDepth = (this.rotatedGroupResizeDepth || 0) + 1;
+
+				try
+				{
+					this.resizeRotatedGroupChildren(cell, this.model.getGeometry(cell),
+						newGeo, alpha, alpha);
+				}
+				finally
+				{
+					this.rotatedGroupResizeDepth--;
+				}
 			}
 			else
 			{
 				graphResizeChildCells.apply(this, arguments);
+			}
+		};
+
+		/**
+		 * The values of the styles pinX and pinY of a child (see scaleCell).
+		 */
+		Graph.pinValuesX = ['left', 'right', 'both', 'center', 'scale'];
+		Graph.pinValuesY = ['top', 'bottom', 'both', 'center', 'scale'];
+
+		/**
+		 * Returns the pins of the given child (see scaleCell) as an object
+		 * with x and y, the values of pinX and pinY or null, and style, the
+		 * style of the child, or null if it is no vertex with a geometry, has
+		 * no pin, is locked (Edit > Lock) or is turned (a rotation that is not
+		 * a multiple of 180 degrees). The pins are read first, so that a child
+		 * without pins costs no more than before (the resize of a parent
+		 * calls this for each child).
+		 */
+		Graph.prototype.getChildPins = function(cell)
+		{
+			var model = this.getModel();
+			var style = (model.isVertex(cell) && model.getGeometry(cell) != null) ?
+				this.getCurrentCellStyle(cell) : null;
+			var x = (style != null && mxUtils.indexOf(Graph.pinValuesX, style['pinX']) >= 0) ? style['pinX'] : null;
+			var y = (style != null && mxUtils.indexOf(Graph.pinValuesY, style['pinY']) >= 0) ? style['pinY'] : null;
+
+			return ((x != null || y != null) && !this.isCellLocked(cell) &&
+				mxUtils.mod(this.getFiniteRotation(style), 180) == 0) ?
+				{x: x, y: y, style: style} : null;
+		};
+
+		/**
+		 * Returns the given cell and the descendants that are scaled with it
+		 * when it is resized with its children, for the scale of their styles
+		 * (see scaleCellsToBounds): without the children that keep their size
+		 * on an axis with a pin other than scale (see getChildPins) and their
+		 * descendants. The descendants of rotated groups do not use pins (see
+		 * resizeChildCells).
+		 */
+		Graph.prototype.getScaledDescendants = function(cell)
+		{
+			var model = this.getModel();
+			var result = [];
+			var stack = [[cell, false]];
+
+			while (stack.length > 0)
+			{
+				var item = stack.pop();
+				var rotated = item[1] || this.isRotatedGroupResize(item[0]);
+				var count = model.getChildCount(item[0]);
+				result.push(item[0]);
+
+				for (var i = 0; i < count; i++)
+				{
+					var child = model.getChildAt(item[0], i);
+					var pins = (rotated) ? null : this.getChildPins(child);
+
+					if (pins == null || ((pins.x == null || pins.x == 'scale') &&
+						(pins.y == null || pins.y == 'scale')))
+					{
+						stack.push([child, rotated]);
+					}
+				}
+			}
+
+			return result;
+		};
+
+		/**
+		 * Children with pinX or pinY in their style keep their distance to the
+		 * edges of their parent when the parent is resized with its children
+		 * (resizeChildCells: the handles, Width and Height of Arrange, the box
+		 * of several shapes), so that the parts of composite shapes stay in
+		 * place instead of scaling: left and right (top and bottom) keep the
+		 * distance to that edge and the size, both keeps the distances to both
+		 * edges (the size changes by the change of the parent; where the parent
+		 * shrinks below the indents, the child stays 1 wide, or as small as it
+		 * was, and the indents lost there do not come back), center keeps the
+		 * offset from the center and the size, and scale scales the position
+		 * and the size, also of children placed at a point of the parent
+		 * (relative geometry), which otherwise keep their size. Relative
+		 * children keep their point and get another offset. Without these
+		 * styles, or with another value, a child scales as before. On an axis
+		 * with a pin, the pin replaces the style keys movable=0, resizable=0,
+		 * resizeWidth and resizeHeight (which lock parts of templates against
+		 * the user); on an axis without a pin they apply as before. A child
+		 * that the user locked (Edit > Lock, locked=1) does not use its pins:
+		 * it is resized as before, so it keeps its place, and its size scales
+		 * only if its text wraps (see isCellResizable). With aspect=fixed and
+		 * one pin other than scale, the other axis keeps the proportions (its
+		 * position scales as before); with only scale pins, the size scales by
+		 * the smaller factor as without pins; with two other pins, aspect=fixed
+		 * is ignored. The keys of an axis without a pin win over aspect=fixed,
+		 * as in mxGraph.scaleCell. Turned children (a rotation that is not a
+		 * multiple of 180 degrees) and the children of rotated groups
+		 * (resizeRotatedGroupChildren) are resized as before: their box is
+		 * drawn turned, so a pin along the stored box would act on another
+		 * axis. The children of parents without a recursive resize are not
+		 * changed. Ctrl with the box of several shapes does not scale the
+		 * styles of children that keep their size with a pin (see
+		 * getScaledDescendants).
+		 */
+		var graphScaleCell = Graph.prototype.scaleCell;
+		Graph.prototype.scaleCell = function(cell, dx, dy, recurse)
+		{
+			var model = this.getModel();
+			var pins = (!(this.rotatedGroupResizeDepth > 0)) ? this.getChildPins(cell) : null;
+
+			// The parent still has its geometry from before the resize here
+			// (resizeChildCells runs before the new geometry is set)
+			var pgeo = (pins != null) ? model.getGeometry(model.getParent(cell)) : null;
+
+			if (pgeo == null)
+			{
+				graphScaleCell.apply(this, arguments);
+			}
+			else
+			{
+				var style = pins.style;
+				var px = pins.x;
+				var py = pins.y;
+				var geo0 = model.getGeometry(cell);
+				var geo = geo0.clone();
+				var rel = geo0.relative;
+				var off = (geo0.offset != null) ? geo0.offset : new mxPoint(0, 0);
+
+				if (rel && geo.offset == null)
+				{
+					geo.offset = new mxPoint(0, 0);
+				}
+
+				// The axes without a pin scale as before (relative geometries
+				// keep their point, offset and size)
+				geo.scale((px != null) ? 1 : dx, (py != null) ? 1 : dy, false);
+
+				// Position and size on an axis with a pin, for the position pos
+				// and the size of the child in the parent, the change d and the
+				// factor f of the parent. With both, a parent that shrinks below
+				// the indents leaves the child 1 wide (or as small as it was),
+				// so the indents lost there do not come back when it grows again
+				var pin = function(p, pos, size, d, f)
+				{
+					return (p == 'right' || p == 'bottom') ? [pos + d, size] :
+						((p == 'both') ? [pos, Math.max(Math.min(1, size), size + d)] :
+						((p == 'center') ? [pos + d / 2, size] :
+						((p == 'scale') ? [pos * f, size * f] : [pos, size])));
+				};
+
+				if (px != null)
+				{
+					var a = pin(px, (rel) ? geo0.x * pgeo.width + off.x : geo0.x,
+						geo0.width, pgeo.width * (dx - 1), dx);
+					geo.width = a[1];
+
+					if (rel)
+					{
+						geo.offset.x = a[0] - geo0.x * pgeo.width * dx;
+					}
+					else
+					{
+						geo.x = a[0];
+					}
+				}
+
+				if (py != null)
+				{
+					var b = pin(py, (rel) ? geo0.y * pgeo.height + off.y : geo0.y,
+						geo0.height, pgeo.height * (dy - 1), dy);
+					geo.height = b[1];
+
+					if (rel)
+					{
+						geo.offset.y = b[0] - geo0.y * pgeo.height * dy;
+					}
+					else
+					{
+						geo.y = b[0];
+					}
+				}
+
+				// aspect=fixed: with one pin other than scale, the other axis
+				// keeps the proportions; with no other pin, the size scales by
+				// the smaller factor of its axes as without pins (an axis
+				// without a pin of a relative geometry keeps its size, factor 1)
+				if (style[mxConstants.STYLE_ASPECT] == 'fixed' && geo0.width > 0 && geo0.height > 0)
+				{
+					var keepX = px != null && px != 'scale';
+					var keepY = py != null && py != 'scale';
+
+					if (keepX && !keepY)
+					{
+						geo.height = geo.width * geo0.height / geo0.width;
+					}
+					else if (keepY && !keepX)
+					{
+						geo.width = geo.height * geo0.width / geo0.height;
+					}
+					else if (!keepX && !keepY)
+					{
+						var f = Math.min((px != null || !rel) ? dx : 1, (py != null || !rel) ? dy : 1);
+						geo.width = geo0.width * f;
+						geo.height = geo0.height * f;
+					}
+				}
+
+				// resizeWidth and resizeHeight on the axes without a pin, after
+				// the proportions as in mxGraph.scaleCell (so they win over
+				// aspect=fixed, as resizable=0 below)
+				if (px == null && style[mxConstants.STYLE_RESIZE_WIDTH] == '1')
+				{
+					geo.width = geo0.width * dx;
+				}
+				else if (px == null && style[mxConstants.STYLE_RESIZE_WIDTH] == '0')
+				{
+					geo.width = geo0.width;
+				}
+
+				if (py == null && style[mxConstants.STYLE_RESIZE_HEIGHT] == '1')
+				{
+					geo.height = geo0.height * dy;
+				}
+				else if (py == null && style[mxConstants.STYLE_RESIZE_HEIGHT] == '0')
+				{
+					geo.height = geo0.height;
+				}
+
+				if (!this.isCellMovable(cell))
+				{
+					if (px == null)
+					{
+						geo.x = geo0.x;
+
+						if (rel)
+						{
+							geo.offset.x = off.x;
+						}
+					}
+
+					if (py == null)
+					{
+						geo.y = geo0.y;
+
+						if (rel)
+						{
+							geo.offset.y = off.y;
+						}
+					}
+				}
+
+				if (!this.isCellResizable(cell))
+				{
+					if (px == null)
+					{
+						geo.width = geo0.width;
+					}
+
+					if (py == null)
+					{
+						geo.height = geo0.height;
+					}
+				}
+
+				// cellResized takes only x, y, width and height of the new
+				// geometry, so a new offset of a relative child is stored first,
+				// with the size of before for the resize of its own children
+				if (rel && (geo.offset.x != off.x || geo.offset.y != off.y))
+				{
+					var tmp = geo0.clone();
+					tmp.offset = geo.offset.clone();
+					model.setGeometry(cell, tmp);
+				}
+
+				this.cellResized(cell, geo, true, recurse);
 			}
 		};
 
@@ -45684,8 +45985,10 @@ if (typeof mxVertexHandler !== 'undefined')
 		 * isRecursiveVertexResize). Vertices that cannot be resized only move,
 		 * transparentBounds groups with a layout move as a whole. If
 		 * scaleStyles is true, the font sizes, spacings and stroke widths of
-		 * the scaled cells and of the descendants that are scaled with them are
-		 * multiplied by the smaller factor (see scaleCellStyles). The changes
+		 * the scaled cells and of the descendants that are scaled with them
+		 * (not those that keep their size with a pin, see
+		 * getScaledDescendants) are multiplied by the smaller factor (see
+		 * scaleCellStyles). The changes
 		 * are made in one arrange (see beginArrange).
 		 */
 		Graph.prototype.scaleCellsToBounds = function(cells, bounds, newBounds, scaleStyles)
@@ -45772,7 +46075,7 @@ if (typeof mxVertexHandler !== 'undefined')
 
 						if (resizable && scaleStyles)
 						{
-							addStyled((recurse == 1) ? model.getDescendants(cell) : [cell]);
+							addStyled((recurse == 1) ? this.getScaledDescendants(cell) : [cell]);
 						}
 					}
 				}

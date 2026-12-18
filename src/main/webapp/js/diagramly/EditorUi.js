@@ -811,6 +811,12 @@
 	 * that an extension or in-app browser evaluates in the page, whose
 	 * functions textNodesUnder and processExtraInfo walk the text nodes of
 	 * the page past the root (the app has no variable named grandParentNode).
+	 * WX_Trans_id is the property that the same script's safeSetNodeHash
+	 * writes into the nodes it walks, and reads from a null node (the app has
+	 * no such property).
+	 * __gCrWeb is the object that Chrome for iOS defines in its pages for
+	 * its own scripts; a script of the browser that runs in the page before
+	 * or without it fails at line 1 (the app has no such name).
 	 */
 	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.',
 		'Error invoking postMessage: Java object is gone', '__firefox__',
@@ -820,7 +826,9 @@
 		'Can\'t find variable: isSpecial',
 		'QQHDVideoObj',
 		'LanxinJsBridge',
-		'evaluating \'grandParentNode.parentNode\''];
+		'evaluating \'grandParentNode.parentNode\'',
+		'Can\'t find variable: __gCrWeb',
+		'evaluating \'node.WX_Trans_id\''];
 
 	/**
 	 * Returns the given file hash for logs: the type character (eg. G for
@@ -3485,7 +3493,7 @@
 		button.className = 'geBtn';
 		button.setAttribute('role', 'button');
 		button.setAttribute('tabindex', '0');
-		mxUtils.write(button, mxResources.get('moreResults'));
+		mxUtils.write(button, this.getMoreResultsLabel());
 		row.appendChild(button);
 		row.button = button;
 
@@ -3619,7 +3627,7 @@
 			if (loadingMore)
 			{
 				loadingMore = false;
-				setMoreLabel(mxResources.get('moreResults'), false);
+				setMoreLabel(ui.getMoreResultsLabel(), false);
 			}
 
 			// Ends the state of a search that waits for the icon service
@@ -3858,7 +3866,7 @@
 					if (isCurrent() && list != null)
 					{
 						loadingMore = false;
-						setMoreLabel(mxResources.get('moreResults'), false);
+						setMoreLabel(ui.getMoreResultsLabel(), false);
 
 						if (list.style.maxHeight == '')
 						{
@@ -6952,7 +6960,18 @@
 			{
 				// ignore
 			}
-			
+
+			// The same URL is no navigation: it fires popstate, which the
+			// system back of Fusion takes for Back, so a page that moved
+			// closed All Pages on phones (Kym, 14 December 2026)
+			var url = window.location.href;
+			var hash = url.indexOf('#');
+
+			if (((hash >= 0) ? url.substring(hash) : '') == id)
+			{
+				return;
+			}
+
 			// Adds to browsing history if hash object changed
 			if (last > 0 && id.lastIndexOf('#') > 0)
 			{
@@ -8028,12 +8047,20 @@
 	/**
 	 * Loads the scratchpad library from the browser storage. If refresh is
 	 * true then the scratchpad is only reloaded if it is open and unmodified
-	 * and keeps its expanded state.
+	 * and keeps its expanded state. If current is a function then the data
+	 * is only used if it returns true when the storage returns it, so a load
+	 * that a later one replaced ends without a change or an error (see
+	 * setSimpleLibraryOn in SimpleShapeLibraries.js).
 	 */
-	EditorUi.prototype.loadScratchpad = function(refresh)
+	EditorUi.prototype.loadScratchpad = function(refresh, current)
 	{
 		StorageFile.getFileContent(this, '.scratchpad', mxUtils.bind(this, function(xml)
 		{
+			if (current != null && !current())
+			{
+				return;
+			}
+
 			if (xml == null || xml.substring(0, 7) == '<mxfile')
 			{
 				xml = this.emptyLibraryXml;
@@ -8062,13 +8089,25 @@
 			}
 			catch (e)
 			{
-				// Ignores invalid data when refreshing in the background
+				// Ignores invalid data when refreshing in the background. This
+				// runs in a callback of the browser storage, where a thrown
+				// error would be uncaught, so it is shown instead.
 				if (!refresh)
 				{
-					throw e;
+					this.scratchpadLoadFailed(e, current);
 				}
 			}
 		}));
+	};
+
+	/**
+	 * Shows the error of a load of the scratchpad that was not a refresh in
+	 * the background, eg. when the browser storage holds no library. current
+	 * is the function given to loadScratchpad, null if none was given.
+	 */
+	EditorUi.prototype.scratchpadLoadFailed = function(e, current)
+	{
+		this.handleError(e);
 	};
 
 	/**
@@ -8265,7 +8304,65 @@
 			c.insertBefore(title, content);
 		}
 	};
-	
+
+	/**
+	 * Sets the section of libraries of an app that embeds draw.io with the
+	 * given ID (a plugin of the host), or removes it if section is null. The
+	 * section is {title, entries, open}: entries are {id, title, desc, image}
+	 * (desc a hint, image the URL of a preview, both optional), and open is
+	 * a function that gets the ID of the entry that the user picked and opens
+	 * its library, eg. with loadLibrary. Titles are text. Entries without an
+	 * ID are left out, and a section with the ID of another replaces it. Only
+	 * the list of libraries of Fusion (Shapes › Libraries) shows the sections
+	 * (SimpleShapeLibraries.js); the other themes keep them and show nothing,
+	 * More shapes stays as it is.
+	 */
+	EditorUi.prototype.setLibrarySection = function(id, section)
+	{
+		id = String(id);
+		var sections = this.getLibrarySections().filter(function(s)
+		{
+			return s.id != id;
+		});
+
+		if (section != null)
+		{
+			var text = function(value)
+			{
+				return (typeof value === 'string') ? value : null;
+			};
+
+			var entries = [];
+
+			for (var i = 0; Array.isArray(section.entries) && i < section.entries.length; i++)
+			{
+				var entry = section.entries[i];
+
+				if (entry != null && entry.id != null)
+				{
+					var entryId = String(entry.id);
+					entries.push({id: entryId, title: text(entry.title) || entryId,
+						desc: text(entry.desc), image: text(entry.image)});
+				}
+			}
+
+			sections.push({id: id, title: text(section.title) || '', entries: entries,
+				open: (typeof section.open === 'function') ? section.open : null});
+		}
+
+		this.librarySections = sections;
+		this.fireEvent(new mxEventObject('librarySectionsChanged'));
+	};
+
+	/**
+	 * Returns the sections of libraries of the host (see setLibrarySection)
+	 * in the order in which they were added.
+	 */
+	EditorUi.prototype.getLibrarySections = function()
+	{
+		return (Array.isArray(this.librarySections)) ? this.librarySections.slice() : [];
+	};
+
 	/**
 	 * Adds the library in the given file to the sidebar. Throws an error if the
 	 * file is not a library.
@@ -8273,11 +8370,22 @@
 	EditorUi.prototype.loadLibrary = function(file, expand)
 	{
 		var doc = mxUtils.parseXml(file.getData());
-		
+
 		if (doc.documentElement.nodeName == 'mxlibrary')
 		{
 			var images = JSON.parse(mxUtils.getTextContent(doc.documentElement));
-			this.libraryLoaded(file, images, doc.documentElement.getAttribute('title'),
+			var title = doc.documentElement.getAttribute('title');
+
+			// The libraries of the icon sets of the icon service (the chips of
+			// the search) have the names of their sets in title case of their
+			// file names (Ai Machine Learning): see Sidebar.getIconSetName.
+			// The titles of all other libraries stay as their authors wrote them
+			if (title != null && this.isIconSetLibrary(file))
+			{
+				title = Editor.fixTitleCase(title, true);
+			}
+
+			this.libraryLoaded(file, images, title,
 				expand, doc.documentElement.getAttribute('tags'));
 		}
 		else
@@ -8285,7 +8393,25 @@
 			throw {message: mxResources.get('notALibraryFile')};
 		}
 	};
-	
+
+	/**
+	 * Pattern of the addresses of the libraries that the icon service makes
+	 * of its icon sets (the libraryUrl of the sets of the chips of the
+	 * search, https://icons.diagrams.net/libs/<set>/<version>/library.xml).
+	 */
+	EditorUi.iconSetLibraryPattern = /^https:\/\/icons\.diagrams\.net\/libs\/[a-z0-9_\-]+\/\d+\/library\.xml$/;
+
+	/**
+	 * Returns true if the given library is the library of an icon set of the
+	 * icon service, read from its address.
+	 */
+	EditorUi.prototype.isIconSetLibrary = function(file)
+	{
+		return typeof UrlLibrary !== 'undefined' && file != null &&
+			file.constructor == UrlLibrary && typeof file.title === 'string' &&
+			EditorUi.iconSetLibraryPattern.test(file.title);
+	};
+
 	/**
 	 * Returns the tooltip for the given library. This implementation returns an
 	 * empty string.
@@ -8475,9 +8601,11 @@
 	/**
 	 * Toggles the find window, or the find and replace window if findReplace is
 	 * true. If searchTerms is given, the window is shown and searches for the
-	 * terms.
+	 * terms. If shapeKind is true, the find window (not the find and replace
+	 * window) searches the shapes of the kind that the terms name (eg.
+	 * ellipse), see FindWindow.doSearch and findShapesOfKind.
 	 */
-	EditorUi.prototype.showSearchWindow = function(findReplace, searchTerms)
+	EditorUi.prototype.showSearchWindow = function(findReplace, searchTerms, shapeKind)
 	{
 		var evtName = (findReplace) ? 'findReplace' : 'find';
 		var name = evtName + 'Window';
@@ -8523,9 +8651,698 @@
 
 		if (searchTerms != null)
 		{
-			this[name].doSearch(searchTerms);
+			this[name].doSearch(searchTerms, shapeKind && !findReplace);
 			this[name].window.setVisible(true);
 		}
+	};
+
+	/**
+	 * Maximum number of cells of the diagram (vertices and edges) that
+	 * getShapeKindIndex reads, the current page first, for the number of
+	 * shapes of a kind in the omnibox (Find Shape … in Diagram and Fusion's
+	 * toast). Shapes after it are not counted there; the shape type of Find
+	 * (FindWindow) reads every page without this limit.
+	 */
+	EditorUi.maxShapeKindCells = 5000;
+
+	/**
+	 * Returns the words of the given text that names a kind of shape (see
+	 * findShapesOfKind) as
+	 * arrays of the forms of each word (lowercase, with the singular of a
+	 * plural, eg. hexagon for hexagons, box for boxes, entity for entities),
+	 * or null if it has no word. Punctuation separates words. The namespace
+	 * mxgraph of the stencils is left out, as in the tokens of the shapes
+	 * (see addShapeKindTokens), so that the name of a stencil as in its
+	 * style (eg. mxgraph.aws4.lambda) finds its shapes.
+	 */
+	EditorUi.prototype.getShapeKindWords = function(query)
+	{
+		var words = String((query != null) ? query : '').toLowerCase().
+			replace(/[\x00-\x2f\x3a-\x40\x5b-\x60\x7b-\x7f]+/g, ' ').split(' ');
+		var result = [];
+
+		for (var i = 0; i < words.length; i++)
+		{
+			var word = words[i];
+
+			if (word.length > 0 && word != 'mxgraph')
+			{
+				var forms = [word];
+
+				if (word.length > 4 && word.substring(word.length - 3) == 'ies')
+				{
+					forms.push(word.substring(0, word.length - 3) + 'y');
+				}
+
+				if (word.length > 4 && word.substring(word.length - 2) == 'es')
+				{
+					forms.push(word.substring(0, word.length - 2));
+				}
+
+				if (word.length > 3 && word.charAt(word.length - 1) == 's' &&
+					word.charAt(word.length - 2) != 's')
+				{
+					forms.push(word.substring(0, word.length - 1));
+				}
+
+				result.push(forms);
+			}
+		}
+
+		return (result.length > 0) ? result : null;
+	};
+
+	/**
+	 * Adds the words of the given name of a shape, a stencil, a palette or a
+	 * title of a palette entry to the given tokens (lowercase): each part
+	 * between dots and slashes but mxgraph, each part without trailing digits
+	 * (cylinder for cylinder3, aws for aws4) and the words of camel case and
+	 * of other separators (uml and actor for umlActor), eg. aws4, aws and
+	 * lambda for mxgraph.aws4.lambda.
+	 */
+	EditorUi.prototype.addShapeKindTokens = function(tokens, name)
+	{
+		var parts = (typeof name === 'string') ? name.split(/[.\/]/) : [];
+
+		for (var i = 0; i < parts.length; i++)
+		{
+			var part = parts[i];
+			var lower = part.toLowerCase();
+
+			if (lower.length > 0 && lower != 'mxgraph')
+			{
+				tokens[lower] = true;
+
+				// Cuts the trailing digits with a scan from the end, as
+				// /[0-9]+$/ takes quadratic time on a long run of digits that
+				// is not at the end of the part (a crafted style)
+				var end = lower.length;
+
+				while (end > 0 && lower.charCodeAt(end - 1) >= 48 && lower.charCodeAt(end - 1) <= 57)
+				{
+					end--;
+				}
+
+				tokens[lower.substring(0, end)] = true;
+
+				var words = part.replace(/([a-z])([A-Z])/g, '$1 $2').
+					replace(/([a-zA-Z])([0-9])/g, '$1 $2').
+					replace(/([0-9])([a-zA-Z])/g, '$1 $2').
+					replace(/[\x00-\x2f\x3a-\x40\x5b-\x60\x7b-\x7f]+/g, ' ').
+					toLowerCase().split(' ');
+
+				for (var j = 0; j < words.length; j++)
+				{
+					if (words[j].length > 0 && !/^[0-9]+$/.test(words[j]))
+					{
+						tokens[words[j]] = true;
+					}
+				}
+			}
+		}
+
+		delete tokens[''];
+
+		// The default shape is named rect
+		if (tokens['rect'])
+		{
+			tokens['rectangle'] = true;
+		}
+	};
+
+	/**
+	 * Adds the tokens of the given name of a shape or a stencil in a style
+	 * (see addShapeKindTokens) if it has at most
+	 * EditorUi.maxShapeKindNameLength characters, as longer names are no
+	 * names of stencils (a crafted style). A custom stencil (stencil(…) with
+	 * its compressed XML, whose words name no kind of shape) is a stencil.
+	 */
+	EditorUi.prototype.addShapeKindName = function(tokens, name)
+	{
+		if (name.substring(0, 8) == 'stencil(')
+		{
+			this.addShapeKindTokens(tokens, 'stencil');
+		}
+		else if (name.length <= EditorUi.maxShapeKindNameLength)
+		{
+			this.addShapeKindTokens(tokens, name);
+		}
+	};
+
+	/**
+	 * Returns the tokens of the kind of shape of the given style of a vertex
+	 * (an object with the lowercase words as keys, see addShapeKindTokens):
+	 * the shape that it is drawn with (the last key shape or named style of
+	 * the stylesheet with a shape in the style, eg. ellipse for
+	 * whiteSpace=wrap;ellipse;) or else the named style at the start (eg.
+	 * text), else rectangle if it has a fill or a stroke (also of a named
+	 * style, in the order of the style), stencil names (any value
+	 * that starts with mxgraph., eg. resIcon), rounded, the path of an image
+	 * of the libraries (img/lib/), and where the shape is in the palettes of
+	 * the sidebar the names and titles of its palettes (eg. AWS / Compute)
+	 * and its titles there (eg. Lambda, or Ellipse and Circle; see
+	 * Sidebar.getShapeMatches, which needs the style to libraries map of the
+	 * idle time). Names longer than EditorUi.maxShapeKindNameLength are left
+	 * out (see addShapeKindName).
+	 */
+	EditorUi.prototype.getShapeKindTokens = function(style)
+	{
+		style = (typeof style === 'string') ? style : '';
+		var parts = style.split(';');
+		var first = (parts[0].indexOf('=') < 0) ? mxUtils.trim(parts[0]) : '';
+		var graph = (this.editor != null) ? this.editor.graph : null;
+		var named = (graph != null && graph.getStylesheet() != null) ?
+			graph.getStylesheet().styles : null;
+		var tokens = Object.create(null);
+		var shape = null;
+		var image = null;
+		var fill = null;
+		var stroke = null;
+
+		for (var i = 0; i < parts.length; i++)
+		{
+			var index = parts[i].indexOf('=');
+
+			// A named style of the stylesheet anywhere in the style applies its
+			// shape, fill and stroke where it is, as in mxStylesheet.getCellStyle,
+			// so that a later key or named style wins (eg. whiteSpace=wrap;ellipse;
+			// is an ellipse, shape=hexagon;ellipse; too). Own properties only, as
+			// the names come from the style.
+			if (index < 0)
+			{
+				var name = mxUtils.trim(parts[i]);
+				var ns = (named != null && name.length > 0 &&
+					Object.prototype.hasOwnProperty.call(named, name)) ? named[name] : null;
+
+				if (ns != null)
+				{
+					shape = (ns[mxConstants.STYLE_SHAPE] != null) ? ns[mxConstants.STYLE_SHAPE] : shape;
+					fill = (ns[mxConstants.STYLE_FILLCOLOR] != null) ? ns[mxConstants.STYLE_FILLCOLOR] : fill;
+					stroke = (ns[mxConstants.STYLE_STROKECOLOR] != null) ? ns[mxConstants.STYLE_STROKECOLOR] : stroke;
+				}
+			}
+			else if (index > 0)
+			{
+				var key = parts[i].substring(0, index);
+				var value = parts[i].substring(index + 1);
+
+				if (key == mxConstants.STYLE_SHAPE)
+				{
+					shape = value;
+				}
+				else if (key == mxConstants.STYLE_IMAGE)
+				{
+					image = value;
+				}
+				else if (key == mxConstants.STYLE_FILLCOLOR)
+				{
+					fill = value;
+				}
+				else if (key == mxConstants.STYLE_STROKECOLOR)
+				{
+					stroke = value;
+				}
+				else if (key == mxConstants.STYLE_ROUNDED && value == '1')
+				{
+					tokens['rounded'] = true;
+				}
+
+				if (value.substring(0, 8) == 'mxgraph.')
+				{
+					this.addShapeKindName(tokens, value);
+				}
+			}
+		}
+
+		if (shape != null && shape.length > 0)
+		{
+			this.addShapeKindName(tokens, shape);
+		}
+		else if (first.length > 0)
+		{
+			this.addShapeKindName(tokens, first);
+		}
+		else if (fill != mxConstants.NONE || stroke != mxConstants.NONE)
+		{
+			tokens['rectangle'] = true;
+			tokens['rect'] = true;
+		}
+
+		// Images of the libraries, eg. img/lib/azure2/compute/Virtual_Machine.svg
+		var lib = (image != null && image.length <= EditorUi.maxShapeKindNameLength &&
+			image.substring(0, 5) != 'data:') ?
+			image.indexOf('img/lib/') : -1;
+
+		if (lib >= 0)
+		{
+			this.addShapeKindTokens(tokens, image.substring(lib + 8).
+				split(/[?#]/)[0].replace(/\.[a-zA-Z0-9]+$/, ''));
+		}
+
+		var sidebar = this.sidebar;
+
+		if (sidebar != null && typeof sidebar.getShapeMatches === 'function' &&
+			typeof sidebar.getPaletteShapes === 'function')
+		{
+			var matches = sidebar.getShapeMatches(style);
+
+			for (var i = 0; matches != null && i < matches.length; i++)
+			{
+				var id = sidebar.getPaletteIdForLibrary(matches[i].lib);
+				this.addShapeKindTokens(tokens, id);
+				this.addShapeKindTokens(tokens, sidebar.getPaletteTitle(id));
+
+				// The titles of the entries of the first palettes with the same
+				// shape and key, eg. Ellipse and Circle, which differ by aspect
+				if (i < EditorUi.maxShapeKindTitlePalettes)
+				{
+					var shapes = sidebar.getPaletteShapes(id);
+
+					for (var j = 0; j < shapes.length; j++)
+					{
+						if (shapes[j].name == matches[i].name && shapes[j].key == matches[i].key)
+						{
+							this.addShapeKindTokens(tokens, shapes[j].title);
+						}
+					}
+				}
+			}
+		}
+
+		return tokens;
+	};
+
+	/**
+	 * Maximum number of palettes of a style whose entries give the titles of
+	 * its shape (see getShapeKindTokens), as the entries of a palette are
+	 * created the first time.
+	 */
+	EditorUi.maxShapeKindTitlePalettes = 3;
+
+	/**
+	 * Maximum length of the names in a style that getShapeKindTokens reads
+	 * (the shape, the named style at the start, the values mxgraph. and the
+	 * path of an image), longer than any name of a stencil or path of an
+	 * image of the libraries (about 140 characters), so that a crafted style
+	 * adds no long tokens. Longer names are left out. Default is 500.
+	 */
+	EditorUi.maxShapeKindNameLength = 500;
+
+	/**
+	 * Returns the vertices of the pages for findShapesOfKind, the
+	 * current page first and then the pages after it and before it, as an
+	 * array of objects with the page (null without pages), its index and its
+	 * cells, each with the cell and its tokens (see getShapeKindTokens). At
+	 * most EditorUi.maxShapeKindCells cells (vertices and edges) are read.
+	 * Hidden cells (in the model or in the view of the diagram, see
+	 * Graph.isVisibleInView, and by the hidden tags of their page, see
+	 * getShapeKindHiddenTags) and the cells of hidden cells or layers, the
+	 * cells of collapsed cells, locked cells and the cells of locked cells or
+	 * layers, the rows of tables and their cells are left out, as they cannot
+	 * be selected (see isShapeKindFindable). The current page counts the cells
+	 * that are read. Every other page counts all its cells, hidden ones too,
+	 * decoded before or not, so that the pages that one call decodes do not
+	 * change what the next call finds (the row of the omnibox and its click).
+	 * The pages that are not decoded yet are decoded (as Find does) where
+	 * their cells fit in what is left of the limit (see getPageCellCount),
+	 * else they are left out and the pages after them are read. A compressed
+	 * page is decoded before its cells can be counted: if they do not fit, it
+	 * is left out, as it is once it is decoded, so one page more than fits can
+	 * be decoded (the tolerance of the limit). Once a page was left out for
+	 * the limit, the compressed pages after it that are not decoded yet are
+	 * left out without decoding them, and the pages after them that are
+	 * decoded or whose XML can be counted are read where they fit. Pages that
+	 * cannot be decoded are left out. The array has partial = true where
+	 * cells were left out for the limit (findShapesOfKind then counts a part
+	 * of the shapes).
+	 */
+	EditorUi.prototype.getShapeKindIndex = function()
+	{
+		var graph = this.editor.graph;
+		var model = graph.model;
+		var pages = (this.pages != null && this.currentPage != null) ? this.pages : null;
+		var current = (pages != null) ? Math.max(0, mxUtils.indexOf(pages, this.currentPage)) : 0;
+		var count = (pages != null) ? pages.length : 1;
+		var tokens = Object.create(null);
+		var budget = EditorUi.maxShapeKindCells;
+		var result = [];
+
+		// Whether a page was left out for the limit (see above)
+		var leftOut = false;
+
+		for (var i = 0; i < count && budget > 0; i++)
+		{
+			var index = (current + i) % count;
+			var page = (pages != null) ? pages[index] : null;
+			var hiddenTags = this.getShapeKindHiddenTags(page);
+			var root = null;
+			var size = null;
+
+			if (page == null || page == this.currentPage)
+			{
+				root = model.getRoot();
+			}
+			else
+			{
+				size = (page.root != null) ? countShapeKindCells(page.root, budget) :
+					this.getPageCellCount(page);
+
+				// A page whose cells do not fit is left out (and not decoded),
+				// the next ones are read where they fit. After a page that was
+				// left out, a compressed page is left out without decoding it,
+				// so that one call decodes at most one page that does not fit.
+				if ((size != null && size > budget) || (size == null && leftOut))
+				{
+					result.partial = true;
+					leftOut = true;
+
+					continue;
+				}
+
+				try
+				{
+					this.updatePageRoot(page);
+					root = page.root;
+				}
+				catch (e)
+				{
+					// Pages that cannot be decoded are left out
+				}
+
+				// A compressed page is counted once it is decoded and left
+				// out where it does not fit, as on the next call
+				if (root != null && size == null)
+				{
+					size = countShapeKindCells(root, budget);
+
+					if (size > budget)
+					{
+						result.partial = true;
+						leftOut = true;
+
+						continue;
+					}
+				}
+			}
+
+			if (root != null)
+			{
+				var cells = [];
+				var stack = [root];
+				var locks = [false];
+
+				// The current page counts the cells that are read, the others
+				// all their cells (see above)
+				var cost = (size == null) ? 1 : 0;
+
+				while (stack.length > 0 && budget > 0)
+				{
+					var cell = stack.pop();
+					var locked = locks.pop();
+
+					// A saved visible="0" is decoded as the number 0
+					if (isShapeKindShown(graph, cell, root, hiddenTags))
+					{
+						locked = locked || isShapeKindLocked(cell);
+
+						if (cell.edge)
+						{
+							budget -= cost;
+						}
+						else if (cell.vertex)
+						{
+							budget -= cost;
+
+							if (!locked && !isShapeKindTableRow(cell) && !isShapeKindTableRow(cell.parent))
+							{
+								var style = (typeof cell.style === 'string') ? cell.style : '';
+
+								if (tokens[style] == null)
+								{
+									tokens[style] = this.getShapeKindTokens(style);
+								}
+
+								cells.push({cell: cell, tokens: tokens[style]});
+							}
+						}
+
+						if (cell.children != null && !(cell.vertex && cell.collapsed))
+						{
+							for (var j = cell.children.length - 1; j >= 0; j--)
+							{
+								stack.push(cell.children[j]);
+								locks.push(locked);
+							}
+						}
+					}
+				}
+
+				if (size != null)
+				{
+					budget -= size;
+				}
+
+				result.push({page: page, index: index, cells: cells});
+
+				if (stack.length > 0)
+				{
+					result.partial = true;
+				}
+			}
+		}
+
+		// Pages after the last cell that the limit allowed. Tolerance: the
+		// pages after it may have no cells.
+		if (i < count)
+		{
+			result.partial = true;
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the number of vertices and edges below the given root, or a
+	 * number larger than the given maximum once they are more.
+	 */
+	var countShapeKindCells = function(root, max)
+	{
+		var result = 0;
+		var stack = [root];
+
+		while (stack.length > 0 && result <= max)
+		{
+			var cell = stack.pop();
+
+			if (cell.vertex || cell.edge)
+			{
+				result++;
+			}
+
+			if (cell.children != null)
+			{
+				for (var i = 0; i < cell.children.length; i++)
+				{
+					stack.push(cell.children[i]);
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the hidden tags of the given page (the graph's for the current
+	 * page or without pages, else those of the view state of the page), or
+	 * null.
+	 */
+	EditorUi.prototype.getShapeKindHiddenTags = function(page)
+	{
+		return (page == null || page == this.currentPage) ? this.editor.graph.hiddenTags :
+			((page.viewState != null) ? page.viewState.hiddenTags : null);
+	};
+
+	/**
+	 * Returns whether the given tags (separated by spaces) are all in the
+	 * given hidden tags, as Graph.isAllTagsHidden for the hidden tags of a
+	 * page that may not be the current one.
+	 */
+	var isShapeKindTagsHidden = function(tags, hiddenTags)
+	{
+		var result = false;
+
+		if (tags != null && tags.length > 0 && hiddenTags != null && hiddenTags.length > 0)
+		{
+			var tmp = tags.split(' ');
+			result = tmp.length <= hiddenTags.length;
+
+			for (var i = 0; i < tmp.length && result; i++)
+			{
+				result = mxUtils.indexOf(hiddenTags, tmp[i]) >= 0;
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns whether the given cell of the given root is shown in the view of
+	 * the diagram (see Graph.isVisibleInView) and by the given hidden tags of
+	 * its page (the tags of the root filter nothing, as in
+	 * Graph.isCellVisible).
+	 */
+	var isShapeKindShown = function(graph, cell, root, hiddenTags)
+	{
+		return graph.isVisibleInView(cell) && (cell == root ||
+			!isShapeKindTagsHidden(graph.getTagsForCell(cell), hiddenTags));
+	};
+
+	/**
+	 * Returns whether the style of the given cell locks it (locked=1).
+	 */
+	var isShapeKindLocked = function(cell)
+	{
+		return cell != null && typeof cell.style === 'string' &&
+			/(^|;)locked=1(;|$)/.test(cell.style);
+	};
+
+	/**
+	 * Returns whether the given cell is a row of a table.
+	 */
+	var isShapeKindTableRow = function(cell)
+	{
+		return cell != null && typeof cell.style === 'string' &&
+			/(^|;)shape=tableRow(;|$)/.test(cell.style);
+	};
+
+	/**
+	 * Returns whether the given vertex is in the given root and can be found
+	 * as getShapeKindIndex reads the shapes: it and its ancestors are
+	 * visible (in the view of the diagram, see Graph.isVisibleInView, as Find
+	 * skips the shapes that it does not show, and by the given hidden tags of
+	 * its page, see getShapeKindHiddenTags) and not locked, no ancestor is
+	 * a collapsed vertex, and it is
+	 * neither a row of a table nor a cell of a row. The shape type of Find
+	 * (FindWindow) finds the shapes that this accepts, and the steps of
+	 * Fusion's toast skip shapes that were hidden, locked, collapsed or
+	 * removed since (getSimpleShapeSteps).
+	 */
+	EditorUi.prototype.isShapeKindFindable = function(cell, root, hiddenTags)
+	{
+		var graph = this.editor.graph;
+		var model = graph.model;
+		var result = cell != null && root != null && model.isVertex(cell) &&
+			!isShapeKindTableRow(cell) && !isShapeKindTableRow(cell.parent);
+
+		var c = cell;
+
+		while (result && c != root)
+		{
+			result = c != null && isShapeKindShown(graph, c, root, hiddenTags) &&
+				!isShapeKindLocked(c) &&
+				(c == cell || !(model.isVertex(c) && model.isCollapsed(c)));
+			c = (c != null) ? c.parent : null;
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the number of vertices and edges of the given page if it is not
+	 * decoded yet and its XML is not compressed (the cells of its XML, without
+	 * decoding them), else null.
+	 */
+	EditorUi.prototype.getPageCellCount = function(page)
+	{
+		var result = null;
+		var node = (page != null && page.root == null) ? page.node : null;
+
+		if (node != null && typeof node.getElementsByTagName === 'function')
+		{
+			var models = node.getElementsByTagName('mxGraphModel');
+
+			if (models.length > 0)
+			{
+				var cells = models[0].getElementsByTagName('mxCell');
+				result = 0;
+
+				for (var i = 0; i < cells.length; i++)
+				{
+					if (cells[i].getAttribute('vertex') == '1' || cells[i].getAttribute('edge') == '1')
+					{
+						result++;
+					}
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns whether the given tokens of a shape (see getShapeKindTokens)
+	 * contain a form of each of the given words (see getShapeKindWords).
+	 * False without words.
+	 */
+	EditorUi.prototype.isShapeKindMatch = function(tokens, words)
+	{
+		var match = tokens != null && words != null && words.length > 0;
+
+		for (var k = 0; match && k < words.length; k++)
+		{
+			match = false;
+
+			for (var l = 0; l < words[k].length && !match; l++)
+			{
+				match = tokens[words[k][l]] === true;
+			}
+		}
+
+		return match;
+	};
+
+	/**
+	 * Returns the shapes of the kind that the given text names (eg. ellipse,
+	 * ellipses, hexagon or aws lambda): those of the given index (see
+	 * getShapeKindIndex) whose tokens contain a form of each word of the text
+	 * (see isShapeKindMatch), as an object with the pages that have such
+	 * shapes in the order of the index (page, index and cells), the total,
+	 * the number on the current page (current) and whether the index left out
+	 * cells for its limit (partial, then the total is a part). The row Find
+	 * Shape … in Diagram of the omnibox counts them
+	 * (Omnibox.getFindShapeEntry), and its shape type of Find steps through
+	 * them (FindWindow).
+	 */
+	EditorUi.prototype.findShapesOfKind = function(query, index)
+	{
+		var words = this.getShapeKindWords(query);
+		var result = {pages: [], total: 0, current: 0, partial: index.partial == true};
+
+		for (var i = 0; words != null && i < index.length; i++)
+		{
+			var cells = [];
+
+			for (var j = 0; j < index[i].cells.length; j++)
+			{
+				if (this.isShapeKindMatch(index[i].cells[j].tokens, words))
+				{
+					cells.push(index[i].cells[j].cell);
+				}
+			}
+
+			if (cells.length > 0)
+			{
+				result.pages.push({page: index[i].page, index: index[i].index, cells: cells});
+				result.total += cells.length;
+
+				if (index[i].page == null || index[i].page == this.currentPage)
+				{
+					result.current = cells.length;
+				}
+			}
+		}
+
+		return result;
 	};
 
 	/**
@@ -10594,7 +11411,8 @@
 					return this.editor.graph.openLink(e.helpLink);
 				});
 			}
-			else if (e != null && e.ownerEmail != null)
+			else if (e != null && e.ownerEmail != null &&
+				this.getAccessRequestLink(e.ownerEmail) != null)
 			{
 				btn3 = mxResources.get('contactOwner');
 				
@@ -10602,7 +11420,7 @@
 				
 				fn3 = mxUtils.bind(this, function()
 				{
-					return this.openLink('mailto:' + mxUtils.htmlEntities(e.ownerEmail));
+					return this.openLink(this.getAccessRequestLink(e.ownerEmail));
 				});
 			}
 			else if (e != null && e.alternateAction != null)
@@ -10620,6 +11438,37 @@
 		{
 			fn();
 		}
+	};
+
+	/**
+	 * Returns the mailto link of Contact Owner for a file that the user cannot
+	 * open, a written request for access. Only the tabs of the Teams app give
+	 * the email of the owner (ownerEml, OneDriveClient.getFile), and the Teams
+	 * store expects the request to be written (certification report of 17 Dec
+	 * 2026). The address comes from the URL of the tab, which anyone can write:
+	 * only a single plain address (no comma, semicolon, space or line break,
+	 * which mail clients read as more recipients or fields, no question mark,
+	 * ampersand, equals sign or slash, which a client that decodes the link
+	 * first reads as fields, and no percent sign, which some decode twice)
+	 * gives a link, else null. The # stays for the addresses of guests. It is encoded,
+	 * with its @ as is for the mail clients. Linear: the dot that starts each
+	 * part of the domain is not in the class of its characters.
+	 */
+	EditorUi.prototype.getAccessRequestLink = function(email)
+	{
+		if (typeof email !== 'string' || !/^[A-Za-z0-9!#$'*+^_{|}~.-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email))
+		{
+			return null;
+		}
+
+		var subject = mxResources.get('accessRequestSubject', null,
+			'Request for access to a draw.io diagram');
+		var body = mxResources.get('accessRequestBody', null, 'Hello,\n\n' +
+			'I cannot open the draw.io diagram in a tab that you added in Microsoft Teams. ' +
+			'Please share the file with me, so that I can open it.\n\nThank you');
+
+		return 'mailto:' + encodeURIComponent(email).replace(/%40/g, '@') +
+			'?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
 	};
 
 	/**
@@ -11322,6 +12171,23 @@
 		var exp = new AnimationExport(this, options);
 		var active = true;
 
+		// The export that the Export dialog stores after this call, in the
+		// same click (beginLastExport in PreviewDialog.js): in the desktop app,
+		// which saves with its native Save dialog, an animation that is
+		// cancelled, fails or brings no file ends it as not saved, and its
+		// file is saved with it (saveData in ElectronApp.js)
+		var exportHandle = (EditorUi.isElectronApp && typeof this.beginLastExport === 'function') ?
+			this.beginLastExport(options.format) : null;
+
+		var notSaved = mxUtils.bind(this, function()
+		{
+			if (exportHandle != null)
+			{
+				this.endLastExport(options.format, false, exportHandle);
+				exportHandle = null;
+			}
+		});
+
 		var div = document.createElement('div');
 		div.style.paddingBottom = '10px';
 
@@ -11355,6 +12221,7 @@
 			{
 				active = false;
 				exp.cancel();
+				notSaved();
 			}
 		});
 
@@ -11375,32 +12242,43 @@
 
 		exp.doExport(mxUtils.bind(this, function(blob)
 		{
-			if (done() && blob != null)
+			if (done())
 			{
-				var ext = (options.format == 'mp4') ? 'mp4' : 'gif';
-				var reader = new FileReader();
-
-				// Routes the result through the standard save dialog
-				// (device/browser/cloud) like the other image exports
-				reader.onload = mxUtils.bind(this, function()
+				if (blob != null)
 				{
-					var uri = reader.result;
-					this.saveData(this.getBaseFilename() + '.' + ext, ext,
-						uri.substring(uri.lastIndexOf(',') + 1),
-						blob.type, true);
-				});
+					var ext = (options.format == 'mp4') ? 'mp4' : 'gif';
+					var reader = new FileReader();
 
-				reader.onerror = mxUtils.bind(this, function(e)
+					// Routes the result through the standard save dialog
+					// (device/browser/cloud) like the other image exports
+					reader.onload = mxUtils.bind(this, function()
+					{
+						var uri = reader.result;
+						var handle = exportHandle;
+						exportHandle = null;
+						this.saveData(this.getBaseFilename() + '.' + ext, ext,
+							uri.substring(uri.lastIndexOf(',') + 1),
+							blob.type, true, null, handle);
+					});
+
+					reader.onerror = mxUtils.bind(this, function(e)
+					{
+						notSaved();
+						this.handleError(e);
+					});
+
+					reader.readAsDataURL(blob);
+				}
+				else
 				{
-					this.handleError(e);
-				});
-
-				reader.readAsDataURL(blob);
+					notSaved();
+				}
 			}
 		}), mxUtils.bind(this, function(e)
 		{
 			if (done())
 			{
+				notSaved();
 				this.handleError(e);
 			}
 		}), function(value)
@@ -11489,10 +12367,25 @@
 	EditorUi.prototype.showTextDialog = function(title, text)
 	{
     	var dlg = new TextareaDialog(this, title, text, null, null, mxResources.get('close'));
-		this.showDialog(dlg.container, 620, 460, true, true, null, null, null,
-			new mxRectangle(0, 0, 440, 280), true);
+		var size = this.layoutTextareaDialog(dlg, title, {width: 620, height: 460,
+			minSize: new mxRectangle(0, 0, 440, 280)});
+		this.showDialog(dlg.container, size.width, size.height, true, true, null, null, null,
+			size.minSize, true, size.key);
 		dlg.init();
 		document.execCommand('selectall', false, null);
+	};
+
+	/**
+	 * Hook to lay out the given TextareaDialog with the given title of
+	 * showTextDialog and of the merge of a revision before it is shown.
+	 * Returns the size of its content, its smallest size and the key of its
+	 * size ({width, height, minSize, key}, see showDialog). This
+	 * implementation keeps the layout of the dialog and returns the given
+	 * size of the dialog of before (see CodeDialogs.js).
+	 */
+	EditorUi.prototype.layoutTextareaDialog = function(dlg, title, size)
+	{
+		return size;
 	};
 	
 	/**
@@ -29005,12 +29898,15 @@
 
 		// Shows a source-edit textarea dialog whose close paths (Cancel,
 		// Escape, close icon) ask for confirmation when unapplied edits
-		// would be lost, and whose modal background never closes it.
-		var showGuardedTextareaDialog = function(dlg)
+		// would be lost, and whose modal background never closes it. The
+		// kind (mermaid or plantUml), the cell and the type list go to the
+		// hook of its layout (layoutSourceDialog), which gives its size.
+		var showGuardedTextareaDialog = function(dlg, kind, cell, select)
 		{
 			var discarded = false;
+			var size = ui.layoutSourceDialog(dlg, kind, cell, select);
 
-			ui.showDialog(dlg.container, 640, 420, true, true,
+			ui.showDialog(dlg.container, size.width, size.height, true, true,
 				function(cancel, isEsc)
 				{
 					if (!discarded && dlg.shouldConfirmClose())
@@ -29026,7 +29922,7 @@
 						// vetoes this close; the confirmation above decides
 						return false;
 					}
-				}, null, null, new mxRectangle(0, 0, 320, 280), true);
+				}, null, null, size.minSize, true, size.key);
 			dlg.init();
 		};
 
@@ -29196,7 +30092,7 @@
 				}
 			});
 			dlg.parsePreview = parsePreview;
-			showGuardedTextareaDialog(dlg);
+			showGuardedTextareaDialog(dlg, 'plantUml', cell, showTypeSelect ? typeSelect : null);
 		};
 
 		// Starts editing Mermaid data. Re-parses via the native parser and
@@ -29396,7 +30292,7 @@
 				}
 			});
 			dlg.parsePreview = parsePreview;
-			showGuardedTextareaDialog(dlg);
+			showGuardedTextareaDialog(dlg, 'mermaid', cell, showTypeSelect ? typeSelect : null);
 		};
 
 		// Overrides function to add editing for Plant UML.
@@ -30578,7 +31474,13 @@
 		}
 
 		this.setDarkMode(typeof darkMode === 'string' ? darkMode == '1' : darkMode);
-		
+
+		// A dark parameter other than auto fixes the mode against a change of
+		// the system's (eg. the theme of Microsoft Teams as dark=1 or dark=0,
+		// connect/teamsV2/js/editorTask.js) until the user chooses an
+		// appearance in the menu (setAndPersistDarkMode)
+		this.darkModeOfUrl = urlParams['dark'] != null && urlParams['dark'] != 'auto';
+
 		if (this.isAutoDarkModeSupported())
 		{
 			try
@@ -30588,7 +31490,7 @@
 
 				var darkModeListener = mxUtils.bind(this, function (e)
 				{
-					if (this.isAutoDarkMode())
+					if (this.isAutoDarkMode() && !this.darkModeOfUrl)
 					{
 						this.setDarkMode(e.matches);
 					}
@@ -32794,6 +33696,16 @@
 	};
 
 	/**
+	 * Returns true if the Freehand window can be hidden while drawing goes on
+	 * (FreehandWindow.canHideOptions): Hide in its title and Hide on start.
+	 * Fusion has neither (SimpleModern.js).
+	 */
+	EditorUi.prototype.isFreehandHideEnabled = function()
+	{
+		return true;
+	};
+
+	/**
 	 * Overrides image dialog to add image search and Google+.
 	 */
 	EditorUi.prototype.createMenuItem = function(key, img, ignoreState)
@@ -33214,6 +34126,7 @@
 		}
 
 		this.setDarkMode(actual);
+		this.darkModeOfUrl = false;
 		mxSettings.settings.darkMode = value;
 		mxSettings.save();
 		
@@ -41437,6 +42350,22 @@
 	EditorUi.prototype.layoutImportCsvDialog = function(dlg)
 	{
 		return {width: 640, height: 520, minSize: new mxRectangle(0, 0, 320, 280), key: null};
+	};
+
+	/**
+	 * Hook to lay out the given SimpleTextareaDialog of the source of a
+	 * Mermaid or PlantUML shape (editMermaidData and editPlantUmlData of the
+	 * cell editor) before it is shown: kind is mermaid or plantUml, cell the
+	 * shape and select the list of its type (Diagram or Image), or null where
+	 * it is not offered. Returns the size of its content, its smallest size
+	 * and the key of its size ({width, height, minSize, key}, see
+	 * showDialog). This implementation keeps the layout of the dialog
+	 * (CodeDialogs.js lays it out in Classic, Simple, Sketch, Minimal and
+	 * Atlas behind the row sourceDialog; Fusion in SimpleCode.js).
+	 */
+	EditorUi.prototype.layoutSourceDialog = function(dlg, kind, cell, select)
+	{
+		return {width: 640, height: 420, minSize: new mxRectangle(0, 0, 320, 280), key: null};
 	};
 		
 	/**
@@ -51000,7 +51929,8 @@
 		var file = this.getCurrentFile();
 
 		if (file != null && file.anchoredCommentsSupported() &&
-			file.commentCache != null && !this.editor.isChromelessView())
+			file.commentCache != null && !this.editor.isChromelessView() &&
+			Editor.isCommentIconsEnabled())
 		{
 			var pageId = (this.currentPage != null) ? this.currentPage.getId() : null;
 			var cells = {};
@@ -51274,8 +52204,11 @@
 			}
 		}, true, null, mxResources.get(editorUi.editor.graph.isEnabled() ?
 			'merge' : 'close'));
-		
-		editorUi.showDialog(dlg.container, 620, 460, true, true, null, null, null, new mxRectangle(0, 0, 440, 280));
+
+		var size = editorUi.layoutTextareaDialog(dlg, mxResources.get('merge') + ':',
+			{width: 620, height: 460, minSize: new mxRectangle(0, 0, 440, 280)});
+		editorUi.showDialog(dlg.container, size.width, size.height, true, true, null, null, null,
+			size.minSize, null, size.key);
 		dlg.init();
 	};
 
@@ -51420,6 +52353,7 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 	var anchorsEnabled = editorUi.anchoredCommentsSupported();
 	var mentionCandidates = [];
 	var pendingScrollCell = null;
+	var pendingScrollPage = null;
 	var curEdited = null;
 
 	var div = document.createElement('div');
@@ -52748,6 +53682,11 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 					comment.getAnchorCellIds().join(','));
 			}
 
+			if (comment.getAnchorPageId() != null)
+			{
+				cdiv.setAttribute('data-anchor-page', comment.getAnchorPageId());
+			}
+
 			if (comment.id != null)
 			{
 				var anchorRow = document.createElement('div');
@@ -53170,8 +54109,112 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 
 	var comments = [];
 
-	// Scrolls to the first comment anchored to the given cell. The target
-	// is kept for the next render unless clear is set.
+	// The threads of the cell of the last scrollToCell (the comment icon of
+	// a cell) flash for a moment, also if they were in view already: the
+	// class geCommentFlash on each card of the threads anchored to the cell,
+	// for CommentsWindow.flashDuration from flashStart. A render during the
+	// flash (a refresh of the comments) continues it on the new cards.
+	var flashCell = null;
+	var flashPage = null;
+	var flashStart = 0;
+	var flashTimer = null;
+
+	// The list has the comments of every page, and pages may repeat the IDs
+	// of cells: a card matches the page too where one is given
+	var isAnchoredTo = function(elt, cellId, pageId)
+	{
+		var ids = (elt.getAttribute != null) ? elt.getAttribute('data-anchor-cell') : null;
+
+		return ids != null && mxUtils.indexOf(ids.split(','), cellId) >= 0 &&
+			(pageId == null || elt.getAttribute('data-anchor-page') == pageId);
+	};
+
+	// Returns the first card that flashes or null
+	var showFlash = function(restart)
+	{
+		var flashed = listDiv.querySelectorAll('.geCommentFlash');
+		var cards = [];
+
+		for (var i = 0; i < flashed.length; i++)
+		{
+			flashed[i].classList.remove('geCommentFlash');
+			flashed[i].style.removeProperty('--ge-comment-flash-delay');
+		}
+
+		var elapsed = Date.now() - flashStart;
+
+		if (flashCell != null && elapsed < CommentsWindow.flashDuration)
+		{
+			var inThread = false;
+
+			for (var elt = listDiv.firstChild; elt != null; elt = elt.nextSibling)
+			{
+				if (elt.classList != null && elt.classList.contains('geCommentContainer'))
+				{
+					// Replies follow their comment with a larger indent
+					if (parseInt(elt.style.marginLeft) > 5)
+					{
+						if (inThread)
+						{
+							cards.push(elt);
+						}
+					}
+					else
+					{
+						inThread = isAnchoredTo(elt, flashCell, flashPage);
+
+						if (inThread)
+						{
+							cards.push(elt);
+						}
+					}
+				}
+			}
+
+			if (restart && cards.length > 0)
+			{
+				// Removing the class above and adding it again after a
+				// layout restarts the animation of a card that flashes
+				void listDiv.offsetHeight;
+			}
+
+			for (var i = 0; i < cards.length; i++)
+			{
+				if (!restart)
+				{
+					cards[i].style.setProperty('--ge-comment-flash-delay', -elapsed + 'ms');
+				}
+
+				cards[i].classList.add('geCommentFlash');
+			}
+		}
+		else
+		{
+			flashCell = null;
+		}
+
+		return (cards.length > 0) ? cards[0] : null;
+	};
+
+	var startFlash = function(cellId, pageId)
+	{
+		flashCell = cellId;
+		flashPage = pageId;
+		flashStart = Date.now();
+		window.clearTimeout(flashTimer);
+		showFlash(true);
+
+		flashTimer = window.setTimeout(function()
+		{
+			flashTimer = null;
+			flashCell = null;
+			showFlash(false);
+		}, CommentsWindow.flashDuration);
+	};
+
+	// Scrolls to the first comment anchored to the given cell and flashes
+	// the threads of the cell. The target is kept for the next render unless
+	// clear is set.
 	var applyPendingScroll = function(clear)
 	{
 		if (pendingScrollCell != null)
@@ -53180,12 +54223,10 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 
 			for (var i = 0; i < children.length; i++)
 			{
-				if (children[i].getAttribute != null &&
-					children[i].getAttribute('data-anchor-cell') != null &&
-					mxUtils.indexOf(children[i].getAttribute('data-anchor-cell').split(','),
-						pendingScrollCell) >= 0)
+				if (isAnchoredTo(children[i], pendingScrollCell, pendingScrollPage))
 				{
 					listDiv.scrollTop = children[i].offsetTop - listDiv.offsetTop;
+					startFlash(pendingScrollCell, pendingScrollPage);
 					pendingScrollCell = null;
 
 					break;
@@ -53199,9 +54240,12 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 		}
 	};
 
-	this.scrollToCell = function(cellId)
+	// The cell is on the given page, by default the current page
+	this.scrollToCell = function(cellId, pageId)
 	{
 		pendingScrollCell = cellId;
+		pendingScrollPage = (pageId != null) ? pageId : ((editorUi.currentPage != null) ?
+			editorUi.currentPage.getId() : null);
 		applyPendingScroll(false);
 	};
 
@@ -53263,7 +54307,14 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 			editComment(curEdited.comment, curEdited.div, curEdited.saveCallback, curEdited.deleteOnCancel);
 		}
 
-		listDiv.scrollTop = scrollTop;
+		var flashed = showFlash(false);
+
+		// Restoring the position would stop the smooth scroll of the list to
+		// the thread that flashes (a refresh after the window opened), so it
+		// is scrolled to again while it flashes. One assignment only: Chrome
+		// on touch devices drops a smooth scroll that is set twice in a row
+		listDiv.scrollTop = (flashed != null && pendingScrollCell == null) ?
+			flashed.offsetTop - listDiv.offsetTop : scrollTop;
 		applyPendingScroll(true);
 	});
 
@@ -53414,6 +54465,12 @@ var CommentsWindow = function(editorUi, x, y, w, h, saveCallback)
 		editorUi.removeListener(commentsChangedListener);
 	});
 };
+
+/**
+ * Milliseconds that the comments of a cell flash after a click on its comment
+ * icon (the animation geCommentFlash in grapheditor.css lasts as long).
+ */
+CommentsWindow.flashDuration = 2000;
 
 /**
  * 

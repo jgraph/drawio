@@ -908,7 +908,8 @@ example instead of a glyph (Kym's F7, the driver, 25 November 2026, in every
 theme that has the browser, as an improved dialog by the theme rule, no row
 of its own; only where the row of the dialog of the tile is on, as only
 those dialogs offer the examples, `TemplateBrowser.textExampleFeatures`, so
-the desktop app and the embed mode keep the glyphs by default):
+the embed mode keeps the glyphs by default, the desktop app has the
+examples since 15 December 2026):
 `.geBrowserExample` 110 high (90 below 640), two columns of
 the same width, the first three lines of the first example of the dialog
 (`CodeExamples.sets`, comments and empty lines skipped,
@@ -1005,10 +1006,12 @@ Edit Link (and Insert Link and the links of text, `LinkDialog`) and Save
 as (also Make a Copy, Move to Folder and the place of an export,
 `SaveDialog`) of Simple use the Form template of Fusion in the Classic skin
 (the rows `linkDialog` and `saveDialog` of `Editor.featureDefaults`, on in
-Simple in the web app, off in Classic, Sketch, Minimal and Atlas, where
-`linkDialog: true` / `saveDialog: true` in the configuration or
-`linkDialog=1` / `saveDialog=1` show it, fixed on in Fusion; the driver,
-18 November 2026). `EditorUi.createLinkLayout(dlg, skin)` and
+Simple in the web app, fixed on in Fusion; the driver, 18 November 2026).
+Edit Link is on in Classic, Sketch, Minimal and Atlas in the web app too
+(the driver, 15 December 2026, "Wie empfohlen") and in their desktop app
+(16 December 2026); Save as is off there,
+where `saveDialog: true` in the configuration or `saveDialog=1` show it.
+`EditorUi.createLinkLayout(dlg, skin)` and
 `createSaveLayout(dlg, skin)` of `js/diagramly/FormTemplate.js` (in
 app.min.js) lay the dialog out again from its `controls`, which move into
 the new layout with their listeners or stay hidden with `geFormReplaced`
@@ -1267,8 +1270,11 @@ pane). Fusion keeps its layout (`SimpleCode.js`, `fusion.css`). Tests:
 
 Publish › Link (the row `publishLinkDialog`), Embed › IFrame, Notion,
 HTML, Image and SVG and the link or the code to embed of `EmbedDialog`
-after them (the row `embedDialog`; both on online in Simple, off in
-Classic, Sketch, Minimal and Atlas unless switched on, fixed in Fusion;
+after them (the row `embedDialog`; both on online in Simple; Embed also
+in Classic, Sketch, Minimal and Atlas, online and in the desktop app since
+16 December 2026, where Publish › Link stays off unless switched on; the
+link of Publish › Link follows `publishLinkDialog`, the last argument
+`feature` of `EmbedDialog`; fixed in Fusion;
 package 1 as above) use the Form template of Fusion in the Classic skin.
 One layout per dialog in `js/diagramly/EmbedLayout.js` (in app.min.js
 after `CodeDialogs.js`): `createPublishLinkLayout`, `createHtmlLayout`,
@@ -1317,9 +1323,11 @@ toggle groups, glyphs). Tests: `simple-dialogs-1-*`,
 ## Message Template (`MessageTemplate.js`)
 
 Rename of files, pages and groups of pages in Simple (the row
-`renameDialog` of `Editor.featureDefaults`, on online in Simple, off in
-Classic, Sketch, Minimal and Atlas; the driver, 18 November 2026: Fusion's
-Rename in Simple, only Simple named) shows the `FilenameDialog` on the
+`renameDialog` of `Editor.featureDefaults`, on in Simple online and in
+the desktop app; the driver, 18 November 2026: Fusion's Rename in Simple;
+and in Classic, Sketch, Minimal and Atlas online, the driver, 15 December
+2026, "Wie empfohlen", and in their desktop app since 16 December 2026)
+shows the `FilenameDialog` on the
 Message template of Fusion in the Classic skin:
 `EditorUi.createPromptLayout(dlg, filename, buttonText, label, content,
 skin)` of `js/diagramly/MessageTemplate.js` (in app.min.js) lays the
@@ -1394,9 +1402,12 @@ Tests: `auth-dialog-*` in `test/classic-simple` (`tests/19-auth-dialog.js`).
 ## Image Dialog (`ImageDialog.createLayout`)
 
 Insert › Image and Edit Image of Simple (the row `imageDialog` of
-`Editor.featureDefaults`: on in Simple, fixed on in Fusion, off in
-Classic, Sketch, Minimal and Atlas; the driver, 18 November 2026: the image
-dialog of Simple replaced by the new one of Fusion) use the Place template
+`Editor.featureDefaults`: on in Simple, fixed on in Fusion; the driver, 18
+November 2026: the image dialog of Simple replaced by the new one of Fusion;
+also on in the web app of Classic, Sketch, Minimal and Atlas, the driver,
+15 December 2026, and in their desktop app since 16 December 2026, off in
+embeds, Confluence and Jira)
+use the Place template
 of Fusion in the Classic skin: `ImageDialog.createLayout(ui, dlg, title,
 initialValue, ignoreExisting, skin)` of `js/diagramly/Dialogs.js` (in
 app.min.js) lays the `ImageDialog` out again from its own controls (the
@@ -1431,9 +1442,12 @@ Tests: `image-dialog-*` in `test/classic-simple`
 
 Crop of Simple (Edit › Crop, Format › Image › Crop and the crop step of
 Insert › Image and Edit Image; the row `cropDialog` of
-`Editor.featureDefaults`: on in Simple, fixed on in Fusion, off in Classic,
-Sketch, Minimal and Atlas; the driver, 18 November 2026: the crop dialog of
-Simple replaced by the new one of Fusion) uses the layout of Crop of Fusion
+`Editor.featureDefaults`: on in Simple, fixed on in Fusion; the driver, 18
+November 2026: the crop dialog of Simple replaced by the new one of Fusion;
+also on in the web app of Classic, Sketch, Minimal and Atlas, the driver,
+15 December 2026, and in their desktop app since 16 December 2026, off in
+embeds, Confluence and Jira)
+uses the layout of Crop of Fusion
 in the Classic skin: `CropImageDialog.createLayout(ui, dlg, skin)` of
 `js/diagramly/Dialogs.js` (in app.min.js) lays the `CropImageDialog` out
 again from its own controls (the picture with the crop handles, the zoom,
@@ -1649,8 +1663,10 @@ dialogs of before. Tests: `layout-code-*` in `test/classic-simple`
 
 Help › Keyboard Shortcuts of Simple shows the shortcuts sheet of Fusion in
 the Classic skin instead of `shortcuts.svg` (the row `shortcutsDialog` of
-`Editor.featureDefaults`: on in Simple, fixed on in Fusion, off in Classic,
-Sketch, Minimal and Atlas; the driver, 18 November 2026):
+`Editor.featureDefaults`: on in Simple, fixed on in Fusion, the driver, 18
+November 2026; also on in the web app of Classic, Sketch, Minimal and
+Atlas, the driver, 15 December 2026, and in their desktop app since 16
+December 2026, off in embeds, Confluence and Jira):
 `EditorUi.getShortcutGroups(skin)` and `showShortcutsSheet(skin)` of
 `js/diagramly/ShortcutsSheet.js` (in app.min.js) list the actions with a
 shortcut by their place in the menus, from the entries of the omnibox
@@ -1679,13 +1695,16 @@ color); No results for '…' is gray in the middle. The sheet is 552 × 560,
 limited to the window (16 from its edges below 640 px). Focus rings are
 outlines of 2 inside of the search and the sections. `shortcutsDialog:
 false` or `shortcutsDialog=0` keeps `shortcuts.svg`. Tests:
-`shortcuts-sheet-*` in `test/classic-simple` (`tests/23-shortcuts-sheet.js`).
+`shortcuts-sheet-*` in `test/classic-simple` (`tests/23-shortcuts-sheet.js`;
+the four dialogs in Classic: `tests/62-classic-fusion-dialogs-final.js`).
 
 ## About draw.io (`MessageTemplate.js`)
 
 The version at the end of the Help menu opens About draw.io online in every
 theme (the row `aboutDialog`: on online in Classic, Simple, Sketch, Minimal
-and Atlas, fixed on in Fusion; the driver, 1 December 2026), one layout
+and Atlas, fixed on in Fusion; the driver, 1 December 2026; and since 16
+December 2026 in the desktop app of every theme, without the line of the
+update), one layout
 with a skin: `EditorUi.showAboutDialog(skin)` of `MessageTemplate.js` (in
 app.min.js) with the Classic skin `MessageTemplate.aboutSkins.classic`,
 Fusion adds `MessageTemplate.aboutSkins.fusion` in `SimpleHelp.js`
@@ -2004,12 +2023,16 @@ All settings... is the last item of the Settings menu of Simple (`extras`;
 batch 16 of the plan of 13 November 2026, the driver limited it to
 Simple; also after the items that plugins add, which `Menus.addMenu` of
 `SettingsLayouts.js` puts before it after a separator), behind the row `settingsDialog` of `Editor.featureDefaults` (on in
-Simple, fixed on in Fusion, which has its own Settings dialog and no item,
-off in Classic, Sketch, Minimal and Atlas; `EditorUi.isAllSettingsShown`).
+Simple, fixed on in Fusion, which has its own Settings dialog and no item;
+since 16 December 2026 on online and in the desktop app in Classic, Sketch,
+Minimal and Atlas, where it is the last item of Extras or of the Settings
+menu, `tests/69-classic-fusion-all-settings.md`;
+`EditorUi.isAllSettingsShown`).
 It shows the Settings dialog of Fusion (`showSettingsDialog(menuName,
 skin)` of `js/diagramly/SettingsLayouts.js`, in app.min.js) in the Classic
 skin `SettingsDialogLayout.skins.classic`: the items of the menu
-`allSettings` (the Settings menu without All settings..., with Autosave),
+`allSettings` (the Settings menu without All settings..., with Autosave
+where the Settings menu has none),
 recorded by `getSettingsEntries`, so plugins, `hideMenus` and the desktop
 items keep their effect. The form is the Classic Form template
 (`FormTemplate.skins.classic.createForm`, `.geFormSettings`): the
@@ -2197,8 +2220,11 @@ Page Setup (`PageSetupDialog`), Edit Data (`EditDataDialog`) and Edit
 Tooltip and Edit Note (`MarkupDialog`) of Simple use the forms of Fusion in
 the Classic skin (the rows `pageSetupDialog`, `editDataDialog` and
 `markupDialog` of `Editor.featureDefaults`: on in Simple online and in the
-desktop app, fixed on in Fusion, off in Classic, Sketch, Minimal and Atlas;
-the driver, 18 November 2026, named only Simple).
+desktop app, fixed on in Fusion; the driver, 18 November 2026, named only
+Simple). Edit Data, Edit Tooltip, Edit Note and Page Setup are on in
+Classic, Sketch, Minimal and Atlas in the web app too (the driver, 15
+December 2026, "Wie empfohlen") and in their desktop app since 16 December
+2026 (embeds, Confluence and Jira keep the dialogs of before).
 `EditorUi.createPageSetupLayout(dlg, skin)`, `createEditDataLayout` and
 `createMarkupLayout` of `js/diagramly/FormTemplate.js` (in app.min.js after
 `StartScreen.js`) lay the dialogs out again from their `controls`, which
@@ -2246,9 +2272,12 @@ The footer has the buttons of the dialog on the right (`geFormFooter`).
 The CSS is in `grapheditor.css` under `.geForm`, with the colors of the
 other dialogs of the theme through `light-dark()` of the palette. Focus
 rings are outlines (checkboxes, Delete, the toolbar, and the fields in dark
-mode, which removes the shadow of their focus). `pageSetupDialog: false`
-(or `pageSetupDialog=0`, the same for the others) shows the dialog of
-before. Tests: `form-page-*`, `form-edit-data` and `form-markup` in
+mode, which removes the shadow of their focus). The form of Page Setup is
+also on in the web app of Classic, Sketch, Minimal and Atlas (the driver,
+15 December 2026) and in their desktop app (since 16 December 2026; off in
+embeds, Confluence and Jira).
+`pageSetupDialog: false` (or `pageSetupDialog=0`, the same for the others)
+shows the dialog of before. Tests: `form-page-*`, `form-edit-data` and `form-markup` in
 `test/classic-simple` (the second set of `tests/19-form-dialogs.js`).
 
 Edit Data with nothing selected (the data of the page) is the page data of

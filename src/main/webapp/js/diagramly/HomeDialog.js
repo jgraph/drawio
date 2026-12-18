@@ -938,7 +938,7 @@ HomeDialog.prototype.pick = function(options)
 HomeDialog.skins = {};
 
 /**
- * The Classic skin (docs/dialog-style-guide.md), for Simple: the headline of
+ * The Classic skin (docs/dialog-style-guide.md), for every theme but Fusion: the headline of
  * the dialogs with the storage below it, a search field with a glyph, Grid
  * or List as a list (a select), the colors of the dialogs light and dark and
  * the focus rings as outlines. The CSS is in grapheditor.css under
@@ -1035,8 +1035,9 @@ HomeDialog.getSkin = function()
  * Returns true if My diagrams has the layout of Fusion: the feature
  * homeDialog of Editor.featureDefaults (homeDialog in the configuration and
  * the URL), on in Simple (the driver, 18 November 2026: the dialogs of
- * Fusion for Simple), off in Classic, Sketch, Minimal and Atlas. The theme
- * Fusion always has it.
+ * Fusion for Simple) and, online and in the desktop app, in Classic,
+ * Sketch, Minimal and Atlas (since 16 December 2026). The theme Fusion
+ * always has it.
  */
 Editor.isHomeDialogEnabled = function()
 {

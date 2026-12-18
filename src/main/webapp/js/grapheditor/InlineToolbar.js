@@ -3037,8 +3037,16 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		// For shapes, the popover goes on the side of the toolbar away from
 		// them if the toolbar is above or below the selection, so that it
 		// does not cover what it changes. Without room there, it takes the
-		// other side if it misses the shapes there, else it goes next to the
-		// shapes (the inline editor is often no higher than the diagram).
+		// other side, also over the shapes, so that it stays at its button
+		// with its arrow (next to the shapes it was away from its button for
+		// a toolbar above the shapes near the top of the canvas; Kym, 15
+		// December 2026: "The floating toolbar menus (all) are opened with a
+		// strange offset when the toolbar is close to the top of the drawing
+		// canvas"). A popover that fits on neither side stays at the toolbar
+		// and scrolls (see below); it goes next to the shapes only where the
+		// room at the toolbar leaves less than popoverMinBodyHeight of its
+		// body on both sides (the inline editor is often no higher than the
+		// diagram).
 		var sel = (barRect == null && this.currentCells != null && !this.isEdgeSelection()) ?
 			this.getSelectionBounds() : null;
 		var side = this.toolbarSide;
@@ -3078,34 +3086,35 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		}
 		else if (sel != null)
 		{
-			var aboveY = toolbarRect.top - containerRect.top + scrollTop - popoverHeight - 2;
-			var belowY = toolbarRect.bottom - containerRect.top + scrollTop + 2;
 			var toolbarY = (toolbarRect.top + toolbarRect.bottom) / 2 - containerRect.top + scrollTop;
 			var awayAbove = toolbarY < sel.getCenterY();
 
-			var misses = function(y)
-			{
-				return !mxUtils.intersects(new mxRectangle(popX, y,
-					popoverWidth, popoverHeight), sel);
-			};
+			// The room for the body on the roomier side of the toolbar, as
+			// for a popover that fits on neither side (see below)
+			var scrollRoom = Math.max(spaceAbove, spaceBelow) - 6 -
+				(popover.offsetHeight - body.offsetHeight);
 
 			if (awayAbove ? fitsAbove : fitsBelow)
 			{
 				showAbove = awayAbove;
 			}
-			else if ((awayAbove ? fitsBelow : fitsAbove) &&
-				misses(awayAbove ? belowY : aboveY))
+			else if (awayAbove ? fitsBelow : fitsAbove)
 			{
 				showAbove = !awayAbove;
 			}
-			else if (sel.x + sel.width + 8 + popoverWidth <=
-				scrollLeft + container.clientWidth - this.getRightInset() - 4)
+			// Fits on neither side and has too little room to scroll at the
+			// toolbar: next to the shapes where it fits there across
+			else if (scrollRoom < this.popoverMinBodyHeight)
 			{
-				sideX = sel.x + sel.width + 8;
-			}
-			else if (sel.x - 8 - popoverWidth >= scrollLeft + 4)
-			{
-				sideX = sel.x - 8 - popoverWidth;
+				if (sel.x + sel.width + 8 + popoverWidth <=
+					scrollLeft + container.clientWidth - this.getRightInset() - 4)
+				{
+					sideX = sel.x + sel.width + 8;
+				}
+				else if (sel.x - 8 - popoverWidth >= scrollLeft + 4)
+				{
+					sideX = sel.x - 8 - popoverWidth;
+				}
 			}
 		}
 
@@ -3249,6 +3258,34 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 			this.hidePopover();
 		}
 	});
+
+	// A scroll in the popover that moves the dropdown of the open panel (its
+	// body scrolls in the room at the toolbar, see positionPopover) closes
+	// the panel, which is in the container, placed once below the dropdown,
+	// and stayed behind. The same for a menu of the popover, such as the
+	// fonts of Text, placed once in the document (see showPopoverMenu).
+	// Scroll events do not bubble, hence the capture. The scroll of the body
+	// that positionPopover resets and restores moves nothing and keeps them
+	// open (1 px of tolerance for rounding).
+	var ownerMoved = function(elt)
+	{
+		return elt != null && elt._ownerDropdown != null && elt._ownerTop != null &&
+			popover.contains(elt._ownerDropdown) && Math.abs(elt._ownerTop -
+			elt._ownerDropdown.getBoundingClientRect().top) > 1;
+	};
+
+	popover.addEventListener('scroll', mxUtils.bind(this, function()
+	{
+		if (ownerMoved(this.currentSubPanel))
+		{
+			this.hideSubPanel();
+		}
+
+		if (ownerMoved(this.editorUi.currentMenu))
+		{
+			this.editorUi.hideCurrentMenu();
+		}
+	}), true);
 
 	// A scroll of the container closes the popover, except while a text field
 	// in it has the focus (the search of the shapes, the steppers): on phones
@@ -3773,6 +3810,7 @@ InlineToolbar.prototype.createDropdown = function(title, items, getActiveIndex,
 			this.limitPanelHeight(panel);
 			var ddRect = dropdown.getBoundingClientRect();
 			var containerRect = container.getBoundingClientRect();
+			panel._ownerTop = ddRect.top;
 			var clamped = this.clampToContainer(
 				ddRect.left - containerRect.left + container.scrollLeft,
 				ddRect.bottom - containerRect.top + container.scrollTop + 4,
@@ -4851,7 +4889,7 @@ InlineToolbar.prototype.showTextMenu = function(evt)
 			this.showPopoverMenu(function(menu, parent)
 			{
 				ui.menus.get('fontFamily').funct(menu, parent);
-			}, rect.left + origin.x, rect.bottom + origin.y + 4, e);
+			}, rect.left + origin.x, rect.bottom + origin.y + 4, e, fontDropdown);
 
 			mxEvent.consume(e);
 		}));
@@ -5588,6 +5626,7 @@ InlineToolbar.prototype.showMarkerSubPanel = function(dropdown, prefix, items, c
 	// Position below the dropdown
 	var dropdownRect = dropdown.getBoundingClientRect();
 	var containerRect = container.getBoundingClientRect();
+	panel._ownerTop = dropdownRect.top;
 	var scrollLeft = container.scrollLeft;
 	var scrollTop = container.scrollTop;
 
@@ -7141,8 +7180,8 @@ InlineToolbar.prototype.showShapeMenu = function(evt)
 	more.style.display = 'none';
 	more.style.paddingTop = '6px';
 
-	var moreButton = this.createTextButton(mxResources.get('moreResults'),
-		mxResources.get('moreResults'), function()
+	var moreButton = this.createTextButton(ui.getMoreResultsLabel(),
+		ui.getMoreResultsLabel(), function()
 	{
 		loadMore();
 	});
@@ -7523,7 +7562,7 @@ InlineToolbar.prototype.showShapeMenu = function(evt)
 					var first = foundItems.length;
 					var focused = document.activeElement == moreButton;
 					loadingMore = false;
-					setMoreLabel(mxResources.get('moreResults'), false);
+					setMoreLabel(ui.getMoreResultsLabel(), false);
 					addFound(found);
 					updateMore();
 					update();
@@ -7583,7 +7622,7 @@ InlineToolbar.prototype.showShapeMenu = function(evt)
 		if (loadingMore)
 		{
 			loadingMore = false;
-			setMoreLabel(mxResources.get('moreResults'), false);
+			setMoreLabel(ui.getMoreResultsLabel(), false);
 		}
 
 		if (term.length == 0)
@@ -8025,8 +8064,10 @@ InlineToolbar.prototype.currentMenuShown = function(menu)
 /**
  * Shows the popup menu of the given function as a menu of the popover, eg.
  * the fonts of Text, which keeps the popover open (see currentMenuShown).
+ * The optional dropdown is the element in the popover that opens the menu:
+ * a scroll of the popover that moves it closes the menu (see createPopover).
  */
-InlineToolbar.prototype.showPopoverMenu = function(fn, x, y, evt)
+InlineToolbar.prototype.showPopoverMenu = function(fn, x, y, evt, dropdown)
 {
 	this.showingPopoverMenu = true;
 
@@ -8037,6 +8078,14 @@ InlineToolbar.prototype.showPopoverMenu = function(fn, x, y, evt)
 	finally
 	{
 		this.showingPopoverMenu = false;
+	}
+
+	var menu = this.editorUi.currentMenu;
+
+	if (dropdown != null && menu != null)
+	{
+		menu._ownerDropdown = dropdown;
+		menu._ownerTop = dropdown.getBoundingClientRect().top;
 	}
 };
 

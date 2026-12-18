@@ -6777,6 +6777,16 @@ EditorUi.prototype.getImageForEdgeShape = function(style)
 };
 
 /**
+ * Returns the label of the buttons that add the next results of a search of
+ * shapes (the search of the sidebar, the Shape popover of the inline toolbar
+ * and the search of the shape picker). Themes may change its case.
+ */
+EditorUi.prototype.getMoreResultsLabel = function()
+{
+	return mxResources.get('moreResults');
+};
+
+/**
  * Returns the name of the shape of connectors in the given style, the title
  * of its item in the menu Connection of the Format panel (Line, Link,
  * Arrow, ...), for the image of getImageForEdgeShape.
@@ -9565,6 +9575,40 @@ EditorUi.prototype.hideCurrentMenu = function()
 };
 
 /**
+ * Sets the checkmarks of the toggles in the open menus, also in their
+ * submenus that are not shown, to the state of their actions. Menus build
+ * their checkmarks once and stay open while a shortcut or a window changes
+ * the state (Kym, 12 December 2026: with the + menu open, closing the
+ * freehand tool left Freehand checked).
+ */
+EditorUi.prototype.updateMenuToggles = function()
+{
+	var visit = function(tbody)
+	{
+		for (var row = (tbody != null) ? tbody.firstChild : null; row != null; row = row.nextSibling)
+		{
+			if (typeof row.updateMenuToggle === 'function')
+			{
+				row.updateMenuToggle();
+			}
+
+			// Submenus that are shown are tables of their own in the document
+			if (row.tbody != null && (row.div == null || row.div.parentNode == null))
+			{
+				visit(row.tbody);
+			}
+		}
+	};
+
+	var tables = document.querySelectorAll('table.mxPopupMenu');
+
+	for (var i = 0; i < tables.length; i++)
+	{
+		visit(tables[i].tBodies[0]);
+	}
+};
+
+/**
  * Updates the document title.
  */
 EditorUi.prototype.updateDocumentTitle = function()
@@ -10760,6 +10804,12 @@ EditorUi.prototype.createUi = function()
 	this.liveRegion = document.createElement('div');
 	this.liveRegion.className = 'geLiveRegion';
 	this.liveRegion.setAttribute('role', 'status');
+
+	// Hidden inline as well as by .geLiveRegion: without that rule (eg. an
+	// older cached grapheditor.css) the region is an item of the .geEditor
+	// grid and each announcement moves the diagram (jgraph/drawio#5904)
+	this.liveRegion.style.cssText = 'position:absolute;width:1px;height:1px;' +
+		'overflow:hidden;clip-path:inset(50%);white-space:nowrap;';
 	this.container.appendChild(this.liveRegion);
 
 	this.menubar = (this.editor.chromeless) ? null : this.menus.createMenubar(this.createDiv('geMenubar'));

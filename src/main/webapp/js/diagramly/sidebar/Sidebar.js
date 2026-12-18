@@ -2384,6 +2384,18 @@
 	};
 
 	/**
+	 * Returns the name of the given icon set for the chips of the search.
+	 * The icon service names its sets by title case of their file names (Ai
+	 * Machine Learning for ai-machine-learning), so the name gets the
+	 * capitals of its acronyms and the lower case of its minor words
+	 * (Editor.fixTitleCase).
+	 */
+	Sidebar.prototype.getIconSetName = function(set)
+	{
+		return Editor.fixTitleCase((set.name != null) ? String(set.name) : '', true);
+	};
+
+	/**
 	 * Renders the chip row above the search results: matching built-in
 	 * libraries first (shown in the sidebar on click), then the matching
 	 * icon sets (installed as custom libraries via the existing plumbing,
@@ -2448,9 +2460,9 @@
 		{
 			(mxUtils.bind(this, function(set)
 			{
-				var chip = this.createSearchResultChip(set.name + ' (' + set.iconCount + ')',
-					mxResources.get('addToLibrary') + ': ' +
-					set.name + ' (' + set.iconCount + ')');
+				var label = this.getIconSetName(set) + ' (' + set.iconCount + ')';
+				var chip = this.createSearchResultChip(label,
+					mxResources.get('addToLibrary') + ': ' + label);
 
 				mxEvent.addListener(chip, 'click', mxUtils.bind(this, function(evt)
 				{

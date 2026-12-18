@@ -996,8 +996,8 @@ EditStyle.getSkin = function()
  * Returns true if Edit Style shows the Code template: the feature
  * editStyleDialog of Editor.featureDefaults (editStyleDialog in the
  * configuration and the URL), on in Classic, Simple, Sketch, Minimal and
- * Atlas in the web app (the desktop app, Confluence, Jira and the embed mode
- * keep the dialog of before unless it is switched on). The theme Fusion
+ * Atlas in the web app and the desktop app (Confluence, Jira and the embed
+ * mode keep the dialog of before unless it is switched on). The theme Fusion
  * always has it.
  */
 Editor.isEditStyleDialogEnabled = function()

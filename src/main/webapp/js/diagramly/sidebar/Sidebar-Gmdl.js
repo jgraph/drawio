@@ -608,11 +608,11 @@
 			this.addDataEntry(dt + 'toolbar',  358, 64, 'Toolbar',
 				'7ZbLbsIwEEW/JstGjkP6WBZaWFWq1EXXVjKJrdpxZBsK/fqOY/MIDxUJVm1BRPadmdxx5gglySdqOTOs4y+6Apnkz0k+MVq7sFLLCUiZUCKqJH9KKCX4S+j0RDTro6RjBlp3TgENBQsm5xCUIFi3klGwnHV+aaDEW45rIeVES236aF73H9StM/oD1pFWt1gzbgwT2Mmeaj/AlRz3GW44K/ncwIx1KIxQ6LRoHZjnBRZa1Ig31a2bMiXkCoVHU3LhsBuLjT6xecMxPSa96bkpfbfcuQ7jRf6IFzy+v/gEmzZaNxJYJ2xaatUHStunTutggcuBSUHH+zbiy5tQ31t8gmAcLE9OoZfiCGagFTiDPuRTVI6HjLy4D2UcBFoF8XYUNGbDvtmUbmeKizjW4yPOfx5xxSyHKj5r7pSMs1mPXi0bT2jaqEqmJVNg2MHEd1nYY+Su/24q3uOh6S4K5M+gQI+jEAtISotQs1oLcb/DCh0dopJFfAxI5sQCBv7H+IktvPpnvPW/yejA/uZheAdd1xbcAX+bg5yF5OjKSC5EBfrUf9A/jBfA+PtZLK7MYsOkBG/+T+PVabw7A0dyiON6pBfjSIY4ZtnlPOJ2+7YX0ndfBr8B'),
 			this.addDataEntry(dt + 'floating action button', 50, 156, 'Floating action buttons',
-				'7ZfNjtowFIWfJstBjvNTuhxgYFVppC66thIntsaJLdsw0KfvdWwIIUxLBbSqSiQi+/heX8f+ckSiZN5sV5oo9kWWVETJS5TMtZTWt5rtnAoRYcTLKFlEGCP4RXj5wWjcjSJFNG3tJQnYJ2yIWFOveMHYnQiCYUS5JiRyZaA1U1Tzhlqqe/W1l2bGavlG51JIF9DK1uVUXIi9FOFkES+SReqCGSnlO4gxdGpNSg4rP8k1b9QWDPoIOowUbK3piqjIz6Akb6HwywYSTQiqZGuXpOFiB8KzLhi3tIBRjBZkXTO/Thf0Va514Z6OWatgPEue4Qbb5W4uwExqKWtBieJmUsimGyhMF7qsfAloDopkeHZahn93RbBbW9hxqi3dfnhqnRSObEUlbK2GOigkTH3COy8t80rqjxkxyqHuUCPG9+vDPD0Q0AhMnOcj+TUfJTGMlvvTsY0Ih7nnptnWDu9J3ZQCdlDtRogAD3l3jTk56D7jW3hi/H9SgX9KBZpkPmV30j/iJMZjTuLca5oKYvmGDsqfgyes4NVtcV/+KR9Uf5oOJ5BVZagdsXd4jItwTB929e/aVQAjQ3/MvbIbu5fSjvjLkHk41zEg6fXONb2fc32+v3Plf8m5lssUTeOHc/2mcwUUYjQ2qywfg7jXrjGrTzc2q+25/1lVdz1c6eilvM6V8vu50vTmrgTd/tPShx9/ef4A'),
+				'7ZdRb6owFMc/Da+mFHC+Thk+3WTJHu5zA4U2K7Rp64b79PeUlqlDN7O53WSRRNPz7zm05fz8R6Jk1fZrTRT7IysqouQuSlZaSutHbb+iQkQY8SpK8ghjBJ8IFydm42EWKaJpZ88pwL7giYgN9YoXjN2KIBhGlBtCIVcGRktFNW+ppXqn3u+kpbFaPtKVFNIldLJzNTUXYpQinORxnuSpS2akks8gxhA0mlQcdv6m1jxSWzKIEQSMlGyj6ZqoyN9BSd7BwndPUGhCUi07W5CWiy0It7pk3NISZjHKyaZhfp8u6UFudOlOx6xVMJ8lt/AFj8t9uQQza6RsBCWKm1kp22GiNENqUfslYHiwSIaXb5fhL24R7PZGjII0iGreU2jDMrSAakv7k20cpNDDNZXwrDUsjELBwhc888oyr6S+74hRDhs51IjxcfN6nx0hMAiQHAcm+RiYihjmDubbZVsRujuC1PaN433WtJWAR6q2E2YAkPlwTcF51X3F33Bi/OswOYsK/C4VceortiHEE0pGaZ+SeP51StKrrfwiWwn8ZOjHXCa7sMsozd2Jz2Lo6jD7gKTvO0z8ocMsvsdh5v/JYYoiRYv46jBfdZiRGDQ1lWw+RSa7ADI3FzaV/tj/lnq4ru6x9ys96R7h3WRkAU9RiI+g8An3gHD3SjXMHbxx/QM='),
 			this.addDataEntry(dt + 'related actions', 200, 40, 'Related actions',
-				'7VdNj9owEP01OS4KTvjoEdiFSysh9dCzN5nE1jqZyDYs9Nd3HAfCR3aLWqhWW0BE9pt5jMd+flKCaFZsFppX4humoILoKYhmGtH6UbGZgVIBC2UaRI8BYyH9AjZ/I9qvo2HFNZT2EgLzhDVXK/CIB4zdqgYwglduSERZGRpNK9CyAAu6RZctNDVW4wvMUKFLKLF0nEwqtYMCFmX1xyULnuIrgX2a5JqnklZ+wjUvYBNB85AmgidipWHBKwJitxqUJRV+WhPRNEkZlnbOC6m2BEx0IqSFhKIsfOSrXPh1uqTvuNKJ605YW1F8EE3oQdvlHi7B9HLEXAGvpOklWNSBxNSp88yXoOFRkQGbnpaRP10RVjdgC9X0q/gzqCUaaSWWhCVQes4atJUJV19PEp7RWlpDNOVK5p2MSROwSPszbU6XYrB5UyE11MhjAUjHqKmn8FWmVviM2IsoFCCpq2OMGz/P98xWbjRoFNetvuj36ku5EZDuzr7dup0qi03uLk8vL1LVSzE509+h2E5EOKq/e8aPpmH26SR3kQxYtwwaQtgbeMr2ZH4gk358LpP+0GMaFLdyDUflu7TTrGDptrgt/zA6qv4wPv4DzDID9kx6+zYuUmN898K7F757CcbhmeZvZY2DK1ujqTTwlAh0Te4W+YcWGf+9RQ5vZ5Ffbm+Rw7tF3i3y3UvQH/47jxxd2yM73bFbka0x/n82OPzQNji+ug3StH0j9+mHL+y/AA=='),
+				'7VfBbqMwEP0arhEYQvcakiaXXanSHvbswoCtGmzZTkr263cMTmkIbbO7bQ8VRCDPm3kaD355EkG8rtudpor9kAWIIL4N4rWW0varul2DEAEJeRHEm4CQEO+AbF/IRl02VFRDY68hkJ5woGIPPdIDxh6FBwyjyi2RyJXBVaZA8xos6AG9G6DMWC0fYC2FdAWNbByn5EKcoIDEZXe5YkYL+YhghEGlacFx5yOueQCbM4xDDBjN2V7DjioEErcbyRtsfHtAovFFpWzsltZcHBFY6ZxxCzlmSbih+4r1+3RFP+Ve5246Zq3C/DJe4QNfl3u4ArOopKwEUMXNIpd1l8hNV7ot+xa4PGuyJNm4Df/tmpBuAFsLP6+g9yDupOGWywaxHJqecwBteU7F91HBvbQW9xBnVPBqkrHyCSuVKzMKt4RhyVvAI8/8cWMxtC9KpoO8XnYg8Vw1Dhk+8sKyviLpVRUy4DjmOUZNH1dPzEF/uPASnJZj/LYcC2qYG2UzepcnmdZt5f5Ni6ouxKKQ+YUgn6tvpMqb7vfE+OUHJl9Og1fJgEzL4ETwZ3X0oT+pZyKJkkuRROn/iySZPWv2rCs9yxO+hRfq/CgLW76zhRmlgRZIADtb2b9aWfK6lUVvWln6MVaWzlY2W9nfWVmUfp6X3by3l0262LREBwP7UvK7SgHp6wogn2RXGA5fol3u7EP1Dw=='),
 			this.addDataEntry(dt + 'floating action button', 50, 456, 'Floating action buttons',
-				'7ZhLb9swDMc/jY8LHDmvax5NLh0QYIedVZu2hMqWITFpsk8/ypLzbhtgWzCgjhFD/JMUKflnHRwl83K3MrwW33UGKkqeomRutEY/KndzUCpiscyiZBExFtM/Yst3vP3GG9fcQIX3JDCfsOVqA17xgsW9CkLGrQAXHkfJTGBJPS76NLSC1y6k3BWu/V5RZqq3sWCcD41+hblWmqxFpSsKnOVSqVaKWDKJ3eUnyvRbmJXmyiQ1f5FrXwFT0TbBU7ExsOI1CQMSai0rBPO0pUQbgnJd4ZKXUu1JmJpUSISUvCxe8E0hsOnTBf3QG5O6hQjEmvzDZEo32jF3cwG2V2hdKOC1tL1Ul40jtU3oMvclaHhWZMhml2XkL1eEud4UfwG11lai1BWJKVQ+cAsGZcrV80XAi0akwsmMK1nczJgGB2ralFl4quSD3btkNFLAYgW6BDS0kDgkTHzCm8xQeGXgUYoFSFrYucatt4vDPEfoaBC4u81g0jHYMfgRg/tgxQ9DctAh2SF5B5L90eOYHHZMdkzeweQBtgcwOeqY7Ji8g8mEPY7J8edMtuxRoqytA6QGI6mS25NWXR+lu4DMm9+XBPLktf6v2dy3lF3TOBxd09hqf0Lj5C+fkLsrGgm9cXMdPD/Dslh38v0TusYfnnxxb3h29h3sE9r6N2hrNQOKo9zCWflbCIYO1u4ZHst/Oz95W7OdQOe5Bbwi+LCMW1CTefwi5cNPP1j9Bg==')
+				'7ZhNj5swEIZ/DdcI7HxdQ7LJpZVW6qFnLzjYWoMt22Shv75jbJLNx+5SbRtVLUFBnndmPGPz4AMRXpfNThPFvsqcigg/RHitpbR+VDZrKkSEYp5HeBMhFMM/Qts3vEnnjRXRtLJDEpBPOBBRU694wdhWBCEnhlEXHkc4ZbaEHjcJDA0jyoWUTeHanxRlLia1odr5rJbPdC2FBGtTyQoC0z0XopcihJexu/xEuXwJs8JcOYfmL3LNM7UZ65sgGas13REFwhQEJXllqX44QKIJQXtZ2S0puWhBWOmMcUsz8KJ4Q+qC2a5PF/RN1jpzC2HWKvDP8ApusGPu5gLMpJCyEJQobiaZLDtHZrrQ7d6XgOFZkRlKL8vwH64Icr0J8kTFozTcclmBmNHKBx6otjwj4stFwJO0FgrjlAhe3MxYBYeVsClpeKrgo82bZHRSwGJHZUmthoXEIWHpE154bplXph6lmFEOCzvXiPF2cZznBB0MAne3GcQjgyOD7zHYBiu+G5LTEckRyQFIJvP7MTkbmRyZHMDkEbY7MDkfmRyZHMAkRvdjcvExkz17kMiVcYAoqjlUcnvSq48naRCQ++73XwL56rX+42wSo6AlMPe8cefKp2Bte+yu8ZzNr/Hstc/gufzNR2ZzhSewuOiuo+d7WBb658j7O47CxbtHYX/2tefmK9aSG6wlv84amKcvR53v7MPSTw==')
    		];
 		  
 		this.addPalette('gmdlButtons', 'GMDL / Buttons', expand || false, mxUtils.bind(this, function(content)
@@ -1752,7 +1752,7 @@
 			}),
 			this.addEntry(dt + 'checkbox on focused pressed light dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#009587;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#009587;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=none;fillColor=#009587;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1767,7 +1767,7 @@
 			}),
 			this.addEntry(dt + 'checkbox on disabled focused light', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=none;fillColor=#B0B0B0;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1782,7 +1782,7 @@
 			}),
 			this.addEntry(dt + 'checkbox off focused pressed light', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=#666666;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1797,7 +1797,7 @@
 			}),
 			this.addEntry(dt + 'checkbox off disabled focused light', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=#B0B0B0;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1812,7 +1812,7 @@
 			}),
 			this.addEntry(dt + 'checkbox on disabled focused dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=none;fillColor=#676767;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1827,7 +1827,7 @@
 			}),
 			this.addEntry(dt + 'checkbox off focused pressed dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=#ffffff;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1842,7 +1842,7 @@
 			}),
 			this.addEntry(dt + 'checkbox off disabled focused dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'checkbox;strokeColor=#666666;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1857,7 +1857,7 @@
 			}),
 			this.addEntry(dt + 'radio button on focused pressed light dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#009587;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#009587;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#009587;fillColor=#009587;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1872,7 +1872,7 @@
 			}),
 			this.addEntry(dt + 'radio button on disabled focused light', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#B0B0B0;fillColor=#B0B0B0;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1887,7 +1887,7 @@
 			}),
 			this.addEntry(dt + 'radio button off focused pressed light', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#666666;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1902,7 +1902,7 @@
 			}),
 			this.addEntry(dt + 'radio button off disabled focused light', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#B0B0B0;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1917,7 +1917,7 @@
 			}),
 			this.addEntry(dt + 'radio button on disabled focused dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#B0B0B0;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#676767;fillColor=#676767;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1932,7 +1932,7 @@
 			}),
 			this.addEntry(dt + 'radio button off focused pressed dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#ffffff;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;
@@ -1947,7 +1947,7 @@
 			}),
 			this.addEntry(dt + 'radio button off disabled focused dark', function()
 			{
-				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
+				var bg1 = new mxCell('', new mxGeometry(0, 0, 48, 48), 'shape=ellipse;perimeter=ellipsePerimeter;aspect=fixed;labelPosition=right;align=left;strokeColor=none;fillColor=#666666;opacity=10;sketch=0;html=1;');
 				bg1.vertex = true;
 				var part1 = new mxCell('', new mxGeometry(16, 16, 16, 16), s2 + 'radiobutton;strokeColor=#666666;fillColor=none;strokeWidth=2;sketch=0;html=1;');
 				part1.vertex = true;

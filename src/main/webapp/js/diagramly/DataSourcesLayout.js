@@ -313,8 +313,10 @@ DataSourcesLayout.getSkin = function()
  * Returns true if Data Sources and the form of a source have the layout of
  * Fusion: the feature dataSourcesDialog of Editor.featureDefaults
  * (dataSourcesDialog in the configuration and the URL), on in Simple (the
- * driver, 18 November 2026: the dialogs of Fusion for Simple), off in
- * Classic, Sketch, Minimal and Atlas. The theme Fusion always has it.
+ * driver, 18 November 2026: the dialogs of Fusion for Simple), and since 16
+ * December 2026 in Classic, Sketch, Minimal and Atlas online and in the
+ * desktop app (every dialog of Fusion in every theme). The theme Fusion
+ * always has it.
  */
 Editor.isDataSourcesDialogEnabled = function()
 {

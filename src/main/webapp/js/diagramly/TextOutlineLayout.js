@@ -227,8 +227,9 @@ TextOutlineLayout.skins.classic = {
  * Returns true if the window of the Text Outline has the layout of Fusion:
  * the feature textOutlineWindow of Editor.featureDefaults
  * (textOutlineWindow in the configuration and the URL), on in Simple (the
- * driver, 20 November 2026), off in Classic, Sketch, Minimal and Atlas. The
- * theme Fusion always has it (its panel, SimplePanels.js).
+ * driver, 20 November 2026), and since 16 December 2026 in Classic, Sketch,
+ * Minimal and Atlas online and in the desktop app, where it stays a window.
+ * The theme Fusion always has it (its panel, SimplePanels.js).
  */
 Editor.isTextOutlineWindowEnabled = function()
 {

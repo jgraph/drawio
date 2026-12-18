@@ -18,15 +18,23 @@
  * variables (test/public-mirror, check server-public).
  *
  * Variables:
- * - SITE_URL (required): the draw.io site whose files the scripts are built
- *   from (shapes, stencils, the reader) and whose editor /i/ opens, such as
+ * - SITE_URL: the draw.io site whose files the scripts are built from
+ *   (shapes, stencils, the reader) and whose editor /i/ opens, such as
  *   https://drawio.example.com or https://example.com/drawio: an http or
- *   https URL without user, password, query and fragment. Without it every
- *   request answers 500: the host of the request is never a default, as a
- *   client can send any host.
+ *   https URL without user, password, query and fragment. Without it and
+ *   FILES_URL every request answers 500, and without it /i/ does: the host
+ *   of the request is never a default, as a client can send any host.
+ * - FILES_URL: where the files of the site are read, if not from SITE_URL:
+ *   a URL as SITE_URL that only this worker's runtime needs to reach (the
+ *   self-hosted image reads its own webapp there). With it and without
+ *   SITE_URL, the viewer loader adds the viewer that sits next to itself,
+ *   as the page loaded it (document.currentScript), or none where that is
+ *   no script element (OWN_VIEWER_LOADER), and reads no URL of fetch=: a
+ *   server without SITE_URL is no open relay.
  * - VIEWER_URL: the viewer script that the viewer loader adds, an http or
  *   https URL without user and password. Default
- *   SITE_URL/js/viewer-static.min.js.
+ *   SITE_URL/js/viewer-static.min.js, or without SITE_URL
+ *   js/viewer-static.min.js next to the viewer loader.
  * - SERVLET_EMBED_HOSTS: the hosts whose /embed.js is EmbedServlet's script,
  *   separated by spaces or commas; *.example.com is every subdomain of
  *   example.com. None without it.
@@ -42,6 +50,13 @@
  *   or commas. None without it.
  * - EMBEDJS_LAST_MODIFIED: the Last-Modified of the viewer loader (the time
  *   of the deploy). Without it none, and no 304.
+ * - OUTBOUND_CHECKS_PORTS: 1 where the runtime's outbound checks the port
+ *   of every request, redirects included (the self-hosted image's
+ *   egress.mjs, against DRAWIO_PROXY_ALLOWED_PORTS as for /proxy): fetch=
+ *   then takes a URL with any port and leaves the port to it. Without it
+ *   (Cloudflare), or with another value, fetch= takes only the default
+ *   port of each scheme. Never set it on Cloudflare (wrangler.toml or the
+ *   dashboard, which keep_vars keeps): its network checks no ports.
  *
  * SITE_URL, VIEWER_URL or DEPLOY_URL set to a URL that is not usable counts
  * as unset, and the console says so once per isolate. An entry of
@@ -49,16 +64,21 @@
  * request.
  *
  * Private addresses: fetch= reads the URLs that a page names, and the check
- * below (sanitizeUrl) refuses only local names and ports. The runtime's
- * network must refuse loopback, private, link-local and other internal
- * addresses, as Cloudflare's does and workerd's default network
- * (allow = ["public"]) does. Never run it where the network allows them,
- * such as wrangler dev (Miniflare allows private addresses). The
- * self-hosted image runs it behind src/main/server/selfhost/egress.mjs
- * (ports and local names, on every redirect too) and the network of
- * network.capnp there (test/selfhost-network), which also refuse a SITE_URL
- * on an internal address or port: the image must reach its own site another
- * way (see the Limits of network.capnp).
+ * below (sanitizeUrl) refuses only local names and ports (ports only
+ * without OUTBOUND_CHECKS_PORTS). The runtime's network must refuse
+ * loopback, private, link-local and other internal addresses, as
+ * Cloudflare's does and workerd's default network (allow = ["public"])
+ * does. Never run it where the network allows them, such as wrangler dev
+ * (Miniflare allows private addresses). The self-hosted image runs it
+ * behind src/main/server/selfhost/egress.mjs (ports and local names, on
+ * every redirect too) and the network of network.capnp there
+ * (test/selfhost-network), which also refuse a SITE_URL on an internal
+ * address or port: the image must reach its own site another way (see the
+ * Limits of network.capnp). A file whose request the network refuses
+ * (its address, or a redirect's) or fails (a certificate that the runtime
+ * does not trust, a connection that breaks) is left out, as a URL that
+ * sanitizeUrl refuses: the script answers with the other files, and
+ * nothing of the error reaches it (readCachedUrls).
  *
  * TODO
  * 
@@ -272,7 +292,7 @@ async function handleRequest(request, event)
     {
         let config = getConfig();
 
-        if (config.site == null)
+        if (config.files == null)
         {
             return new Response(null,
                 {
@@ -347,9 +367,10 @@ async function handleRequest(request, event)
 let configWarned = {};
 
 /**
- * The variables (see the header): {site, viewer, servletHosts, deployUrl,
- * prefixes, lastModified}, null or an empty list when unset. A URL that is
- * not usable counts as unset, with one console line per isolate.
+ * The variables (see the header): {site, files (FILES_URL, else the site),
+ * viewer, servletHosts, deployUrl, prefixes, lastModified}, null or an empty
+ * list when unset. A URL that is not usable counts as unset, with one
+ * console line per isolate.
  */
 function getConfig()
 {
@@ -390,15 +411,33 @@ function getConfig()
         }
     };
 
-    let site = text((typeof SITE_URL !== 'undefined') ? SITE_URL : null);
-    let siteUrl = (site != null) ? httpUrl(site, false) : null;
-    // The site and its path, without the trailing /
-    site = (siteUrl != null) ? (siteUrl.origin + siteUrl.pathname).replace(/\/+$/, '') : null;
+    // The origin and path of an http or https URL without user, password,
+    // query and fragment, without the trailing /, else null
+    let siteOf = function(value)
+    {
+        let url = (value != null) ? httpUrl(value, false) : null;
 
-    if (site == null)
+        return (url != null) ? (url.origin + url.pathname).replace(/\/+$/, '') : null;
+    };
+    let siteText = text((typeof SITE_URL !== 'undefined') ? SITE_URL : null);
+    let site = siteOf(siteText);
+    let filesText = text((typeof FILES_URL !== 'undefined') ? FILES_URL : null);
+    let files = siteOf(filesText);
+
+    if (filesText != null && files == null)
+    {
+        warn('FILES_URL', 'is not an http or https URL without user, password, query and fragment; ' +
+            'reading the files from SITE_URL');
+    }
+
+    files = (files != null) ? files : site;
+
+    // Unset is no mistake where FILES_URL is set (the self-hosted image
+    // without DRAWIO_BASE_URL)
+    if (site == null && (siteText != null || files == null))
     {
         warn('SITE_URL', 'is not set to an http or https URL without user, password, query and fragment; ' +
-            'every request answers 500');
+            ((files == null) ? 'every request answers 500' : '/i/ answers 500'));
     }
 
     let viewer = text((typeof VIEWER_URL !== 'undefined') ? VIEWER_URL : null);
@@ -409,7 +448,8 @@ function getConfig()
 
         if (viewerUrl == null)
         {
-            warn('VIEWER_URL', 'is not an http or https URL without user and password; using SITE_URL/js/viewer-static.min.js');
+            warn('VIEWER_URL', 'is not an http or https URL without user and password; using SITE_URL/js/viewer-static.min.js ' +
+                '(without SITE_URL the viewer next to the loader)');
         }
 
         viewer = (viewerUrl != null) ? viewerUrl.href : null;
@@ -437,6 +477,8 @@ function getConfig()
 
     return {
         site: site,
+        files: files,
+        // null: next to the viewer loader (createEmbedJavaScript)
         viewer: (viewer != null) ? viewer : ((site != null) ? site + '/js/viewer-static.min.js' : null),
         servletHosts: list((typeof SERVLET_EMBED_HOSTS !== 'undefined') ? SERVLET_EMBED_HOSTS : null)
             .map(function(host) { return host.toLowerCase(); }),
@@ -455,7 +497,10 @@ function getConfig()
         {
             return prefix.path.length > 0;
         }),
-        lastModified: text((typeof EMBEDJS_LAST_MODIFIED !== 'undefined') ? EMBEDJS_LAST_MODIFIED : null)
+        lastModified: text((typeof EMBEDJS_LAST_MODIFIED !== 'undefined') ? EMBEDJS_LAST_MODIFIED : null),
+        // 1 (trimmed, as text() reads every variable): any other value keeps
+        // the check of the ports here
+        outboundChecksPorts: text((typeof OUTBOUND_CHECKS_PORTS !== 'undefined') ? OUTBOUND_CHECKS_PORTS : null) == '1'
     };
 }
 
@@ -474,8 +519,10 @@ async function writeEmbedResponse(params, event, config)
 {
     // The files of fetch= first, before the build slot: a server that
     // answers slowly or never must not hold up every build with stencils. A
-    // request without s= (the editor's HTML embeds) never waits
-    let setCachedUrls = await readCachedUrls(params.getAll('fetch'));
+    // request without s= (the editor's HTML embeds) never waits. Only with
+    // SITE_URL: a server without it (FILES_URL alone) relays no URL
+    let setCachedUrls = await readCachedUrls((config.site != null) ? params.getAll('fetch') : null,
+        config.outboundChecksPorts);
     let sparam = params.get('s');
     let build = async function()
     {
@@ -510,7 +557,7 @@ async function createEmbedJavaScript(sparam, setCachedUrls, config)
 {
     let stencils = await collectStencils(sparam, function(file, xmlContent)
     {
-        return readFile(config.site + file, xmlContent);
+        return readFile(config.files + file, xmlContent);
     }, false, 0);
     let result = stencils.result, js = stencils.js;
 
@@ -518,19 +565,62 @@ async function createEmbedJavaScript(sparam, setCachedUrls, config)
     return {incomplete: stencils.incomplete, text: 'window.onDrawioViewerLoad = function() {' + setCachedUrls
             + 'mxStencilRegistry.parseStencilSets(' + result
             + ');' + js + 'GraphViewer.processElements(); };'
-            + 'var t = document.getElementsByTagName(\'script\');'
+            + ((config.viewer == null) ? OWN_VIEWER_LOADER :
+            'var t = document.getElementsByTagName(\'script\');'
             + 'if (t != null && t.length > 0) {'
             + 'var script = document.createElement(\'script\');'
             + 'script.type = \'text/javascript\';script.src = '
             + jsString(config.viewer) + ';'
-            + 't[0].parentNode.appendChild(script);}'};
+            + 't[0].parentNode.appendChild(script);}')};
 }
 
 /**
- * The files of fetch= for the viewer loader, as statements that put them in
- * GraphViewer.cachedUrls
+ * Adds the viewer next to the viewer loader (no VIEWER_URL and no SITE_URL):
+ * js/viewer-static.min.js in the folder of the address that the page loaded
+ * the loader from (the context path included), as the src attribute of
+ * document.currentScript names it while the loader runs. Not the host of
+ * the request, which a client sends as it likes.
+ *
+ * Fails closed, adding no viewer:
+ * - where the current script is no script element: a page that renders
+ *   <img name="currentScript"> (DOM clobbering, as webpack's
+ *   CVE-2024-43788) would choose the viewer's address;
+ * - where there is no current script (the loader's text inline in the
+ *   page, or loaded as a module): a path relative to the page would follow
+ *   its <base href>;
+ * - where the src attribute is no absolute http or https URL (new URL
+ *   without a base throws for any other, and parses an absolute one as the
+ *   fetch of the loader did). The script's src property resolves a
+ *   relative attribute against the <base href> of the moment, which a page
+ *   that renders user HTML may get after the tag (a deferred or async
+ *   script). Tolerance: a page that names the loader with a relative or
+ *   protocol-relative src gets no viewer, and needs DRAWIO_BASE_URL or
+ *   DRAWIO_VIEWER_URL.
+ * Without a viewer it says so in the page's console (nothing goes to the
+ * server).
  */
-async function readCachedUrls(urls)
+const OWN_VIEWER_LOADER = '(function(c){var a=false;try{if(typeof HTMLScriptElement!=\'undefined\'&&' +
+    'c instanceof HTMLScriptElement){var u=new URL(String(c.getAttribute(\'src\')));' +
+    'if(u.protocol==\'http:\'||u.protocol==\'https:\'){var t=document.getElementsByTagName(\'script\');' +
+    'if(t!=null&&t.length>0){var e=document.createElement(\'script\');e.type=\'text/javascript\';' +
+    'e.src=new URL(\'js/viewer-static.min.js\',u).href;t[0].parentNode.appendChild(e);a=true;}}}}catch(x){}' +
+    'if(!a&&typeof console!=\'undefined\'&&console.warn){console.warn(\'draw.io: embed2.js adds no viewer: ' +
+    'load it with an absolute http or https src, or set DRAWIO_BASE_URL or DRAWIO_VIEWER_URL on its server\');}' +
+    '})(document.currentScript);';
+
+/**
+ * The files of fetch= for the viewer loader, as statements that put them in
+ * GraphViewer.cachedUrls. The viewer reads a URL that is left out itself.
+ * Left out: a URL that sanitizeUrl refuses (with anyPort, one with a port
+ * is not refused for it: the outbound checks the ports), an error answer,
+ * and a request that fails (the network refuses the address of the URL or
+ * of a redirect, the runtime does not trust the certificate, the connection
+ * breaks); the URLs after it are read. Left out with the URLs after it: a
+ * file over the rest of MAX_SIZE, and the files not read by FETCH_DEADLINE.
+ * Every URL that is requested counts towards MAX_FETCH_URLS, one that fails
+ * too, and the bytes of a body that breaks count towards MAX_SIZE.
+ */
+async function readCachedUrls(urls, anyPort)
 {
     let setCachedUrls = '';
 
@@ -543,11 +633,12 @@ async function readCachedUrls(urls)
         for (let i = 0; i < urls.length && completed.size < MAX_FETCH_URLS; i++)
         {
             // Checks if URL already fetched to avoid duplicates
-            if (!completed.has(urls[i]) && sanitizeUrl(urls[i]))
+            if (!completed.has(urls[i]) && sanitizeUrl(urls[i], anyPort))
             {
                 completed.add(urls[i]);
                 signal = signal || AbortSignal.timeout(FETCH_DEADLINE);
                 let response = null, bytes = null;
+                let received = {size: 0};
 
                 try
                 {
@@ -570,18 +661,27 @@ async function readCachedUrls(urls)
                         break;
                     }
 
-                    bytes = await readBytes(response, sizeLimit);
+                    bytes = await readBytes(response, sizeLimit, received);
                 }
                 catch (e)
                 {
                     // Past the deadline: this file and the ones after it are
-                    // left out; any other error ends the request as before
+                    // left out
                     if (signal.aborted)
                     {
                         break;
                     }
 
-                    throw e;
+                    // Any other error fails this file alone (D9 (b); until
+                    // December 2026 it failed the whole script with 400, and
+                    // no diagram of the page showed). Neither the script nor
+                    // the log gets anything of the error: its message may
+                    // name an internal address. The bytes of a body that
+                    // broke count towards MAX_SIZE as if they had been read,
+                    // else ten bodies that break just under it read ten
+                    // times MAX_SIZE
+                    sizeLimit -= received.size;
+                    continue;
                 }
 
                 let literal = (bytes != null) ? stringLiteral(bytes, sizeLimit) : null;
@@ -617,8 +717,11 @@ function cancelBody(response)
  * The bytes of the body of response, or null once more than limit bytes
  * have arrived (the rest is not read). They go into one buffer: a string per
  * chunk cost up to 32 bytes per byte when a server sends tiny chunks.
+ * received.size, if received is given, is the number of bytes kept so far,
+ * also when the body breaks and this throws. The body is cancelled whenever
+ * this does not read it to the end.
  */
-async function readBytes(response, limit)
+async function readBytes(response, limit, received)
 {
     let buffer = new Uint8Array(0);
     let size = 0;
@@ -627,34 +730,53 @@ async function readBytes(response, limit)
     {
         let reader = response.body.getReader();
 
-        for (;;)
+        try
         {
-            let chunk = await reader.read();
-
-            if (chunk.done)
+            for (;;)
             {
-                break;
+                let chunk = await reader.read();
+
+                if (chunk.done)
+                {
+                    break;
+                }
+
+                let bytes = chunk.value;
+
+                if (size + bytes.byteLength > limit)
+                {
+                    reader.cancel().catch(function() {});
+
+                    return null;
+                }
+                else if (size + bytes.byteLength > buffer.byteLength)
+                {
+                    // Doubles, at most up to the limit
+                    let grown = new Uint8Array(Math.min(limit, Math.max(buffer.byteLength * 2,
+                        size + bytes.byteLength, 64 * 1024)));
+                    grown.set(buffer.subarray(0, size));
+                    buffer = grown;
+                }
+
+                buffer.set(bytes, size);
+                size += bytes.byteLength;
+
+                if (received != null)
+                {
+                    received.size = size;
+                }
             }
+        }
+        catch (e)
+        {
+            // An error of the reading, not of the stream (a chunk that is no
+            // bytes, a buffer that cannot grow), leaves the body open: the
+            // caller goes on with the next URL, so the connection would be
+            // held until the deadline. Cancelling an errored stream does
+            // nothing
+            reader.cancel().catch(function() {});
 
-            let bytes = chunk.value;
-
-            if (size + bytes.byteLength > limit)
-            {
-                reader.cancel().catch(function() {});
-
-                return null;
-            }
-            else if (size + bytes.byteLength > buffer.byteLength)
-            {
-                // Doubles, at most up to the limit
-                let grown = new Uint8Array(Math.min(limit, Math.max(buffer.byteLength * 2,
-                    size + bytes.byteLength, 64 * 1024)));
-                grown.set(buffer.subarray(0, size));
-                buffer = grown;
-            }
-
-            buffer.set(bytes, size);
-            size += bytes.byteLength;
+            throw e;
         }
     }
 
@@ -888,7 +1010,7 @@ async function servedDeploy(config)
 
     if (config.deployUrl == null)
     {
-        return {base: config.site, lastModified: null, init: null};
+        return {base: config.files, lastModified: null, init: null};
     }
     else if (servedDeployCache != null && servedDeployCache.expires > now)
     {
@@ -897,7 +1019,7 @@ async function servedDeploy(config)
 
     try
     {
-        let response = await fetch(config.site + '/version.json');
+        let response = await fetch(config.files + '/version.json');
 
         if (response.ok)
         {
@@ -923,7 +1045,7 @@ async function servedDeploy(config)
         // Falls through to the site's files
     }
 
-    return {base: config.site, lastModified: null, init: null};
+    return {base: config.files, lastModified: null, init: null};
 }
 
 /**
@@ -1153,7 +1275,11 @@ async function readFile(url, xmlContent, init)
  */
 function imgurRedirect(request, url, config)
 {
-    if (request.method != 'GET' && request.method != 'HEAD')
+    if (config.site == null)
+    {
+        return new Response(null, {status: 500, statusText: 'Internal Server Error'});
+    }
+    else if (request.method != 'GET' && request.method != 'HEAD')
     {
         return new Response(null, {status: 405, headers: {'Allow': 'GET, HEAD'}});
     }
@@ -1167,7 +1293,12 @@ function imgurRedirect(request, url, config)
         '&edit=' + encodeURIComponent(config.site + '/?url=' + picture)}});
 }
 
-function sanitizeUrl(url)
+/**
+ * Whether fetch= may request url: http or https, no local name, and no port
+ * but the scheme's default one unless anyPort (OUTBOUND_CHECKS_PORTS: the
+ * outbound checks the ports)
+ */
+function sanitizeUrl(url, anyPort)
 {
     if (url != null)
     {
@@ -1175,12 +1306,13 @@ function sanitizeUrl(url)
         {
             let parsedUrl = new URL(url);
             let protocol = parsedUrl.protocol;
-            let host = parsedUrl.host.toLowerCase();
+            // The name without the port, which anyPort lets through
+            let host = parsedUrl.hostname.toLowerCase();
             
             // Internal addresses: the runtime's network refuses them (see the
             // header)
             return (protocol == 'http:' || protocol == 'https:')
-                    && parsedUrl.port == ''
+                    && (anyPort || parsedUrl.port == '')
                     && !host.endsWith('.internal')
                     && !host.endsWith('.local')
                     && host.indexOf('localhost') < 0

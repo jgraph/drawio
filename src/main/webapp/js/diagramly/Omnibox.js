@@ -275,7 +275,8 @@
 	};
 
 	/**
-	 * Adds Find in Diagram.
+	 * Adds Find in Diagram, followed by Find Shape … in Diagram where shapes of
+	 * the diagram are of the kind that the words name (see getFindShapeEntry).
 	 */
 	var omniboxGetSearchEntries = Omnibox.prototype.getSearchEntries;
 
@@ -291,9 +292,88 @@
 				{
 					ui.showSearchWindow(ui.editor.graph.isEnabled(), query);
 				}});
+
+			var findShape = this.getFindShapeEntry(query);
+
+			if (findShape != null)
+			{
+				result.push(findShape);
+			}
 		}
 
 		return result;
+	};
+
+	/**
+	 * Returns the entry Find Shape … in Diagram for the given text, with the
+	 * number of shapes of the diagram whose kind it names (eg. ellipse or
+	 * ellipses, see EditorUi.findShapesOfKind) as the detail, or null if no
+	 * shape matches. Where the omnibox read a part of the cells only (see
+	 * EditorUi.maxShapeKindCells), the number is the least (eg. 2+ shapes),
+	 * and the entry has no number where no shape of the part matches, as
+	 * Find reads every page. It opens Find with the shape type (see
+	 * FindWindow), which selects the first of these shapes, and Find (Enter)
+	 * and its previous button (Shift+Enter) go to the next and the previous
+	 * one on all pages.
+	 */
+	Omnibox.prototype.getFindShapeEntry = function(query)
+	{
+		var ui = this.editorUi;
+		var result = null;
+
+		if (ui.getShapeKindWords(query) != null)
+		{
+			var found = ui.findShapesOfKind(query, this.getShapeKindIndex());
+
+			if (found.total > 0 || found.partial)
+			{
+				result = {group: 'search', icon: Editor.selectImage,
+					label: mxResources.get('findShapeInDiagramFor', [query], 'Find Shape \'{1}\' in Diagram'),
+					detail: (found.partial) ? ((found.total > 0) ? mxResources.get('toastShapes',
+						[found.total + '+'], '{1} shapes') : null) : ((found.total == 1) ?
+						mxResources.get('toastOneShape', null, '1 shape') :
+						mxResources.get('toastShapes', [found.total], '{1} shapes')),
+					enabled: true, run: function()
+					{
+						var graph = ui.editor.graph;
+
+						// Leaves an entered group, as the shapes of the whole diagram are counted
+						if (graph.view.currentRoot != null)
+						{
+							graph.home();
+						}
+
+						ui.showSearchWindow(false, query, true);
+					}};
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the shapes of the diagram for Find Shape … in Diagram (see
+	 * EditorUi.getShapeKindIndex), read once per opening of the omnibox (with
+	 * its entries), and again once the map of the sidebar is loaded, which
+	 * adds the names of its palettes.
+	 */
+	Omnibox.prototype.getShapeKindIndex = function()
+	{
+		var ui = this.editorUi;
+		var sidebar = ui.sidebar;
+		var loaded = sidebar != null && typeof sidebar.isStyleToLibsLoaded === 'function' &&
+			sidebar.isStyleToLibsLoaded();
+
+		if (this.shapeKindIndex == null || this.entries == null ||
+			this.shapeKindIndexEntries != this.entries ||
+			this.shapeKindIndexLoaded != loaded)
+		{
+			this.shapeKindIndex = ui.getShapeKindIndex();
+			this.shapeKindIndexEntries = this.entries;
+			this.shapeKindIndexLoaded = loaded;
+		}
+
+		return this.shapeKindIndex;
 	};
 
 	/**

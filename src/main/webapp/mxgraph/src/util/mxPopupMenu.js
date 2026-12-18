@@ -464,7 +464,7 @@ mxPopupMenu.prototype.addItem = function(title, image, funct, parent, iconCls, e
 };
 
 /**
- * Adds a checkmark to the given menuitem.
+ * Adds a checkmark to the given menuitem and returns its image.
  */
 mxPopupMenu.prototype.addCheckmark = function(item, icon)
 {
@@ -473,6 +473,8 @@ mxPopupMenu.prototype.addCheckmark = function(item, icon)
 	var img = this.addImage(item.firstChild.nextSibling, icon);
 	img.style.marginTop = '-2px';
 	img.style.left = '6px';
+
+	return img;
 };
 
 /**

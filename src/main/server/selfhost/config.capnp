@@ -8,18 +8,27 @@
 #
 # entrypoint.sh (next to this file) reads <NAME>_FILE into each variable
 # below and sets DRAWIO_BASE_URL from DRAWIO_SERVER_URL (or the other way),
-# then runs the command, by default workerd serve --verbose config.capnp.
+# then runs the command, by default workerd serve --verbose with tls.capnp
+# (this config and https on 8443, with the certificate that it puts in
+# place) or, where it has none, this config.
 # --verbose: workerd prints the workers' console lines (their log, which has
 # no other way out here) only with it. --directory-path: the directory of
 # the webapp (the built src/main/webapp), if not the path below.
-# --socket-addr http=<address>: another address than *:8080.
+# --socket-addr http=<address>: another address than *:8080. network.capnp
+# imports the deny list of /proxy and the fetch= files of /embed2.js
+# (/denied.capnp) from the import path: for a workerd serve, with or without
+# a command, entrypoint.sh puts the list of the start (with the server's own
+# addresses) first in it and this folder last (-I). A start without
+# entrypoint.sh needs -I <this folder> (network.capnp's list alone).
 #
 # The variables are those of the Java image (fromEnvironment below; unset
 # is the default of each):
 # - DRAWIO_SERVER_URL, DRAWIO_BASE_URL: the address of the server; the last
-#   segment of its path is the context path (router.mjs). /embed2.js needs
-#   DRAWIO_BASE_URL (the site whose shapes and stencils it reads, and its
-#   viewer unless DRAWIO_VIEWER_URL is set), else it answers 500.
+#   segment of its path is the context path (router.mjs). /embed2.js loads
+#   the viewer of DRAWIO_BASE_URL, and without it the viewer next to itself,
+#   where the page loaded it from; it reads the shapes and stencils from the
+#   webapp either way (siteFiles below), and the files of fetch= only with
+#   DRAWIO_BASE_URL.
 # - DRAWIO_VIEWER_URL: the viewer script that /embed2.js loads, and that
 #   embeds of the editor load.
 # - DRAWIO_CSP_HEADER, DRAWIO_LIGHTBOX_URL, DRAWIO_APP_ICON_URL,
@@ -30,7 +39,13 @@
 # - ENABLE_DRAWIO_PROXY: 1 serves /proxy (404 otherwise).
 # - DRAWIO_PROXY_ALLOWED_PORTS, ALLOW_INTERNAL_10_NET: what /proxy and the
 #   fetch= files of /embed2.js may reach besides the public internet on the
-#   default ports (egress.mjs, network.capnp).
+#   default ports (egress.mjs, network.capnp; embed2 leaves the ports of
+#   fetch= to egress.mjs, OUTBOUND_CHECKS_PORTS below).
+# - DRAWIO_PROXY_DENIED_ADDRESSES (entrypoint.sh, not a binding): addresses
+#   and networks that they never reach, besides the internal ones and the
+#   server's own that it sees on its interfaces (network.capnp imports the
+#   list that the entrypoint writes, /denied.capnp), such as the machine's
+#   public address behind Docker's bridge network or NAT.
 # - DRAWIO_GOOGLE_*, DRAWIO_MSGRAPH_*, DRAWIO_GITLAB_*, DRAWIO_GITHUB_*,
 #   DRAWIO_AUTH_STATE_STORE, DRAWIO_USE_HTTP: the sign-ins (auth.mjs).
 #
@@ -47,8 +62,15 @@
 using Workerd = import "/workerd/workerd.capnp";
 using Net = import "network.capnp";
 
+# Without https; tls.capnp is this config with the https socket on 8443
 const config :Workerd.Config = (
-  services = [
+  services = .services,
+  sockets = [.httpSocket],
+);
+
+const httpSocket :Workerd.Socket = (name = "http", address = "*:8080", http = (), service = "router");
+
+const services :List(Workerd.Service) = [
     (name = "router", worker = .router),
     (name = "static", worker = .static),
     (name = "preconfig", worker = .preconfig),
@@ -64,11 +86,7 @@ const config :Workerd.Config = (
     (name = "internet10", network = Net.publicAnd10Net),
     (name = "backends", network = Net.backends),
     (name = "nowhere", network = Net.nowhere),
-  ],
-  sockets = [
-    (name = "http", address = "*:8080", http = (), service = "router"),
-  ],
-);
+];
 
 const router :Workerd.Worker = (
   modules = [(name = "router.mjs", esModule = embed "router.mjs")],
@@ -137,10 +155,21 @@ const embed2 :Workerd.Worker = (
   compatibilityDate = "2022-07-12",
   bindings = [
     (name = "SITE_URL", fromEnvironment = "DRAWIO_BASE_URL"),
+    (name = "FILES_URL", text = .siteFiles),
     (name = "VIEWER_URL", fromEnvironment = "DRAWIO_VIEWER_URL"),
+    # embed2Egress checks the port of every request of fetch=, redirects
+    # included, as for /proxy (DRAWIO_PROXY_ALLOWED_PORTS): embed2 leaves the
+    # ports to it, where on Cloudflare it takes only the default ones
+    (name = "OUTBOUND_CHECKS_PORTS", text = "1"),
   ],
   globalOutbound = "embed2Egress",
 );
+
+# Where embed2 reads the files of its site (FILES_URL): a name that no
+# resolver answers (.invalid, RFC 6761), which embed2Egress maps onto the
+# static files, so that /embed2.js reads the webapp also without
+# DRAWIO_BASE_URL, as the Java EmbedServlet2 did
+const siteFiles :Text = "http://site.invalid";
 
 # The module names keep the folders of the repository, so that the entry's
 # import of ../workers/auth/core.mjs resolves
@@ -193,6 +222,7 @@ const embed2Egress :Workerd.Worker = (
     (name = "DRAWIO_PROXY_ALLOWED_PORTS", fromEnvironment = "DRAWIO_PROXY_ALLOWED_PORTS"),
     (name = "SITE", service = "static"),
     (name = "SITE_URL", fromEnvironment = "DRAWIO_BASE_URL"),
+    (name = "FILES_URL", text = .siteFiles),
   ],
   globalOutbound = "nowhere",
 );

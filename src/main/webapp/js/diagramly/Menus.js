@@ -1251,10 +1251,15 @@
 
 			freehandAction.setToggleAction(true);
 
+			// On while the window draws or Hide took it away: Escape and Stop
+			// drawing keep the window of Classic and Simple, where the item
+			// starts drawing again
 			freehandAction.setSelectedCallback(function()
 			{
-				return editorUi.freehandWindow != null && (editorUi.freehandWindow.window.isVisible() ||
-					editorUi.freehandWindow.isOptionsHidden());
+				var wnd = editorUi.freehandWindow;
+
+				return wnd != null && ((wnd.window.isVisible() && wnd.isDrawing()) ||
+					wnd.isOptionsHidden());
 			});
 		}
 
@@ -2032,10 +2037,11 @@
 		action.setToggleAction(true);
 		action.setSelectedCallback(function() { return graph.shadowVisible; });
 
-		// The version at the end of the Help menu: About draw.io where the
-		// row aboutDialog is on (isAboutDialogEnabled, MessageTemplate.js),
-		// Shift switches the debug output
-		editorUi.actions.put('about', new Action('v' + EditorUi.VERSION, function(arg1, evt)
+		// The version at the end of the Help menu (getAppVersion: the one of
+		// the desktop app in the desktop app): About draw.io where the row
+		// aboutDialog is on (isAboutDialogEnabled, MessageTemplate.js), Shift
+		// switches the debug output
+		editorUi.actions.put('about', new Action('v' + editorUi.getAppVersion(), function(arg1, evt)
 		{
 			if (!mxEvent.isShiftDown(evt) && editorUi.isAboutDialogEnabled())
 			{
@@ -2083,8 +2089,10 @@
 		editorUi.actions.addAction('keyboardShortcuts...', function()
 		{
 			// The sheet of the actions in the Classic skin where the feature
-			// shortcutsDialog is on (Simple, ShortcutsSheet.js; Fusion shows
-			// its skin, SimpleHelp.js), else shortcuts.svg as before
+			// shortcutsDialog is on (Simple, and Classic, Sketch, Minimal and
+			// Atlas in the web app and the desktop app, ShortcutsSheet.js;
+			// Fusion shows its skin, SimpleHelp.js), else shortcuts.svg as
+			// before (in the desktop app with shortcutsDialog=0)
 			if (typeof editorUi.isShortcutsSheetEnabled === 'function' &&
 				editorUi.isShortcutsSheetEnabled())
 			{
@@ -4213,10 +4221,11 @@
 								JSON.stringify(hiddenTagsMap || {})));
 						}
 
+						// The link has the layout of the form of Publish › Link
 						var dlg = new EmbedDialog(editorUi, editorUi.createLink(linkTarget, linkColor,
 							allPages, lightbox, editLink, layers, (link == 'public') ? publicUrl : null,
 							link == 'copy', params, null, currentPage, null, darkMode, linkIcons, tooltipIcons,
-							viewerUi));
+							viewerUi), null, null, null, null, null, null, null, null, 'publishLinkDialog');
 						editorUi.showDialog(dlg.container, 450, 270, true, true, null, false, null, new mxRectangle(0, 0, 400, 250));
 						dlg.init();
 					}, null, true, null, true);
@@ -5153,6 +5162,10 @@
 
 			var ui = new EditorUi(new Editor(true), document.createElement('div'), true);
 
+			// Follows the system as the editor does, not as the dark parameter
+			// set above (EditorUi.darkModeOfUrl)
+			ui.darkModeOfUrl = editorUi.darkModeOfUrl;
+
 			EditorUi.prototype.updateActionStates = origUpdateActionStates;
 			EditorUi.prototype.addBeforeUnloadListener = origAddBeforeUnload;
 			EditorUi.prototype.addChromelessClickHandler = origAddChromelessClick;
@@ -5853,13 +5866,38 @@
 					editorUi.keyHandler.setEnabled(keyHandlerEnabled);
 					frame.style.pointerEvents = 'none';
 
-					// Gives the focus back if it was in the presentation
-					var active = document.activeElement;
+					// Gives the focus back if it was in the presentation, to the diagram
+					// if the element that had it is gone (eg. the field of the omnibox).
+					// The diagram gets the focus without its focus ring, as after a
+					// dialog (EditorUi.hideDialog), however the presentation closes
+					// (Kym, 14 December 2026: "the drawing canvas is always
+					// highlighted"): it would take :focus-visible from the frame after
+					// Escape or another key in the presentation, and where a clicked
+					// button takes no focus (Safari, Firefox on macOS) also after a
+					// click on ✕ (see EditorUi.init)
+					var isFocusLost = function()
+					{
+						var active = document.activeElement;
 
-					if (active == null || active == document.body || frame.contains(active))
+						return active == null || active == document.body || frame.contains(active);
+					};
+
+					if (isFocusLost())
 					{
 						ForceExplorer.restoreFocus(previousFocus);
+
+						if (isFocusLost())
+						{
+							ForceExplorer.restoreFocus(editorUi.editor.graph.container);
+						}
+
+						editorUi.editor.graph.container.classList.remove('geFocusVisible');
 					}
+
+					// The frame takes no focus while it fades out: the editor of the
+					// presentation keeps its listeners until the frame is removed, and
+					// a focus in the frame would then fall to the page
+					frame.inert = true;
 
 					// Restores the global state at once, as another presentation may
 					// be opened during the animation and would save this state
@@ -5896,6 +5934,10 @@
 					else
 					{
 						ui.destroy();
+
+						// The editors take no Escape: the presentation's would move
+						// the focus back into the frame while it fades out
+						mxEvent.consume(evt);
 					}
 				}
 				else if ((evt.keyCode == 37 || evt.keyCode == 39) && !mxEvent.isShiftDown(evt) &&
@@ -6893,6 +6935,13 @@
 
 			if (scrollToCellId != null)
 			{
+				// The comments of the cell are shown and flash, also in
+				// a window that was minimized (which it keeps otherwise)
+				if (this.commentsWindow.window.minimized)
+				{
+					this.commentsWindow.window.toggleMinimized();
+				}
+
 				this.commentsWindow.scrollToCell(scrollToCellId);
 			}
 
@@ -7487,6 +7536,24 @@
 				if (editorUi.isOrganizationAdminVisible != null && editorUi.isOrganizationAdminVisible())
 				{
 					this.addMenuItems(menu, ['organizationAdmin'], parent);
+				}
+
+				// All settings... as the last item of Classic and Atlas, as in
+				// Simple above (the driver, 16 December 2026); the menubar
+				// (createMenubar of grapheditor) shows this menu without
+				// Menus.addMenu, there appendPluginMenuItems adds the item after
+				// the items of plugins (SettingsLayouts.js)
+				if (!this.allSettingsMenu && editorUi.isAllSettingsShown != null &&
+					editorUi.isAllSettingsShown())
+				{
+					var place = (this.allSettingsPlace != null) ? this.allSettingsPlace : {};
+					place.count = menu.itemCount;
+					place.separator = (parent || menu).willAddSeparator == true;
+
+					if (this.allSettingsPlace == null)
+					{
+						menu.allSettingsPlace = place;
+					}
 				}
 			}
 		})));

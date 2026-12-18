@@ -1618,9 +1618,31 @@ Menus.prototype.addMenuItem = function(menu, key, parent, trigger, sprite, label
 		}), parent, sprite, action.isEnabled());
 		
 		// Adds checkmark image
-		if (action.toggleAction && action.isSelected())
+		if (action.toggleAction && item != null)
 		{
-			menu.addCheckmark(item, Editor.checkmarkImage);
+			var checkmark = (action.isSelected()) ? menu.addCheckmark(item, Editor.checkmarkImage) : null;
+
+			// Sets the checkmark of the open menu to the state of the action
+			// (EditorUi.updateMenuToggles)
+			item.updateMenuToggle = function()
+			{
+				var selected = action.isSelected();
+
+				if (selected && checkmark == null)
+				{
+					checkmark = menu.addCheckmark(item, Editor.checkmarkImage);
+				}
+				else if (!selected && checkmark != null)
+				{
+					if (checkmark.parentNode != null)
+					{
+						checkmark.parentNode.removeChild(checkmark);
+					}
+
+					checkmark = null;
+					item.setAttribute('aria-checked', 'false');
+				}
+			};
 		}
 
 		this.addShortcut(item, action, menu.hideShortcuts);

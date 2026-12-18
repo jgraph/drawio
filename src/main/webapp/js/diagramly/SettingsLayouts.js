@@ -1340,7 +1340,9 @@ EditorUi.prototype.createLanguagesLayout = function(elt, c, skin)
  * Units, Editing, Saving, Advanced) on the Form template, each row runs its
  * item. Fusion shows it for … › Settings… (the menu simpleSettings of
  * SimpleMenus.js), Simple for All settings..., the last item of its Settings
- * menu (the menu allSettings: the items of the Settings menu and Autosave).
+ * menu (the menu allSettings: the items of the Settings menu and Autosave),
+ * since 16 December 2026 also Sketch and Minimal (their Settings menu),
+ * Classic and Atlas (the last item of Extras).
  *
  * The layout (EditorUi.showSettingsDialog) takes a skin: the Classic skin
  * (SettingsDialogLayout.skins.classic, docs/dialog-style-guide.md, its CSS
@@ -1429,9 +1431,9 @@ SettingsDialogLayout.currentChoices = {
 /**
  * Returns true if Simple has All settings... (the Settings dialog in the
  * Classic skin): the feature settingsDialog of Editor.featureDefaults
- * (settingsDialog in the configuration and the URL), on in Simple, off in
- * Classic, Sketch, Minimal and Atlas. Fusion has its own Settings… (the
- * theme Fusion always has the dialog).
+ * (settingsDialog in the configuration and the URL), on in Simple and,
+ * online and in the desktop app, in Classic, Sketch, Minimal and Atlas.
+ * Fusion has its own Settings… (the theme Fusion always has the dialog).
  */
 Editor.isSettingsDialogEnabled = function()
 {
@@ -2225,24 +2227,30 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 };
 
 /**
- * Returns true if the Settings menu of Simple ends with All settings...: the
- * feature settingsDialog (Editor.isSettingsDialogEnabled) in the themes
- * whose Settings menu is the menu extras of Simple (Simple, and Sketch and
- * Minimal where the configuration or the URL turn it on), not in Fusion,
- * which has Settings… in its … menu, not in the viewer and not where the
- * configuration hides the Settings menu (hideMenuItems with extras, as
- * Menus.addSubmenu and isSimpleSettingsMenuShown of Fusion do), so the
+ * Returns true if the Settings menu (the menu extras) ends with All
+ * settings...: the feature settingsDialog (Editor.isSettingsDialogEnabled)
+ * in Simple, Sketch, Minimal, Classic (also ui=dark) and Atlas (the last
+ * four since the driver's decision of 16 December 2026, Every dialog of
+ * Fusion in every theme), not in Fusion, which has Settings… in its … menu,
+ * not in the viewer and not where the configuration hides the Settings menu
+ * (hideMenuItems with extras, as Menus.addSubmenu and
+ * isSimpleSettingsMenuShown of Fusion do, and in Classic and Atlas
+ * hideMenus with extras, which takes Extras from the menubar), so the
  * action search and the shape search do not offer it either.
  */
 EditorUi.prototype.isAllSettingsShown = function()
 {
 	// Menus.init asks before this.menus is set (hideMenuItems is on the
 	// prototype, see Editor.configure)
-	var hidden = ((this.menus != null) ? this.menus : Menus.prototype).hiddenMenuItems;
+	var menus = (this.menus != null) ? this.menus : Menus.prototype;
+	var hidden = menus.hiddenMenuItems;
+	var theme = Editor.getFeatureTheme();
 
-	// Simple without Fusion; Sketch and Minimal are never Fusion
+	// Simple without Fusion; Sketch, Minimal, Classic and Atlas are never Fusion
 	return (Editor.isSimpleClassic() || // SIMPLE-CLASSIC
-		Editor.currentTheme == 'sketch' || Editor.currentTheme == 'min') &&
+		theme == 'sketch' || theme == 'min' || ((theme == 'kennedy' || theme == 'atlas') &&
+		// Extras of the menubar of Classic and Atlas is gone with hideMenus
+		(menus.defaultMenuItems == null || mxUtils.indexOf(menus.defaultMenuItems, 'extras') >= 0))) &&
 		!this.editor.isChromelessView() && Editor.isSettingsDialogEnabled() &&
 		(hidden == null || !hidden['extras']);
 };
@@ -2268,8 +2276,39 @@ EditorUi.prototype.showAllSettingsDialog = function()
 	var menusAddMenu = Menus.prototype.addMenu;
 
 	/**
-	 * All settings... stays the last item of the Settings menu of Simple
-	 * where plugins add items to it (after menu.funct of extras or with
+	 * Adds All settings... to the given menu at the place that the menu
+	 * extras of Menus.js recorded: where it was if nothing came after it,
+	 * else after the items of plugins after a separator.
+	 */
+	var addAllSettings = function(menus, popupMenu, parent, place)
+	{
+		if (popupMenu.itemCount == place.count)
+		{
+			// The separator before the item as it was at its place, the one
+			// for plugins after it (menus without smart separators have it
+			// before the item)
+			if (popupMenu.smartSeparators)
+			{
+				(parent || popupMenu).willAddSeparator = place.separator;
+			}
+
+			menus.addMenuItem(popupMenu, 'allSettings', parent);
+
+			if (popupMenu.smartSeparators)
+			{
+				popupMenu.addSeparator(parent);
+			}
+		}
+		else
+		{
+			popupMenu.addSeparator(parent);
+			menus.addMenuItem(popupMenu, 'allSettings', parent);
+		}
+	};
+
+	/**
+	 * All settings... stays the last item of the Settings menu where plugins
+	 * add items to it (after menu.funct of extras or with
 	 * addPluginMenuItems): the menu extras of Menus.js records its place
 	 * (allSettingsPlace), the item follows Configuration... where nothing
 	 * came after it, or else the items of the plugins after a separator.
@@ -2296,28 +2335,26 @@ EditorUi.prototype.showAllSettingsDialog = function()
 
 		if (place.count != null)
 		{
-			if (popupMenu.itemCount == place.count)
-			{
-				// The separator before the item as it was at its place, the one
-				// for plugins after it (menus without smart separators have it
-				// before the item)
-				if (popupMenu.smartSeparators)
-				{
-					(parent || popupMenu).willAddSeparator = place.separator;
-				}
+			addAllSettings(this, popupMenu, parent, place);
+		}
+	};
 
-				this.addMenuItem(popupMenu, 'allSettings', parent);
+	var menusAppendPluginMenuItems = Menus.prototype.appendPluginMenuItems;
 
-				if (popupMenu.smartSeparators)
-				{
-					popupMenu.addSeparator(parent);
-				}
-			}
-			else
-			{
-				popupMenu.addSeparator(parent);
-				this.addMenuItem(popupMenu, 'allSettings', parent);
-			}
+	/**
+	 * The menubar of Classic and Atlas (createMenubar of grapheditor) shows
+	 * Extras without Menus.addMenu: the menu extras records the place of All
+	 * settings... in the popup menu, the item follows the items of plugins.
+	 */
+	Menus.prototype.appendPluginMenuItems = function(name, popupMenu, parent)
+	{
+		menusAppendPluginMenuItems.apply(this, arguments);
+
+		if (name == 'extras' && popupMenu != null && popupMenu.allSettingsPlace != null)
+		{
+			var place = popupMenu.allSettingsPlace;
+			popupMenu.allSettingsPlace = null;
+			addAllSettings(this, popupMenu, parent, place);
 		}
 	};
 
@@ -2366,7 +2403,11 @@ EditorUi.prototype.showAllSettingsDialog = function()
 				menus.allSettingsMenu = previous;
 			}
 
-			if (urlParams['embed'] != '1')
+			// Autosave of File where the Settings menu has none (Simple, Sketch
+			// and Minimal, see the menu extras of Menus.js; Extras of Classic
+			// and Atlas has it)
+			if (urlParams['embed'] != '1' && (Editor.currentTheme == 'simple' ||
+				Editor.currentTheme == 'sketch' || Editor.currentTheme == 'min'))
 			{
 				menus.addMenuItems(menu, ['autosave'], parent);
 			}

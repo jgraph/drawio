@@ -877,6 +877,7 @@ Omnibox.englishResources = {
 	"next": "Next",
 	"previous": "Previous",
 	"editableCopy": "Editable copy",
+	"toastOneShape": "1 shape",
 	"pageIsEmpty": "This page is empty",
 	"layerIsEmpty": "This layer is empty",
 	"layerEmptyHint": "Choose a layer with shapes in Layers.",

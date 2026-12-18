@@ -1339,6 +1339,82 @@ Editor.getLabelForStylename = function(name)
 };
 
 /**
+ * Words with capitals of their own, by their lower case: the acronyms and
+ * names that a title made from an ID or a file name in title case or in
+ * sentence case writes wrongly (Ai for ai-machine-learning, Uml for
+ * umlActor). Words that are also common English words (it, us, ar, am,
+ * ram, san) are not in the list.
+ */
+Editor.fixedCaseWords = {'2d': '2D', '3d': '3D', '4g': '4G', '5g': '5G',
+	'ai': 'AI', 'api': 'API', 'apis': 'APIs', 'archimate': 'ArchiMate',
+	'aws': 'AWS', 'bpmn': 'BPMN', 'c4': 'C4', 'cad': 'CAD', 'cd': 'CD',
+	'cdn': 'CDN', 'ci': 'CI', 'cli': 'CLI', 'cpu': 'CPU', 'crm': 'CRM',
+	'css': 'CSS', 'db': 'DB', 'ddos': 'DDoS', 'devops': 'DevOps', 'dfd': 'DFD',
+	'dns': 'DNS', 'er': 'ER', 'erd': 'ERD', 'erp': 'ERP', 'ftp': 'FTP',
+	'gcp': 'GCP', 'github': 'GitHub', 'gitlab': 'GitLab', 'gps': 'GPS',
+	'gpu': 'GPU', 'hr': 'HR', 'html': 'HTML', 'http': 'HTTP', 'https': 'HTTPS',
+	'iaas': 'IaaS', 'iam': 'IAM', 'ibm': 'IBM', 'id': 'ID', 'iot': 'IoT',
+	'ip': 'IP', 'json': 'JSON', 'k8s': 'K8s', 'kpi': 'KPI', 'lan': 'LAN',
+	'mfa': 'MFA', 'ml': 'ML', 'nfc': 'NFC', 'nosql': 'NoSQL', 'oci': 'OCI',
+	'os': 'OS', 'paas': 'PaaS', 'pc': 'PC', 'pdf': 'PDF', 'qr': 'QR',
+	'rss': 'RSS', 'saas': 'SaaS', 'sap': 'SAP', 'sdk': 'SDK', 'seo': 'SEO',
+	'siem': 'SIEM', 'sql': 'SQL', 'ssd': 'SSD', 'ssh': 'SSH', 'sso': 'SSO',
+	'ssl': 'SSL', 'svg': 'SVG', 'sysml': 'SysML', 'tcp': 'TCP', 'tls': 'TLS',
+	'tv': 'TV', 'udp': 'UDP', 'ui': 'UI', 'uml': 'UML', 'url': 'URL',
+	'usb': 'USB', 'ux': 'UX', 'vm': 'VM', 'vms': 'VMs', 'vpc': 'VPC',
+	'vpn': 'VPN', 'vr': 'VR', 'waf': 'WAF', 'wan': 'WAN', 'xml': 'XML',
+	'yaml': 'YAML'};
+
+/**
+ * Words that title case writes in lower case inside a title: articles,
+ * conjunctions and short prepositions.
+ */
+Editor.titleCaseMinorWords = ['a', 'an', 'and', 'as', 'at', 'but', 'by',
+	'for', 'from', 'in', 'into', 'nor', 'of', 'on', 'or', 'per', 'the', 'to',
+	'via', 'vs', 'with'];
+
+/**
+ * Returns the given title, made from an ID or a file name in title case or
+ * in sentence case, with the capitals of the words in fixedCaseWords (AI
+ * Machine Learning for Ai Machine Learning, UML actor for Uml actor). Only
+ * words in lower case or with one capital at the start change, so a word
+ * with capitals of its own, such as IOS or GitLab, stays as it is. With
+ * titleCase, the words of titleCaseMinorWords between two other words are
+ * written in lower case, too (Threats and Services for Threats And
+ * Services). Titles that people wrote must not go through this function.
+ */
+Editor.fixTitleCase = function(title, titleCase)
+{
+	if (title == null)
+	{
+		return title;
+	}
+
+	var words = Editor.fixedCaseWords;
+	var minor = Editor.titleCaseMinorWords;
+
+	return String(title).replace(/[A-Za-z0-9]+/g, function(word, offset, str)
+	{
+		if (/^[A-Z]?[a-z0-9]+$/.test(word))
+		{
+			var lc = word.toLowerCase();
+
+			if (Object.prototype.hasOwnProperty.call(words, lc))
+			{
+				return words[lc];
+			}
+			else if (titleCase && offset > 0 && str.charAt(offset - 1) == ' ' &&
+				str.charAt(offset + word.length) == ' ' && mxUtils.indexOf(minor, lc) >= 0)
+			{
+				return lc;
+			}
+		}
+
+		return word;
+	});
+};
+
+/**
  * Soundex algorithm for strings.
  * See https://www.codedrome.com/the-soundex-algorithm-in-javascript/
  */

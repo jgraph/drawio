@@ -620,6 +620,15 @@
 	Editor.featureNotAtlassian = {online: true, desktop: true, atlassian: false, embed: true};
 
 	/**
+	 * The defaults of a dialog of Fusion that the desktop app has as the web
+	 * app (the driver, 15 December 2026: "sodass Desktop die gleichen Dialoge
+	 * hat wie die Web-App ... wo das überhaupt möglich ist"), and Confluence
+	 * and Jira (atlassian) and the hosts of the embed mode (embed) later, see
+	 * Editor.featureDefaults.
+	 */
+	Editor.featureOnlineAndDesktop = {online: true, desktop: true, atlassian: false, embed: false};
+
+	/**
 	 * The switches of the features of the app and their defaults by theme and
 	 * platform (see Editor.isFeatureEnabled in grapheditor/Editor.js: the URL
 	 * wins over the configuration, which wins over the default of the theme).
@@ -711,21 +720,28 @@
 		// Print with a preview of its sheets and the paper on the Preview
 		// template (Editor.isPrintPreviewEnabled, createPrintLayout in
 		// PreviewDialog.js) in Classic, Simple, Sketch, Minimal and Atlas
-		// (the driver, 17 November 2026: the same dialog in the other themes);
-		// Fusion has its own print dialog with a preview
+		// (the driver, 17 November 2026: the same dialog in the other themes),
+		// in the web app and since 15 December 2026 in the desktop app, whose
+		// Print button calls PrintDialog.electronPrint (ElectronApp.js) as
+		// before; Fusion has its own print dialog with a preview
 		printPreview: {config: 'printPreview',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// One Export dialog for all formats on the Preview template: the
 		// actions of the formats open it with their format and a row of the
 		// formats (Editor.isExportDialogEnabled, createExportLayout in
 		// PreviewDialog.js) in Classic, Simple, Sketch, Minimal and Atlas
 		// (the driver, 17 November 2026: "The new Export... action and the
-		// export dialog needs to go into all themes, like Print"); Fusion is
+		// export dialog needs to go into all themes, like Print"), in the web
+		// app and since 15 December 2026 in the desktop app, where the actions
+		// of the formats save the file with its native Save dialog
+		// (saveData and saveLocalFile in ElectronApp.js) as before; Fusion is
 		// built on it
 		exportDialog: {config: 'exportDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// Short menus: File › Export... instead of Export as ▸ while the Export
 		// dialog is on (Menus.addExportEntry); false brings the submenu back.
 		// Classic keeps Export as ▸, whose entries open the Export dialog with
@@ -868,7 +884,21 @@
 		// Sketch, Minimal and Atlas keep the dialogs of before; Fusion is built
 		// on it
 		startScreen: {url: 'startScreen', config: 'startScreen',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
+		// Open from, Import from and Library from › Browser (the diagrams of
+		// the browser storage as rows), Import from and Library from › Device
+		// (a drop zone and Choose a File...) and Create (create=) on the
+		// layout of Fusion in the Classic skin (Editor.isOpenDialogEnabled,
+		// StartScreen.js), online in Classic, Simple, Sketch, Minimal and Atlas
+		// (the driver, 16 December 2026: every dialog of Fusion in every
+		// theme); the desktop app opens native file dialogs for them and has no
+		// browser storage and no create=, so it keeps them, as do embeds,
+		// Confluence and Jira and the public build; Fusion is built on it
+		openDialog: {url: 'openDialog', config: 'openDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
 		// Page Setup, Edit Data and the dialog of Edit Tooltip and Edit Note
 		// on the Form template of Fusion: the headline with what the dialog
 		// acts on, Paper, Background, Grid and More options of Page Setup, the
@@ -879,15 +909,32 @@
 		// createPageSetupLayout, createEditDataLayout and createMarkupLayout
 		// in FormTemplate.js) in the Classic skin in Simple, on every platform
 		// (the driver, 18 November 2026: Fusion's Edit Data, Page Setup and
-		// Edit Tooltip in Simple); Classic, Sketch, Minimal and Atlas keep
-		// the dialogs of before (the driver named only Simple) unless the
-		// switches turn them on; Fusion is built on them
+		// Edit Tooltip in Simple). Edit Data and Edit Tooltip and Edit Note
+		// also in Classic, Sketch, Minimal and Atlas in the web app (the
+		// driver, 15 December 2026, "Wie empfohlen": the next four dialogs of
+		// Fusion in Classic, which keeps its menus) and since 16 December 2026
+		// in their desktop app (the driver, 15 December 2026: "im Classic für
+		// Desktop ebenfalls die neuen Dialoge dort, wo wir in der Web-App auch
+		// neue Dialoge benutzt haben"); embeds, Confluence and Jira keep the
+		// dialogs of before there. Page Setup the same way since the last
+		// dialogs of that list (see its row); Fusion is built on them
 		pageSetupDialog: {url: 'pageSetupDialog', config: 'pageSetupDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			// The form of Page Setup also in Classic, Sketch, Minimal and Atlas
+			// in the web app (the driver, 15 December 2026: the last dialogs of
+			// the list approved for Classic) and since 16 December 2026 in
+			// their desktop app; embeds, Confluence and Jira keep the dialog of
+			// before
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		editDataDialog: {url: 'editDataDialog', config: 'editDataDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		markupDialog: {url: 'markupDialog', config: 'markupDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The dialogs of package 3 of Fusion in Simple (the driver, 18
 		// November 2026: every dialog of Fusion in the Simple theme), each on
 		// the layout of Fusion in the Classic skin (FormTemplate.js, in
@@ -895,19 +942,29 @@
 		// and Atlas keep the dialogs of before; Fusion is built on them.
 		// Edit Geometry (createGeometryLayout)
 		geometryDialog: {url: 'geometryDialog', config: 'geometryDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Edit Connection Points (createConnectionPointsLayout)
 		connectionPointsDialog: {url: 'connectionPointsDialog', config: 'connectionPointsDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Insert and Edit Polygon (createPolygonLayout)
 		polygonDialog: {url: 'polygonDialog', config: 'polygonDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The color dialog and the color window (addColorSections)
 		colorDialog: {url: 'colorDialog', config: 'colorDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The custom font of the menu of the fonts (createFontLayout)
 		fontDialog: {url: 'fontDialog', config: 'fontDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The dialogs of Fusion in Simple, package 4 (the driver, 18 November
 		// 2026: all dialogs of Fusion in Simple, in order of use, one shared
 		// layout per dialog with a Fusion and a Classic skin): each on in
@@ -917,40 +974,54 @@
 		// reorder and rename in place (Editor.isLibraryDialogEnabled,
 		// createLibraryLayout in LibraryLayout.js)
 		libraryDialog: {url: 'libraryDialog', config: 'libraryDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Plugins: the built-in plugins as checkboxes, the others as a list
 		// with Delete and Add Plugin (Editor.isPluginsDialogEnabled,
 		// createPluginsLayout in SettingsLayouts.js)
 		pluginsDialog: {url: 'pluginsDialog', config: 'pluginsDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Configuration: the sections of the editor as categories, a search
 		// and the settings as rows, JSON as a second view
 		// (Editor.isConfigDialogEnabled, createConfigLayout in
 		// SettingsLayouts.js)
 		configDialog: {url: 'configDialog', config: 'configDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The languages available offline: a search and the languages as rows
 		// (Editor.isLanguageDialogEnabled, createLanguagesLayout in
 		// SettingsLayouts.js)
 		languageDialog: {url: 'languageDialog', config: 'languageDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The Settings dialog: All settings... as the last item of the
 		// Settings menu of Simple, its items as sections of rows
 		// (Editor.isSettingsDialogEnabled, showSettingsDialog in
 		// SettingsLayouts.js; Fusion has Settings… in its … menu)
 		settingsDialog: {url: 'settingsDialog', config: 'settingsDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// File › Properties: the file as a card, its options as rows and Edit
 		// Data (Editor.isPropertiesDialogEnabled, createPropertiesLayout in
 		// PropertiesLayout.js)
 		propertiesDialog: {url: 'propertiesDialog', config: 'propertiesDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Style Rules on the Rules template: the rules as readable rows with a
 		// preview of their style and the shapes they match, Edit as JSON
 		// (Editor.isStyleRulesDialogEnabled, createStyleRulesLayout in
 		// RulesLayout.js)
 		styleRulesDialog: {url: 'styleRulesDialog', config: 'styleRulesDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The dialogs of Fusion in Simple, package 5 (the driver, 18 November
 		// 2026: "bring ALL Fusion dialogs into the Simple theme", named only
 		// Simple): one layout per dialog in app.min.js in the Classic skin in
@@ -960,39 +1031,58 @@
 		// Data Sources and Add Source and Edit of a source (DataSourcesDialog,
 		// DataSourceDialog; DataSourcesLayout.js, SimpleRules.js)
 		dataSourcesDialog: {url: 'dataSourcesDialog', config: 'dataSourcesDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The dialog Layout Settings of the layout menus (the skin of the
 		// dialog; showLayoutSettingsDialog in LayoutPicker.js; LayoutForms.js,
 		// SimpleLayouts.js)
 		layoutSettingsDialog: {url: 'layoutSettingsDialog', config: 'layoutSettingsDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The options of the layouts: the ELK layouts, Org Chart, Balloon Tree,
 		// Mindmap and Custom (ElkLayout.runWithDialog, showOrgChartConfigDialog,
 		// showLayoutDialog, showCustomLayoutDialog; LayoutForms.js,
 		// LayoutCode.js, SimpleLayouts.js)
 		layoutDialogs: {url: 'layoutDialogs', config: 'layoutDialogs',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Edit Outline and Edit Text of trees (showOutlineDialog; LayoutCode.js,
 		// SimpleLayouts.js), also in Classic, Sketch, Minimal and Atlas online
 		// first (the driver on 22 November 2026: "alles was im classic ist solle auch in
 		// min, sketch und atlas sein",
 		// as Simple has it, on in the web app first as every new default of
-		// these themes)
+		// these themes, and since 15 December 2026 in the desktop app, see
+		// Editor.featureOnlineAndDesktop)
 		outlineDialog: {url: 'outlineDialog', config: 'outlineDialog',
-			kennedy: Editor.featureOnline, simple: true, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Keyboard Shortcuts as a sheet of the actions with a search instead of
-		// shortcuts.svg (ShortcutsSheet.js, SimpleHelp.js)
+		// shortcuts.svg (ShortcutsSheet.js, SimpleHelp.js), also in Classic,
+		// Sketch, Minimal and Atlas in the web app (the driver, 15 December
+		// 2026: the last dialogs of the list approved for Classic) and since
+		// 16 December 2026 in their desktop app, where it replaces
+		// shortcuts.svg in a dialog of its own; embeds, Confluence and Jira
+		// keep shortcuts.svg
 		shortcutsDialog: {url: 'shortcutsDialog', config: 'shortcutsDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Drafts and Recovery with a preview (DraftDialog, RecoveryDialog;
 		// DraftLayout.js, SimpleFiles.js)
 		draftDialog: {url: 'draftDialog', config: 'draftDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// My diagrams, the home screen of Google Drive (HomeDialog; the layout
 		// in HomeDialog.js, SimpleFiles.js)
 		homeDialog: {url: 'homeDialog', config: 'homeDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The Text Outline of Fusion in Simple (the driver, 20 November 2026,
 		// instead of the dropped panels of batch 15: "die fünf fehlenden
 		// Dinge aus der Prüfung (4ydm) als kleinen Batch für Simple"): the
@@ -1005,7 +1095,9 @@
 		// Fusion, which is built on it, off in Classic, Sketch, Minimal and
 		// Atlas, which keep the window of before
 		textOutlineWindow: {url: 'textOutlineWindow', config: 'textOutlineWindow',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The dialogs of Fusion in Simple (the driver, 18 November 2026: every
 		// dialog of Fusion in the Simple theme, in the Classic skin of
 		// docs/dialog-style-guide.md), one row per dialog, each laid out once
@@ -1016,27 +1108,34 @@
 		// list next to the preview of the chosen version
 		// (Editor.isRevisionDialogEnabled, RevisionDialog.createLayout)
 		revisionDialog: {url: 'revisionDialog', config: 'revisionDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// More Shapes on the Browser template: the categories, the search and
 		// the libraries as tiles with their previews
 		// (Editor.isMoreShapesDialogEnabled, MoreShapesDialog.createLayout)
 		moreShapesDialog: {url: 'moreShapesDialog', config: 'moreShapesDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Create Shape and Edit Shape on the Preview template: the code of the
 		// stencil next to a live preview of the shape
 		// (Editor.isEditShapeDialogEnabled, EditShapeDialog.createLayout)
 		editShapeDialog: {url: 'editShapeDialog', config: 'editShapeDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// The background image of the page on the Form template: the image (a
 		// URL with its size or another page) and the fill in sections
 		// (Editor.isBackgroundDialogEnabled, BackgroundImageDialog.createLayout),
 		// also in Classic, Sketch, Minimal and Atlas online first (the driver on 22 November 2026: "alles was im classic ist solle auch in
 		// min, sketch und atlas sein", as
 		// Simple has it, on in the web app first as every new default of these
-		// themes)
+		// themes, and since 15 December 2026 in the desktop app)
 		backgroundDialog: {url: 'backgroundDialog', config: 'backgroundDialog',
-			kennedy: Editor.featureOnline, simple: true, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Edit Style on the Code template of Fusion: the style in a code field
 		// with line numbers and colours, a live preview of the shape, one
 		// property per line and Copy Style (Editor.isEditStyleDialogEnabled,
@@ -1045,10 +1144,12 @@
 		// bearbeiten jetzt für Simple und Classic zusammen bauen, mit Checkbox
 		// nach Regel"), since 22 November 2026 also in Sketch, Minimal and
 		// Atlas (the driver: "edit style dialog können wir in allen themes den
-		// neuen nehmen"), like Print and Export; Fusion is built on it
+		// neuen nehmen"), like Print and Export, and since 15 December 2026
+		// in the desktop app; Fusion is built on it
 		editStyleDialog: {url: 'editStyleDialog', config: 'editStyleDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// Edit Diagram and Insert > Mermaid on the Code template of Fusion: the
 		// code field of Edit Style with line numbers and the colours of the
 		// XML or of Mermaid (CodeField.js, built for many megabytes), the page
@@ -1056,14 +1157,43 @@
 		// in Classic and Simple, online first (the driver, 18 November 2026,
 		// after Edit Style), since 22 November 2026 also in Sketch, Minimal
 		// and Atlas as Edit Style (the driver: "fusion edit diagram dialog
-		// auch in den anderen themes, wie edit style"); Fusion is built on
+		// auch in den anderen themes, wie edit style"), and since 15 December
+		// 2026 in the desktop app (its Edit Diagram has no New Window, as
+		// before, EditDiagramDialog.showNewWindowOption); Fusion is built on
 		// them
 		editDiagramDialog: {url: 'editDiagramDialog', config: 'editDiagramDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		mermaidDialog: {url: 'mermaidDialog', config: 'mermaidDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
+		// The text dialogs on the Code template of Fusion: a text that is only
+		// shown (showTextDialog, with Copy) and the merge of a revision
+		// (showRevisionMergeDialog) with the headline without its colon, the
+		// code field with line numbers and the secondary actions on the left
+		// (createTextareaDialogLayout in CodeDialogs.js, Fusion's
+		// createSimpleTextareaLayout in SimpleCode.js) in the Classic skin in
+		// every theme online and in the desktop app (the driver, 16 December
+		// 2026: every dialog of Fusion in every theme); Fusion is built on it
+		textareaDialogs: {url: 'textareaDialogs', config: 'textareaDialogs',
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
+		// The source of a Mermaid or PlantUML shape (a double click, Enter or
+		// Edit of the shape: editMermaidData and editPlantUmlData) on the Code
+		// template of Fusion: the headline Mermaid or PlantUML and what it
+		// edits, the code field with line numbers, Type below it and the live
+		// preview of the source next to it (layoutSourceDialog in
+		// CodeDialogs.js, Fusion's createSimpleSourceLayout in SimpleCode.js)
+		// in the Classic skin in every theme online and in the desktop app
+		// (the driver, 16 December 2026: every dialog of Fusion in every
+		// theme); Fusion is built on it
+		sourceDialog: {url: 'sourceDialog', config: 'sourceDialog',
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// The dialogs of Fusion in Simple, package 1 (the driver, 18 November
 		// 2026: "bring ALL Fusion dialogs into the Simple theme", Simple only):
 		// Insert > Advanced > From Text, SQL and PlantUML and Arrange > Insert >
@@ -1073,44 +1203,73 @@
 		// errors of Fusion, and From Text, SQL and CSV also in Classic,
 		// Sketch, Minimal and Atlas online, as Mermaid and PlantUML (the
 		// driver: "die vorschau bitte auch in den anderen themes aktivieren,
-		// auch für from text. also d.h. neuen fusion dialog dort verwenden")
+		// auch für from text. also d.h. neuen fusion dialog dort verwenden"),
+		// and since 15 December 2026 in the desktop app (PlantUML with its
+		// local converter there, EditorUi.isNativePlantUmlSupported)
 		fromTextDialog: {url: 'fromTextDialog', config: 'fromTextDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		sqlDialog: {url: 'sqlDialog', config: 'sqlDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// PlantUML also in Classic, Sketch, Minimal and Atlas online, as in
 		// Simple (the driver on 22 November 2026: "alles was im classic ist solle auch in
 		// min, sketch und atlas sein")
 		plantUmlDialog: {url: 'plantUmlDialog', config: 'plantUmlDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		csvDialog: {url: 'csvDialog', config: 'csvDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// Publish > Link (publishLinkDialog), Embed > IFrame, Notion, HTML,
 		// Image and SVG and the link or the code to embed (EmbedDialog) after
 		// them (embedDialog) on the Form template of Fusion: a headline with
 		// the file, sections, rows with labels, More options and the link or
 		// the code in a field with Copy (EmbedLayout.js) in the Classic skin in
-		// Simple, online first (the driver, as above); Classic, Sketch,
-		// Minimal and Atlas keep the dialogs of before unless the URL or the
-		// configuration switch them on; Fusion is built on them
+		// Simple, online first (the driver, as above); Fusion is built on
+		// them. Embed is in the desktop app too since 15 December 2026 (its
+		// File › Embed has Image, SVG, HTML, IFrame and Notion, as it is
+		// online; IFrame and Notion have the form of Publish, whose link is
+		// copied, as the desktop app opens no preview); Publish › Link stays
+		// in the web app, as the link is that of a file in the cloud, which
+		// the desktop app has not. Classic, Sketch, Minimal and Atlas keep
+		// the dialog of Publish › Link unless the URL or the configuration
+		// switch it on
 		publishLinkDialog: {url: 'publishLinkDialog', config: 'publishLinkDialog',
-			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline,
+			atlas: Editor.featureOnline},
+		// Embed ▸ and the code to embed also in Classic, Sketch, Minimal and
+		// Atlas in the web app and the desktop app, as Simple has them (the
+		// driver, 16 December 2026: "Im PR 2302 nimm bitte noch den
+		// Embed-Dialog dazu", after the last dialogs of the list approved for
+		// Classic; the desktop app has the dialogs of the web app, the driver,
+		// 15 December 2026); embeds, Confluence and Jira keep the dialogs of
+		// before
 		embedDialog: {url: 'embedDialog', config: 'embedDialog',
-			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// Rename of files, pages and groups of pages on the Message template
 		// of Fusion: the headline with the file and where it is saved, the
 		// name on its own row (Editor.isRenameDialogEnabled,
 		// createPromptLayout in MessageTemplate.js) in the Classic skin in
 		// Simple, online first (the driver, 18 November 2026: Fusion's Rename
-		// in Simple); Classic keeps its dialog (the driver named only Simple)
-		// unless renameDialog switches it on; the other prompts keep theirs.
-		// Fusion is built on it, for all its prompts
+		// in Simple, since 15 December 2026 also in the desktop app), and in
+		// Classic, Sketch, Minimal and Atlas online (the driver, 15 December
+		// 2026, "Wie empfohlen": the next four dialogs of Fusion in Classic,
+		// which keeps its menus), since 16 December 2026 also in their desktop
+		// app; embeds, Confluence and Jira keep the dialog of before; the
+		// other prompts keep theirs. Fusion is built on it, for
+		// all its prompts
 		renameDialog: {url: 'renameDialog', config: 'renameDialog',
-			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// The sign-in to a storage as the Authorize dialog of Fusion: the
 		// headline, Remember Me, the Terms of Use, Cancel and Authorize with
 		// the logo of the storage, the end of a sign-in and the access to a
@@ -1129,53 +1288,77 @@
 		// and Embed on the left of the footer (Editor.isImageDialogEnabled,
 		// ImageDialog.createLayout in Dialogs.js) in the Classic skin in
 		// Simple (the driver, 18 November 2026: the image dialog of Simple
-		// replaced by the new one of Fusion); Classic, Sketch, Minimal and
-		// Atlas keep the dialog of before unless it is switched on; Fusion is
-		// built on it
+		// replaced by the new one of Fusion), and in Classic, Sketch, Minimal
+		// and Atlas in the web app (the driver, 15 December 2026: the last
+		// dialogs of the list approved for Classic, together with Crop) and
+		// since 16 December 2026 in their desktop app (Choose a File is the
+		// file field, which Electron opens as its file picker); embeds,
+		// Confluence and Jira keep the dialog of before unless it is switched
+		// on; Fusion is built on it
 		imageDialog: {url: 'imageDialog', config: 'imageDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Crop (Edit › Crop and the crop step of Insert › Image and Edit
 		// Image) on the layout of Fusion: the picture with the crop handles
 		// and its zoom next to the shape, the aspect ratio, the position and
 		// the size (Editor.isCropDialogEnabled, CropImageDialog.createLayout
 		// in Dialogs.js) in the Classic skin in Simple (the driver, 18
 		// November 2026: the crop dialog of Simple replaced by the new one of
-		// Fusion); Classic, Sketch, Minimal and Atlas keep the dialog of
-		// before unless it is switched on; Fusion is built on it
+		// Fusion), and in Classic, Sketch, Minimal and Atlas in the web app
+		// (the driver, 15 December 2026, together with the image dialog) and
+		// since 16 December 2026 in their desktop app; embeds, Confluence and
+		// Jira keep the dialog of before unless it is switched on; Fusion is
+		// built on it
 		cropDialog: {url: 'cropDialog', config: 'cropDialog',
-			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
+			atlas: Editor.featureOnlineAndDesktop},
 		// Edit Link and Insert Link on the Form template of Fusion: the kind of
 		// the link as a list with the field of the chosen kind (the URL, the
 		// page or the custom action) and Open in New Window
 		// (Editor.isLinkDialogEnabled, createLinkLayout in FormTemplate.js) in
 		// the Classic skin in Simple, online first (the driver, 18 November
-		// 2026: Fusion's Edit Link in Simple); Classic keeps its dialog unless
-		// linkDialog switches it on; Fusion is built on it
+		// 2026: Fusion's Edit Link in Simple, since 15 December 2026 also in
+		// the desktop app), and in Classic, Sketch, Minimal and Atlas online
+		// (the driver, 15 December 2026, "Wie empfohlen": the next four dialogs
+		// of Fusion in Classic, which keeps its menus), since 16 December 2026
+		// also in their desktop app; embeds, Confluence and Jira keep the
+		// dialog of before; Fusion is built on it
 		linkDialog: {url: 'linkDialog', config: 'linkDialog',
-			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// Save as (also Make a Copy, Move to Folder and the place of an export)
 		// on the Form template of Fusion: the headline with the file, the name,
 		// the format and the places of the dialog (Editor.isSaveDialogEnabled,
 		// createSaveLayout in FormTemplate.js) in the Classic skin in Simple,
 		// online first (the driver, 18 November 2026: Fusion's Save as in
-		// Simple); Classic keeps its dialog unless saveDialog switches it on;
-		// Fusion is built on it
+		// Simple), and since 16 December 2026 online in Classic, Sketch,
+		// Minimal and Atlas too (the driver: every dialog of Fusion in every
+		// theme); embeds, Confluence and Jira keep the dialog of before, and
+		// the desktop app keeps its native Save dialog (the driver, 15
+		// December 2026: "der Save-Dialog ist ein Native-Dialog, also dort
+		// natürlich nicht"); Fusion is built on it
 		saveDialog: {url: 'saveDialog', config: 'saveDialog',
-			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline,
+			atlas: Editor.featureOnline},
 		// Layers, Tags and the Text Outline as panels in the place of the
 		// Format panel (EditorUi.isSidePanelEnabled in PanelHost.js) instead
 		// of the floating windows, with Back, Escape and the shortcut in the
 		// title, as a sheet on phones (the driver, 20 November 2026: batch 14
 		// of the plan of 13 November, the panels as Fusion has them) in Simple,
-		// online first; Classic, Sketch, Minimal and Atlas keep the windows
-		// unless the switches turn the panels on (not in Sketch and Minimal,
-		// whose Format panel is a window); Fusion has its own panels
+		// online first and since 15 December 2026 in the desktop app;
+		// Classic, Sketch, Minimal and Atlas keep the windows unless the
+		// switches turn the panels on (not in Sketch and Minimal, whose
+		// Format panel is a window); Fusion has its own panels
 		layersPanel: {url: 'layersPanel', config: 'layersPanel',
-			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+			kennedy: false, simple: Editor.featureOnlineAndDesktop, fusion: false, fixed: ['fusion']},
 		tagsPanel: {url: 'tagsPanel', config: 'tagsPanel',
-			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+			kennedy: false, simple: Editor.featureOnlineAndDesktop, fusion: false, fixed: ['fusion']},
 		textOutlinePanel: {url: 'textOutlinePanel', config: 'textOutlinePanel',
-			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+			kennedy: false, simple: Editor.featureOnlineAndDesktop, fusion: false, fixed: ['fusion']},
 		// Generate (the chat of ChatWindow) as a panel in the place of the
 		// Format panel instead of the floating window, with the conversations
 		// as a menu in a bar above the conversation (decorateSidePanelChat in
@@ -1286,14 +1469,21 @@
 		// (EditorUi.showAboutDialog in MessageTemplate.js; the driver, 1
 		// December 2026: "in den anderen themes, ebenfalls nur in der online
 		// app, auch den about dialog verwenden (mit dem neuen update
-		// feature)"): online in Classic, Simple, Sketch, Minimal and Atlas,
-		// where the version switched the debug output only; the desktop app,
-		// embeds, Confluence and Jira and the public build (copies that others
-		// host) keep that. Fusion always has its About draw.io, which checks
-		// for an update only online (App.prototype.isUpdateCheckEnabled)
+		// feature)"): in Classic, Simple, Sketch, Minimal and Atlas, where
+		// the version switched the debug output only (Shift still does),
+		// online and since 16 December 2026 in the desktop app as well (the
+		// driver, 15 December 2026: "sodass Desktop die gleichen Dialoge hat
+		// wie die Web-App ... wo das überhaupt möglich ist"), there without
+		// the line of the update, as the desktop app updates itself
+		// (checkForUpdates in ElectronApp.js) and the update of the online app
+		// is checked only online (App.prototype.isUpdateCheckEnabled); embeds,
+		// Confluence and Jira and the public build (copies that others host)
+		// keep the version. Fusion always has its About draw.io, likewise
+		// with the update only online
 		aboutDialog: {url: 'aboutDialog', config: 'aboutDialog',
-			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
-			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// Callouts instead of panels in Fusion (EditorUi.isSimpleCallouts,
 		// docs/claude/fusion-callouts.md; the driver, 9 December 2026: "less
 		// panel-based, more callout-based, controls at the object and in small
@@ -1496,6 +1686,17 @@
 	};
 
 	/**
+	 * Returns true if the editor shows the comment icons on the cells that
+	 * have open comments (EditorUi.updateCommentOverlays), as the note icons:
+	 * Editor.showCommentIcons (showCommentIcons in the configuration) unless
+	 * comment-icons=0 is in the URL.
+	 */
+	Editor.isCommentIconsEnabled = function()
+	{
+		return Editor.showCommentIcons == true && urlParams['comment-icons'] != '0';
+	};
+
+	/**
 	 * Specifies if insert animations should be shown. Default is true.
 	 */
 	Editor.insertAnimations = true;
@@ -1546,6 +1747,12 @@
 	 * Default is true.
 	 */
 	Editor.showNoteIcons = true;
+
+	/**
+	 * Specifies if icons should be shown on cells with open comments.
+	 * Default is true. See Editor.isCommentIconsEnabled.
+	 */
+	Editor.showCommentIcons = true;
 
 	/**
 	 * Specifies the tooltip font size in pixels. Default is null (uses CSS default of 11px).
@@ -1616,9 +1823,9 @@
 	 * and its orientation (createPrintLayout in PreviewDialog.js): the
 	 * feature printPreview of Editor.featureDefaults (printPreview in the
 	 * configuration), on in Classic, Simple, Sketch, Minimal and Atlas in the
-	 * web app and off in the desktop app, Confluence and Jira and the embed
-	 * mode, which get new dialogs a release later. The theme Fusion always
-	 * has it.
+	 * web app and the desktop app and off in Confluence and Jira and the
+	 * embed mode, which get new dialogs a release later. The theme Fusion
+	 * always has it.
 	 */
 	Editor.isPrintPreviewEnabled = function()
 	{
@@ -1630,9 +1837,9 @@
 	 * dialog with their format (createExportLayout in PreviewDialog.js): the
 	 * feature exportDialog of Editor.featureDefaults (exportDialog in the
 	 * configuration), on in Classic, Simple, Sketch, Minimal and Atlas in the
-	 * web app and off in the desktop app, Confluence and Jira and the embed
-	 * mode, which get new dialogs a release later. The theme Fusion always has
-	 * it.
+	 * web app and the desktop app and off in Confluence and Jira and the
+	 * embed mode, which get new dialogs a release later. The theme Fusion
+	 * always has it.
 	 */
 	Editor.isExportDialogEnabled = function()
 	{
@@ -1643,9 +1850,10 @@
 	 * Returns true if Insert › Image and Edit Image show the layout of Fusion
 	 * in the Classic skin (ImageDialog.createLayout in Dialogs.js): the
 	 * feature imageDialog of Editor.featureDefaults (imageDialog in the
-	 * configuration and the URL), on in Simple and off in Classic, Sketch,
-	 * Minimal and Atlas, which keep the dialog of before. The theme Fusion
-	 * always has it (in its skin).
+	 * configuration and the URL), on in Simple and in the web app and the
+	 * desktop app of Classic, Sketch, Minimal and Atlas; embeds, Confluence
+	 * and Jira keep the dialog of before. The theme Fusion always has it (in its
+	 * skin).
 	 */
 	Editor.isImageDialogEnabled = function()
 	{
@@ -1656,8 +1864,9 @@
 	 * Returns true if Crop shows the layout of Fusion in the Classic skin
 	 * (CropImageDialog.createLayout in Dialogs.js): the feature cropDialog of
 	 * Editor.featureDefaults (cropDialog in the configuration and the URL),
-	 * on in Simple and off in Classic, Sketch, Minimal and Atlas, which keep
-	 * the dialog of before. The theme Fusion always has it (in its skin).
+	 * on in Simple and in the web app and the desktop app of Classic,
+	 * Sketch, Minimal and Atlas; embeds, Confluence and Jira keep the dialog
+	 * of before. The theme Fusion always has it (in its skin).
 	 */
 	Editor.isCropDialogEnabled = function()
 	{
@@ -1681,9 +1890,9 @@
 	 * Returns true if Revision History shows the layout of Fusion in the
 	 * Classic skin (RevisionDialog.createLayout in Dialogs.js): the feature
 	 * revisionDialog of Editor.featureDefaults (revisionDialog in the
-	 * configuration and the URL), on in Simple and off in Classic, Sketch,
-	 * Minimal and Atlas, which keep the dialog of before. The theme Fusion
-	 * always has it (in its skin).
+	 * configuration and the URL), on in Simple and, online and in the desktop
+	 * app, in Classic, Sketch, Minimal and Atlas (since 16 December 2026). The
+	 * theme Fusion always has it (in its skin).
 	 */
 	Editor.isRevisionDialogEnabled = function()
 	{
@@ -1693,8 +1902,9 @@
 	/**
 	 * Returns true if More Shapes shows the layout of Fusion in the Classic
 	 * skin (MoreShapesDialog.createLayout in Dialogs.js): the feature
-	 * moreShapesDialog of Editor.featureDefaults, on in Simple and off in
-	 * Classic, Sketch, Minimal and Atlas. The theme Fusion always has it.
+	 * moreShapesDialog of Editor.featureDefaults, on in Simple and, online and
+	 * in the desktop app, in Classic, Sketch, Minimal and Atlas (since 16
+	 * December 2026). The theme Fusion always has it.
 	 */
 	Editor.isMoreShapesDialogEnabled = function()
 	{
@@ -1704,8 +1914,9 @@
 	/**
 	 * Returns true if Create Shape and Edit Shape show the layout of Fusion in
 	 * the Classic skin (EditShapeDialog.createLayout in Dialogs.js): the
-	 * feature editShapeDialog of Editor.featureDefaults, on in Simple and off
-	 * in Classic, Sketch, Minimal and Atlas. The theme Fusion always has it.
+	 * feature editShapeDialog of Editor.featureDefaults, on in Simple and,
+	 * online and in the desktop app, in Classic, Sketch, Minimal and Atlas
+	 * (since 16 December 2026). The theme Fusion always has it.
 	 */
 	Editor.isEditShapeDialogEnabled = function()
 	{
@@ -1716,8 +1927,8 @@
 	 * Returns true if the background image dialog shows the layout of Fusion
 	 * in the Classic skin (BackgroundImageDialog.createLayout in Dialogs.js):
 	 * the feature backgroundDialog of Editor.featureDefaults, on in Simple and,
-	 * in the web app, in Classic, Sketch, Minimal and Atlas (since 22 November
-	 * 2026). The theme Fusion always has it.
+	 * in the web app and the desktop app, in Classic, Sketch, Minimal and Atlas
+	 * (since 22 November and 15 December 2026). The theme Fusion always has it.
 	 */
 	Editor.isBackgroundDialogEnabled = function()
 	{
@@ -5026,6 +5237,11 @@
 			if (config.showNoteIcons != null)
 			{
 				Editor.showNoteIcons = config.showNoteIcons;
+			}
+
+			if (config.showCommentIcons != null)
+			{
+				Editor.showCommentIcons = config.showCommentIcons;
 			}
 
 			if (config.tooltipFontSize != null)

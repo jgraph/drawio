@@ -32,6 +32,14 @@
  * sqlDialog, plantUmlDialog and csvDialog of Editor.featureDefaults; where
  * they are off the dialogs of before are
  * shown.
+ *
+ * Since 16 December 2026 also the text dialogs of Fusion in every theme
+ * (the driver: every dialog of Fusion in every theme): showTextDialog and the
+ * merge of a revision on the Code template in the Classic skin
+ * (createTextareaDialogLayout, Fusion's createSimpleTextareaLayout in
+ * SimpleCode.js), behind the row textareaDialogs, and the source of Mermaid
+ * and PlantUML shapes with its live preview (layoutSourceDialog, Fusion's
+ * createSimpleSourceLayout in SimpleCode.js), behind the row sourceDialog.
  */
 var CodeDialogs = {};
 
@@ -56,8 +64,8 @@ CodeDialogs.windowMargin = 32;
  * Returns true if Edit Diagram shows the Code template: the feature
  * editDiagramDialog of Editor.featureDefaults (editDiagramDialog in the
  * configuration and the URL), on in Classic, Simple, Sketch, Minimal and
- * Atlas in the web app (the desktop app, Confluence, Jira and the embed mode
- * keep the dialog of before unless it is switched on). The theme Fusion
+ * Atlas in the web app and the desktop app (Confluence, Jira and the embed
+ * mode keep the dialog of before unless it is switched on). The theme Fusion
  * always has it.
  */
 Editor.isEditDiagramDialogEnabled = function()
@@ -88,15 +96,17 @@ CodeDialogs.isClassic = function(ui, feature)
 
 /**
  * Returns the size of a code dialog in the Classic skin for the window
- * ({width, height, minSize, key}, see showDialog).
+ * ({width, height, minSize, key}, see showDialog): the given size
+ * ({width, height}, CodeDialogs.size if it is null) limited to the window.
  */
-CodeDialogs.getSize = function(key)
+CodeDialogs.getSize = function(key, size)
 {
+	size = (size != null) ? size : CodeDialogs.size;
 	var ww = window.innerWidth || document.documentElement.clientWidth;
 	var wh = window.innerHeight || document.documentElement.clientHeight;
 	var margin = 48 + ((ww < 640) ? 0 : CodeDialogs.windowMargin);
-	var width = Math.max(Math.min(CodeDialogs.size.width, ww - margin), 240);
-	var height = Math.max(Math.min(CodeDialogs.size.height, wh - margin), 240);
+	var width = Math.max(Math.min(size.width, ww - margin), 240);
+	var height = Math.max(Math.min(size.height, wh - margin), 240);
 
 	return {width: width, height: height, minSize: new mxRectangle(0, 0,
 		Math.min(CodeDialogs.minSize.width, width), Math.min(CodeDialogs.minSize.height, height)),
@@ -884,6 +894,430 @@ CodeDialogs.parseLanguages = {mermaid: 'mermaid'};
 			catch (e)
 			{
 				EditorUi.debug('EditorUi.layoutImportCsvDialog', [this], 'error', [e]);
+			}
+		}
+
+		return result;
+	};
+})();
+
+/**
+ * Lays out the source of a Mermaid or PlantUML shape (the SimpleTextareaDialog
+ * of editMermaidData and editPlantUmlData: a double click, Enter or Edit of
+ * the shape) on the Code template in the Classic skin where the feature
+ * sourceDialog is on (Fusion lays it out in SimpleCode.js,
+ * createSimpleSourceLayout) and returns its size: the headline Mermaid or
+ * PlantUML and what it edits (the label of the shape, else the page or the
+ * file), Type (Diagram or Image) below the code, the live preview of the
+ * source next to it (the parse of the dialog, dlg.parsePreview, with the
+ * errors that keep the last good preview), Preview on the left of the
+ * footer, Cancel (which asks before it drops changes, see
+ * showGuardedTextareaDialog) and Apply on the right. Else the size of the
+ * dialog of before. The dialogs are made each time, so the layout is too.
+ */
+CodeDialogs.sourceLanguages = {mermaid: 'mermaid'};
+
+(function()
+{
+	var editorUiLayoutSourceDialog = EditorUi.prototype.layoutSourceDialog;
+
+	EditorUi.prototype.layoutSourceDialog = function(dlg, kind, cell, select)
+	{
+		var result = editorUiLayoutSourceDialog.apply(this, arguments);
+
+		if (dlg != null && dlg.container != null && (kind == 'mermaid' || kind == 'plantUml') &&
+			CodeDialogs.isClassic(this, 'sourceDialog'))
+		{
+			try
+			{
+				var ui = this;
+				var graph = this.editor.graph;
+				var elt = dlg.container;
+				var buttons = elt.lastChild;
+				var text = elt.querySelector('textarea');
+				var title = mxResources.get(kind);
+				var preview = null;
+				var btns = (buttons != null) ? buttons.querySelectorAll('button.geBtn') : [];
+
+				for (var i = 0; i < btns.length; i++)
+				{
+					if (mxUtils.trim(btns[i].textContent) == mxResources.get('preview'))
+					{
+						preview = btns[i];
+					}
+				}
+
+				// The type as a list with its label below the code
+				var options = [];
+				var typeList = (select != null && select.parentNode == buttons &&
+					select.options.length > 1) ? select : null;
+
+				if (typeList != null)
+				{
+					var label = document.createElement('label');
+					typeList.id = 'geCodeType-' + Editor.guid();
+					label.setAttribute('for', typeList.id);
+					mxUtils.write(label, mxResources.get('type'));
+					options.push(label, typeList);
+				}
+
+				// The live preview of the source: what Apply makes of it, in a
+				// graph of its own (as Fusion's createSimpleSourceLayout)
+				var side = (text != null && typeof dlg.parsePreview === 'function') ?
+					CodeDialogs.createPreview(this, true) : null;
+				var generation = 0;
+
+				// The answers of the parses before are stale at once after an
+				// edit or a new type, not only once the next update runs after
+				// the delay of the preview
+				var invalidate = function()
+				{
+					generation++;
+				};
+
+				// The dialog is in the page (a closed dialog keeps its parent)
+				var isShown = function()
+				{
+					return document.body.contains(elt);
+				};
+
+				var update = function(force)
+				{
+					var current = ++generation;
+
+					// Not after the dialog is closed
+					if (!isShown())
+					{
+						return;
+					}
+					else if (!force && ui.isSimplePreviewOverBudget(text.value))
+					{
+						side.pause();
+
+						return;
+					}
+
+					// The error is about the code that was parsed
+					var value = text.value;
+
+					// A late answer of the parser paints only into the dialog
+					// that asked for it while it is shown, for the last code
+					var isCurrent = function()
+					{
+						return current == generation && isShown();
+					};
+
+					var show = function(src, error, xml)
+					{
+						if (isCurrent())
+						{
+							side.show(src, error, value, xml);
+						}
+					};
+
+					if (mxUtils.trim(value).length == 0)
+					{
+						show(null);
+					}
+					else
+					{
+						try
+						{
+							dlg.parsePreview(value, function(xml)
+							{
+								// No preview graph for a stale answer
+								if (isCurrent())
+								{
+									ui.createSimpleXmlPreview(xml, show, force);
+								}
+							}, function(e)
+							{
+								show(null, (e != null) ? e : new Error(mxResources.get('invalidInput')));
+							});
+						}
+						catch (e)
+						{
+							show(null, e);
+						}
+					}
+				};
+
+				var schedule = (side != null) ? this.createSimplePreviewScheduler(update, side) : null;
+
+				// A shape with a label is named, else the page or the file (the
+				// group of a diagram has no label)
+				var name = (cell != null) ? mxUtils.trim(graph.getPlainLabel(cell, 40) || '') : '';
+				var subtitle = (name.length > 0) ? FormTemplate.getCellsSubtitle(graph, [cell]) :
+					CodeDialogs.getSubtitle(this);
+
+				// The headline that the template replaces
+				var hd = document.createElement('h3');
+				mxUtils.write(hd, title);
+				elt.insertBefore(hd, elt.firstChild);
+
+				var layout = this.createCodeDialogLayout(elt, {title: title, subtitle: subtitle,
+					language: CodeDialogs.sourceLanguages[kind], options: options,
+					footer: [(preview != null && preview.parentNode == buttons) ? preview : null],
+					side: side, onChange: (schedule != null) ? function()
+					{
+						invalidate();
+						schedule();
+					} : null});
+
+				if (layout == null)
+				{
+					elt.removeChild(hd);
+				}
+				else
+				{
+					elt.classList.add('geSourceCode');
+
+					if (typeList != null)
+					{
+						typeList.classList.remove('geBtn');
+						typeList.style.marginLeft = '';
+						typeList.style.marginRight = '';
+					}
+
+					if (side != null)
+					{
+						// The type changes what Apply makes
+						if (typeList != null)
+						{
+							mxEvent.addListener(typeList, 'change', function()
+							{
+								invalidate();
+								schedule(0);
+							});
+						}
+
+						// The errors in the preview and the code
+						CodeDialogs.installErrors(this, side, layout, kind, false);
+
+						// After the dialog is shown
+						schedule(0);
+					}
+
+					result = CodeDialogs.getSize(kind + 'Source');
+				}
+			}
+			catch (e)
+			{
+				EditorUi.debug('EditorUi.layoutSourceDialog', [this], 'error', [e]);
+			}
+		}
+
+		return result;
+	};
+})();
+
+/**
+ * Size of the content of the text dialogs in the Classic skin, the size of
+ * the dialogs of before (see createTextareaDialogLayout).
+ */
+CodeDialogs.textSize = {width: 620, height: 460};
+
+/**
+ * Copies the text of the given text area to the clipboard and says so on the
+ * given button for a moment (as copySimpleCode of Fusion in SimpleCode.js).
+ */
+CodeDialogs.copyText = function(ui, text, btn)
+{
+	var done = function()
+	{
+		ui.announce(mxResources.get('copiedToClipboard'));
+		var label = btn.lastChild;
+
+		if (label != null && label.nodeType == mxConstants.NODETYPE_TEXT)
+		{
+			// The label before the first copy (another copy in the meantime
+			// shows the message longer)
+			if (btn.codeCopyLabel == null)
+			{
+				btn.codeCopyLabel = label.nodeValue;
+			}
+
+			label.nodeValue = mxResources.get('copiedToClipboard');
+			window.clearTimeout(btn.codeCopyThread);
+
+			btn.codeCopyThread = window.setTimeout(function()
+			{
+				label.nodeValue = btn.codeCopyLabel;
+				btn.codeCopyLabel = null;
+				btn.codeCopyThread = null;
+			}, 1500);
+		}
+	};
+
+	var fallback = function()
+	{
+		// A late refusal after the dialog was closed: the field is no longer
+		// shown, and the command would copy another selection of the page
+		if (text.parentNode == null || !document.body.contains(text))
+		{
+			return;
+		}
+
+		text.focus();
+
+		if (document.activeElement != text)
+		{
+			return;
+		}
+
+		text.select();
+
+		try
+		{
+			if (document.execCommand('copy'))
+			{
+				done();
+			}
+		}
+		catch (e)
+		{
+			// ignore
+		}
+	};
+
+	if (navigator.clipboard != null && typeof navigator.clipboard.writeText === 'function')
+	{
+		Promise.resolve(navigator.clipboard.writeText(text.value)).then(done, fallback);
+	}
+	else
+	{
+		fallback();
+	}
+};
+
+/**
+ * Replaces the layout of the given TextareaDialog with the given title with
+ * the Code template in the Classic skin, the text-area layout of Fusion
+ * (createSimpleTextareaLayout in SimpleCode.js): the headline without its
+ * colon, the code field with line numbers, the secondary actions (help, the
+ * custom buttons, the list of the pages of a merge) on the left of the
+ * footer, Cancel or Close and the primary action on the right. A text that
+ * is only shown gets Copy as its primary action (also Ctrl+Enter). Returns
+ * the parts (see createCodeDialogLayout) or null if the dialog has changed
+ * and keeps its layout.
+ */
+EditorUi.prototype.createTextareaDialogLayout = function(dlg, title)
+{
+	var ui = this;
+	var elt = dlg.container;
+	var text = dlg.textarea;
+	var top = (elt != null) ? elt.firstChild : null;
+	var buttons = (elt != null) ? elt.lastChild : null;
+	var hd = (top != null && top.nodeName == 'DIV') ? top.querySelector('h3') : null;
+
+	// Keeps the previous layout if the dialog has changed
+	if (text == null || text.parentNode != elt || hd == null || hd.parentNode != top ||
+		buttons == null || buttons == text || buttons.nodeName != 'DIV' ||
+		elt.classList.contains('geCodeDialog'))
+	{
+		return null;
+	}
+
+	var primary = buttons.querySelector('.gePrimaryBtn');
+	var cancel = buttons.querySelector('button[title="Escape"]');
+	var footer = [];
+
+	// The secondary actions on the left
+	for (var child = buttons.firstChild; child != null; child = child.nextSibling)
+	{
+		if (child != primary && child != cancel)
+		{
+			footer.push(child);
+		}
+	}
+
+	// A control of the caller next to the headline
+	var header = [];
+
+	for (var node = top.firstChild; node != null; node = node.nextSibling)
+	{
+		if (node != hd)
+		{
+			header.push(node);
+		}
+	}
+
+	// Text that is only shown is copied
+	if (primary == null)
+	{
+		primary = mxUtils.button(mxResources.get('copy'), function()
+		{
+			CodeDialogs.copyText(ui, text, primary);
+		});
+
+		primary.className = 'geBtn gePrimaryBtn';
+		primary.setAttribute('title', 'Ctrl+Enter');
+
+		if (cancel != null && cancel.parentNode == buttons && !this.editor.cancelFirst)
+		{
+			buttons.insertBefore(primary, cancel);
+		}
+		else
+		{
+			buttons.appendChild(primary);
+		}
+
+		mxEvent.addListener(text, 'keydown', function(e)
+		{
+			if (e.keyCode == 13 && mxEvent.isControlDown(e))
+			{
+				primary.click();
+				mxEvent.consume(e);
+			}
+		});
+	}
+
+	// The headline in the place of the head of the dialog
+	elt.replaceChild(hd, top);
+
+	var layout = this.createCodeDialogLayout(elt, {title: mxUtils.trim(String(title || '').
+		replace(/:\s*$/, '')), footer: footer});
+
+	if (layout != null)
+	{
+		elt.classList.add('geTextCode');
+
+		for (var i = 0; i < header.length; i++)
+		{
+			layout.head.appendChild(header[i]);
+		}
+	}
+
+	return layout;
+};
+
+/**
+ * Lays out the given TextareaDialog of showTextDialog and of the merge of a
+ * revision on the Code template in the Classic skin where the feature
+ * textareaDialogs is on (Fusion lays out every TextareaDialog when it is
+ * made, see SimpleCode.js) and returns its size: CodeDialogs.textSize
+ * limited to the window. Else the given size of the dialog of before.
+ */
+(function()
+{
+	var editorUiLayoutTextareaDialog = EditorUi.prototype.layoutTextareaDialog;
+
+	EditorUi.prototype.layoutTextareaDialog = function(dlg, title, size)
+	{
+		var result = editorUiLayoutTextareaDialog.apply(this, arguments);
+
+		if (CodeDialogs.isClassic(this, 'textareaDialogs'))
+		{
+			try
+			{
+				if (this.createTextareaDialogLayout(dlg, title) != null)
+				{
+					result = CodeDialogs.getSize(null, CodeDialogs.textSize);
+				}
+			}
+			catch (e)
+			{
+				EditorUi.debug('EditorUi.layoutTextareaDialog', [this], 'error', [e]);
 			}
 		}
 

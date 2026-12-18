@@ -323,7 +323,7 @@ App.TRELLO_URL = 'https://api.trello.com/1/client.js';
 /**
  * Trello JQuery dependency
  */
-App.TRELLO_JQUERY_URL = 'js/jquery/jquery-3.6.0.min.js';
+App.TRELLO_JQUERY_URL = 'js/jquery/jquery-3.8.0.min.js';
 
 /**
  * SimplePeer library 
@@ -5301,7 +5301,10 @@ App.prototype.start = function()
 						}), null, null, null, null, urlParams['browser'] == '1',
 							null, null, true, rowLimit, null, null, null,
 							this.editor.fileExtensions);
-						this.showDialog(dlg.container, 420, (serviceCount > rowLimit) ? 390 : 280,
+						// The width of the start screen and the height of the content
+						// in the Classic skin (StartScreen.js)
+						var size = this.getStartScreenSize(dlg, 420, (serviceCount > rowLimit) ? 390 : 280);
+						this.showDialog(dlg.container, size.width, size.height,
 							true, false, mxUtils.bind(this, function(cancel)
 						{
 							if (cancel && this.getCurrentFile() == null)

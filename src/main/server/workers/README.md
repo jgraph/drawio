@@ -32,12 +32,21 @@ Each source documents its variables and bindings in its header.
 runs. The self-hosted server runs them on workerd with
 [`../selfhost/config.capnp`](../selfhost/config.capnp), started by
 [`../selfhost/entrypoint.sh`](../selfhost/entrypoint.sh) (`<NAME>_FILE`
-for any variable, such as a Docker secret, then `workerd serve --verbose
-config.capnp`), which also serves the webapp's files (`static.mjs`), the
+for each variable of the config, `KEYSTORE_PASS` and `KEY_PASS`, such as a Docker
+secret, then `workerd serve --verbose`
+with [`../selfhost/tls.capnp`](../selfhost/tls.capnp), which adds https
+on 8443 with the certificate of `DRAWIO_TLS_CERT_FILE` and
+`DRAWIO_TLS_KEY_FILE`, of the Java image's keystore or one of its own, and
+whose https requests trust the authorities of `DRAWIO_EXTRA_CA_CERTS`, such
+as that of a self-managed GitLab, besides the system's),
+which also serves the webapp's files (`static.mjs`), the
 editor's `js/PreConfig.js` and `js/PostConfig.js` from the variables
 (`preconfig.mjs`, which writes nothing and gets no secret) and sends each
 path to its worker (`router.mjs`), with the variables of the Java image;
-its header lists them. The Docker image that runs it is not published yet. The
+its header lists them. On SIGTERM (`docker stop`) workerd answers the
+requests in progress and ends; it does not wait for `waitUntil`, so the
+self-hosted path must not leave work there that has to finish (the workers
+write their log lines to the console at once). The Docker image that runs it is not published yet. The
 proxy, and embed2 for the URLs of `fetch=`, rely on their runtime's network
 to refuse internal addresses (Cloudflare's network in production); do not
 expose them under `wrangler dev` or any network that reaches private
@@ -48,8 +57,10 @@ public but that can reach an internal network (NAT64, 6to4, `0.0.0.0/8` and
 others), checked on workerd by `test/selfhost-network`. In front of it,
 [`../selfhost/egress.mjs`](../selfhost/egress.mjs) checks the port and the
 local names of the Java proxy on every request, redirects included. The
-network does not know the public addresses of the machine it runs on (nor
-did the Java proxy's checks; the Docker image is to deny them). embed2 reads its own site's files
+image's entrypoint adds the machine's own addresses to the network's deny
+list at the start: those of its interfaces, and those of
+`DRAWIO_PROXY_DENIED_ADDRESSES`, for a public address that it cannot see
+(Docker's bridge network, NAT). embed2 reads its own site's files
 (`DRAWIO_BASE_URL`) from the webapp, not over the network. The sign-ins
 reach the token endpoints through a network of their own (`backends`),
 which also allows private addresses, for a self-managed GitLab, but not

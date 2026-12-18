@@ -18,7 +18,7 @@
  * The layout (EditorUi.createDraftLayout and createRecoveryLayout) takes a
  * skin: the Classic skin (DraftLayout.skins.classic, docs/dialog-style-guide.md,
  * its CSS in grapheditor.css under .geDraftLayout with the colors of the
- * other dialogs of the theme) for Simple behind the feature draftDialog of
+ * other dialogs of the theme) for every theme but Fusion behind the feature draftDialog of
  * Editor.featureDefaults (Editor.isDraftDialogEnabled), or the skin of
  * Fusion, which SimpleFiles.js adds (DraftLayout.skins.fusion; Revision
  * history of Fusion uses its preview pane and tools), so the code exists
@@ -46,7 +46,7 @@ DraftLayout.windowMargin = 32;
 DraftLayout.skins = {};
 
 /**
- * The Classic skin (docs/dialog-style-guide.md), for Simple: the headline of
+ * The Classic skin (docs/dialog-style-guide.md), for every theme but Fusion: the headline of
  * the dialogs, the colors of the dialogs of the theme light and dark, the
  * rows of the listbox with the accent border and a tint when chosen, the
  * preview as a card with its name, focus rings as outlines inside of the
@@ -236,8 +236,10 @@ DraftLayout.focusPrimary = function(elt, skin)
 /**
  * Returns an SVG data URI of the first page of the given file data (an image,
  * so nothing in it runs or loads), or null if it cannot be read. If the first
- * page has more than the given optional most cells (counted in the XML before
- * the page is decoded) false is returned and no picture is made.
+ * page has more than the given optional most cells (counted in the XML of that
+ * page, decompressed where it is compressed, before it is decoded into a
+ * graph; the other pages are not drawn and not counted) false is returned and
+ * no picture is made.
  */
 DraftLayout.createFilePreview = function(ui, data, maxCells)
 {
@@ -250,7 +252,7 @@ DraftLayout.createFilePreview = function(ui, data, maxCells)
 		var node = (doc != null) ? ui.editor.extractGraphModel(doc.documentElement, true) : null;
 
 		// The root and the default layer are not counted
-		if (node != null && maxCells != null && node.getElementsByTagName('mxCell').length > maxCells + 2)
+		if (node != null && maxCells != null && DraftLayout.countPreviewCells(node) > maxCells + 2)
 		{
 			return false;
 		}
@@ -284,6 +286,31 @@ DraftLayout.createFilePreview = function(ui, data, maxCells)
 	}
 
 	return null;
+};
+
+/**
+ * Returns the number of cells of the page that createFilePreview draws of the
+ * given graph model or file node: the first page of a file (as
+ * EditorUi.decodeNodeIntoGraph), decompressed where it is compressed (a
+ * compressed page has no cells in the XML of the file), else the model.
+ */
+DraftLayout.countPreviewCells = function(node)
+{
+	if (node.nodeName == 'mxfile')
+	{
+		var diagrams = node.getElementsByTagName('diagram');
+		node = null;
+
+		if (diagrams.length > 0)
+		{
+			// Compressed as Editor.parseDiagramNode tells it, which copies an
+			// uncompressed page, so that one is counted where it is
+			node = (mxUtils.trim(mxUtils.getTextContent(diagrams[0])).length > 0) ?
+				Editor.parseDiagramNode(diagrams[0]) : diagrams[0];
+		}
+	}
+
+	return (node != null) ? node.getElementsByTagName('mxCell').length : 0;
 };
 
 /**
@@ -412,8 +439,9 @@ DraftLayout.createChoiceList = function(label, choose, enter, skin)
  * Returns true if the draft dialog and the recovery dialog show the layout of
  * Fusion: the feature draftDialog of Editor.featureDefaults (draftDialog in
  * the configuration and the URL), on in Simple (the driver, 18 November
- * 2026: the dialogs of Fusion for Simple), off in Classic, Sketch, Minimal
- * and Atlas. The theme Fusion always has it.
+ * 2026: the dialogs of Fusion for Simple) and, online and in the desktop
+ * app, in Classic, Sketch, Minimal and Atlas (since 16 December 2026). The
+ * theme Fusion always has it.
  */
 Editor.isDraftDialogEnabled = function()
 {

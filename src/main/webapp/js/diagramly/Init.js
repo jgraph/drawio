@@ -95,15 +95,30 @@ window.DRAWIO_ATLASSIAN_PROMPT_LENGTH = (window.DRAWIO_ATLASSIAN_PROMPT_LENGTH !
 window.SHAPES_PATH = (typeof window.SHAPES_PATH === 'string' && window.SHAPES_PATH) || 'shapes';
 // Path for images inside the diagram
 window.GRAPH_IMAGE_PATH = (typeof window.GRAPH_IMAGE_PATH === 'string' && window.GRAPH_IMAGE_PATH) || 'img';
+// The icon search of the sidebar. The branch previews of drawio-dev on
+// Cloudflare Pages (*.drawio-dev.pages.dev, see Editor.isDrawioDevPreview)
+// have none of their own (the worker icon-search2 has routes in the zones
+// diagrams.net and draw.io only, the previews answer its paths with 404),
+// so a search that would go to a preview (the page itself with dev=1, else
+// DRAWIO_SERVER_URL, which is the page unless a script configured it) uses
+// the one of app.diagrams.net, which allows every origin. A server that a
+// script configured elsewhere keeps the search, as before.
 window.ICONSEARCH_PATH = (typeof window.ICONSEARCH_PATH === 'string' && window.ICONSEARCH_PATH) ||
-	(urlParams['dev'] && window.location.protocol != 'file:' ?
-	'iconSearch2' : window.DRAWIO_SERVER_URL + 'iconSearch2');
+	((urlParams['dev'] && window.location.protocol != 'file:') ?
+	((/(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname)) ?
+	'https://app.diagrams.net/iconSearch2' : 'iconSearch2') :
+	((/^https?:\/\/([^\/?#]+\.)?drawio-dev\.pages\.dev(\/|$)/.test(window.DRAWIO_SERVER_URL)) ?
+	'https://app.diagrams.net/iconSearch2' : window.DRAWIO_SERVER_URL + 'iconSearch2'));
 // Grouped icon search service (v3): returns icon sets alongside results
 // and supports server-side data URI inlining. Takes precedence over
-// ICONSEARCH_PATH in the sidebar search when defined.
+// ICONSEARCH_PATH in the sidebar search when defined. A search that would
+// go to a preview uses the service of app.diagrams.net, as above.
 window.ICON_SERVICE_PATH = (typeof window.ICON_SERVICE_PATH === 'string' && window.ICON_SERVICE_PATH) ||
-	(urlParams['dev'] && window.location.protocol != 'file:' ?
-	'api/icons' : window.DRAWIO_SERVER_URL + 'api/icons');
+	((urlParams['dev'] && window.location.protocol != 'file:') ?
+	((/(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname)) ?
+	'https://app.diagrams.net/api/icons' : 'api/icons') :
+	((/^https?:\/\/([^\/?#]+\.)?drawio-dev\.pages\.dev(\/|$)/.test(window.DRAWIO_SERVER_URL)) ?
+	'https://app.diagrams.net/api/icons' : window.DRAWIO_SERVER_URL + 'api/icons'));
 window.TEMPLATE_PATH = (typeof window.TEMPLATE_PATH === 'string' && window.TEMPLATE_PATH) || 'templates';
 window.NEW_DIAGRAM_CATS_PATH = (typeof window.NEW_DIAGRAM_CATS_PATH === 'string' &&
 	window.NEW_DIAGRAM_CATS_PATH) || 'newDiagramCats';
@@ -553,19 +568,28 @@ if (window.location.hostname == 'embed.diagrams.net')
 // of the same origin approved and loaded (drawioTrelloEditorUrl), not for
 // another page of the origin that frames the editor with parameters of its
 // own (eg. connect/jira/editor.js, with a language from its host), nor for a
-// frame that an ancestor navigates, nor for a window of its own.
+// frame that an ancestor navigates, nor for a window of its own. The hash is
+// not compared: the editor puts the file of a save into it (a save replaces
+// the Trello attachment, TrelloFile.getHash), so a reload of the frame has
+// another one, and a navigation that changes only the hash keeps this page.
 if (urlParams['embed'] == '1' && urlParams['tr'] == '1')
 {
 	(function()
 	{
 		var embedder = window.opener || window.parent;
 		var trelloEditor = false;
+		var withoutHash = function(url)
+		{
+			return (typeof url === 'string') ? url.split('#')[0] : null;
+		};
 
 		try
 		{
 			trelloEditor = embedder != null && embedder !== window &&
 				embedder.location.origin === window.location.origin &&
-				embedder.drawioTrelloEditorUrl === window.location.href;
+				typeof embedder.drawioTrelloEditorUrl === 'string' &&
+				withoutHash(embedder.drawioTrelloEditorUrl) ===
+				withoutHash(window.location.href);
 		}
 		catch (e)
 		{

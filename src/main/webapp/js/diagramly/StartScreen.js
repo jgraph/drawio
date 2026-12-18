@@ -18,8 +18,9 @@
  * takes a skin: the Classic skin (StartScreen.skins.classic,
  * docs/dialog-style-guide.md, its CSS in grapheditor.css under .geStart,
  * which takes the colors, the font and the corners of the other dialogs of
- * the theme) for Simple, behind the feature startScreen of
- * Editor.featureDefaults (Editor.isStartScreenEnabled), or the skin of
+ * the theme) for Simple, Classic, Sketch, Minimal and Atlas, behind the
+ * feature startScreen of Editor.featureDefaults
+ * (Editor.isStartScreenEnabled), or the skin of
  * Fusion, which SimpleOpen.js adds (StartScreen.skins.fusion), so the code
  * exists once. The dialogs of before are shown as they were where the
  * feature is off.
@@ -79,7 +80,8 @@ StartScreen.getStorageLogo = function(mode)
 StartScreen.skins = {};
 
 /**
- * The Classic skin (docs/dialog-style-guide.md), for Simple: the colors of
+ * The Classic skin (docs/dialog-style-guide.md), for Simple, Classic,
+ * Sketch, Minimal and Atlas: the colors of
  * its dialogs light and dark, the logos of the storages as the dialogs of
  * before show them, the headline of the dialogs, the titles of the Preview
  * template, the buttons without glyphs and the focus rings as outlines
@@ -406,8 +408,10 @@ StartScreen.getSkin = function()
  * Returns true if the storage dialog and the splash dialog of the start
  * show the start screen: the feature startScreen of Editor.featureDefaults
  * (startScreen in the configuration and the URL), on in Simple (the driver,
- * 17 November 2026: the start screen of Fusion for Simple), off in Classic,
- * Sketch, Minimal and Atlas. The theme Fusion always has it.
+ * 17 November 2026: the start screen of Fusion for Simple) and in Classic,
+ * Sketch, Minimal and Atlas online and in the desktop app (the driver, 16
+ * December 2026: every dialog of Fusion in every theme), off in embeds,
+ * Confluence and Jira and the public build. The theme Fusion always has it.
  */
 Editor.isStartScreenEnabled = function()
 {
@@ -970,3 +974,1053 @@ EditorUi.prototype.createStartSplashLayout = function(dlg, skin)
 
 	return dlg.startScreen;
 };
+
+/**
+ * The Open dialog of Fusion and Create in the Classic skin (the driver, 16
+ * December 2026: every dialog of Fusion in every theme), as SimpleOpen.js
+ * lays them out in Fusion: Open from, Import from and Library from ›
+ * Browser show the diagrams of the browser storage as rows with their date
+ * and size, Delete on each row and Open or Import for the chosen row
+ * (createOpenBrowserLayout), Import from and Library from › Device a drop
+ * zone and Choose a File... (showOpenDeviceDialog; phones open the system
+ * picker directly, as before), and Create (the name and the place of a new
+ * file from a template, create=) the places as tiles with Create
+ * (createOpenCreateLayout). Behind the row openDialog of
+ * Editor.featureDefaults (Editor.isOpenDialogEnabled): online in Classic,
+ * Simple, Sketch, Minimal and Atlas; the desktop app opens native file
+ * dialogs for all of them. Where the row is off, in embeds, Confluence and
+ * Jira, the public build and in Fusion (its own skin in SimpleOpen.js) the
+ * dialogs of before are shown. The controls of the dialogs of before stay
+ * hidden and are driven, so every path calls what it called before.
+ */
+Editor.isOpenDialogEnabled = function()
+{
+	return Editor.isFeatureEnabled('openDialog');
+};
+
+/**
+ * Returns true if the given UI lays out the Open dialog and Create in the
+ * Classic skin (the row is on and the theme is not Fusion).
+ */
+StartScreen.isOpenLayout = function(ui)
+{
+	return ui != null && ui.editor != null && typeof ui.editor.isChromelessView === 'function' &&
+		!ui.editor.isChromelessView() && Editor.isOpenDialogEnabled() &&
+		StartScreen.getSkin() == StartScreen.skins.classic;
+};
+
+/**
+ * Returns true on a phone (a coarse pointer and a window under 500 in one
+ * direction), where the device paths open the system picker directly.
+ */
+StartScreen.isPhone = function()
+{
+	return window.matchMedia != null && window.matchMedia('(pointer: coarse)').matches &&
+		Math.min(window.innerWidth, window.innerHeight) < 500;
+};
+
+/**
+ * Returns true if Import from and Library from › Device show the Open
+ * dialog with a drop zone in the Classic skin: with file support, not on
+ * phones.
+ */
+EditorUi.prototype.isOpenDeviceDialog = function()
+{
+	return StartScreen.isOpenLayout(this) && Graph.fileSupport && !mxClient.IS_ELECTRON &&
+		typeof window.FileReader === 'function' && !StartScreen.isPhone();
+};
+
+/**
+ * Returns the width of the content of the Open dialog of a device path in
+ * the Classic skin: the width of the start screen limited to the window.
+ */
+StartScreen.getOpenWidth = function()
+{
+	var ww = window.innerWidth || document.documentElement.clientWidth;
+	var margin = 48 + ((ww < 640) ? 16 : StartScreen.windowMargin);
+
+	return Math.max(Math.min(StartScreen.width, ww - margin), 240);
+};
+
+/**
+ * Returns the head of an Open dialog: the headline and what it acts on.
+ */
+StartScreen.createOpenHead = function(title, subtitle)
+{
+	var head = document.createElement('div');
+	head.className = 'geStartHead';
+	var h3 = document.createElement('h3');
+	mxUtils.write(h3, title);
+	head.appendChild(h3);
+
+	if (subtitle != null && subtitle != '')
+	{
+		var sub = document.createElement('div');
+		sub.className = 'geDialogHint geStartSubtitle';
+		mxUtils.write(sub, subtitle);
+		head.appendChild(sub);
+	}
+
+	return head;
+};
+
+/**
+ * Returns a drop zone with the given text.
+ */
+StartScreen.createDropZone = function(text)
+{
+	var zone = document.createElement('div');
+	zone.className = 'geStartDrop';
+
+	var icon = document.createElement('span');
+	icon.className = 'geStartTileIcon';
+	var img = StartScreen.skins.classic.createImage(null);
+
+	if (img != null)
+	{
+		icon.appendChild(img);
+	}
+
+	zone.appendChild(icon);
+
+	var label = document.createElement('span');
+	label.className = 'geStartDropText';
+	mxUtils.write(label, text);
+	zone.appendChild(label);
+
+	return zone;
+};
+
+/**
+ * Passes the files that are dropped on the given element to fn and
+ * highlights the zone while files are dragged over it. Drops stop there,
+ * so the document does not open them (see addFileDropHandler).
+ */
+StartScreen.installDrop = function(elt, zone, fn)
+{
+	var depth = 0;
+
+	var over = function(on)
+	{
+		zone.classList.toggle('geStartDropOver', on);
+	};
+
+	mxEvent.addListener(elt, 'dragenter', function(evt)
+	{
+		depth++;
+		over(true);
+		evt.stopPropagation();
+		evt.preventDefault();
+	});
+
+	mxEvent.addListener(elt, 'dragover', function(evt)
+	{
+		if (evt.dataTransfer != null)
+		{
+			evt.dataTransfer.dropEffect = 'copy';
+		}
+
+		over(true);
+		evt.stopPropagation();
+		evt.preventDefault();
+	});
+
+	mxEvent.addListener(elt, 'dragleave', function(evt)
+	{
+		depth = Math.max(0, depth - 1);
+
+		if (depth == 0)
+		{
+			over(false);
+		}
+
+		evt.stopPropagation();
+		evt.preventDefault();
+	});
+
+	mxEvent.addListener(elt, 'drop', function(evt)
+	{
+		depth = 0;
+		over(false);
+		evt.stopPropagation();
+		evt.preventDefault();
+
+		// Drop events created by scripts may have no dataTransfer
+		if (evt.dataTransfer != null && evt.dataTransfer.files != null &&
+			evt.dataTransfer.files.length > 0)
+		{
+			fn(evt.dataTransfer.files);
+		}
+	});
+};
+
+/**
+ * Shows the Open dialog of a device path in the Classic skin: the headline
+ * and what it acts on, a drop zone and Choose a File..., which calls choose
+ * (the picker of before, it returns its file input; the dialog closes when
+ * the input has a file and before its listener runs). Dropped files are
+ * passed to drop after the dialog closes.
+ */
+EditorUi.prototype.showOpenDeviceDialog = function(title, subtitle, choose, drop)
+{
+	var ui = this;
+	var skin = StartScreen.skins.classic;
+	var elt = document.createElement('div');
+	skin.prepare(elt);
+	elt.classList.add('geStartOpen');
+	elt.appendChild(StartScreen.createOpenHead(title, subtitle));
+
+	var body = document.createElement('div');
+	body.className = skin.classes.body;
+	var zone = StartScreen.createDropZone(mxResources.get('dropFileHere'));
+	body.appendChild(zone);
+	elt.appendChild(body);
+
+	var listener = null;
+
+	var removeListener = function()
+	{
+		if (listener != null)
+		{
+			document.removeEventListener('change', listener, true);
+			listener = null;
+		}
+	};
+
+	var close = function()
+	{
+		removeListener();
+		ui.hideDialog(false, false, elt);
+	};
+
+	var buttons = document.createElement('div');
+	buttons.className = skin.classes.footer;
+	buttons.appendChild(skin.createButton(mxResources.get('cancel'), function()
+	{
+		ui.hideDialog(true);
+	}));
+
+	var primary = skin.createButton(mxResources.get('chooseFile'), function()
+	{
+		var input = choose();
+
+		// Closes the dialog when the input has a file, before its listener
+		// (the document gets the event first in the capture phase)
+		if (input != null)
+		{
+			removeListener();
+
+			listener = function(evt)
+			{
+				if (evt.target == input)
+				{
+					close();
+				}
+			};
+
+			document.addEventListener('change', listener, true);
+		}
+	}, null, true);
+	buttons.appendChild(primary);
+	elt.appendChild(buttons);
+
+	this.showDialog(elt, StartScreen.getOpenWidth(), null, true, true, removeListener);
+
+	// The whole dialog and its backdrop take the drop, the document would
+	// open the file
+	if (this.dialog != null && this.dialog.container.firstChild == elt)
+	{
+		var dropped = function(files)
+		{
+			close();
+			drop(files);
+		};
+
+		StartScreen.installDrop(this.dialog.container, zone, dropped);
+
+		if (this.dialog.bg != null)
+		{
+			StartScreen.installDrop(this.dialog.bg, zone, dropped);
+		}
+	}
+
+	primary.focus();
+};
+
+/**
+ * Loads the given dropped file as a library like the input of pickLibrary:
+ * added to the sidebar and scrolled into view.
+ */
+EditorUi.prototype.loadOpenDroppedLibrary = function(file)
+{
+	var reader = new FileReader();
+
+	reader.onload = mxUtils.bind(this, function(e)
+	{
+		try
+		{
+			var lib = new LocalLibrary(this, e.target.result, file.name);
+			this.loadLibrary(lib);
+			this.showSidebar();
+
+			try
+			{
+				this.sidebar.palettes[lib.getHash()][0].scrollIntoView({behavior: 'smooth'});
+			}
+			catch (e)
+			{
+				// ignore
+			}
+		}
+		catch (e)
+		{
+			this.handleError(e, mxResources.get('errorLoadingFile'));
+		}
+	});
+
+	reader.readAsText(file);
+};
+
+/**
+ * Returns the content of the Open dialog for the browser storage in the
+ * Classic skin (window.openFile, listBrowserFiles, openBrowserFile and
+ * deleteBrowserFile are set by the caller, as for open.html, the page of
+ * the dialog of before). The dialog keeps its size, the list scrolls.
+ */
+EditorUi.prototype.createOpenBrowserLayout = function()
+{
+	var ui = this;
+	var skin = StartScreen.skins.classic;
+	var importing = window.openKey == 'import';
+	var verb = mxResources.get((importing) ? 'import' : 'open');
+	var elt = document.createElement('div');
+	skin.prepare(elt);
+	elt.classList.add('geStartOpen', 'geStartBrowser');
+	elt.appendChild(StartScreen.createOpenHead((this.openLibraryDialog) ?
+		mxResources.get('openLibrary') : verb, mxResources.get('browser')));
+
+	var body = document.createElement('div');
+	body.className = skin.classes.body;
+	elt.appendChild(body);
+
+	var list = document.createElement('div');
+	list.className = 'geStartList';
+	list.setAttribute('role', 'listbox');
+	list.setAttribute('aria-label', mxResources.get('browser'));
+	body.appendChild(list);
+
+	var buttons = document.createElement('div');
+	buttons.className = skin.classes.footer;
+	buttons.appendChild(skin.createButton(mxResources.get('cancel'), function()
+	{
+		if (window.openFile != null)
+		{
+			window.openFile.cancel(true);
+		}
+		else
+		{
+			ui.hideDialog(true);
+		}
+	}));
+
+	var chosen = null;
+	var busy = false;
+
+	var openFile = function(k)
+	{
+		var of = window.openFile;
+
+		if (busy || of == null)
+		{
+			return;
+		}
+
+		// An answer after the dialog closed or another one opened does
+		// nothing (open.html went away with its dialog)
+		var current = function()
+		{
+			return window.openFile === of && document.body.contains(elt);
+		};
+
+		var error = function(e)
+		{
+			busy = false;
+
+			if (current())
+			{
+				ui.handleError(e);
+			}
+		};
+
+		busy = true;
+
+		// As the links of open.html
+		if (window.openNew && window.baseUrl != null && typeof window.geOpenWindow === 'function')
+		{
+			window.openBrowserFile(k, function(data)
+			{
+				busy = false;
+
+				if (current())
+				{
+					window.geOpenWindow(window.baseUrl + '#L' + encodeURIComponent(k), function()
+					{
+						of.cancel(false);
+					}, function()
+					{
+						of.setData(data, k);
+					});
+				}
+			}, error);
+		}
+		else
+		{
+			window.openBrowserFile(k, function(data)
+			{
+				busy = false;
+
+				if (current())
+				{
+					of.setData(data, k);
+				}
+			}, error);
+		}
+	};
+
+	var primary = skin.createButton(verb, function()
+	{
+		if (chosen != null)
+		{
+			openFile(chosen);
+		}
+	}, null, true);
+	primary.disabled = true;
+	buttons.appendChild(primary);
+	elt.appendChild(buttons);
+
+	var rows = [];
+
+	var choose = function(row, focus)
+	{
+		chosen = (row != null) ? row.getAttribute('data-title') : null;
+
+		for (var i = 0; i < rows.length; i++)
+		{
+			var on = rows[i] == row;
+			rows[i].classList.toggle(skin.classes.on, on);
+			rows[i].setAttribute('aria-selected', (on) ? 'true' : 'false');
+			rows[i].setAttribute('tabindex', (on || (row == null && i == 0)) ? '0' : '-1');
+		}
+
+		primary.disabled = chosen == null;
+
+		if (focus && row != null)
+		{
+			row.focus();
+		}
+	};
+
+	var showMessage = function(text, error)
+	{
+		var msg = document.createElement('div');
+		msg.className = 'geDialogHint geStartEmpty';
+
+		if (error)
+		{
+			msg.setAttribute('role', 'alert');
+		}
+
+		mxUtils.write(msg, text);
+		list.appendChild(msg);
+	};
+
+	var load = function()
+	{
+		window.listBrowserFiles(function(filesInfo)
+		{
+			var focused = list.contains(document.activeElement);
+			list.textContent = '';
+			rows = [];
+			chosen = null;
+			primary.disabled = true;
+
+			// Sorted by the names (titles) as in open.html
+			filesInfo.sort(function(a, b)
+			{
+				return a.title.toLowerCase().localeCompare(b.title.toLowerCase());
+			});
+
+			for (var i = 0; i < filesInfo.length; i++)
+			{
+				if (filesInfo[i].title.length > 0)
+				{
+					list.appendChild(createRow(filesInfo[i]));
+				}
+			}
+
+			if (rows.length == 0)
+			{
+				showMessage(mxResources.get('noFiles'));
+			}
+			// The focus stays in the list after Delete, the first row has it
+			// in a dialog that is shown; the chosen row follows the focus
+			else if (focused || (document.body.contains(elt) && !elt.contains(document.activeElement) &&
+				!mxClient.IS_TOUCH))
+			{
+				choose(rows[0], true);
+			}
+			else
+			{
+				choose(null);
+			}
+		}, function(e)
+		{
+			// The error where the files would be (the storage of the browser
+			// is blocked or broken)
+			list.textContent = '';
+			rows = [];
+			chosen = null;
+			primary.disabled = true;
+			showMessage(mxResources.get('errorFetchingFolder') + ((e != null &&
+				typeof e.message === 'string' && e.message.length > 0) ? ': ' + e.message : ''), true);
+		});
+	};
+
+	var createRow = function(info)
+	{
+		var k = info.title;
+		var row = document.createElement('div');
+		row.className = 'geStartListRow';
+		row.setAttribute('role', 'option');
+		row.setAttribute('data-title', k);
+		row.setAttribute('aria-selected', 'false');
+		row.setAttribute('tabindex', '-1');
+		row.setAttribute('title', k);
+
+		var icon = document.createElement('span');
+		icon.className = 'geStartRowIcon';
+		var img = skin.createImage(null);
+
+		if (img != null)
+		{
+			icon.appendChild(img);
+		}
+
+		row.appendChild(icon);
+
+		var name = document.createElement('span');
+		name.className = 'geStartRowName';
+		mxUtils.write(name, k);
+		row.appendChild(name);
+
+		var hint = document.createElement('span');
+		hint.className = 'geDialogHint geStartRowHint';
+		var since = EditorUi.prototype.timeSince(new Date(info.lastModified));
+		mxUtils.write(hint, mxResources.get('timeAgo', [(since != null) ? since :
+			mxResources.get('lessThanAMinute')]) + ', ' + EditorUi.prototype.formatFileSize(info.size));
+		row.appendChild(hint);
+
+		// Delete asks first (as open.html)
+		if (typeof window.deleteBrowserFile === 'function')
+		{
+			var del = document.createElement('button');
+			del.setAttribute('type', 'button');
+			del.setAttribute('tabindex', '-1');
+			del.setAttribute('title', mxResources.get('delete'));
+			del.setAttribute('aria-label', mxResources.get('delete'));
+			del.className = 'geStartListDelete';
+			var glyph = document.createElement('span');
+			glyph.className = 'geBrowserGlyph';
+			glyph.style.setProperty('--ge-browser-glyph', 'url(\'' + Editor.trashImage + '\')');
+			glyph.setAttribute('aria-hidden', 'true');
+			del.appendChild(glyph);
+
+			mxEvent.addListener(del, 'click', function(evt)
+			{
+				mxEvent.consume(evt);
+
+				// Asks nothing while a diagram is read: the confirm of
+				// open.html blocked the page, the question of ui.confirm
+				// would be closed by the answer of the read
+				if (busy)
+				{
+					return;
+				}
+
+				ui.confirm(mxResources.get('delete') + ' "' + k + '"?', function()
+				{
+					window.deleteBrowserFile(k, load, function(e)
+					{
+						ui.handleError(e);
+					});
+				});
+			});
+
+			row.appendChild(del);
+		}
+
+		// The focus follows the chosen row (also for clicks by scripts)
+		mxEvent.addListener(row, 'click', function()
+		{
+			choose(row, true);
+		});
+
+		mxEvent.addListener(row, 'dblclick', function()
+		{
+			choose(row);
+			primary.click();
+		});
+
+		rows.push(row);
+
+		return row;
+	};
+
+	// The arrows choose a row, Enter opens it, Delete deletes it
+	mxEvent.addListener(list, 'keydown', function(evt)
+	{
+		var index = mxUtils.indexOf(rows, document.activeElement);
+
+		if (index >= 0)
+		{
+			var next = -1;
+
+			if (evt.key == 'ArrowDown')
+			{
+				next = Math.min(rows.length - 1, index + 1);
+			}
+			else if (evt.key == 'ArrowUp')
+			{
+				next = Math.max(0, index - 1);
+			}
+			else if (evt.key == 'Home')
+			{
+				next = 0;
+			}
+			else if (evt.key == 'End')
+			{
+				next = rows.length - 1;
+			}
+			else if (evt.key == 'Enter' || evt.key == ' ')
+			{
+				choose(rows[index]);
+
+				if (evt.key == 'Enter')
+				{
+					primary.click();
+				}
+
+				mxEvent.consume(evt);
+			}
+			else if (evt.key == 'Delete' || evt.key == 'Backspace')
+			{
+				var del = rows[index].querySelector('.geStartListDelete');
+
+				if (del != null)
+				{
+					del.click();
+					mxEvent.consume(evt);
+				}
+			}
+
+			if (next >= 0)
+			{
+				choose(rows[next], true);
+				mxEvent.consume(evt);
+			}
+		}
+	});
+
+	// Files dropped on the dialog stay in it, as in the iframe of open.html
+	// (the file opener of the document in App.js would open them as a
+	// diagram and close the dialog)
+	var refuse = function(evt)
+	{
+		if (evt.dataTransfer != null)
+		{
+			evt.dataTransfer.dropEffect = 'none';
+		}
+
+		evt.stopPropagation();
+		evt.preventDefault();
+	};
+
+	mxEvent.addListener(elt, 'dragover', refuse);
+	mxEvent.addListener(elt, 'drop', refuse);
+
+	// Also on the frame of the dialog around it once it is shown (the
+	// caller shows the dialog after the layout is made)
+	window.setTimeout(function()
+	{
+		var frame = elt.parentNode;
+
+		if (frame != null && frame.classList.contains('geDialog'))
+		{
+			mxEvent.addListener(frame, 'dragover', refuse);
+			mxEvent.addListener(frame, 'drop', refuse);
+		}
+	}, 0);
+
+	load();
+
+	// The first diagram is chosen and has the focus, Enter opens it
+	skin.focusLater(elt, function()
+	{
+		if (rows.length > 0 && chosen == null)
+		{
+			choose(rows[0]);
+		}
+
+		return (rows.length > 0) ? rows[0] : null;
+	});
+
+	return elt;
+};
+
+/**
+ * Lays out the given Create dialog in the Classic skin where the row
+ * openDialog is on (Fusion lays it out in SimpleOpen.js). Called at the end
+ * of the constructor of CreateDialog.
+ */
+EditorUi.prototype.installOpenCreateLayout = function(dlg)
+{
+	if (StartScreen.isOpenLayout(this))
+	{
+		try
+		{
+			this.createOpenCreateLayout(dlg);
+		}
+		catch (e)
+		{
+			EditorUi.debug('EditorUi.installOpenCreateLayout', [this], 'error', [e]);
+		}
+	}
+};
+
+/**
+ * Replaces the layout of the given Create dialog with the layout of Fusion
+ * in the Classic skin: the name, the format, the storages, Download and Open
+ * in New Window as tiles, the language and Decide Later on the left and
+ * Create, which clicks the control of the chosen tile in the dialog (so the
+ * new file is created as before). Returns the layout ({skin, head, body,
+ * tiles, footer}) and puts it on the dialog (startScreen, so that
+ * getStartScreenSize sizes it), or returns null if the dialog has changed.
+ */
+EditorUi.prototype.createOpenCreateLayout = function(dlg)
+{
+	var skin = StartScreen.skins.classic;
+	var classes = skin.classes;
+	var c = dlg.controls;
+	var elt = dlg.container;
+
+	// Keeps the previous layout if the dialog has changed or shows the
+	// picture of an export (which the layout has no place for)
+	if (c == null || c.name == null || c.title == null || c.buttons == null || c.logos == null ||
+		c.footer == null || c.cancel == null || c.footer.parentNode != elt || c.name.parentNode != elt ||
+		c.preview != null)
+	{
+		return null;
+	}
+
+	skin.prepare(elt);
+	elt.classList.add('geStartCreate');
+
+	var head = document.createElement('div');
+	head.className = 'geStartHead';
+	c.title.removeAttribute('style');
+	head.appendChild(c.title);
+
+	var body = document.createElement('div');
+	body.className = classes.body;
+
+	var row = function(label, control)
+	{
+		var r = document.createElement('div');
+		r.className = classes.user;
+		var l = document.createElement('label');
+		mxUtils.write(l, label);
+		r.appendChild(l);
+		var ctl = document.createElement('div');
+		ctl.className = classes.userControl;
+		r.appendChild(ctl);
+		ctl.appendChild(control);
+		body.appendChild(r);
+
+		return r;
+	};
+
+	c.name.style.width = '';
+	c.name.style.maxWidth = '';
+	c.name.style.marginLeft = '';
+	c.name.style.marginBottom = '';
+	c.name.setAttribute('aria-label', mxResources.get('filename'));
+	row(mxResources.get('filename'), c.name);
+
+	if (c.type != null)
+	{
+		c.type.style.width = '';
+		c.type.style.marginLeft = '';
+		c.type.setAttribute('aria-label', mxResources.get('format'));
+		row(mxResources.get('format'), c.type);
+	}
+
+	// The places: the storages of the dialog, Download and Open in New Window
+	var entries = [];
+	var cloud = [App.MODE_GOOGLE, App.MODE_ONEDRIVE, App.MODE_M365, App.MODE_GITHUB,
+		App.MODE_GITLAB, App.MODE_TRELLO];
+
+	for (var i = 0; i < c.logos.length; i++)
+	{
+		var logo = c.logos[i];
+		entries.push({mode: logo.mode, image: skin.getStorageImage(this, logo.mode), name: logo.title,
+			hint: (mxUtils.indexOf(cloud, logo.mode) >= 0) ? mxResources.get('pickFolder') + '...' : null,
+			target: logo.button});
+	}
+
+	if (c.download != null)
+	{
+		entries.push({mode: 'download', image: skin.getStorageImage(this, App.MODE_DEVICE),
+			name: mxResources.get('download'), target: c.download});
+	}
+
+	if (c.open != null)
+	{
+		entries.push({mode: '_blank', image: null, name: mxResources.get('openInNewWindow'),
+			target: c.open});
+	}
+
+	// The storage of the app, else the device, else the first place
+	var chosen = null;
+
+	for (var i = 0; i < entries.length && chosen == null; i++)
+	{
+		if (entries[i].mode == this.mode)
+		{
+			chosen = entries[i];
+		}
+	}
+
+	for (var i = 0; i < entries.length && chosen == null; i++)
+	{
+		if (entries[i].mode == App.MODE_DEVICE || entries[i].mode == 'download')
+		{
+			chosen = entries[i];
+		}
+	}
+
+	var primary = skin.createButton(c.label || mxResources.get('create'), function()
+	{
+		var entry = tiles.getChosen();
+
+		if (entry != null)
+		{
+			entry.target.click();
+		}
+	}, null, true);
+
+	body.appendChild(skin.createSectionHead(mxResources.get('where')));
+	var tiles = this.createStartTiles(entries, (chosen != null) ? chosen : entries[0], function()
+	{
+		primary.click();
+	}, mxResources.get('where'), skin);
+	body.appendChild(tiles);
+
+	tiles.onChange = function(entry)
+	{
+		primary.disabled = entry == null || entry.tile.disabled;
+	};
+
+	tiles.update();
+
+	// The storages that load later (see addLogo of the dialog)
+	if (window.MutationObserver != null)
+	{
+		new MutationObserver(function()
+		{
+			tiles.update();
+		}).observe(c.buttons, {attributes: true, subtree: true, attributeFilter: ['disabled', 'style']});
+	}
+
+	// The footer: the language and Decide Later on the left, Cancel, Create
+	var later = (c.later != null) ? skin.createLinkButton(c.later.textContent, c.later) : null;
+	var copy = null;
+
+	if (c.copy != null)
+	{
+		copy = c.copy;
+		copy.style.marginTop = '';
+	}
+
+	// Help (the first child of the footer if it is not a button) goes left
+	var footer = c.footer;
+	var help = (footer.firstChild != null && footer.firstChild.nodeType == mxConstants.NODETYPE_ELEMENT &&
+		footer.firstChild.nodeName != 'BUTTON') ? footer.firstChild : null;
+	var tools = skin.createTools([help, skin.createLanguageButton(c.language), later, copy]);
+
+	// The buttons that the tiles and the tools replace (help stays)
+	var replaced = [c.later, c.open, c.download, c.create];
+
+	for (var i = 0; i < replaced.length; i++)
+	{
+		if (replaced[i] != null)
+		{
+			replaced[i].classList.add(classes.replaced);
+		}
+	}
+
+	for (var i = footer.childNodes.length - 1; i >= 0; i--)
+	{
+		if (footer.childNodes[i].nodeName == 'BR')
+		{
+			footer.removeChild(footer.childNodes[i]);
+		}
+	}
+
+	footer.removeAttribute('style');
+	footer.classList.add(classes.footer);
+	footer.appendChild(c.cancel);
+	footer.appendChild(primary);
+
+	if (tools != null)
+	{
+		footer.insertBefore(tools, footer.firstChild);
+	}
+
+	// Enter in the name runs Create with the chosen place (the listener of
+	// the name in the dialog always chose the device), before that listener;
+	// while Create is off (the place still loads or failed) that listener
+	// runs as before
+	elt.addEventListener('keypress', function(evt)
+	{
+		if (evt.keyCode == 13 && evt.target == c.name && !primary.disabled)
+		{
+			evt.stopPropagation();
+			evt.preventDefault();
+			primary.click();
+		}
+	}, true);
+
+	skin.hideOthers(elt, [footer]);
+	elt.insertBefore(head, elt.firstChild);
+	elt.insertBefore(body, head.nextSibling);
+	dlg.startScreen = {skin: skin, head: head, body: body, tiles: tiles, footer: footer};
+
+	return dlg.startScreen;
+};
+
+/**
+ * Import from › Device and Library from › Device show the Open dialog with
+ * a drop zone, Library from › Browser names the dialog Open Library, and the
+ * Open dialog of the browser storage is laid out in the Classic skin where
+ * the row openDialog is on (Fusion wraps these in SimpleOpen.js, the desktop
+ * app has its native pickers in ElectronApp.js).
+ */
+(function()
+{
+	var editorUiImportLocalFile = EditorUi.prototype.importLocalFile;
+
+	if (typeof editorUiImportLocalFile === 'function')
+	{
+		EditorUi.prototype.importLocalFile = function(device, noSplash)
+		{
+			if (device && this.isOpenDeviceDialog())
+			{
+				var ui = this;
+				var args = arguments;
+				var file = this.getCurrentFile();
+
+				this.showOpenDeviceDialog(mxResources.get('import'), (file != null) ? file.getTitle() : null, function()
+				{
+					editorUiImportLocalFile.apply(ui, args);
+
+					return ui.importFileInputElt;
+				}, function(files)
+				{
+					// As the input of importLocalFile
+					ui.importFiles(files, null, null, ui.maxImageSize);
+				});
+			}
+			else
+			{
+				editorUiImportLocalFile.apply(this, arguments);
+			}
+		};
+	}
+
+	if (typeof App !== 'undefined' && typeof App.prototype.pickLibrary === 'function')
+	{
+		var appPickLibrary = App.prototype.pickLibrary;
+
+		App.prototype.pickLibrary = function(mode)
+		{
+			var m = (mode != null) ? mode : this.mode;
+
+			if (m == App.MODE_DEVICE && this.isOpenDeviceDialog())
+			{
+				var ui = this;
+				var args = arguments;
+
+				this.showOpenDeviceDialog(mxResources.get('openLibrary'), mxResources.get('device'), function()
+				{
+					appPickLibrary.apply(ui, args);
+
+					return ui.libFileInputElt;
+				}, function(files)
+				{
+					for (var i = 0; i < files.length; i++)
+					{
+						ui.loadOpenDroppedLibrary(files[i]);
+					}
+				});
+			}
+			else
+			{
+				var prev = this.openLibraryDialog;
+				this.openLibraryDialog = m == App.MODE_BROWSER;
+
+				try
+				{
+					appPickLibrary.apply(this, arguments);
+				}
+				finally
+				{
+					this.openLibraryDialog = prev;
+				}
+			}
+		};
+	}
+
+	var openDialog = window.OpenDialog;
+
+	if (typeof openDialog === 'function')
+	{
+		window.OpenDialog = function(ui)
+		{
+			openDialog.apply(this, arguments);
+
+			if (ui instanceof EditorUi && StartScreen.isOpenLayout(ui) && Editor.useLocalStorage &&
+				window.openFile != null && typeof window.listBrowserFiles === 'function' &&
+				typeof window.openBrowserFile === 'function')
+			{
+				try
+				{
+					this.container = ui.createOpenBrowserLayout();
+				}
+				catch (e)
+				{
+					EditorUi.debug('OpenDialog', [ui], 'error', [e]);
+				}
+			}
+		};
+
+		window.OpenDialog.prototype = openDialog.prototype;
+
+		for (var key in openDialog)
+		{
+			if (Object.prototype.hasOwnProperty.call(openDialog, key))
+			{
+				window.OpenDialog[key] = openDialog[key];
+			}
+		}
+	}
+})();

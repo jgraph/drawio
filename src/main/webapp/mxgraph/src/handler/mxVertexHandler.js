@@ -1219,6 +1219,11 @@ mxVertexHandler.prototype.updateLivePreview = function(me)
 	this.state.width = this.bounds.width;
 	this.state.height = this.bounds.height;
 	
+	// The view places relative children at a point of the unscaled size, so
+	// they are drawn where the resize puts them (restored by setState below)
+	this.state.unscaledWidth = this.roundLength(this.bounds.width / scale);
+	this.state.unscaledHeight = this.roundLength(this.bounds.height / scale);
+
 	// Redraws cell and handles
 	var off = this.state.absoluteOffset;
 	off = new mxPoint(off.x, off.y);
