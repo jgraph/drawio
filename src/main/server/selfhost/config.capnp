@@ -37,10 +37,14 @@
 #   the editor's settings in js/PreConfig.js and js/PostConfig.js
 #   (preconfig.mjs).
 # - ENABLE_DRAWIO_PROXY: 1 serves /proxy (404 otherwise).
-# - DRAWIO_PROXY_ALLOWED_PORTS, ALLOW_INTERNAL_10_NET: what /proxy and the
-#   fetch= files of /embed2.js may reach besides the public internet on the
-#   default ports (egress.mjs, network.capnp; embed2 leaves the ports of
-#   fetch= to egress.mjs, OUTBOUND_CHECKS_PORTS below).
+# - DRAWIO_PROXY_ALLOWED_PORTS: the ports that /proxy and the fetch= files of
+#   /embed2.js may reach besides the default ones (egress.mjs; embed2 leaves
+#   the ports of fetch= to egress.mjs, OUTBOUND_CHECKS_PORTS below).
+# - ALLOW_INTERNAL_10_NET: 1 lets /proxy reach 10.0.0.0/8 too (network.capnp).
+#   Not the fetch= files of /embed2.js, which reach public addresses only,
+#   whatever it says (embed2Egress has no binding of it): /embed2.js answers
+#   with a script that any page may include, so a file of the internal
+#   network in it would be readable by every site.
 # - DRAWIO_PROXY_DENIED_ADDRESSES (entrypoint.sh, not a binding): addresses
 #   and networks that they never reach, besides the internal ones and the
 #   server's own that it sees on its interfaces (network.capnp imports the
@@ -50,7 +54,8 @@
 #   DRAWIO_AUTH_STATE_STORE, DRAWIO_USE_HTTP: the sign-ins (auth.mjs).
 #
 # Every worker has a network of its own (network.capnp): /proxy and the
-# fetch= files reach only the public internet, through egress.mjs; the
+# fetch= files reach only the public internet, through egress.mjs (/proxy
+# 10.0.0.0/8 too with ALLOW_INTERNAL_10_NET); the
 # sign-ins also the internal network, for a self-managed GitLab; the router,
 # the static files and the editor's settings nothing. embed2 reads its own
 # site's files from the static files, not over the network. Only the
@@ -200,6 +205,7 @@ const auth :Workerd.Worker = (
   globalOutbound = "backends",
 );
 
+# /proxy: NET, or NET10 (10.0.0.0/8 too) where ALLOW_INTERNAL_10_NET is 1
 const proxyEgress :Workerd.Worker = (
   modules = [(name = "egress.mjs", esModule = embed "egress.mjs")],
   compatibilityDate = "2026-10-01",
@@ -212,13 +218,15 @@ const proxyEgress :Workerd.Worker = (
   globalOutbound = "nowhere",
 );
 
+# The fetch= files of /embed2.js: public addresses only (internet), with no
+# NET10 and no ALLOW_INTERNAL_10_NET, so egress.mjs always takes NET. The
+# script that /embed2.js answers is readable by any page that includes it,
+# so 10.x is /proxy's alone (proxyEgress), which answers the editor.
 const embed2Egress :Workerd.Worker = (
   modules = [(name = "egress.mjs", esModule = embed "egress.mjs")],
   compatibilityDate = "2026-10-01",
   bindings = [
     (name = "NET", service = "internet"),
-    (name = "NET10", service = "internet10"),
-    (name = "ALLOW_INTERNAL_10_NET", fromEnvironment = "ALLOW_INTERNAL_10_NET"),
     (name = "DRAWIO_PROXY_ALLOWED_PORTS", fromEnvironment = "DRAWIO_PROXY_ALLOWED_PORTS"),
     (name = "SITE", service = "static"),
     (name = "SITE_URL", fromEnvironment = "DRAWIO_BASE_URL"),

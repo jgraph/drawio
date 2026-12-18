@@ -38,7 +38,6 @@ Options for running the test version:
 
 - Fork this repository and [publish to GitHub Pages](https://help.github.com/categories/github-pages-basics/) for an [editor](https://jgraph.github.io/drawio/src/main/webapp/index.html) without integrations
 - Use the [Docker image](https://github.com/jgraph/docker-drawio)
-- Use the packaged .war files on the [releases page](https://github.com/jgraph/draw.io/releases)
 
 For the desktop app, download [draw.io Desktop](https://get.diagrams.net).
 

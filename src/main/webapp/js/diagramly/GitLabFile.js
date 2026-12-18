@@ -14,7 +14,7 @@ mxUtils.extend(GitLabFile, GitHubFile);
 
 /**
  * Shows the deprecation notice when the file is opened. GitLab support ends
- * on 31 December 2027, files stay editable until then.
+ * on 31 December 2026, files stay editable until then.
  */
 GitLabFile.prototype.open = function()
 {
@@ -22,8 +22,8 @@ GitLabFile.prototype.open = function()
 
 	if (!this.ui.editor.isChromelessView())
 	{
-		this.ui.showBanner('GitLabDeprecationFooter',
-			'GitLab support ends on 31 December 2027. Click here to move this diagram.',
+		this.ui.showBanner('GitLabDeprecationFooter', mxResources.get('gitLabSupportEnds', null,
+			'GitLab support ends on 31 December 2026. Click here to move this diagram.'),
 			mxUtils.bind(this, function()
 			{
 				this.ui.actions.get('saveAs').funct();

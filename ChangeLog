@@ -1,3 +1,17 @@
+18-DEC-2026: 33.0.3
+
+- GitLab support ends on 31 December 2026, not 2027: the banner of an opened GitLab file gives the date of the announcement [jgraph/drawio#5773]
+- The GitLab end banner reads its text from the key gitLabSupportEnds, its test finds it by that key and runs for changes to showBanner; the compliance docs give 31 Dec 2026 too (review of #2389)
+- Release skill: lessons from 32.8.8 to 33.0.2
+- Release runbook: no Jira release after a release
+- Self-hosted server: fetch= of embed2.js reaches public addresses only
+- Releases no longer carry draw.war; self-hosting uses the Docker image jgraph/drawio
+- Self-hosted contract: fake upstream on a public network, fetch= of 10.x accepted as left out
+- Public releases: a workflow still creates the GitHub Release of each version tag, without assets (review of #2405)
+- Self-hosted server: fetch= of embed2.js reads nothing through the server's own /proxy
+- selfhost-server: the deny list of fetch= is checked with a public address
+- Moves the stable channel to 33.0.2
+
 17-DEC-2026: 33.0.2
 
 - selfhost-contract: both servers behind nginx and Apache at a public sub-path

@@ -21,7 +21,16 @@
  * the network's to refuse (network.capnp), the content and the size the
  * proxy's. What passes goes out through the network of the binding NET, or
  * NET10 when ALLOW_INTERNAL_10_NET is 1 (as for the Java proxy: 10.0.0.0/8
- * too); without that binding it gets a 500 and reaches nothing.
+ * too); without that binding it gets a 500 and reaches nothing. Only the
+ * proxy's egress has NET10 and ALLOW_INTERNAL_10_NET (config.capnp): the
+ * fetch= files of /embed2.js always go out through NET, public addresses
+ * only, as its script is readable by any page that includes it.
+ *
+ * Every request that goes out says User-Agent draw.io, as the proxy's own
+ * requests and those of the Java EmbedServlet2 did: the proxy refuses such
+ * a request (its loop guard), so fetch= of /embed2.js reads nothing through
+ * the server's own /proxy (at an address of the server that the network
+ * lets through: NAT, a load balancer), and so nothing of 10.x that way.
  *
  * The files of the server's own site (SITE_URL or FILES_URL and the paths
  * under it, with the binding SITE: embed2's stencils and shapes) come from
@@ -41,7 +50,7 @@
  *
  * Bindings (env):
  * - NET (required) and NET10: the networks (config.capnp, network.capnp)
- * - ALLOW_INTERNAL_10_NET: 1 for NET10
+ * - ALLOW_INTERNAL_10_NET: 1 for NET10 (the proxy's egress only)
  * - DRAWIO_PROXY_ALLOWED_PORTS: more ports to allow, as for the Java proxy:
  *   numbers from 1 to 65535 separated by commas (spaces are ignored; other
  *   entries are left out). Without it only the default ports.
@@ -77,7 +86,10 @@ export default {
 			return new Response('NO NETWORK', {status: 500, headers: {'Cache-Control': 'no-store'}});
 		}
 
-		return network.fetch(request, {redirect: 'manual'});
+		let headers = new Headers(request.headers);
+		headers.set('User-Agent', 'draw.io');
+
+		return network.fetch(new Request(request, {headers: headers}), {redirect: 'manual'});
 	}
 };
 

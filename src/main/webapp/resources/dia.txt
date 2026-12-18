@@ -556,6 +556,7 @@ general=General
 getNotionChromeExtension=Get the Notion Chrome Extension
 github=GitHub
 gitlab=GitLab
+gitLabSupportEnds=GitLab support ends on 31 December 2026. Click here to move this diagram.
 gliffy=Gliffy
 global=Global
 googleDocs=Google Docs

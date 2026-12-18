@@ -446,16 +446,18 @@ prepare_tls() {
 #   by commas (spaces and empty entries are ignored).
 # Not DRAWIO_BASE_URL's addresses: they may be those of a load balancer, an
 # ingress or a CDN that other sites share (an internal wiki behind the same
-# ingress, with ALLOW_INTERNAL_10_NET), which would then be refused too. Where
+# ingress, which /proxy reaches with ALLOW_INTERNAL_10_NET; the fetch= files
+# of /embed2.js never reach 10.x), which would then be refused too. Where
 # the name leads to the machine itself, the variable names its address.
 # workerd lets a deny entry win only where its prefix is at least as long as
 # that of the allow entry that the address matches, the bare length for
 # IPv4 and IPv6 alike ("public" weighs 0; measured on 1.20261006.1). An IPv6
 # entry never matches an IPv4 address; an IPv4 entry also matches its
-# IPv4-mapped form. So the 10.0.0.0/8 of publicAnd10Net (ALLOW_INTERNAL_10_NET)
-# outweighs a shorter entry such as 0.0.0.0/0: an entry of the variable
-# shorter than /8 that covers 10.0.0.0/8 adds it (not counted in the line as
-# one of the variable's), and the lists that deny everything have it.
+# IPv4-mapped form. So the 10.0.0.0/8 of publicAnd10Net (/proxy's network
+# with ALLOW_INTERNAL_10_NET) outweighs a shorter entry such as 0.0.0.0/0:
+# an entry of the variable shorter than /8 that covers 10.0.0.0/8 adds it
+# (not counted in the line as one of the variable's), and the lists that
+# deny everything have it.
 # workerd stops at the start on an entry that it cannot read, so only those
 # of deny_entry go in: words of hostname -I in other forms are left out. An
 # entry of DRAWIO_PROXY_DENIED_ADDRESSES in another form, or a line of

@@ -39,7 +39,10 @@
 # ALLOW_INTERNAL_10_NET of the Java image becomes the network
 # publicAnd10Net: 10.0.0.0/8 too, nothing else internal, and not the
 # machine's own 10.x addresses (Kubernetes, a cloud network), which the
-# Java image reached. workerd lets a deny entry win only where its prefix
+# Java image reached. For /proxy only: the fetch= files of /embed2.js stay on
+# publicOnly whatever it says (config.capnp), as the script that /embed2.js
+# answers is readable by any page that includes it; the Java image read
+# them from 10.x too. workerd lets a deny entry win only where its prefix
 # is at least as long as that of the allow entry that matches, the bare
 # length for IPv4 and IPv6 alike ("public" weighs 0). So a deny entry
 # shorter than /8 does not refuse 10.x here (entrypoint.sh adds 10.0.0.0/8

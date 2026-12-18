@@ -34,23 +34,23 @@ self.skipWaiting();
 var MANIFEST = [
   {"url":"js/bootstrap.js","revision":"fd770fc54a30255ebefab5e6b03df662"},
   {"url":"js/main.js","revision":"a8d40469d3d72ab4b11059362f3dd825"},
-  {"url":"js/app.min.js","revision":"8090f688c82b4c4672f28c6ef3f745b7"},
+  {"url":"js/app.min.js","revision":"669af63fdbaab0182d956ec54d6e44d3"},
   {"url":"js/extensions.min.js","revision":"f26b5ca13eb5338c5d3ebb60cd3806b0"},
   {"url":"js/plantuml/drawio-plantuml.min.js","revision":"bb386e603ccafd785b0b5050db7c2b97"},
   {"url":"js/orgchart.min.js","revision":"26fd8dcc8eda1ab1ef58b47b933dcadb"},
   {"url":"js/stencils.min.js","revision":"fdaeaabe565e9011d27a6175cf1beb01"},
   {"url":"js/shapes-14-6-5.min.js","revision":"b51a979069c51ff59eba7b9673e9944e"},
   {"url":"js/math-print.js","revision":"6e1ff765ea66d2447c04b269cbefbb97"},
-  {"url":"index.html","revision":"37d99867f01777601ef92aa76c1590aa-33.0.2"},
-  {"url":"open.html","revision":"d71816b3b00e769fc6019fcdd6921662-33.0.2"},
+  {"url":"index.html","revision":"37d99867f01777601ef92aa76c1590aa-33.0.3"},
+  {"url":"open.html","revision":"d71816b3b00e769fc6019fcdd6921662-33.0.3"},
   {"url":"shortcuts.svg","revision":"35b6a9bde4b24a8b1860a6f3875e8aca"},
   {"url":"styles/fonts/ArchitectsDaughter-Regular.ttf","revision":"31c2153c0530e32553b31a49b3d70736"},
   {"url":"styles/grapheditor.css","revision":"6cdda27191c5e16f62315ea362602bf4"},
   {"url":"styles/high-contrast.css","revision":"0c0219b1016c8bd6bbf859cfd53b5058"},
   {"url":"js/onedrive/OneDrive.js","revision":"e863f5e6833892f22492211663e3efe9"},
-  {"url":"js/viewer-static.min.js","revision":"16043306beb600eab669f41ee3908404"},
+  {"url":"js/viewer-static.min.js","revision":"91a3f45e137f81b09507d454bfb4efca"},
   {"url":"math4/es5/drawio-mathjax.min.js","revision":"a6ac5a84944a345c72b79df99146d038"},
-  {"url":"resources/dia.txt","revision":"302bb78315ca8d5f82faa412a210019e"},
+  {"url":"resources/dia.txt","revision":"6c7caf24d5ed0e75bdd2a7fa66daa6cb"},
   {"url":"favicon.ico","revision":"b2bf17349e4b50ce4ba311f079f8bf7d"},
   {"url":"images/manifest.json","revision":"840dccdf2df72f46a63fb3b32ab6100e"},
   {"url":"images/logo.png","revision":"e4e0d092abdb1e668b5ec41a7fe0713c"},
@@ -397,7 +397,7 @@ var FETCH_BASE = new URL('./', self.location.href).href;
 var PREFIXED = FETCH_BASE !== SCOPE_BASE;
 
 // The release this worker was built for.
-var VERSION = "33.0.2";
+var VERSION = "33.0.3";
 
 // Installs that keep failing on a client (a file its network blocks or
 // rewrites, a full storage quota) kept it on an old release for months
