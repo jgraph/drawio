@@ -1026,7 +1026,7 @@ SimpleUi.scripts = ['SimpleUi.js', 'SimpleFormat.js', 'SimpleModern.js', 'Simple
 	'SimplePaste.js', 'SimpleNextStep.js', 'SimpleSuggestions.js', 'SimpleContextMenu.js',
 	'SimplePanels.js', 'SimpleAnimation.js', 'SimpleVersions.js', 'SimpleDataSources.js',
 	'SimplePageSetup.js', 'SimpleMarkup.js', 'SimplePages.js', 'SimpleMenus.js',
-	'SimpleWording.js', 'SimpleHelp.js', 'SimpleGenerate.js', 'SimpleShapeLibraries.js',
+	'SimpleHelp.js', 'SimpleGenerate.js', 'SimpleShapeLibraries.js',
 	'SimpleUsedShapes.js', 'SimpleTidy.js', 'SimpleTables.js'];
 
 /**

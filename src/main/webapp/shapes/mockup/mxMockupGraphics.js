@@ -31,10 +31,10 @@ mxShapeMockupBarChart.prototype.cst = {
 };
 
 mxShapeMockupBarChart.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Stroke3 Color', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Fill3 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Stroke3 color', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Fill3 color', type: 'color', primary:true}
 ];
 
 /**
@@ -132,10 +132,10 @@ mxShapeMockupColumnChart.prototype.cst = {
 };
 
 mxShapeMockupColumnChart.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Bar Stroke Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Coord System Color', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Bar1 Color', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Bar2 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Bar stroke color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Coord system color', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Bar1 color', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Bar2 color', type: 'color', primary:true}
 ];
 
 /**
@@ -233,9 +233,9 @@ mxShapeMockupLineChart.prototype.cst = {
 };
 
 mxShapeMockupLineChart.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Coord. System Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Line1 Color', type: 'color', primary:true},
-	{name: 'strokeColor4', dispName: 'Line2 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Coord. system color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Line1 color', type: 'color', primary:true},
+	{name: 'strokeColor4', dispName: 'Line2 color', type: 'color', primary:true}
 ];
 
 /**
@@ -330,8 +330,8 @@ mxShapeMockupPieChart.prototype.cst = {
 
 mxShapeMockupPieChart.prototype.customProperties = [
 	{name: 'partsCount', dispName: 'partsCount', type: 'int', defVal: 4, dependentProps: ['partColors', 'parts']},
-	{name: 'partColors', dispName: 'Part Colors', type: 'staticArr', subType: 'color', sizeProperty: 'partsCount', subDefVal: '#FFFFFF', primary: true},
-	{name: 'parts', dispName: 'Part Sizes', type: 'staticArr', subType: 'int', sizeProperty: 'partsCount', subDefVal: '10'},
+	{name: 'partColors', dispName: 'Part colors', type: 'staticArr', subType: 'color', sizeProperty: 'partsCount', subDefVal: '#FFFFFF', primary: true},
+	{name: 'parts', dispName: 'Part sizes', type: 'staticArr', subType: 'int', sizeProperty: 'partsCount', subDefVal: '10'},
 ];
 
 /**
@@ -531,10 +531,10 @@ mxShapeMockupBubbleChart.prototype.cst = {
 };
 
 mxShapeMockupBubbleChart.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Bubble Stroke Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Coord. System Color', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Bubble1 Color', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Bubble2 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Bubble stroke color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Coord. system color', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Bubble1 color', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Bubble2 color', type: 'color', primary:true}
 ];
 
 /**
@@ -658,9 +658,9 @@ mxShapeMockupGauge.prototype.cst = {
 };
 
 mxShapeMockupGauge.prototype.customProperties = [
-	{name: 'scaleColors', dispName: 'Scale Colors', type: 'string', primary:true},
-	{name: 'needleColor', dispName: 'Needle Color', type: 'color', primary:true},
-	{name: 'gaugePos', dispName: 'Needle Position', type: 'float', min:0, max:100, defVal:25}
+	{name: 'scaleColors', dispName: 'Scale colors', type: 'string', primary:true},
+	{name: 'needleColor', dispName: 'Needle color', type: 'color', primary:true},
+	{name: 'gaugePos', dispName: 'Needle position', type: 'float', min:0, max:100, defVal:25}
 ];
 
 /**
@@ -820,9 +820,9 @@ mxShapeMockupPlotChart.prototype.cst = {
 };
 
 mxShapeMockupPlotChart.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Bubble Stroke Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Coord. System Color', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Shapes Color', type: 'string', primary:true}
+	{name: 'strokeColor2', dispName: 'Bubble stroke color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Coord. system color', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Shapes color', type: 'string', primary:true}
 ];
 
 /**
@@ -1221,7 +1221,7 @@ mxShapeMockupGraphicsRRect.prototype.cst = {
 };
 
 mxShapeMockupGraphicsRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10},
 ];
 
 /**

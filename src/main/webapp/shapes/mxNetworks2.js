@@ -24,8 +24,8 @@ function mxShapeNetworks2Icon(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeNetworks2Icon, mxShape);
 
 mxShapeNetworks2Icon.prototype.customProperties = [
-	{name: 'network2IconShadow', dispName: 'Long Shadow', type: 'bool', defVal: true, primary: true}, 
-	{name: 'network2bgFillColor', dispName: 'Background Color', type: 'color', defVal: "#9DA6A8", primary: true}, 
+	{name: 'network2IconShadow', dispName: 'Long shadow', type: 'bool', defVal: true, primary: true}, 
+	{name: 'network2bgFillColor', dispName: 'Background color', type: 'color', defVal: "#9DA6A8", primary: true}, 
 ];
 
 mxShapeNetworks2Icon.prototype.cst = {

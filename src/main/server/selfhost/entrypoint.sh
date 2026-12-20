@@ -32,7 +32,13 @@
 #   with the subject of PUBLIC_DNS, ORGANISATION_UNIT, ORGANISATION, CITY,
 #   STATE and COUNTRY_CODE. It puts the certificate in a new folder of
 #   TMPDIR that only the server can read. One that cannot be used, or no
-#   openssl, leaves https off (and 8080 on), with a SEVERE line.
+#   openssl, leaves https off (and 8080 on, as the Java image's Tomcat did),
+#   with a SEVERE line that says why (one PEM file alone, an unreadable one,
+#   no key or certificate that openssl reads, a key of another type or of
+#   another certificate, a certificate of X.509 version 1, one that workerd
+#   does not load, a wrong password, a keystore of JKS), and one more
+#   as the last line of the start: a health check of 8080 does not see it.
+#   One that has expired is served, as Tomcat did, with a WARNING.
 #   LETS_ENCRYPT_ENABLED=true asks Let's Encrypt for nothing (the Java
 #   image's certbot never renewed), with a SEVERE line that says what to do.
 # - Without a command: the https requests of the server (the sign-ins, /proxy,
@@ -133,9 +139,10 @@ tls_pair() {
 }
 
 # Whether the key $1 (PEM) is of a type that workerd loads and browsers take:
-# RSA, or EC on P-256, P-384 or P-521 (named). openssl reads others too
-# (brainpool, RSA-PSS, DSA, explicit curves), which would stop workerd at the
-# start; workerd loads Ed25519, which browsers do not take.
+# RSA, or EC on P-256 or P-384 (named). openssl reads others too (P-521,
+# brainpool, RSA-PSS, DSA, explicit curves), which would stop workerd at the
+# start; workerd loads Ed25519, which browsers do not take. The size of an RSA
+# key is for tls_loads.
 tls_key_type() {
     local objects
     objects="$(openssl pkey -in "$1" -pubout -outform DER </dev/null 2>/dev/null > "$1.der" &&
@@ -147,7 +154,7 @@ tls_key_type() {
             return 0 ;;
         *:id-ecPublicKey*)
             case "${objects}" in
-                *:prime256v1*|*:secp384r1*|*:secp521r1*)
+                *:prime256v1*|*:secp384r1*)
                     return 0 ;;
             esac ;;
     esac
@@ -155,41 +162,152 @@ tls_key_type() {
     return 1
 }
 
+# Whether the certificate at the start of $1 (PEM) is of X.509 version 3, the
+# only one that workerd loads for https since 1.20261210.1 (openssl x509 -req
+# without extensions wrote version 1 before OpenSSL 3.2). Those after it may
+# be of version 1. The first line of that form is the version's: the names
+# in the certificate come after it.
+tls_version() {
+    [ "$(openssl x509 -in "$1" -noout -text </dev/null 2>/dev/null |
+        sed -n 's/^ *Version: \([0-9]*\).*/\1/p' | sed -n 1p)" = "3" ]
+}
+
+# Whether workerd itself loads the key and the certificates of the folder $1
+# (tls-check.capnp): the checks before it say what is wrong where they can,
+# and this one catches the rest (an RSA key of another size than 2048, 3072 or
+# 4096 bits, such as 2560, or with the exponent 3; a critical extension that
+# workerd does not know; what a later workerd refuses), which would stop the
+# server, 8080 with it. Without the passwords of the keystore, as the server.
+tls_loads() {
+    (
+        unset KEYSTORE_PASS KEY_PASS
+        workerd test "${HERE}/tls-check.capnp" -I "$1" </dev/null >/dev/null 2>&1
+    )
+}
+
 # Writes the key $1 and the certificates of $2 (PEM, the server's first) into
 # the folder of tls.capnp ($3/tls) as openssl reads them: PKCS8, PEM blocks
 # only (no byte order mark, no text between them). Fails for a key with a
 # passphrase or of a type that workerd does not load, a block that openssl
-# cannot read, and a key that is not that of the first certificate: workerd
-# would not start with them, and 8080 not either.
+# cannot read, a key that is not that of the first certificate, and a
+# certificate that workerd does not load: workerd would not start with them,
+# and 8080 not either. TLS_REASON says which step failed, for the line of
+# tls_severe: key, certificate, long (tls_chain_length), type, pair, version
+# or load. Tolerance: a full TMPDIR fails a step too, and shows as its reason.
+TLS_REASON=""
+
 tls_install() {
-    openssl pkey -in "$1" -passin pass: -out "$3/tls/key.pem" </dev/null >/dev/null 2>&1 &&
-        openssl crl2pkcs7 -nocrl -certfile "$2" -out "$3/certificates.p7" </dev/null >/dev/null 2>&1 &&
+    if ! openssl pkey -in "$1" -passin pass: -out "$3/tls/key.pem" </dev/null >/dev/null 2>&1; then
+        TLS_REASON="key"
+    elif ! { openssl crl2pkcs7 -nocrl -certfile "$2" -out "$3/certificates.p7" </dev/null >/dev/null 2>&1 &&
         openssl pkcs7 -in "$3/certificates.p7" -print_certs -out "$3/certificates.pem" </dev/null >/dev/null 2>&1 &&
-        sed -n '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/p' "$3/certificates.pem" > "$3/tls/chain.pem" &&
-        tls_chain_length "$3/tls/chain.pem" && tls_key_type "$3/tls/key.pem" && tls_pair "$3/tls/key.pem" "$3/tls/chain.pem"
+        sed -n '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/p' "$3/certificates.pem" 2>/dev/null > "$3/tls/chain.pem"; }; then
+        TLS_REASON="certificate"
+    elif ! tls_chain_length "$3/tls/chain.pem"; then
+        :
+    elif ! tls_key_type "$3/tls/key.pem"; then
+        TLS_REASON="type"
+    elif ! tls_pair "$3/tls/key.pem" "$3/tls/chain.pem"; then
+        TLS_REASON="pair"
+    elif ! tls_version "$3/tls/chain.pem"; then
+        TLS_REASON="version"
+    elif ! tls_loads "$3"; then
+        TLS_REASON="load"
+    else
+        return 0
+    fi
+
+    return 1
 }
 
-# Whether the chain $1 has at most 10 certificates (the server's and 9 more),
-# as many as workerd takes: with more it stops at the start. Sets
-# TLS_TOO_LONG otherwise, for the line of tls_severe. Never a shortened
-# chain, which may lack the intermediate certificate that browsers need.
-TLS_TOO_LONG=""
-
+# Whether the chain $1 has 1 to 10 certificates (the server's and 9 more), as
+# many as workerd takes: with more it stops at the start. Sets TLS_REASON to
+# long otherwise (certificate for none). Never a shortened chain, which may
+# lack the intermediate certificate that browsers need.
 tls_chain_length() {
-    if [ "$(grep -c '^-----BEGIN CERTIFICATE-----$' "$1")" -gt 10 ]; then
-        TLS_TOO_LONG=1
+    local count
+    count="$(grep -c '^-----BEGIN CERTIFICATE-----$' "$1")"
+
+    if [ "${count}" -gt 10 ]; then
+        TLS_REASON="long"
+        return 1
+    elif [ "${count}" -eq 0 ]; then
+        TLS_REASON="certificate"
         return 1
     fi
 }
 
-# Says why https is off: the words given, or that the chain is too long
-# (tls_chain_length)
+# Says why the certificate of $1 cannot be used, as TLS_REASON has it: pem
+# (DRAWIO_TLS_CERT_FILE and DRAWIO_TLS_KEY_FILE) or keystore (that of $2, for
+# a keystore that no password opened, where TLS_REASON is empty: JKS or
+# JCEKS, which the Java image's Tomcat read, by their first four bytes, else a
+# wrong password). Names variables only.
 tls_severe() {
-    if [ -n "${TLS_TOO_LONG}" ]; then
-        echo "SEVERE: the certificate comes with more than 10 certificates (itself and its chain), more than the" \
-            "server takes: give it with its intermediate certificates only. https is off."
+    local key cert key_form="" cert_form="" magic
+    local keystore="the keystore (DRAWIO_TLS_KEYSTORE, /usr/local/tomcat/.keystore by default)"
+
+    if [ "$1" = "pem" ]; then
+        key="DRAWIO_TLS_KEY_FILE"
+        cert="DRAWIO_TLS_CERT_FILE"
+        key_form=" (PEM, without a passphrase)"
+        cert_form=" (PEM blocks of CERTIFICATE)"
     else
-        echo "SEVERE:" "$@"
+        key="${keystore}"
+        cert="${keystore}"
+    fi
+
+    case "${TLS_REASON}" in
+        long)
+            echo "SEVERE: the certificate comes with more than 10 certificates (itself and its chain), more than the" \
+                "server takes: give it with its intermediate certificates only. https is off." ;;
+        key)
+            echo "SEVERE: ${key} holds no private key that openssl reads${key_form}: https is off." ;;
+        certificate)
+            echo "SEVERE: ${cert} holds no certificate, or a block that openssl cannot read${cert_form}: https is off." ;;
+        type)
+            echo "SEVERE: the key of ${key} is of a type that the server does not load (it takes RSA with 2048," \
+                "3072 or 4096 bits, or EC on P-256 or P-384): https is off." ;;
+        version)
+            echo "SEVERE: the certificate of ${cert} is of X.509 version 1 or 2, which the server does not load: make" \
+                "or request one of version 3 (openssl req -x509, or openssl x509 -req with -extfile). https is off." ;;
+        load)
+            echo "SEVERE: the server does not load the certificate of ${cert} with its key: it takes keys of RSA with" \
+                "2048, 3072 or 4096 bits, or of EC on P-256 or P-384, and no critical extension that it does not know." \
+                "https is off." ;;
+        pair)
+            if [ "$1" = "pem" ]; then
+                echo "SEVERE: the key of DRAWIO_TLS_KEY_FILE is not that of the certificate of DRAWIO_TLS_CERT_FILE (its" \
+                    "first, before the chain): https is off."
+            else
+                echo "SEVERE: the key of ${keystore} is not that of its certificate: https is off."
+            fi ;;
+        *)
+            if [ "$1" = "pem" ]; then
+                echo "SEVERE: DRAWIO_TLS_CERT_FILE and DRAWIO_TLS_KEY_FILE cannot be used: https is off."
+                return
+            fi
+
+            # stderr first: an error of the redirection would name the path
+            magic="$(od -An -tx1 -N4 2>/dev/null < "$2" | tr -d ' \n')"
+
+            case "${magic}" in
+                feedfeed|cececece)
+                    echo "SEVERE: ${keystore} is of Java's own type (JKS or JCEKS), which the server does not read:" \
+                        "convert it with keytool -importkeystore -deststoretype pkcs12. https is off." ;;
+                *)
+                    echo "SEVERE: neither KEYSTORE_PASS nor KEY_PASS opens ${keystore}: a wrong password, or a file" \
+                        "that is no PKCS12 keystore. https is off." ;;
+            esac ;;
+    esac
+}
+
+# A WARNING where the certificate that the folder $1 serves (the first of
+# tls/chain.pem) has expired: it is served, as the Java image's Tomcat did,
+# and browsers refuse it
+tls_expired() {
+    if ! openssl x509 -in "$1/tls/chain.pem" -noout -checkend 0 </dev/null >/dev/null 2>&1; then
+        echo "WARNING: the certificate of https has expired, and browsers refuse it: renew it, then restart the server," \
+            "which reads it at the start."
     fi
 }
 
@@ -371,21 +489,31 @@ prepare_tls() {
     fi
 
     if [ -n "${DRAWIO_TLS_CERT_FILE:-}" ] || [ -n "${DRAWIO_TLS_KEY_FILE:-}" ]; then
-        if [ -f "${DRAWIO_TLS_CERT_FILE:-}" ] && [ -r "${DRAWIO_TLS_CERT_FILE:-}" ] &&
-            [ -f "${DRAWIO_TLS_KEY_FILE:-}" ] && [ -r "${DRAWIO_TLS_KEY_FILE:-}" ] &&
-            tls_install "${DRAWIO_TLS_KEY_FILE}" "${DRAWIO_TLS_CERT_FILE}" "${folder}"; then
+        if [ -z "${DRAWIO_TLS_KEY_FILE:-}" ]; then
+            echo "SEVERE: DRAWIO_TLS_CERT_FILE is set without DRAWIO_TLS_KEY_FILE, its private key: https is off."
+        elif [ -z "${DRAWIO_TLS_CERT_FILE:-}" ]; then
+            echo "SEVERE: DRAWIO_TLS_KEY_FILE is set without DRAWIO_TLS_CERT_FILE, its certificate: https is off."
+        elif [ ! -f "${DRAWIO_TLS_CERT_FILE}" ] || [ ! -r "${DRAWIO_TLS_CERT_FILE}" ]; then
+            echo "SEVERE: DRAWIO_TLS_CERT_FILE names no file that can be read: https is off."
+        elif [ ! -f "${DRAWIO_TLS_KEY_FILE}" ] || [ ! -r "${DRAWIO_TLS_KEY_FILE}" ]; then
+            echo "SEVERE: DRAWIO_TLS_KEY_FILE names no file that can be read: https is off."
+        elif tls_install "${DRAWIO_TLS_KEY_FILE}" "${DRAWIO_TLS_CERT_FILE}" "${folder}"; then
             echo "https on 8443 with the certificate of DRAWIO_TLS_CERT_FILE."
             TLS_FOLDER="${folder}"
+            tls_expired "${folder}"
         else
-            tls_severe "DRAWIO_TLS_CERT_FILE and DRAWIO_TLS_KEY_FILE name no readable certificate (PEM, with its chain)" \
-                "and its private key (PEM, without a passphrase; RSA, or EC on P-256, P-384 or P-521): https is off."
+            tls_severe pem
         fi
     elif [ -n "${DRAWIO_TLS_KEYSTORE:-}" ] && [ ! -f "${DRAWIO_TLS_KEYSTORE}" ]; then
         echo "SEVERE: DRAWIO_TLS_KEYSTORE names no file: https is off."
+    elif [ -f "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}" ] && [ ! -r "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}" ]; then
+        echo "SEVERE: the keystore (DRAWIO_TLS_KEYSTORE, /usr/local/tomcat/.keystore by default) cannot be read: https is off."
     elif [ -f "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}" ]; then
         # KEYSTORE_PASS (or the Java image's default), else KEY_PASS: the
         # Java image's Tomcat opened the keystore with KEY_PASS, which was
-        # KEYSTORE_PASS unless set
+        # KEYSTORE_PASS unless set. TLS_REASON stays empty where no password
+        # opens it (tls_keystore sets it only through tls_install), else it
+        # says why the last one that opened it failed.
         if tls_keystore "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}" "${KEYSTORE_PASS:-V3ry1nS3cur3P4ssw0rd}" "${folder}" "" ||
             tls_keystore "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}" "${KEYSTORE_PASS:-V3ry1nS3cur3P4ssw0rd}" "${folder}" "-legacy" ||
             { [ -n "${KEY_PASS:-}" ] && [ "${KEY_PASS}" != "${KEYSTORE_PASS:-V3ry1nS3cur3P4ssw0rd}" ] &&
@@ -393,10 +521,9 @@ prepare_tls() {
                     tls_keystore "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}" "${KEY_PASS}" "${folder}" "-legacy"; }; }; then
             echo "https on 8443 with the certificate of the keystore."
             TLS_FOLDER="${folder}"
+            tls_expired "${folder}"
         else
-            tls_severe "the keystore (DRAWIO_TLS_KEYSTORE, /usr/local/tomcat/.keystore by default) is no PKCS12 keystore" \
-                "that KEYSTORE_PASS or KEY_PASS opens, with a key that the server loads (RSA, EC on P-256, P-384 or P-521;" \
-                "convert one of JKS with keytool -importkeystore -deststoretype pkcs12): https is off."
+            tls_severe keystore "${DRAWIO_TLS_KEYSTORE:-/usr/local/tomcat/.keystore}"
         fi
     else
         if [ "${LETS_ENCRYPT_ENABLED:-false}" = "true" ]; then
@@ -414,8 +541,10 @@ prepare_tls() {
             </dev/null >/dev/null 2>&1 && tls_install "${folder}/own.key" "${folder}/own.pem" "${folder}"; then
             echo "https on 8443 with a certificate of its own for PUBLIC_DNS, which browsers do not trust."
             TLS_FOLDER="${folder}"
+        elif [ "${TLS_REASON}" = "version" ] || [ "${TLS_REASON}" = "load" ]; then
+            echo "SEVERE: the server does not load the certificate of its own, which openssl made: https is off."
         else
-            tls_severe "openssl makes no certificate of PUBLIC_DNS, ORGANISATION_UNIT, ORGANISATION, CITY, STATE and" \
+            echo "SEVERE: openssl makes no certificate of PUBLIC_DNS, ORGANISATION_UNIT, ORGANISATION, CITY, STATE and" \
                 "COUNTRY_CODE (two letters): https is off."
         fi
     fi
@@ -774,6 +903,14 @@ if [ "$#" -eq 0 ]; then
 
     if [ -n "${FOLDER}" ] && [ -z "${TLS_FOLDER}" ] && [ -z "${AUTHORITIES}" ] && [ "${DENIED_FOLDER}" != "${FOLDER}/denied" ]; then
         rm -rf -- "${FOLDER}"
+    fi
+
+    # https off (a SEVERE line above says why): once more as the last line
+    # of the start, as nothing else shows it. The server runs on without it,
+    # as the Java image's Tomcat did, and its health check probes 8080.
+    if [ -z "${TLS_FOLDER}" ]; then
+        echo "SEVERE: https is off (see above): nothing answers on 8443. http on 8080 runs on, so a health check of" \
+            "8080, such as the image's HEALTHCHECK, still passes."
     fi
 
     if [ -n "${TLS_FOLDER}" ]; then

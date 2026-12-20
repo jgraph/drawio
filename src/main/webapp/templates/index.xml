@@ -49,9 +49,9 @@
 <template url="basic/orgchart.xml" title="orgChart" libs="general;basic;arrows" tags="orgChart;Orgchart" svg="1"/>
 <template url="basic/swimlanes.xml" title="swimlaneDiagram" libs="general;flowchart;bpmn" tags="swimlaneDiagram;Swimlanes" svg="1"/>
 <template url="basic/erd.xml" title="entityRelationshipDiagram" libs="general;er" tags="entityRelationshipDiagram;Erd" svg="1"/>
-<template url="basic/sequence.xml" title="Sequence Diagram" tags="Sequence;Diagram;Sequence" svg="1"/>
-<template url="basic/kanban.xml" title="Simple Kanban Board" tags="Simple;Kanban;Board;Kanban" svg="1"/>
-<template url="basic/cross.xml" title="Cross-Functional Flowchart" tags="Cross-Functional;Flowchart;Cross" svg="1"/>
+<template url="basic/sequence.xml" title="Sequence diagram" tags="Sequence;Diagram;Sequence" svg="1"/>
+<template url="basic/kanban.xml" title="Simple Kanban board" tags="Simple;Kanban;Board;Kanban" svg="1"/>
+<template url="basic/cross.xml" title="Cross-functional flowchart" tags="Cross-Functional;Flowchart;Cross" svg="1"/>
 <template url="basic/placeholder.xml" title="placeholders" tags="placeholder;Network;Subnet;;Folding;Collapse;Expand;" svg="1"/>
 <template url="basic/mindmap.xml" title="mindmaps" tags="mindmap;Folding;Collapse;Expand;Tree;Subtree" svg="1"/>
 <template url="business/accd.xml" name="Accd" libs="general" tags="Accd" svg="1"/>

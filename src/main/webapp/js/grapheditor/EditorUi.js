@@ -438,13 +438,41 @@ EditorUi = function(editor, container, lightbox)
 
 				handler.start = function()
 				{
-					if (ui.inlineToolbar != null)
+					// A vertex handler starts on the press of a handle, which is
+					// a click until the pointer moves (see mouseMove below), so
+					// the toolbar stays for a click on a handle. The edge
+					// handler starts once the pointer left the tolerance.
+					if (ui.inlineToolbar != null && !(this instanceof mxVertexHandler))
 					{
 						ui.inlineToolbar.hide();
 					}
 
 					handlerStart.apply(this, arguments);
 				};
+
+				if (handler instanceof mxVertexHandler)
+				{
+					var handlerMouseMove = handler.mouseMove;
+
+					// Hides the toolbar once the pointer is more than the
+					// tolerance of the graph (4 px, 12 px with touch) away from
+					// the press of a handle: a click with a jitter within it
+					// keeps the toolbar, which a resize, rotation or custom
+					// handle of up to that size passes over until the release
+					handler.mouseMove = function(sender, me)
+					{
+						handlerMouseMove.apply(this, arguments);
+
+						if (ui.inlineToolbar != null && this.index != null &&
+							this.startX != null && this.startY != null &&
+							ui.inlineToolbar.isShowing() &&
+							(Math.abs(me.getGraphX() - this.startX) > this.graph.tolerance ||
+							Math.abs(me.getGraphY() - this.startY) > this.graph.tolerance))
+						{
+							ui.inlineToolbar.hide();
+						}
+					};
+				}
 
 				var handlerMouseUp = handler.mouseUp;
 
@@ -962,6 +990,10 @@ EditorUi = function(editor, container, lightbox)
 			{
 				cells.push(evt.getProperty('terminal'));
 
+				// The copy of the source at the end of the arrow counts for the
+				// recent shapes like an insert
+				ui.addRecentShapesOfCopies([evt.getProperty('terminal')]);
+
 				window.setTimeout(function()
 				{
 					if (ui.hoverIcons != null)
@@ -973,6 +1005,20 @@ EditorUi = function(editor, container, lightbox)
 			
 			ui.pasteNewCellStyles(cells);
 		});
+
+		// The copies of a drag with the clone key count for the recent shapes
+		// like an insert (see collectRecentShapesOfCopies)
+		var graphHandlerMoveCells = graph.graphHandler.moveCells;
+
+		graph.graphHandler.moveCells = function(cells, dx, dy, clone)
+		{
+			var args = arguments;
+
+			return (clone) ? ui.collectRecentShapesOfCopies(mxUtils.bind(this, function()
+			{
+				return graphHandlerMoveCells.apply(this, args);
+			})) : graphHandlerMoveCells.apply(this, arguments);
+		};
 
 		// Shows current edge style and shape in toolbar. The images are computed
 		// lazily as the first update may come before the first styleChanged event
@@ -1841,7 +1887,7 @@ EditorUi.prototype.findCommonProperties = function(cell, properties, addAll, sst
 					{
 						handledKeys[name] = true;
 						state.shape.customProperties.push({name: name,
-							dispName: (name == 'boundedLbl') ? 'Bounded Label' :
+							dispName: (name == 'boundedLbl') ? 'Bounded label' :
 							Editor.getLabelForStylename(name),
 							type: 'bool', defVal: false});
 					}
@@ -2819,7 +2865,13 @@ EditorUi.prototype.installShapePicker = function()
 			}
 			else
 			{
-				hoverIconsExecute.apply(this, arguments);
+				// The copy of the clone key counts for the recent shapes like an insert
+				var args = arguments;
+
+				ui.collectRecentShapesOfCopies(mxUtils.bind(this, function()
+				{
+					hoverIconsExecute.apply(this, args);
+				}));
 			}
 		};
 
@@ -8015,17 +8067,80 @@ EditorUi.prototype.initCanvas = function()
 		var pageChanged = false;
 		var lastPage = null;
 
+		// Page padding and scale of the last validation (see below)
+		var lastPadding = null;
+		var lastScale = null;
+
+		// Scroll position of the last scroll event that the browser did not
+		// clamp, with the size of the container, translate and scale
+		var lastScroll = null;
+
+		/**
+		 * Returns the scroll position of the container before the browser
+		 * clamped it to the extent of the canvas. If the container grows while
+		 * it is scrolled to the right or bottom end, the browser clamps the
+		 * scroll position as soon as it lays out the new size, before
+		 * sizeDidChange grows the canvas, so that the diagram point at the top,
+		 * left corner can be scrolled to again. Uses the last scroll event if
+		 * the container grew since, at the same translate and scale, and the
+		 * scroll position is at the end of the canvas (tolerance 1 px for
+		 * fractional scroll positions) and less than in that event.
+		 */
+		graph.getUnclampedScroll = function()
+		{
+			var c = this.container;
+			var result = new mxPoint(c.scrollLeft, c.scrollTop);
+
+			if (lastScroll != null && lastScroll.scale == this.view.scale &&
+				lastScroll.tx == this.view.translate.x &&
+				lastScroll.ty == this.view.translate.y)
+			{
+				if (result.x < lastScroll.x && c.clientWidth > lastScroll.width &&
+					result.x >= c.scrollWidth - c.clientWidth - 1)
+				{
+					result.x = lastScroll.x;
+				}
+
+				if (result.y < lastScroll.y && c.clientHeight > lastScroll.height &&
+					result.y >= c.scrollHeight - c.clientHeight - 1)
+				{
+					result.y = lastScroll.y;
+				}
+			}
+
+			return result;
+		};
+
+		// Keeps the scroll position and size of the container where the
+		// browser clamped the scroll position (see getUnclampedScroll)
+		mxEvent.addListener(graph.container, 'scroll', function()
+		{
+			var c = graph.container;
+			var scroll = graph.getUnclampedScroll();
+			var t = graph.view.translate;
+
+			lastScroll = {x: scroll.x, y: scroll.y,
+				width: (scroll.x != c.scrollLeft) ? lastScroll.width : c.clientWidth,
+				height: (scroll.y != c.scrollTop) ? lastScroll.height : c.clientHeight,
+				tx: t.x, ty: t.y, scale: graph.view.scale};
+		});
+
 		graph.view.validate = function()
 		{
+			var scroll = null;
+
 			if (graph.container != null &&
 				mxUtils.hasScrollbars(graph.container))
 			{
+				var newPage = false;
+
 				// Sets initial state after page changes
 				if (ui.currentPage != null &&
 					lastPage != ui.currentPage)
 				{
 					lastPage = ui.currentPage;
 					pageChanged = true;
+					newPage = true;
 
 					// Sets initial translate based on geometries
 					// to avoid revalidation in sizeDidChange
@@ -8065,6 +8180,25 @@ EditorUi.prototype.initCanvas = function()
 
 				if (this.translate.x != tx || this.translate.y != ty)
 				{
+					// Keeps the diagram point at the top, left corner of the
+					// container, as sizeDidChange below does, if the padding
+					// changed with the size of the container at the same scale.
+					// This is the first validation after a resize that came
+					// before the deferred handlers (ResizeObserver below,
+					// windowResized), eg. a change of a collaborator that is
+					// loaded once a tab is shown again, in which the window was
+					// resized while it was hidden. Zooms set the scroll position
+					// for the new translate themselves, and so does the view of
+					// a new page. Uses the scroll position before the browser
+					// clamped it to the canvas of the smaller container.
+					if (!newPage && lastPadding != null && this.scale == lastScale &&
+						(pad.x != lastPadding.x || pad.y != lastPadding.y))
+					{
+						var unclamped = graph.getUnclampedScroll();
+						scroll = new mxPoint(unclamped.x - this.translate.x * this.scale,
+							unclamped.y - this.translate.y * this.scale);
+					}
+
 					if (!this.modelCoordinates)
 					{
 						this.invalidate();
@@ -8073,9 +8207,22 @@ EditorUi.prototype.initCanvas = function()
 					this.translate.x = tx
 					this.translate.y = ty
 				}
+
+				lastPadding = pad;
+				lastScale = this.scale;
 			}
-			
+
 			graphViewValidate.apply(this, arguments);
+
+			// Updates the size of the container first, so that the browser does
+			// not clamp the scroll position, and adds a change of the translate
+			// in sizeDidChange (eg. if the change added a page on the left)
+			if (scroll != null)
+			{
+				graph.sizeDidChange();
+				graph.container.scrollLeft = Math.round(scroll.x + this.translate.x * this.scale);
+				graph.container.scrollTop = Math.round(scroll.y + this.translate.y * this.scale);
+			}
 		};
 		
 		if (!graph.isViewer())
@@ -8104,22 +8251,30 @@ EditorUi.prototype.initCanvas = function()
 							this.view.x0 = pageLayout.x;
 							this.view.y0 = pageLayout.y;
 
+							// Scroll position before the browser clamped it to the
+							// canvas of a smaller container, and before the canvas
+							// changes with the translate
+							var scroll = (!skipScroll) ? this.getUnclampedScroll() : null;
+
 							// Requires full revalidation
 							this.autoTranslate = true;
 							this.view.setTranslate(tr.x, tr.y);
 							this.autoTranslate = false;
 
 							// Skipped if initial autoTranslate is wrong
-							if (!skipScroll)
+							if (scroll != null)
 							{
-								this.container.scrollLeft += Math.round((tr.x - tx) * this.view.scale);
-								this.container.scrollTop += Math.round((tr.y - ty) * this.view.scale);
+								this.container.scrollLeft = scroll.x + Math.round((tr.x - tx) * this.view.scale);
+								this.container.scrollTop = scroll.y + Math.round((tr.y - ty) * this.view.scale);
 							}
 
 							return;
 						}
 					}
-					
+
+					// The translate is up to date, so a scroll position that the
+					// browser clamped stays as it is (see getUnclampedScroll)
+					lastScroll = null;
 					graphSizeDidChange.apply(this, arguments);
 				}
 				else
@@ -11516,6 +11671,14 @@ EditorUi.prototype.addSplitHandler = function(elt, horizontal, dx, onChange)
 EditorUi.prototype.installPromptLayout = function(dlg, args) { };
 
 /**
+ * Hook for the layout of the given message of the given kind (error for an
+ * ErrorDialog, confirm for a ConfirmDialog, or a kind of a message of the app),
+ * called at the end of its constructor with the arguments of the constructor.
+ * This implementation does nothing.
+ */
+EditorUi.prototype.installMessageLayout = function(dlg, kind, args) { };
+
+/**
  * Shows a dialog for entering a value with the given title and default
  * value. The value is passed to fn as text if asText is true, otherwise as a
  * number.
@@ -11577,8 +11740,10 @@ EditorUi.prototype.showError = function(title, msg, btn, fn, retry, btn2, fn2, b
 	// Auto-height fits the content exactly, which leaves the message area's
 	// overflow:auto a sub-pixel short and shows a spurious scrollbar. Nudge the
 	// dialog slightly taller so the flex message area has breathing room (no-op
-	// when the caller passed an explicit height).
-	if (h == null && this.dialog != null && this.dialog.container != null)
+	// when the caller passed an explicit height or the message has the
+	// layout of its theme, which sizes it, see installMessageLayout).
+	if (h == null && dlg.messageLayout == null && this.dialog != null &&
+		this.dialog.container != null)
 	{
 		this.dialog.container.style.height = (this.dialog.container.offsetHeight + 16) + 'px';
 	}
@@ -12449,6 +12614,229 @@ EditorUi.prototype.hideDialog = function(cancel, isEsc, matchContainer)
 };
 
 /**
+ * Returns true if the copies of a clone or a paste count for the recent
+ * shapes of the sidebar like an insert (see addRecentShapesOfCopies). This
+ * implementation returns false, so the recent shapes of the shape picker stay
+ * as they were; the new look of the theme Fusion overrides it.
+ */
+EditorUi.prototype.isRecentShapesOfCopies = function()
+{
+	return false;
+};
+
+/**
+ * Adds the library shapes of the given copies to the recent shapes of the
+ * sidebar if copies count (see isRecentShapesOfCopies). Like an insert, the
+ * shape of the library is added, never the style of the copy, a shape that is
+ * there already moves to the front instead of a second entry and a copy that
+ * matches no library adds nothing (see Sidebar.addRecentShapes). The shapes
+ * in a copied group count too (see getRecentShapesOfCopies). Only copies that
+ * are still in the model count. Until the maps of the libraries are complete
+ * (Sidebar.isStyleToLibsLoaded, eg. right after the start) the copies that
+ * match no shape yet wait (see holdRecentShapesOfCopies), the others count
+ * at once.
+ */
+EditorUi.prototype.addRecentShapesOfCopies = function(cells)
+{
+	if (this.sidebar != null && cells != null && cells.length > 0 &&
+		this.isRecentShapesOfCopies())
+	{
+		var held = (this.sidebar.isStyleToLibsLoaded()) ? null : [];
+		var vertices = this.getRecentShapesOfCopies(cells, true, held);
+
+		if (vertices.length > 0)
+		{
+			this.sidebar.addRecentShapes(vertices);
+		}
+
+		if (held != null && held.length > 0)
+		{
+			this.holdRecentShapesOfCopies(held);
+		}
+	}
+};
+
+/**
+ * Returns the vertices of the given copies whose library shapes count for the
+ * recent shapes (see addRecentShapesOfCopies), each once and in one pass, so
+ * that a paste of many shapes takes work in proportion to their number: each
+ * copy and, as the copies of the shapes themselves would, the shapes in a
+ * copied group (the group does not count: its style is the same for every
+ * group, and a library with group shapes, eg. SAP, would take it for one of
+ * them) and in a copy that matches no shape of a library (see
+ * Sidebar.getShapeMatches), eg. a container. The parts of a shape of a
+ * library, eg. the rows of a class or the cells of a table, do not count, as
+ * its insert counts the shape alone; nor do shapes that were put into it, eg.
+ * into a pool, as they cannot be told apart from its parts. Edges and their
+ * labels do not count. If inModel is true then the given copies that are no
+ * longer in the model are left out. The optional held array takes the
+ * vertices that match no shape of a library instead of the result, without
+ * the shapes in them, for the maps of the libraries while they are not
+ * complete (see addRecentShapesOfCopies).
+ */
+EditorUi.prototype.getRecentShapesOfCopies = function(cells, inModel, held)
+{
+	var model = this.editor.graph.model;
+	var sb = this.sidebar;
+	var seen = new mxDictionary();
+	var stack = [];
+	var result = [];
+
+	for (var i = cells.length - 1; i >= 0; i--)
+	{
+		if (cells[i] != null && (!inModel || model.contains(cells[i])))
+		{
+			stack.push(cells[i]);
+		}
+	}
+
+	while (stack.length > 0)
+	{
+		var cell = stack.pop();
+
+		if (model.isVertex(cell) && seen.get(cell) == null)
+		{
+			var style = model.getStyle(cell);
+			var group = sb.getShapeName(style) == 'group';
+			var unmatched = !group && sb.getShapeMatches(style) == null;
+			seen.put(cell, true);
+
+			if (unmatched && held != null)
+			{
+				held.push(cell);
+			}
+			else if (!group)
+			{
+				result.push(cell);
+			}
+
+			if (group || (unmatched && held == null))
+			{
+				for (var j = model.getChildCount(cell) - 1; j >= 0; j--)
+				{
+					stack.push(model.getChildAt(cell, j));
+				}
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Keeps the given copies that match no shape yet for the recent shapes
+ * until the maps of the libraries are complete (see
+ * addPendingRecentShapesOfCopies), as their shapes may be found then: the
+ * styles of the vertices of each copy and of the vertices in it, as they are
+ * now, in cells of their own, so that a later change or removal of the copies
+ * changes nothing. Tolerance: they count when the maps are complete (after
+ * the start a few seconds of idle time), so a shape inserted or copied
+ * meanwhile can end up behind them in the recent shapes.
+ */
+EditorUi.prototype.holdRecentShapesOfCopies = function(cells)
+{
+	var model = this.editor.graph.model;
+
+	if (this.pendingRecentShapesOfCopies == null)
+	{
+		this.pendingRecentShapesOfCopies = [];
+	}
+
+	var copy = function(cell)
+	{
+		var result = new mxCell(null, null, model.getStyle(cell));
+		result.vertex = true;
+
+		for (var i = 0; i < model.getChildCount(cell); i++)
+		{
+			var child = model.getChildAt(cell, i);
+
+			if (model.isVertex(child))
+			{
+				result.insert(copy(child));
+			}
+		}
+
+		return result;
+	};
+
+	for (var i = 0; i < cells.length; i++)
+	{
+		if (cells[i] != null && model.isVertex(cells[i]) && model.contains(cells[i]))
+		{
+			this.pendingRecentShapesOfCopies.push(copy(cells[i]));
+		}
+	}
+};
+
+/**
+ * Adds the library shapes of the copies that waited for the maps of the
+ * libraries (see holdRecentShapesOfCopies) to the recent shapes, in the
+ * order of the copies. Sidebar.endLibMapsRebuild calls it once the maps are
+ * complete.
+ */
+EditorUi.prototype.addPendingRecentShapesOfCopies = function()
+{
+	var pending = this.pendingRecentShapesOfCopies;
+	this.pendingRecentShapesOfCopies = null;
+
+	if (pending != null && this.sidebar != null && this.isRecentShapesOfCopies())
+	{
+		var vertices = this.getRecentShapesOfCopies(pending, false);
+
+		if (vertices.length > 0)
+		{
+			this.sidebar.addRecentShapes(vertices);
+		}
+	}
+};
+
+/**
+ * Runs the given function and adds the library shapes of the cells that it
+ * added to the model (see addRecentShapesOfCopies), eg. for the copies of
+ * Duplicate, of a drag with the clone key or of the arrows. Returns the result
+ * of the function. Nested calls collect in the outermost call.
+ */
+EditorUi.prototype.collectRecentShapesOfCopies = function(funct)
+{
+	if (this.recentShapesOfCopies != null || !this.isRecentShapesOfCopies())
+	{
+		return funct();
+	}
+	else
+	{
+		var model = this.editor.graph.model;
+		var added = [];
+
+		var listener = function(sender, evt)
+		{
+			var change = evt.getProperty('change');
+
+			// An executed child change of a new cell has no previous parent
+			if (change instanceof mxChildChange && change.child != null &&
+				change.previous == null && change.parent != null)
+			{
+				added.push(change.child);
+			}
+		};
+
+		this.recentShapesOfCopies = added;
+		model.addListener(mxEvent.EXECUTE, listener);
+
+		try
+		{
+			return funct();
+		}
+		finally
+		{
+			model.removeListener(listener);
+			this.recentShapesOfCopies = null;
+			this.addRecentShapesOfCopies(added);
+		}
+	}
+};
+
+/**
  * Handles ctrl+enter keystroke to clone cells or, without a selection, to
  * insert a shape with the shape picker in the center of the diagram.
  */
@@ -12493,7 +12881,11 @@ EditorUi.prototype.ctrlEnter = function()
 			        }
 			    }
 
-				graph.setSelectionCells(graph.duplicateCells(newCells, false));
+				// The copies count for the recent shapes like an insert
+				graph.setSelectionCells(this.collectRecentShapesOfCopies(function()
+				{
+					return graph.duplicateCells(newCells, false);
+				}));
 			}
 			catch (e)
 			{
@@ -13799,8 +14191,12 @@ EditorUi.prototype.createKeyHandler = function(editor)
 					{
 						return function()
 						{
-							var cells = graph.connectVertex(graph.getSelectionCell(), directions[evt.keyCode],
-								graph.defaultEdgeLength, evt, true);
+							// The copy counts for the recent shapes like an insert
+							var cells = editorUi.collectRecentShapesOfCopies(function()
+							{
+								return graph.connectVertex(graph.getSelectionCell(), directions[evt.keyCode],
+									graph.defaultEdgeLength, evt, true);
+							});
 			
 							if (cells != null && cells.length > 0)
 							{

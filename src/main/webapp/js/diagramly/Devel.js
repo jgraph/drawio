@@ -359,6 +359,7 @@ mxscript(drawDevUrl + 'js/diagramly/LayoutCode.js');
 mxscript(drawDevUrl + 'js/diagramly/CodeExamples.js');
 mxscript(drawDevUrl + 'js/diagramly/ShortcutsSheet.js');
 mxscript(drawDevUrl + 'js/diagramly/DraftLayout.js');
+mxscript(drawDevUrl + 'js/diagramly/StorageBrowser.js');
 mxscript(drawDevUrl + 'js/diagramly/TextOutlineLayout.js');
 mxscript(drawDevUrl + 'js/diagramly/LibraryLayout.js');
 mxscript(drawDevUrl + 'js/diagramly/SettingsLayouts.js');

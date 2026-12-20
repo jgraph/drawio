@@ -170,6 +170,33 @@ Editor.isRenameDialogEnabled = function()
 };
 
 /**
+ * Returns true if the messages show the Message template in the Classic
+ * skin: errors and information (ErrorDialog), confirmations (ConfirmDialog),
+ * the prompts without content of their own (FilenameDialog), the message of
+ * a blocked pop-up (PopupDialog) and the warning about a custom GitLab server
+ * (CustomGitLabUrlWarningDialog), see installMessageLayout and
+ * installPromptLayout. The feature messageDialogs of
+ * Editor.featureDefaults (messageDialogs in the configuration and the URL),
+ * on in Simple, Classic, Sketch, Minimal and Atlas in the web app and the
+ * desktop app (the driver, 16 December 2026: every theme has every dialog of
+ * Fusion), off in embeds, Confluence and Jira and the public build. The
+ * theme Fusion has its own messages (SimpleMessages.js).
+ */
+Editor.isMessageDialogEnabled = function()
+{
+	return Editor.isFeatureEnabled('messageDialogs');
+};
+
+/**
+ * Classes of the parts of the messages in the Classic skin (grapheditor.css
+ * under .geMessageDialog): the message, its text, its buttons, the row of
+ * Remember this setting and the parts of before that the layout replaces.
+ */
+MessageTemplate.messageClasses = {dialog: 'geMessageDialog', text: 'geMessageText',
+	buttons: 'geMessageButtons', remember: 'geMessageRemember',
+	replaced: 'geMessageReplaced'};
+
+/**
  * Returns true if the given arguments of a FilenameDialog are a prompt to
  * rename (a file, a page or a group of pages): the button says Rename and
  * the prompt has no content of its own.
@@ -322,7 +349,9 @@ EditorUi.prototype.createPromptLayout = function(dlg, filename, buttonText, labe
 /**
  * Lays out the given FilenameDialog, built with the given arguments of its
  * constructor, on the Message template in the Classic skin if it is a
- * prompt to rename and the feature is on (Fusion lays out all its prompts in
+ * prompt to rename and the feature renameDialog is on, or a prompt without
+ * content of its own (custom zoom, prompt and the others) and the feature
+ * messageDialogs is on (Fusion lays out all its prompts in
  * SimpleMessages.js). Called at the end of the constructor of FilenameDialog.
  * Every other prompt keeps its layout.
  */
@@ -331,8 +360,13 @@ EditorUi.prototype.installPromptLayout = function(dlg, args)
 	var buttonText = args[2];
 	var content = args[6];
 
+	// A prompt to rename follows renameDialog only (renameDialog=0 keeps its
+	// layout of before also while messageDialogs is on)
+	var rename = MessageTemplate.isRenamePrompt(buttonText, content);
+
 	if (dlg.container != null && !this.editor.isChromelessView() &&
-		MessageTemplate.isRenamePrompt(buttonText, content) && Editor.isRenameDialogEnabled() &&
+		((rename) ? Editor.isRenameDialogEnabled() :
+		(content == null && Editor.isMessageDialogEnabled())) &&
 		MessageTemplate.getSkin() == MessageTemplate.skins.classic)
 	{
 		try
@@ -344,6 +378,379 @@ EditorUi.prototype.installPromptLayout = function(dlg, args)
 		{
 			EditorUi.debug('EditorUi.installPromptLayout', [this], 'error', [e]);
 		}
+	}
+};
+
+/**
+ * Returns true if the given message (an ErrorDialog or a ConfirmDialog) is
+ * laid out on the Message template in the Classic skin: the feature
+ * messageDialogs is on, the editor is no viewer and the theme is not Fusion,
+ * which has its own messages (SimpleMessages.js).
+ */
+EditorUi.prototype.isMessageLayoutEnabled = function(dlg)
+{
+	// A positive check of Fusion (see "The seam" in docs/claude/fusion.md)
+	return (typeof Editor.isSimpleModern === 'function' && Editor.isSimpleModern()) ? false :
+		dlg != null && dlg.container != null && this.editor != null &&
+		!this.editor.isChromelessView() && Editor.isMessageDialogEnabled() &&
+		MessageTemplate.getSkin() == MessageTemplate.skins.classic;
+};
+
+/**
+ * Lays out the given message of the given kind (error for an ErrorDialog,
+ * confirm for a ConfirmDialog, popup for a PopupDialog, gitlab for a
+ * CustomGitLabUrlWarningDialog), built with the given arguments of its
+ * constructor, on the Message template in the Classic skin where
+ * isMessageLayoutEnabled. Called at the end of the constructors. A message
+ * whose parts are not those of its constructor, eg. a confirmation with
+ * images on its buttons, keeps its layout.
+ */
+EditorUi.prototype.installMessageLayout = function(dlg, kind, args)
+{
+	if (this.isMessageLayoutEnabled(dlg))
+	{
+		try
+		{
+			if (kind == 'error')
+			{
+				this.createErrorLayout(dlg, args, MessageTemplate.skins.classic);
+			}
+			else if (kind == 'confirm')
+			{
+				this.createConfirmLayout(dlg, args, MessageTemplate.skins.classic);
+			}
+			else if (kind == 'popup')
+			{
+				this.createPopupLayout(dlg, args, MessageTemplate.skins.classic);
+			}
+			else if (kind == 'gitlab')
+			{
+				this.createGitLabWarningLayout(dlg, args, MessageTemplate.skins.classic);
+			}
+		}
+		catch (e)
+		{
+			EditorUi.debug('EditorUi.installMessageLayout', [this], 'error', [e], kind);
+		}
+	}
+};
+
+/**
+ * Lays out the given ErrorDialog, built with the given arguments of its
+ * constructor, on the Message template in the given skin (concept 13.1, as
+ * Fusion's messages): its title as the headline, the text on the left, which
+ * scrolls if it is long, and the buttons on the right in the order of
+ * before; a message with OK as its only button says Got it, its primary
+ * action. The buttons, their functions, the focus and the text (sanitized by
+ * the constructor) stay as they are. Returns the layout or null if the
+ * dialog keeps its layout (its parts are not those of the constructor).
+ */
+EditorUi.prototype.createErrorLayout = function(dlg, args, skin)
+{
+	var title = args[1];
+	var buttonText = args[3];
+	var retry = args[5];
+	var buttonText2 = args[6];
+	var buttonText3 = args[9];
+	var c = MessageTemplate.messageClasses;
+	var div = dlg.container;
+	var hd = (title != null) ? div.firstChild : null;
+	var text = (hd != null) ? hd.nextSibling : div.firstChild;
+	var btns = (text != null) ? text.nextSibling : null;
+	var count = 1 + ((retry != null) ? 1 : 0) + ((buttonText3 != null) ? 1 : 0) +
+		((buttonText2 != null) ? 1 : 0);
+
+	if (text == null || btns == null || btns.nextSibling != null ||
+		btns.children.length != count)
+	{
+		return null;
+	}
+
+	div.classList.add(skin.classes.message);
+	div.classList.add(c.dialog);
+	div.style.textAlign = '';
+	// The frame follows the height of the message while it is shown, so
+	// content that loads later (an image without its size) is not cut
+	div.dialogAutoHeight = true;
+
+	// The title as the headline (as text, as before), at most three lines
+	// (grapheditor.css) with the whole title as its tooltip
+	if (hd != null)
+	{
+		var headline = document.createElement('h3');
+		headline.setAttribute('title', title);
+		mxUtils.write(headline, title);
+		skin.addHeadline(this, div, headline, hd);
+		hd.classList.add(c.replaced);
+	}
+
+	text.classList.add(c.text);
+	text.style.lineHeight = '';
+	text.style.padding = '';
+	btns.classList.add(c.buttons);
+	btns.style.marginTop = '';
+	btns.style.textAlign = '';
+
+	// A message with OK as its only button: Got it, the primary action
+	// (concept 13.1: never OK)
+	var btn = btns.firstChild;
+
+	if (count == 1 && buttonText == mxResources.get('ok') &&
+		mxUtils.trim(btn.textContent) == buttonText)
+	{
+		btn.textContent = mxResources.get('gotIt');
+		btn.classList.add('gePrimaryBtn');
+	}
+
+	dlg.messageLayout = {skin: skin.name, kind: 'error'};
+
+	return dlg.messageLayout;
+};
+
+/**
+ * Lays out the given ConfirmDialog, built with the given arguments of its
+ * constructor, on the Message template in the given skin (concept 13.1, as
+ * Fusion's confirmations): the text on the left, which scrolls if it is
+ * long, the image of the caller, Remember this setting as a checkbox row
+ * before the buttons, the buttons on the right in the order of before and
+ * Confirm instead of OK. The buttons, their functions (with the state of
+ * the checkbox), the focus and the text (written as text by the
+ * constructor) stay as they are. Returns the layout or null if the dialog
+ * keeps its layout: a confirmation with images on its buttons (Resize large
+ * images) or above them (imgSrc, as Google Drive's sharing that is not
+ * available: the template sizes its frame before the image is loaded, which
+ * would leave the text a thin strip) or whose parts are not those of the
+ * constructor.
+ */
+EditorUi.prototype.createConfirmLayout = function(dlg, args, skin)
+{
+	var okLabel = args[4];
+	var okImg = args[6];
+	var cancelImg = args[7];
+	var remember = args[8];
+	var imgSrc = args[9];
+	var c = MessageTemplate.messageClasses;
+	var div = dlg.container;
+	var text = div.firstChild;
+	var btns = (text != null) ? text.nextSibling : null;
+	var row = (btns != null && remember) ? btns.nextSibling : null;
+	var cb = (row != null) ? row.querySelector('input[type="checkbox"]') : null;
+	var ok = (btns != null) ? btns.querySelector('.gePrimaryBtn') : null;
+
+	if (okImg != null || cancelImg != null || imgSrc != null || text == null ||
+		btns == null || btns.children.length != 2 || ok == null ||
+		(remember && cb == null))
+	{
+		return null;
+	}
+
+	div.classList.add(skin.classes.message);
+	div.classList.add(c.dialog);
+	div.style.textAlign = '';
+	// The frame follows the height of the message while it is shown
+	div.dialogAutoHeight = true;
+	text.classList.add(c.text);
+	text.style.padding = '';
+	text.style.overflow = '';
+	text.style.maxHeight = '';
+	text.style.lineHeight = '';
+
+	btns.classList.add(c.buttons);
+	btns.style.textAlign = '';
+	btns.style.whiteSpace = '';
+	btns.style.marginTop = '';
+
+	// Confirm instead of OK (concept 13.1: never OK)
+	if (okLabel == null || okLabel == mxResources.get('ok'))
+	{
+		ok.textContent = mxResources.get('confirm');
+	}
+
+	// Remember this setting as a checkbox row with its label before the
+	// buttons; the checkbox stays the one whose state the buttons pass
+	if (cb != null)
+	{
+		var check = document.createElement('div');
+		check.className = 'geDialogCheckRow ' + c.remember;
+		cb.id = 'geMessageRemember-' + Editor.guid();
+		var label = document.createElement('label');
+		label.setAttribute('for', cb.id);
+		mxUtils.write(label, mxResources.get('rememberThisSetting'));
+		check.appendChild(cb);
+		check.appendChild(label);
+		div.insertBefore(check, btns);
+		row.parentNode.removeChild(row);
+	}
+
+	dlg.messageLayout = {skin: skin.name, kind: 'confirm'};
+
+	return dlg.messageLayout;
+};
+
+/**
+ * Lays out the given PopupDialog, the message of a blocked pop-up, on the
+ * Message template in the given skin (as Fusion's, SimpleFiles.js): the
+ * question as the headline, Allow pop-ups to avoid this dialog as the text on
+ * the left and its two buttons on the right, Open in New Window the primary
+ * action. The buttons, their functions and the focus stay as they are.
+ * Returns the layout or null if the dialog keeps its layout (its parts are
+ * not those of the constructor).
+ */
+EditorUi.prototype.createPopupLayout = function(dlg, args, skin)
+{
+	var c = MessageTemplate.messageClasses;
+	var div = dlg.container;
+	// A static list: the buttons stay after the content is cleared
+	var btns = div.querySelectorAll('button');
+
+	if (btns.length != 2)
+	{
+		return null;
+	}
+
+	div.textContent = '';
+	div.style.textAlign = '';
+	div.style.height = '';
+	div.classList.add(skin.classes.message);
+	div.classList.add(c.dialog);
+	// The frame follows the height of the message while it is shown
+	div.dialogAutoHeight = true;
+
+	var text = document.createElement('div');
+	text.className = c.text;
+	mxUtils.write(text, mxResources.get('allowPopups'));
+	div.appendChild(text);
+
+	var headline = document.createElement('h3');
+	mxUtils.write(headline, mxResources.get('fileOpenLocation'));
+	skin.addHeadline(this, div, headline, text);
+
+	var footer = document.createElement('div');
+	footer.className = c.buttons;
+
+	for (var i = 0; i < btns.length; i++)
+	{
+		btns[i].style.width = '';
+		btns[i].style.marginBottom = '';
+		footer.appendChild(btns[i]);
+	}
+
+	div.appendChild(footer);
+	dlg.messageLayout = {skin: skin.name, kind: 'popup'};
+
+	return dlg.messageLayout;
+};
+
+/**
+ * Lays out the given CustomGitLabUrlWarningDialog, the warning about a
+ * custom GitLab server, on the Message template in the given skin (as
+ * Fusion's, SimpleMessages.js): its title as the headline, the text and the
+ * requested server (as code, as before) on the left, Learn more on the left
+ * of the footer and Got it, which only closes, on the right. Returns the
+ * layout or null if the dialog keeps its layout (its parts are not those of
+ * the constructor).
+ */
+EditorUi.prototype.createGitLabWarningLayout = function(dlg, args, skin)
+{
+	var c = MessageTemplate.messageClasses;
+	var div = dlg.container;
+	var wrapper = div.firstChild;
+	var content = (wrapper != null) ? wrapper.firstChild : null;
+	var btns = div.lastChild;
+	var hd = (content != null) ? content.querySelector('h3') : null;
+	var close = (btns != null && btns != wrapper) ? btns.querySelector('button.gePrimaryBtn') : null;
+
+	if (hd == null || close == null)
+	{
+		return null;
+	}
+
+	div.classList.add(skin.classes.message);
+	div.classList.add(c.dialog);
+	div.classList.add('geMessageGitLab');
+	div.style.paddingBottom = '';
+	// The frame follows the height of the message while it is shown
+	div.dialogAutoHeight = true;
+	skin.addHeadline(this, div, hd, wrapper);
+
+	wrapper.classList.add(c.text);
+	wrapper.style.flex = '';
+	wrapper.style.minHeight = '';
+	wrapper.style.overflowY = '';
+	btns.classList.add(c.buttons);
+	btns.style.flex = '';
+	btns.style.marginTop = '';
+	btns.style.textAlign = '';
+
+	// Learn more on the left of the footer (the link of before)
+	var link = content.querySelector('a');
+
+	if (link != null)
+	{
+		var p = link.parentNode;
+		link.classList.add('geMessageLink');
+		btns.insertBefore(link, btns.firstChild);
+
+		if (p != content && p.parentNode != null && p.childNodes.length == 0)
+		{
+			p.parentNode.removeChild(p);
+		}
+	}
+
+	// Learn more, the only tab stop in the text of before, is in the footer:
+	// the text scrolls with the keyboard where it overflows (a short window)
+	MessageTemplate.installScrollStop(wrapper, mxUtils.trim(hd.textContent));
+
+	// Got it, the primary action (concept 13.1: Close only closes)
+	close.textContent = '';
+	mxUtils.write(close, mxResources.get('gotIt'));
+	dlg.messageLayout = {skin: skin.name, kind: 'gitlab'};
+
+	return dlg.messageLayout;
+};
+
+/**
+ * Makes the given scroll area of the text of a message a tab stop, a region
+ * with the given name, while its text overflows it and it holds no tab stop
+ * of its own: the focus trap of the dialog (Dialog.getTabStops) and Safari
+ * skip a scroll area without one, so the keyboard could not scroll the text.
+ * Checks it whenever the size of the area changes (it is shown, a short
+ * window, a turn of a phone; only once it is shown where ResizeObserver is
+ * missing). A text that fits is no tab stop. Tolerance: an overflow of 1px
+ * (rounding of the heights) does not count.
+ */
+MessageTemplate.installScrollStop = function(text, name)
+{
+	var update = function()
+	{
+		var stop = text.scrollHeight > text.clientHeight + 1 &&
+			Dialog.getTabStops(text).length == 0;
+
+		if (stop != text.hasAttribute('tabindex'))
+		{
+			if (stop)
+			{
+				text.setAttribute('tabindex', '0');
+				text.setAttribute('role', 'region');
+				text.setAttribute('aria-label', name);
+			}
+			else
+			{
+				text.removeAttribute('tabindex');
+				text.removeAttribute('role');
+				text.removeAttribute('aria-label');
+			}
+		}
+	};
+
+	if (typeof ResizeObserver !== 'undefined')
+	{
+		new ResizeObserver(update).observe(text);
+	}
+	else
+	{
+		// Once, after the message is shown
+		window.setTimeout(update, 0);
 	}
 };
 

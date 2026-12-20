@@ -25,7 +25,7 @@ mxUtils.extend(mxShapeInfographicNumEntryVert, mxActor);
 mxShapeInfographicNumEntryVert.prototype.cst = {NUM_ENTRY_VERT : 'mxgraph.infographic.numberedEntryVert'};
 
 mxShapeInfographicNumEntryVert.prototype.customProperties = [
-	{name:'dy', dispName:'Circle Size', min:0, defVal: 25}
+	{name:'dy', dispName:'Circle size', min:0, defVal: 25}
 ];
 
 /**
@@ -119,9 +119,9 @@ mxUtils.extend(mxShapeInfographicBendingArch, mxActor);
 mxShapeInfographicBendingArch.prototype.cst = {BENDING_ARCH : 'mxgraph.infographic.bendingArch'};
 
 mxShapeInfographicBendingArch.prototype.customProperties = [
-	{name:'startAngle', dispName:'Start Angle', min:0, max:1, defVal: 0.75},
-	{name:'endAngle', dispName:'End Angle', min:0, max:1, defVal: 0.25},
-	{name:'arcWidth', dispName:'Arc Width', min:0, max:1, defVal: 0.25}
+	{name:'startAngle', dispName:'Start angle', min:0, max:1, defVal: 0.75},
+	{name:'endAngle', dispName:'End angle', min:0, max:1, defVal: 0.25},
+	{name:'arcWidth', dispName:'Arc width', min:0, max:1, defVal: 0.25}
 ];
 
 /**
@@ -399,8 +399,8 @@ mxUtils.extend(mxShapeInfographicRibbonRolled, mxActor);
 mxShapeInfographicRibbonRolled.prototype.cst = {RIBBON_ROLLED : 'mxgraph.infographic.ribbonRolled'};
 
 mxShapeInfographicRibbonRolled.prototype.customProperties = [
-	{name:'dx', dispName:'Roll Length', min:0, defVal: 185},
-	{name:'dy', dispName:'Ribbon Width', min:0, defVal: 15}
+	{name:'dx', dispName:'Roll length', min:0, defVal: 185},
+	{name:'dy', dispName:'Ribbon width', min:0, defVal: 15}
 ];
 
 /**
@@ -523,8 +523,8 @@ mxUtils.extend(mxShapeInfographicRibbonDoubleFolded, mxActor);
 mxShapeInfographicRibbonDoubleFolded.prototype.cst = {RIBBON_DOUBLE_FOLDED : 'mxgraph.infographic.ribbonDoubleFolded'};
 
 mxShapeInfographicRibbonDoubleFolded.prototype.customProperties = [
-	{name:'dx', dispName:'Fold Length', min:0, defVal: 25},
-	{name:'dy', dispName:'Ribbon Width', min:0, defVal: 15}
+	{name:'dx', dispName:'Fold length', min:0, defVal: 25},
+	{name:'dy', dispName:'Ribbon width', min:0, defVal: 15}
 ];
 
 /**
@@ -648,8 +648,8 @@ mxUtils.extend(mxShapeInfographicRibbonFrontFolded, mxActor);
 mxShapeInfographicRibbonFrontFolded.prototype.cst = {RIBBON_FRONT_FOLDED : 'mxgraph.infographic.ribbonFrontFolded'};
 
 mxShapeInfographicRibbonFrontFolded.prototype.customProperties = [
-	{name:'dx', dispName:'Fold Length', min:0, defVal: 25},
-	{name:'dy', dispName:'Ribbon Width', min:0, defVal: 15},
+	{name:'dx', dispName:'Fold length', min:0, defVal: 25},
+	{name:'dy', dispName:'Ribbon width', min:0, defVal: 15},
 	{name:'notch', dispName:'Notch', min:0, defVal: 15}
 ];
 
@@ -783,8 +783,8 @@ mxUtils.extend(mxShapeInfographicRibbonBackFolded, mxActor);
 mxShapeInfographicRibbonBackFolded.prototype.cst = {RIBBON_BACK_FOLDED : 'mxgraph.infographic.ribbonBackFolded'};
 
 mxShapeInfographicRibbonBackFolded.prototype.customProperties = [
-	{name:'dx', dispName:'Fold Length', min:0, defVal: 25},
-	{name:'dy', dispName:'Ribbon Width', min:0, defVal: 15},
+	{name:'dx', dispName:'Fold length', min:0, defVal: 25},
+	{name:'dy', dispName:'Ribbon width', min:0, defVal: 15},
 	{name:'notch', dispName:'Notch', min:0, defVal: 15}
 ];
 
@@ -917,8 +917,8 @@ mxUtils.extend(mxShapeInfographicBanner, mxActor);
 mxShapeInfographicBanner.prototype.cst = {BANNER : 'mxgraph.infographic.banner'};
 
 mxShapeInfographicBanner.prototype.customProperties = [
-	{name:'dx', dispName:'Fold Length', min:0, defVal: 25},
-	{name:'dy', dispName:'Ribbon Width', min:0, defVal: 15},
+	{name:'dx', dispName:'Fold length', min:0, defVal: 25},
+	{name:'dy', dispName:'Ribbon width', min:0, defVal: 15},
 	{name:'notch', dispName:'Notch', min:0, defVal: 15}
 ];
 
@@ -1076,7 +1076,7 @@ mxUtils.extend(mxShapeInfographicCircularCallout, mxActor);
 mxShapeInfographicCircularCallout.prototype.cst = {CIRCULAR_CALLOUT : 'mxgraph.infographic.circularCallout'};
 
 mxShapeInfographicCircularCallout.prototype.customProperties = [
-	{name:'dy', dispName:'Ribbon Width', min:0, defVal: 15}
+	{name:'dy', dispName:'Ribbon width', min:0, defVal: 15}
 ];
 
 /**
@@ -1669,8 +1669,8 @@ mxUtils.extend(mxShapeInfographicBannerSingleFold, mxActor);
 mxShapeInfographicBannerSingleFold.prototype.cst = {BANNER_SINGLE_FOLD : 'mxgraph.infographic.bannerSingleFold'};
 
 mxShapeInfographicBannerSingleFold.prototype.customProperties = [
-	{name:'dx', dispName: 'Fold Length', type:'float', defVal:32, min:0},
-	{name:'dy', dispName: 'Banner Width', type:'float', defVal:17, min:0},
+	{name:'dx', dispName: 'Fold length', type:'float', defVal:32, min:0},
+	{name:'dy', dispName: 'Banner width', type:'float', defVal:17, min:0},
 	{name:'notch', dispName: 'Notch', type:'float', defVal:15, min:0}
 ];
 
@@ -1976,9 +1976,9 @@ mxUtils.extend(mxShapeInfographicPartConcEllipse, mxActor);
 mxShapeInfographicPartConcEllipse.prototype.cst = {PART_CONC_ELLIPSE : 'mxgraph.infographic.partConcEllipse'};
 
 mxShapeInfographicPartConcEllipse.prototype.customProperties = [
-	{name:'startAngle', dispName:'Start Angle', min:0, max:1, defVal: 0.25},
-	{name:'endAngle', dispName:'End Angle', min:0, max:1, defVal: 0.1},
-	{name:'arcWidth', dispName:'Arc Width', min:0, max:1, defVal: 0.5}
+	{name:'startAngle', dispName:'Start angle', min:0, max:1, defVal: 0.25},
+	{name:'endAngle', dispName:'End angle', min:0, max:1, defVal: 0.1},
+	{name:'arcWidth', dispName:'Arc width', min:0, max:1, defVal: 0.5}
 ];
 
 /**
@@ -2182,9 +2182,9 @@ mxUtils.extend(mxShapeInfographicBannerHalfFold, mxActor);
 mxShapeInfographicBannerHalfFold.prototype.cst = {BANNER_HALF_FOLD : 'mxgraph.infographic.bannerHalfFold'};
 
 mxShapeInfographicBannerHalfFold.prototype.customProperties = [
-	{name:'dx', dispName:'Banner Width', min:0, defVal: 40},
-	{name:'dx2', dispName:'Spike Size', min:0, defVal: 20},
-	{name:'notch', dispName:'Notch Size', min:0, defVal: 15}
+	{name:'dx', dispName:'Banner width', min:0, defVal: 40},
+	{name:'dx2', dispName:'Spike size', min:0, defVal: 20},
+	{name:'notch', dispName:'Notch size', min:0, defVal: 15}
 ];
 
 /**
@@ -2346,7 +2346,7 @@ mxUtils.extend(mxShapeInfographicCircularDial, mxActor);
 mxShapeInfographicCircularDial.prototype.cst = {CIRCULAR_DIAL : 'mxgraph.infographic.circularDial'};
 
 mxShapeInfographicCircularDial.prototype.customProperties = [
-	{name:'dy', dispName:'Hole Size', min:0, defVal: 15}
+	{name:'dy', dispName:'Hole size', min:0, defVal: 15}
 ];
 
 /**
@@ -2459,8 +2459,8 @@ mxUtils.extend(mxShapeInfographicRibbonSimple, mxActor);
 mxShapeInfographicRibbonSimple.prototype.cst = {RIBBON_SIMPLE : 'mxgraph.infographic.ribbonSimple'};
 
 mxShapeInfographicRibbonSimple.prototype.customProperties = [
-	{name:'notch1', dispName:'Notch Size', min:0, defVal: 20},
-	{name:'notch2', dispName:'Spike Size', min:0, defVal: 20}
+	{name:'notch1', dispName:'Notch size', min:0, defVal: 20},
+	{name:'notch2', dispName:'Spike size', min:0, defVal: 20}
 ];
 
 /**
@@ -2564,8 +2564,8 @@ mxUtils.extend(mxShapeInfographicBarCallout, mxActor);
 mxShapeInfographicBarCallout.prototype.cst = {BAR_CALLOUT : 'mxgraph.infographic.barCallout'};
 
 mxShapeInfographicBarCallout.prototype.customProperties = [
-	{name:'dx', dispName:'Callout Position', min:0, defVal: 100},
-	{name:'dy', dispName:'Callout Size', min:0, defVal: 30}
+	{name:'dx', dispName:'Callout position', min:0, defVal: 100},
+	{name:'dy', dispName:'Callout size', min:0, defVal: 30}
 ];
 
 /**
@@ -2664,8 +2664,8 @@ mxUtils.extend(mxShapeInfographicFlag, mxActor);
 mxShapeInfographicFlag.prototype.cst = {FLAG : 'mxgraph.infographic.flag'};
 
 mxShapeInfographicFlag.prototype.customProperties = [
-	{name:'dx', dispName:'Pole Width', min:0, defVal: 30},
-	{name:'dy', dispName:'Spike Size', min:0, defVal: 20}
+	{name:'dx', dispName:'Pole width', min:0, defVal: 30},
+	{name:'dy', dispName:'Spike size', min:0, defVal: 20}
 ];
 
 /**

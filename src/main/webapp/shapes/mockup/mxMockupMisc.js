@@ -31,10 +31,10 @@ mxShapeMockupPlaybackControls.prototype.cst = {
 };
 
 mxShapeMockupPlaybackControls.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Outline Color', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Symbol Color', type: 'color', primary:true},
-	{name: 'strokeColor2', dispName: 'Outline Stroke Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Symbol Stroke Color', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Outline color', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Symbol color', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Outline stroke color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Symbol stroke color', type: 'color', primary:true}
 ];
 
 /**
@@ -193,8 +193,8 @@ mxShapeMockupProgressBar.prototype.cst = {
 };
 
 mxShapeMockupProgressBar.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Outline Color', type: 'color', primary: true},
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, defVal:80, primary: true}
+	{name: 'fillColor2', dispName: 'Outline color', type: 'color', primary: true},
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, defVal:80, primary: true}
 ];
 
 /**
@@ -360,9 +360,9 @@ mxShapeMockupRating.prototype.customProperties = [
 	{name: 'ratingStyle', dispName: 'Style', type: 'enum',
 		enumList: [{val: 'heart', dispName: 'Heart'}, {val: 'star', dispName: 'Star'}]
 	},
-	{name: 'ratingScale', dispName: 'Max. Rating', type: 'int'},
-	{name: 'grade', dispName: 'Current Rating', type: 'int'},
-	{name: 'emptyFillColor', dispName: 'Fill2 Color', type: 'color', primary: true}
+	{name: 'ratingScale', dispName: 'Max. rating', type: 'int'},
+	{name: 'grade', dispName: 'Current rating', type: 'int'},
+	{name: 'emptyFillColor', dispName: 'Fill2 color', type: 'color', primary: true}
 ];
 
 /**
@@ -535,8 +535,8 @@ mxShapeMockupVolumeSlider.prototype.cst = {
 };
 
 mxShapeMockupVolumeSlider.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary:true},
-	{name: 'barPos', dispName: 'Handle Position', type: 'float'}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary:true},
+	{name: 'barPos', dispName: 'Handle position', type: 'float'}
 ];
 
 /**
@@ -1219,7 +1219,7 @@ mxShapeMockupRuler2.prototype.customProperties = [
 	{name: 'rulerOrient', dispName: 'Orientation', defVal:'up', type: 'enum',
 		enumList: [{val: 'up', dispName: 'Up'}, {val: 'down', dispName: 'Down'}]
 	},
-	{name: 'dx', dispName: 'Unit Size', type: 'float', min:0, defVal:100}
+	{name: 'dx', dispName: 'Unit size', type: 'float', min:0, defVal:100}
 ];
 
 /**
@@ -1509,7 +1509,7 @@ mxShapeMockupStatusBar.prototype.cst = {
 mxShapeMockupStatusBar.prototype.customProperties = [
 	{name: 'fillColor2', dispName: 'Fill Color2', type: 'color', primary:true},
 	{name: 'strokeColor2', dispName: 'Stroke Color2', type: 'color', primary:true},
-	{name: 'textColor', dispName: 'Text Color', type: 'color', primary:true}
+	{name: 'textColor', dispName: 'Text color', type: 'color', primary:true}
 ];
 
 /**
@@ -1596,10 +1596,10 @@ mxShapeMockupPin.prototype.cst = {
 };
 
 mxShapeMockupPin.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary: true},
-	{name: 'fillColor3', dispName: 'Fill3 Color', type: 'color', primary: true},
-	{name: 'fillColor4', dispName: 'Fill4 Color', type: 'color', primary: true, defVal: '#ffffff'},
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary: true, defVal: '#666666'}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary: true},
+	{name: 'fillColor3', dispName: 'Fill3 color', type: 'color', primary: true},
+	{name: 'fillColor4', dispName: 'Fill4 color', type: 'color', primary: true, defVal: '#ffffff'},
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary: true, defVal: '#666666'}
 ];
 
 /**
@@ -1665,7 +1665,7 @@ mxShapeMockupMiscRRect.prototype.cst = {
 };
 
 mxShapeMockupMiscRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**

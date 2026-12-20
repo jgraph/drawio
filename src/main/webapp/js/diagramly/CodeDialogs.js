@@ -1197,11 +1197,13 @@ CodeDialogs.copyText = function(ui, text, btn)
  * colon, the code field with line numbers, the secondary actions (help, the
  * custom buttons, the list of the pages of a merge) on the left of the
  * footer, Cancel or Close and the primary action on the right. A text that
- * is only shown gets Copy as its primary action (also Ctrl+Enter). Returns
- * the parts (see createCodeDialogLayout) or null if the dialog has changed
- * and keeps its layout.
+ * is only shown gets Copy as its primary action (also Ctrl+Enter). The
+ * optional subtitle is what the dialog acts on (text, such as the key of
+ * Preferences in the browser storage or the file of the developer dialogs).
+ * Returns the parts (see createCodeDialogLayout) or null if the dialog has
+ * changed and keeps its layout.
  */
-EditorUi.prototype.createTextareaDialogLayout = function(dlg, title)
+EditorUi.prototype.createTextareaDialogLayout = function(dlg, title, subtitle)
 {
 	var ui = this;
 	var elt = dlg.container;
@@ -1276,7 +1278,8 @@ EditorUi.prototype.createTextareaDialogLayout = function(dlg, title)
 	elt.replaceChild(hd, top);
 
 	var layout = this.createCodeDialogLayout(elt, {title: mxUtils.trim(String(title || '').
-		replace(/:\s*$/, '')), footer: footer});
+		replace(/:\s*$/, '')), subtitle: (subtitle != null) ? String(subtitle) : null,
+		footer: footer});
 
 	if (layout != null)
 	{
@@ -1292,17 +1295,20 @@ EditorUi.prototype.createTextareaDialogLayout = function(dlg, title)
 };
 
 /**
- * Lays out the given TextareaDialog of showTextDialog and of the merge of a
- * revision on the Code template in the Classic skin where the feature
+ * Lays out the given TextareaDialog of showTextDialog, of the merge of a
+ * revision, of Preferences (showLocalStorageDialog) and of the developer
+ * dialogs Check File and Diff/Sync (Menus.js, test=1) on the Code template
+ * in the Classic skin with the given subtitle where the feature
  * textareaDialogs is on (Fusion lays out every TextareaDialog when it is
- * made, see SimpleCode.js) and returns its size: CodeDialogs.textSize
- * limited to the window. Else the given size of the dialog of before.
+ * made, see SimpleCode.js and SimpleSettings.js) and returns its size:
+ * CodeDialogs.textSize limited to the window. Else the given size of the
+ * dialog of before.
  */
 (function()
 {
 	var editorUiLayoutTextareaDialog = EditorUi.prototype.layoutTextareaDialog;
 
-	EditorUi.prototype.layoutTextareaDialog = function(dlg, title, size)
+	EditorUi.prototype.layoutTextareaDialog = function(dlg, title, size, subtitle)
 	{
 		var result = editorUiLayoutTextareaDialog.apply(this, arguments);
 
@@ -1310,7 +1316,7 @@ EditorUi.prototype.createTextareaDialogLayout = function(dlg, title)
 		{
 			try
 			{
-				if (this.createTextareaDialogLayout(dlg, title) != null)
+				if (this.createTextareaDialogLayout(dlg, title, subtitle) != null)
 				{
 					result = CodeDialogs.getSize(null, CodeDialogs.textSize);
 				}

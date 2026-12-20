@@ -76,7 +76,7 @@ mxShapeGCP2HexIcon.prototype.cst = {
 
 mxShapeGCP2HexIcon.prototype.customProperties = [
 	{name: 'instNum', dispName: 'Number of instances', type: 'int', min: 0, defVal: 0},
-	{name: 'prType', dispName: 'Instance Type', defVal: 'standard', type: 'enum', 
+	{name: 'prType', dispName: 'Instance type', defVal: 'standard', type: 'enum', 
 		enumList: [{val: 'standard', dispName: 'Standard'}, 
 				   {val: 'dynamic', dispName: 'Dynamic'}, 
 				   {val: 'multiple', dispName: 'Multiple'}, 
@@ -84,11 +84,11 @@ mxShapeGCP2HexIcon.prototype.customProperties = [
 				   {val: 'replica', dispName: 'Replica'}, 
 				   {val: 'dynamic2', dispName: 'Dynamic 2'}, 
 				   {val: 'dynamic3', dispName: 'Dynamic 3'}, 
-				   {val: 'highmem', dispName: 'High-Mem'}, 
-				   {val: 'highcomp', dispName: 'High-Comp'},
+				   {val: 'highmem', dispName: 'High-mem'}, 
+				   {val: 'highcomp', dispName: 'High-comp'},
 				   {val: 'backend', dispName: 'Backend'},
 				   {val: 'input', dispName: 'Input'}]},
-	{name: 'prIcon', dispName: 'Instance Icon', defVal: 'compute_engine', type: 'enum', enumNames: true,
+	{name: 'prIcon', dispName: 'Instance icon', defVal: 'compute_engine', type: 'enum', enumNames: true,
 			enumList: [{val: 'compute_engine', dispName: 'Compute Engine'}, 
 				       {val: 'gpu', dispName: 'GPU'},
 				       {val: 'app_engine', dispName: 'App Engine'},

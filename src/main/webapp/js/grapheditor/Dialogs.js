@@ -1425,7 +1425,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		}
 	});
 
-	dropperBtn.setAttribute('title', mxResources.get('colorPicker', null, 'Color Picker'));
+	dropperBtn.setAttribute('title', mxResources.get('colorPicker', null, 'Color picker'));
 	dropperBtn.style.cursor = 'pointer';
 
 	var dropper = document.createElement('img');

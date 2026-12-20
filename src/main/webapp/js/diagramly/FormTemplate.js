@@ -1176,14 +1176,6 @@ FormTemplate.skins.classic = {
 		return text + ':';
 	},
 	/**
-	 * Returns the given text (Fusion writes the names of fields in sentence
-	 * case).
-	 */
-	toSentenceCase: function(text)
-	{
-		return text;
-	},
-	/**
 	 * Returns the given label of a property of Edit Data (with its colon).
 	 */
 	getDataName: function(text)
@@ -3482,7 +3474,7 @@ EditorUi.prototype.createPageSetupLayout = function(dlg, skin)
 	// Grid: its size in the unit of the diagram
 	form.section(mxResources.get('grid'));
 	var gridCtl = form.row(mxResources.get('size'), c.gridSize);
-	c.gridSize.setAttribute('aria-label', skin.toSentenceCase(mxResources.get('gridSize')));
+	c.gridSize.setAttribute('aria-label', mxResources.get('gridSize'));
 	c.gridSize.style.marginLeft = '';
 
 	if (c.gridUnit != null)

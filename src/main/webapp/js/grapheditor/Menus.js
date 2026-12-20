@@ -521,6 +521,25 @@ Menus.prototype.get = function(name)
 };
 
 /**
+ * The resource keys of the titles of the menus whose title is not the
+ * resource of their name: Extras is Settings in every theme (one name per
+ * command, Kym and the driver, 17 December 2026, docs/fusion-glossary.md).
+ */
+Menus.prototype.menuTitles = {extras: 'settings'};
+
+/**
+ * Returns the title of the menu with the given name (the menubar, the
+ * submenus without a label and the paths of the omnibox). The name of a menu
+ * in menuTitles is in no resource file, so it has a resource only if a
+ * configuration gives it a text, which is the title then.
+ */
+Menus.prototype.getMenuTitle = function(name)
+{
+	return (this.menuTitles != null && Object.prototype.hasOwnProperty.call(this.menuTitles, name)) ?
+		mxResources.get(name, null, mxResources.get(this.menuTitles[name])) : mxResources.get(name);
+};
+
+/**
  * Adds the given submenu.
  */
 Menus.prototype.addSubmenu = function(name, menu, parent, label)
@@ -539,7 +558,7 @@ Menus.prototype.addSubmenu = function(name, menu, parent, label)
 	
 		if (menu.showDisabled || enabled)
 		{
-			submenu = menu.addItem(label || mxResources.get(name),
+			submenu = menu.addItem(label || this.getMenuTitle(name),
 				null, null, parent, null, enabled);
 			this.addMenu(name, menu, submenu);
 
@@ -2148,7 +2167,7 @@ Menus.prototype.createMenubar = function(container)
 		{
 			(mxUtils.bind(this, function(menu, name)
 			{
-				var elt = menubar.addMenu(mxResources.get(name), mxUtils.bind(this, function(popupMenu, parent)
+				var elt = menubar.addMenu(this.getMenuTitle(name), mxUtils.bind(this, function(popupMenu, parent)
 				{
 					try
 					{

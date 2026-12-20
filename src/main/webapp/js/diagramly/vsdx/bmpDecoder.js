@@ -263,6 +263,10 @@ BmpDecoder.prototype.bit24 = function() {
  * @author soubok
  */
 BmpDecoder.prototype.bit32 = function() {
+  // The fourth byte is unused (all 0) in many 32 bpp bitmaps, and Windows
+  // writes those with alpha premultiplied (no channel above its alpha)
+  var alphaUsed = false;
+  var premultiplied = true;
   //when height > 0
   for (var y = this.height - 1; y >= 0; y--) {
     for (var x = 0; x < this.width; x++) {
@@ -276,10 +280,40 @@ BmpDecoder.prototype.bit32 = function() {
       this.data[location + 1] = green;
       this.data[location + 2] = blue;
       this.data[location + 3] = alpha;
+      alphaUsed = alphaUsed || alpha != 0;
+      premultiplied = premultiplied && red <= alpha && green <= alpha && blue <= alpha;
     }
     //FIXED BUG no padding is needed for 32 bit images "the length of the rows IS a multiple of four bytes"
   }
 
+  for (var i = 0; i < this.data.length; i += 4) {
+    var a = this.data[i + 3];
+
+    if (!alphaUsed) {
+      this.data[i + 3] = 0xFF;
+    } else if (premultiplied && a > 0 && a < 0xFF) {
+      // Canvas image data is not premultiplied. A bitmap that is not
+      // premultiplied but has no channel above its alpha anywhere (dark,
+      // translucent pixels only) is lightened here: such a bitmap cannot be
+      // told apart from a premultiplied one.
+      this.data[i] = Math.round(this.data[i] * 0xFF / a);
+      this.data[i + 1] = Math.round(this.data[i + 1] * 0xFF / a);
+      this.data[i + 2] = Math.round(this.data[i + 2] * 0xFF / a);
+    }
+  }
+};
+
+/**
+ * Returns true if no pixel is transparent or translucent.
+ */
+BmpDecoder.prototype.isOpaque = function() {
+  for (var i = 3; i < this.data.length; i += 4) {
+    if (this.data[i] != 0xFF) {
+      return false;
+    }
+  }
+
+  return true;
 };
 
 BmpDecoder.prototype.getData = function() {

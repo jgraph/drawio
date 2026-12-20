@@ -35,12 +35,12 @@ mxShapeMockupVideoPlayer.prototype.cst = {
 };
 
 mxShapeMockupVideoPlayer.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary:true},
-	{name: 'textColor', dispName: 'Text Color', type: 'color', primary:true},
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Stroke3 Color', type: 'color', primary:true},
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, max:100, defVal:20},
-	{name: 'barHeight', dispName: 'Video Bar Height', type: 'float', min:0, defVal:30} 
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary:true},
+	{name: 'textColor', dispName: 'Text color', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Stroke3 color', type: 'color', primary:true},
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, max:100, defVal:20},
+	{name: 'barHeight', dispName: 'Video bar height', type: 'float', min:0, defVal:30} 
 ];
 
 /**
@@ -431,8 +431,8 @@ mxShapeMockupBrowserWindow.prototype.cst = {
 };
 
 mxShapeMockupBrowserWindow.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Stroke3 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Stroke3 color', type: 'color', primary:true}
 ];
 
 /**
@@ -631,7 +631,7 @@ mxShapeMockupUserMale.prototype.cst = {
 };
 
 mxShapeMockupUserMale.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary:true}
 ];
 
 /**
@@ -830,7 +830,7 @@ mxShapeMockupUserFemale.prototype.cst = {
 };
 
 mxShapeMockupUserFemale.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary:true}
 ];
 
 /**
@@ -1110,8 +1110,8 @@ mxShapeMockupWindow.prototype.cst = {
 };
 
 mxShapeMockupWindow.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Stroke3 Color', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Stroke3 color', type: 'color', primary:true}
 ];
 
 /**
@@ -1815,7 +1815,7 @@ mxShapeMockupContainersRRect.prototype.cst = {
 };
 
 mxShapeMockupContainersRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10},
 ];
 
 /**
@@ -1892,7 +1892,7 @@ mxShapeMockupContrainersTopButton.prototype.cst = {
 };
 
 mxShapeMockupContrainersTopButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10},
 ];
 
 /**
@@ -1945,7 +1945,7 @@ mxShapeMockupContainersLeftButton.prototype.cst = {
 };
 
 mxShapeMockupContainersLeftButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10},
 ];
 
 /**
@@ -2002,11 +2002,11 @@ mxShapeMockupContainersMarginRect.prototype.cst = {
 };
 
 mxShapeMockupContainersMarginRect.prototype.customProperties = [
-	{name: 'rectMargin', dispName: 'Global Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginTop', dispName: 'Top Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginLeft', dispName: 'Left Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginBottom', dispName: 'Bottom Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginRight', dispName: 'Right Margin', type: 'float', min:0, defVal:0}
+	{name: 'rectMargin', dispName: 'Global margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginTop', dispName: 'Top margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginLeft', dispName: 'Left margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginBottom', dispName: 'Bottom margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginRight', dispName: 'Right margin', type: 'float', min:0, defVal:0}
 ];
 
 /**
@@ -2074,11 +2074,11 @@ mxShapeMockupContainersMarginRect2.prototype.cst = {
 };
 
 mxShapeMockupContainersMarginRect2.prototype.customProperties = [
-	{name: 'rectMargin', dispName: 'Global Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginTop', dispName: 'Top Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginLeft', dispName: 'Left Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginBottom', dispName: 'Bottom Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginRight', dispName: 'Right Margin', type: 'float', min:0, defVal:0}
+	{name: 'rectMargin', dispName: 'Global margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginTop', dispName: 'Top margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginLeft', dispName: 'Left margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginBottom', dispName: 'Bottom margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginRight', dispName: 'Right margin', type: 'float', min:0, defVal:0}
 ];
 
 /**

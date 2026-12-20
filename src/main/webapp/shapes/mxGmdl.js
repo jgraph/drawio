@@ -27,8 +27,8 @@ mxShapeGmdlPlayer.prototype.cst = {
 };
 
 mxShapeGmdlPlayer.prototype.customProperties = [
-	{name: 'progressColor', dispName: 'Progress Color', defVal: '#FFED00', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Icon Color', defVal: '#717171', type: 'color', primary:true}
+	{name: 'progressColor', dispName: 'Progress color', defVal: '#FFED00', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Icon color', defVal: '#717171', type: 'color', primary:true}
 ];
 
 /**
@@ -102,8 +102,8 @@ mxShapeGmdlSwitch.prototype.cst = {
 mxShapeGmdlSwitch.prototype.customProperties = [
 	{name:'switchState', dispName:'State', type:'enum', defVal:'on',
 		enumList:[{val:'on', dispName: 'On'}, {val:'off', dispName: 'Off'}]},
-	{name: 'offTrackColor', dispName: 'Off Track', defVal: '#BCBBBB', type: 'color', primary:true},
-	{name: 'offKnobColor', dispName: 'Off Knob', defVal: '#F1F1F1', type: 'color', primary:true}
+	{name: 'offTrackColor', dispName: 'Off track', defVal: '#BCBBBB', type: 'color', primary:true},
+	{name: 'offKnobColor', dispName: 'Off knob', defVal: '#F1F1F1', type: 'color', primary:true}
 ];
 
 /**
@@ -200,10 +200,10 @@ mxShapeGmdlMarginRect.prototype.cst = {
 
 mxShapeGmdlMarginRect.prototype.customProperties = [
 	{name:'rectMargin', dispName:'Margin', type:'float', min:0, defVal:0},
-	{name:'rectMarginTop', dispName:'Margin Top', type:'float', defVal:0},
-	{name:'rectMarginLeft', dispName:'Margin Left', type:'float', defVal:0},
-	{name:'rectMarginBottom', dispName:'Margin Bottom', type:'float', defVal:0},
-	{name:'rectMarginRight', dispName:'Margin Right', type:'float', defVal:0}
+	{name:'rectMarginTop', dispName:'Margin top', type:'float', defVal:0},
+	{name:'rectMarginLeft', dispName:'Margin left', type:'float', defVal:0},
+	{name:'rectMarginBottom', dispName:'Margin bottom', type:'float', defVal:0},
+	{name:'rectMarginRight', dispName:'Margin right', type:'float', defVal:0}
 ];
 
 /**
@@ -267,7 +267,7 @@ mxShapeGmdlSliderNormal.prototype.cst = {
 };
 
 mxShapeGmdlSliderNormal.prototype.customProperties = [
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:10}
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:10}
 ];
 
 /**
@@ -325,9 +325,9 @@ mxShapeGmdlSlider2.prototype.cst = {
 };
 
 mxShapeGmdlSlider2.prototype.customProperties = [
-	{name:'barPos', dispName:'Handle Position', type:'float', min:0, defVal:40},
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:10},
-	{name: 'inactiveTrackColor', dispName: 'Inactive Track', defVal: '#bbbbbb', type: 'color', primary:true}
+	{name:'barPos', dispName:'Handle position', type:'float', min:0, defVal:40},
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:10},
+	{name: 'inactiveTrackColor', dispName: 'Inactive track', defVal: '#bbbbbb', type: 'color', primary:true}
 ];
 
 /**
@@ -415,9 +415,9 @@ mxShapeGmdlSliderFocused.prototype.cst = {
 };
 
 mxShapeGmdlSliderFocused.prototype.customProperties = [
-	{name:'barPos', dispName:'Handle Position', type:'float', min:0, defVal:40},
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:10},
-	{name: 'inactiveTrackColor', dispName: 'Inactive Track', defVal: '#bbbbbb', type: 'color', primary:true}
+	{name:'barPos', dispName:'Handle position', type:'float', min:0, defVal:40},
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:10},
+	{name: 'inactiveTrackColor', dispName: 'Inactive track', defVal: '#bbbbbb', type: 'color', primary:true}
 ];
 
 /**
@@ -513,8 +513,8 @@ mxShapeGmdlSliderDisabled.prototype.cst = {
 };
 
 mxShapeGmdlSliderDisabled.prototype.customProperties = [
-	{name:'hPos', dispName:'Handle Position', type:'float', min:0, defVal:40},
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:10}
+	{name:'hPos', dispName:'Handle position', type:'float', min:0, defVal:40},
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:10}
 ];
 
 /**
@@ -589,8 +589,8 @@ mxShapeGmdlSliderDisabled2.prototype.cst = {
 };
 
 mxShapeGmdlSliderDisabled2.prototype.customProperties = [
-	{name:'hPos', dispName:'Handle Position', type:'float', min:0, defVal:'40'},
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:'10'}
+	{name:'hPos', dispName:'Handle position', type:'float', min:0, defVal:'40'},
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:'10'}
 ];
 
 /**
@@ -681,9 +681,9 @@ mxShapeGmdlSliderDiscrete.prototype.cst = {
 };
 
 mxShapeGmdlSliderDiscrete.prototype.customProperties = [
-	{name:'barPos', dispName:'Handle Position', type:'int', min:0, defVal:'40'},
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:'10'},
-	{name: 'inactiveTrackColor', dispName: 'Inactive Track', defVal: '#bbbbbb', type: 'color', primary:true}
+	{name:'barPos', dispName:'Handle position', type:'int', min:0, defVal:'40'},
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:'10'},
+	{name: 'inactiveTrackColor', dispName: 'Inactive track', defVal: '#bbbbbb', type: 'color', primary:true}
 ];
 
 /**
@@ -781,10 +781,10 @@ mxShapeGmdlSliderDiscreteDots.prototype.cst = {
 };
 
 mxShapeGmdlSliderDiscreteDots.prototype.customProperties = [
-	{name:'barPos', dispName:'Handle Position', type:'int', min:0, defVal:'40'},
-	{name:'handleSize', dispName:'Handle Size', type:'float', min:0, defVal:'10'},
-	{name: 'inactiveTrackColor', dispName: 'Inactive Track', defVal: '#bebebe', type: 'color', primary:true},
-	{name: 'dotColor', dispName: 'Dot Color', defVal: '#000000', type: 'color', primary:true}
+	{name:'barPos', dispName:'Handle position', type:'int', min:0, defVal:'40'},
+	{name:'handleSize', dispName:'Handle size', type:'float', min:0, defVal:'10'},
+	{name: 'inactiveTrackColor', dispName: 'Inactive track', defVal: '#bebebe', type: 'color', primary:true},
+	{name: 'dotColor', dispName: 'Dot color', defVal: '#000000', type: 'color', primary:true}
 ];
 
 /**
@@ -910,8 +910,8 @@ mxShapeGmdlProgressBar.prototype.cst = {
 };
 
 mxShapeGmdlProgressBar.prototype.customProperties = [
-	{name:'dx1', dispName:'Handle Position', type:'int', min:0, defVal:0.8},
-	{name: 'inactiveTrackColor', dispName: 'Inactive Track', defVal: '#aaaaaa', type: 'color', primary:true}
+	{name:'dx1', dispName:'Handle position', type:'int', min:0, defVal:0.8},
+	{name: 'inactiveTrackColor', dispName: 'Inactive track', defVal: '#aaaaaa', type: 'color', primary:true}
 ];
 
 /**

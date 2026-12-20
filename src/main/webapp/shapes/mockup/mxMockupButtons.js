@@ -666,7 +666,7 @@ mxShapeMockupOnOffButton.prototype.cst = {
 };
 
 mxShapeMockupOnOffButton.prototype.customProperties = [
-	{name: 'buttonState', dispName: 'Button State', type: 'enum',
+	{name: 'buttonState', dispName: 'Button state', type: 'enum',
 		enumList: [{val: 'on', dispName: 'On'}, {val: 'off', dispName: 'Off'}]
 	}
 ];
@@ -756,7 +756,7 @@ mxShapeMockupRRect.prototype.cst = {
 };
 
 mxShapeMockupRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -797,7 +797,7 @@ mxShapeMockupAnchor.prototype.cst = {
 };
 
 mxShapeMockupAnchor.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -837,7 +837,7 @@ mxShapeMockupTopButton.prototype.cst = {
 };
 
 mxShapeMockupTopButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -890,7 +890,7 @@ mxShapeMockupBottomButton.prototype.cst = {
 };
 
 mxShapeMockupBottomButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -943,7 +943,7 @@ mxShapeMockupRightButton.prototype.cst = {
 };
 
 mxShapeMockupRightButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -996,7 +996,7 @@ mxShapeMockupLeftButton.prototype.cst = {
 };
 
 mxShapeMockupLeftButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**

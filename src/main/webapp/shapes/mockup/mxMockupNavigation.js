@@ -141,10 +141,10 @@ mxShapeMockupStepBar.prototype.cst = {
 
 mxShapeMockupStepBar.prototype.customProperties = [
 	{name: 'mainText', dispName: 'Text', type: 'string'},
-	{name: 'textSize', dispName: 'Text Size', type: 'float'},
-	{name: 'textColor', dispName: 'Text Color', type: 'color', primary:true},
-	{name: 'textColor2', dispName: 'Text2 Color', type: 'color', primary:true},
-	{name: 'haloColor', dispName: 'Halo Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'textSize', dispName: 'Text size', type: 'float'},
+	{name: 'textColor', dispName: 'Text color', type: 'color', primary:true},
+	{name: 'textColor2', dispName: 'Text2 color', type: 'color', primary:true},
+	{name: 'haloColor', dispName: 'Halo color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -461,9 +461,9 @@ mxShapeMockupScrollBar.prototype.cst = {
 };
 
 mxShapeMockupScrollBar.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float'},
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary: true},
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary: true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float'},
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary: true},
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary: true}
 ];
 
 /**
@@ -683,9 +683,9 @@ mxShapeMockupMapNavigator.prototype.cst = {
 };
 
 mxShapeMockupMapNavigator.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary: true},
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color', primary: true},
-	{name: 'strokeColor3', dispName: 'Stroke3 Color', type: 'color', primary: true}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary: true},
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color', primary: true},
+	{name: 'strokeColor3', dispName: 'Stroke3 color', type: 'color', primary: true}
 ];
 
 /**

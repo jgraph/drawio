@@ -3350,16 +3350,13 @@
 	};
 
 	/**
-	 * Returns the name of a layout for the given resource key, in sentence
-	 * case in the theme Fusion as the tiles of Arrange my diagram (the tiles
-	 * of Choose Layout and the types of Layout Settings).
+	 * Returns the name of a layout for the given resource key as the tiles
+	 * of Arrange my diagram show it (the tiles of Choose Layout and the types
+	 * of Layout Settings).
 	 */
 	EditorUi.getLayoutName = function(key)
 	{
-		var name = mxResources.get(key);
-
-		return (typeof SimpleUi !== 'undefined' && typeof SimpleUi.toSentenceCase === 'function' &&
-			isFusion()) ? SimpleUi.toSentenceCase(name) : name;
+		return mxResources.get(key);
 	};
 
 	/**
@@ -8280,13 +8277,15 @@
 				}, mxResources.get('corners'), 'geLayoutCorners'));
 			}
 
-			// The options in sentence case in every theme, with keys of their
-			// own as the dialogs of Balloon Tree, Mindmap and the layout
-			// containers keep the Title Case of Classic (Kym, 27 November 2026)
+			// The options in sentence case in every theme (Kym, 27 November
+			// 2026), as every resource is written (17 December 2026): keys of
+			// their own where the text differs, else the resource of the
+			// dialogs of Balloon Tree, Mindmap and the layout containers as it
+			// is (never a copy of a resource, nothing changes its case)
 			var checks = t.checks || [];
 			var checkLabels = {resizeNodes: 'layoutResizeShapes', preserveOrigin: 'layoutKeepPosition',
-				sharedStems: 'layoutBundleConnectors', resetConnectionPoints: 'layoutResetConnectionPoints',
-				straightConnectors: 'layoutStraightConnectors'};
+				sharedStems: 'layoutBundleConnectors', resetConnectionPoints: 'resetConnectionPoints',
+				straightConnectors: 'straightConnectors'};
 
 			for (var i = 0; i < checks.length; i++)
 			{
@@ -8295,7 +8294,19 @@
 				{
 					(function(key)
 					{
-						var cb = editorUi.addCheckbox(rows, mxResources.get(checkLabels[key]),
+						var label = mxResources.get(checkLabels[key]);
+
+						// The labels of a configuration of before
+						if (key == 'resetConnectionPoints')
+						{
+							label = Editor.getRetiredResource('layoutResetConnectionPoints', null, label);
+						}
+						else if (key == 'straightConnectors')
+						{
+							label = Editor.getRetiredResource('layoutStraightConnectors', null, label);
+						}
+
+						var cb = editorUi.addCheckbox(rows, label,
 							values[key] === true, null, null, null, null, null, true);
 						cb.setAttribute('data-key', key);
 
@@ -8320,13 +8331,6 @@
 
 		// Lists that the rows can't show have only their JSON
 		rows.style.display = (rows.firstChild == null) ? 'none' : '';
-
-		// The rebuilt rows in the sentence case of Fusion
-		if (isFusion() && typeof SimpleUi !== 'undefined' &&
-			typeof SimpleUi.applySentenceCase === 'function')
-		{
-			SimpleUi.applySentenceCase(rows, SimpleUi.sentenceCaseDialogSelector);
-		}
 
 		// The info buttons of the options that need explaining (PreviewDialog.js)
 		if (typeof editorUi.addOptionInfos === 'function')

@@ -2072,7 +2072,7 @@ GraphViewer.prototype.addToolbar = function()
 			var prevButton = addButton(mxUtils.bind(this, function()
 			{
 				this.selectPage(this.currentPage - 1);
-			}), Editor.chevronLeftImage, mxResources.get('previousPage') || 'Previous Page');
+			}), Editor.chevronLeftImage, mxResources.get('previousPage') || 'Previous page');
 
 			prevButton.style.borderRightStyle = 'none';
 			prevButton.style.paddingLeft = '0px';
@@ -2082,7 +2082,7 @@ GraphViewer.prototype.addToolbar = function()
 			var nextButton = addButton(mxUtils.bind(this, function()
 			{
 				this.selectPage(this.currentPage + 1);
-			}), Editor.chevronRightImage, mxResources.get('nextPage') || 'Next Page');
+			}), Editor.chevronRightImage, mxResources.get('nextPage') || 'Next page');
 			
 			nextButton.style.paddingLeft = '0px';
 			nextButton.style.paddingRight = '0px';
@@ -2107,12 +2107,12 @@ GraphViewer.prototype.addToolbar = function()
 				addButton(mxUtils.bind(this, function()
 				{
 					this.graph.zoomOut();
-				}), Editor.zoomOutImage, mxResources.get('zoomOut') || 'Zoom Out');
+				}), Editor.zoomOutImage, mxResources.get('zoomOut') || 'Zoom out');
 
 				addButton(mxUtils.bind(this, function()
 				{
 					this.graph.zoomIn();
-				}), Editor.zoomInImage, mxResources.get('zoomIn') || 'Zoom In');
+				}), Editor.zoomInImage, mxResources.get('zoomIn') || 'Zoom in');
 
 				addButton(mxUtils.bind(this, function()
 				{

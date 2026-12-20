@@ -1164,6 +1164,7 @@ mxStencilRegistry.allowEval = false;
 	Menus.prototype.createAppMenus = function(rows)
 	{
 		var result = [];
+		var settingsMenu = this.getAppMenuSettingsMenu();
 
 		for (var i = 0; i < this.defaultMenuItems.length; i++)
 		{
@@ -1174,6 +1175,11 @@ mxStencilRegistry.allowEval = false;
 			{
 				var popup = new mxPopupMenu(mxUtils.bind(this, function(popupMenu, parent)
 				{
+					if (name == settingsMenu)
+					{
+						this.addAppMenuSettings(popupMenu, parent);
+					}
+
 					menu.funct.call(this, popupMenu, parent);
 					this.appendPluginMenuItems(name, popupMenu, parent);
 				}));
@@ -1190,13 +1196,61 @@ mxStencilRegistry.allowEval = false;
 					// ignore
 				}
 
-				result.push({id: name, key: name, label: mxResources.get(name),
+				result.push({id: name, key: name, label: this.getMenuTitle(name),
 					items: this.createAppMenuItems(popup.tbody, name,
 						menu.isEnabled(), rows)});
 			}
 		}
 
 		return result;
+	};
+
+	/**
+	 * Returns the name of the menu for the Settings of the theme in the macOS
+	 * menu bar (see addAppMenuSettings): Extras, or the first menu if the
+	 * configuration hides Extras (hideMenus takes it out of defaultMenuItems),
+	 * as … › Settings is still shown then.
+	 */
+	Menus.prototype.getAppMenuSettingsMenu = function()
+	{
+		var first = null;
+
+		for (var i = 0; i < this.defaultMenuItems.length; i++)
+		{
+			var name = this.defaultMenuItems[i];
+
+			if (this.get(name) != null)
+			{
+				if (name == 'extras')
+				{
+					return name;
+				}
+
+				first = (first != null) ? first : name;
+			}
+		}
+
+		return first;
+	};
+
+	/**
+	 * Adds the Settings of the theme (Fusion's simpleSettings, shown in … and
+	 * not in the menus of the menubar) at the top of a menu in the macOS menu
+	 * bar (see getAppMenuSettingsMenu). The desktop app moves the item with
+	 * this key to draw.io › Settings… (Command+,), which runs Extras ›
+	 * Configuration without it, and drops the separator after it. The same
+	 * condition as … › Settings (SimpleModern.js).
+	 */
+	Menus.prototype.addAppMenuSettings = function(menu, parent)
+	{
+		var ui = this.editorUi;
+
+		if (ui.actions.get('simpleSettings') != null && this.get('simpleSettings') != null &&
+			typeof this.isSimpleMenuMap === 'function' && this.isSimpleMenuMap() &&
+			typeof ui.isSimpleSettingsShown === 'function' && ui.isSimpleSettingsShown())
+		{
+			this.addMenuItems(menu, ['simpleSettings', '-'], parent);
+		}
 	};
 
 	/**

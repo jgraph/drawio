@@ -60,7 +60,7 @@ function mxShapeIOS7AppBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7AppBar, mxShape);
 
 mxShapeIOS7AppBar.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', primary: true}
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', primary: true}
 ];
 
 /**
@@ -165,13 +165,13 @@ function mxShapeIOS7OnOffButton(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7OnOffButton, mxShape);
 
 mxShapeIOS7OnOffButton.prototype.customProperties = [
-	{name: 'buttonState', dispName: 'Button State', type: 'enum',
+	{name: 'buttonState', dispName: 'Button state', type: 'enum',
 		enumList: [{val: 'on', dispName: 'On'},
 				   {val: 'off', dispName: 'Off'}]
 	},
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', primary:true},
-	{name: 'handleColor', dispName: 'Handle Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', primary:true},
+	{name: 'handleColor', dispName: 'Handle color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -320,8 +320,8 @@ function mxShapeIOS7DownloadBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7DownloadBar, mxShape);
 
 mxShapeIOS7DownloadBar.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:30},
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color'}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:30},
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color'}
 ];
 
 /**
@@ -399,8 +399,8 @@ function mxShapeIOS7Icon(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7Icon, mxShape);
 
 mxShapeIOS7Icon.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Icon Top', defVal: '#00D0F0', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Icon Bottom', defVal: '#0080F0', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Icon top', defVal: '#00D0F0', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Icon bottom', defVal: '#0080F0', type: 'color', primary:true}
 ];
 
 /**
@@ -451,7 +451,7 @@ function mxShapeIOS7horButtonBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7horButtonBar, mxShape);
 
 mxShapeIOS7horButtonBar.prototype.customProperties = [
-	{name: 'accentColor', dispName: 'Selected Button', defVal: '#0080F0', type: 'color', primary:true}
+	{name: 'accentColor', dispName: 'Selected button', defVal: '#0080F0', type: 'color', primary:true}
 ];
 
 /**
@@ -706,7 +706,7 @@ function mxShapeIOS7iconGrid(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7iconGrid, mxShape);
 
 mxShapeIOS7iconGrid.prototype.customProperties = [
-	{name: 'gridSize', dispName: 'Grid Size', type: 'string'},
+	{name: 'gridSize', dispName: 'Grid size', type: 'string'},
 ];
 
 /**
@@ -819,7 +819,7 @@ function mxShapeIOS7searchBox(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7searchBox, mxShape);
 
 mxShapeIOS7searchBox.prototype.customProperties = [
-	{name: 'fieldColor', dispName: 'Field Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'fieldColor', dispName: 'Field color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -890,7 +890,7 @@ function mxShapeIOS7URL(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7URL, mxShape);
 
 mxShapeIOS7URL.prototype.customProperties = [
-	{name: 'fieldColor', dispName: 'Field Color', defVal: '#d8d8d8', type: 'color', primary:true}
+	{name: 'fieldColor', dispName: 'Field color', defVal: '#d8d8d8', type: 'color', primary:true}
 ];
 
 /**
@@ -967,7 +967,7 @@ function mxShapeIOS7Actiondialog(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7Actiondialog, mxShape);
 
 mxShapeIOS7Actiondialog.prototype.customProperties = [
-	{name: 'buttonColor', dispName: 'Button Color', defVal: '#e0e0e0', type: 'color', primary:true}
+	{name: 'buttonColor', dispName: 'Button color', defVal: '#e0e0e0', type: 'color', primary:true}
 ];
 
 /**
@@ -1078,7 +1078,7 @@ mxShapeIOS7RRect.prototype.cst = {
 };
 
 mxShapeIOS7RRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:3}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:3}
 ];
 
 /**
@@ -1123,7 +1123,7 @@ mxShapeIOS7LeftButton.prototype.cst = {
 };
 
 mxShapeIOS7LeftButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:3}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:3}
 ];
 
 /**
@@ -1176,7 +1176,7 @@ mxShapeIOS7RightButton.prototype.cst = {
 };
 
 mxShapeIOS7RightButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:3}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:3}
 ];
 
 /**
@@ -1229,7 +1229,7 @@ mxShapeIOS7TopButton.prototype.cst = {
 };
 
 mxShapeIOS7TopButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:3}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:3}
 ];
 
 /**
@@ -1282,7 +1282,7 @@ mxShapeIOS7BottomButton.prototype.cst = {
 };
 
 mxShapeIOS7BottomButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:3},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:3},
 ];
 
 /**
@@ -1376,13 +1376,13 @@ function mxShapeIOS7MarginRect(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeIOS7MarginRect, mxShape);
 
 mxShapeIOS7MarginRect.prototype.customProperties = [
-	{name: 'rx', dispName: 'Hor. Rounding Size', type: 'float', min:0, defVal:3},
-	{name: 'ry', dispName: 'Ver. Rounding Size', type: 'float', min:0, defVal:3},
-	{name: 'rectMargin', dispName: 'Global Margin', type: 'float', min:0, defVal:5},
-	{name: 'rectMarginTop', dispName: 'Top Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginLeft', dispName: 'Left Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginBottom', dispName: 'Bottom Margin', type: 'float', min:0, defVal:0},
-	{name: 'rectMarginRight', dispName: 'Right Margin', type: 'float', min:0, defVal:0}
+	{name: 'rx', dispName: 'Hor. rounding size', type: 'float', min:0, defVal:3},
+	{name: 'ry', dispName: 'Ver. rounding size', type: 'float', min:0, defVal:3},
+	{name: 'rectMargin', dispName: 'Global margin', type: 'float', min:0, defVal:5},
+	{name: 'rectMarginTop', dispName: 'Top margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginLeft', dispName: 'Left margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginBottom', dispName: 'Bottom margin', type: 'float', min:0, defVal:0},
+	{name: 'rectMarginRight', dispName: 'Right margin', type: 'float', min:0, defVal:0}
 ];
 
 mxShapeIOS7MarginRect.prototype.cst = {
@@ -1522,10 +1522,10 @@ mxShapeIOS7SelectBar.prototype.cst = {
 };
 
 mxShapeIOS7SelectBar.prototype.customProperties = [
-	{name: 'dx', dispName: 'Callout Position', type: 'float', min:0, defVal:120},
-	{name: 'dx2', dispName: 'Field Size', type: 'float', min:0, defVal: 75},
+	{name: 'dx', dispName: 'Callout position', type: 'float', min:0, defVal:120},
+	{name: 'dx2', dispName: 'Field size', type: 'float', min:0, defVal: 75},
 	{name: 'size', dispName: 'Rounding size', type: 'float', min:0, defVal:5},
-	{name: 'dy', dispName: 'Callout Size', type: 'float', min:0, defVal:5}
+	{name: 'dy', dispName: 'Callout size', type: 'float', min:0, defVal:5}
 ];
 
 /**
@@ -1689,9 +1689,9 @@ mxShapeIOS7Slider2.prototype.cst = {
 };
 
 mxShapeIOS7Slider2.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:20},
-	{name: 'handleSize', dispName: 'Handle Size', type: 'float', min:0, defVal:10},
-	{name: 'barColor', dispName: 'Bar Color', defVal: '#bbbbbb', type: 'color', primary:true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:20},
+	{name: 'handleSize', dispName: 'Handle size', type: 'float', min:0, defVal:10},
+	{name: 'barColor', dispName: 'Bar color', defVal: '#bbbbbb', type: 'color', primary:true}
 ];
 
 /**

@@ -622,11 +622,12 @@ Editor.themes.push('atlas');
 	 * Updates the Pages button of the top bar of the simple theme
 	 * (createSimplePagesButton): the tooltip and the name say Pages and the
 	 * whole name of the current page, and the popup is the page overview
-	 * where it is on.
+	 * where it is on. The given element is the button to update, the Pages
+	 * button of Simple if it is null (Fusion passes its own, smPagesBtn).
 	 */
-	EditorUi.prototype.updateSimplePagesButton = function()
+	EditorUi.prototype.updateSimplePagesButton = function(elt)
 	{
-		var elt = this.simplePagesElt;
+		elt = (elt != null) ? elt : this.simplePagesElt;
 
 		if (elt != null)
 		{
@@ -1340,14 +1341,14 @@ Editor.themes.push('atlas');
 
 								if (iw >= 680 + eo)
 								{
-									addElt(freehandElt, mxResources.get('freehand') + ' (X)', null, 'X');
+									addElt(freehandElt, mxResources.get('draw') + ' (X)', null, 'X');
 								}
 							}
 							else
 							{
 								addElt(this.sidebar.createVertexTemplate(Editor.defaultNoteStyle, 160, 160, '',
-									mxResources.get('note') + ' (S)', true, false, null, true, null, tw, th),
-									mxResources.get('note') + ' (S)', null, 'S');
+									mxResources.get('stickyNote') + ' (S)', true, false, null, true, null, tw, th),
+									mxResources.get('stickyNote') + ' (S)', null, 'S');
 								addElt(boxElt, mxResources.get('rectangle') + ' (D)', null, 'D');
 								addElt(this.sidebar.createVertexTemplate('ellipse;whiteSpace=wrap;html=1;shapeInside=1;', 160, 100, '',
 									mxResources.get('ellipse') + ' (F)', true, false, null, true, null, tw, th),
@@ -1362,9 +1363,9 @@ Editor.themes.push('atlas');
 								cell.edge = true;
 								
 								addElt(this.sidebar.createEdgeTemplateFromCells([cell],
-									cell.geometry.width, cell.geometry.height, mxResources.get('line') + ' (C)',
+									cell.geometry.width, cell.geometry.height, mxResources.get('connector') + ' (C)',
 									true, null, value != 'simple', false, null, tw, th),
-									mxResources.get('line') + ' (C)', null, 'C');
+									mxResources.get('connector') + ' (C)', null, 'C');
 								
 								cell = cell.clone();
 								cell.style = edgeStyle + 'shape=flexArrow;rounded=1;startSize=8;endSize=8;';
@@ -1372,7 +1373,7 @@ Editor.themes.push('atlas');
 								cell.geometry.setTerminalPoint(new mxPoint(0, 20), true);
 								cell.geometry.setTerminalPoint(new mxPoint(cell.geometry.width, 20), false);
 								
-								addElt(freehandElt, mxResources.get('freehand') + ' (X)', null, 'X');
+								addElt(freehandElt, mxResources.get('draw') + ' (X)', null, 'X');
 								this.sketchPickerMenuElt.appendChild(shapesElt);
 							}
 							

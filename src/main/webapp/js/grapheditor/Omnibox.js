@@ -1038,11 +1038,15 @@ Omnibox.prototype.getMenuNames = function()
 
 /**
  * Returns the title of the menu with the given name, the first part of the
- * paths of its items. This implementation returns the resource of the name.
+ * paths of its items. This implementation returns the title of the menu
+ * (Menus.getMenuTitle), else the resource of the name.
  */
 Omnibox.prototype.getMenuTitle = function(name)
 {
-	return mxResources.get(name, null, name);
+	var menus = this.editorUi.menus;
+
+	return (menus != null && menus.menuTitles != null && Object.prototype.hasOwnProperty.call(
+		menus.menuTitles, name)) ? menus.getMenuTitle(name) : mxResources.get(name, null, name);
 };
 
 /**

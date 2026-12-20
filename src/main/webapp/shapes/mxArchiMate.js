@@ -118,7 +118,7 @@ mxArchiMateBusiness.prototype.cst = {
 };
 
 mxArchiMateBusiness.prototype.customProperties = [
-	{name: 'busType', dispName: 'Business Type', type: 'enum', 
+	{name: 'busType', dispName: 'Business type', type: 'enum', 
 		enumList: [{val: 'process', dispName: 'Process'}, 
 				   {val: 'function', dispName: 'Function'}, 
 				   {val: 'interaction', dispName: 'Interaction'}, 
@@ -499,7 +499,7 @@ mxArchiMateApplication.prototype.cst = {
 };
 
 mxArchiMateApplication.prototype.customProperties = [
-	{name: 'appType', dispName: 'App Type', type: 'enum', 
+	{name: 'appType', dispName: 'App type', type: 'enum', 
 		enumList: [{val: 'comp', dispName: 'Component'}, 
 				   {val: 'interface', dispName: 'Interface'}, 
 				   {val: 'interface2', dispName: 'Interface2'}, 
@@ -508,9 +508,9 @@ mxArchiMateApplication.prototype.customProperties = [
 				   {val: 'service', dispName: 'Service'}, 
 				   {val: 'node', dispName: 'Node'}, 
 				   {val: 'network', dispName: 'Network'}, 
-				   {val: 'commPath', dispName: 'Comm Path'}, 
+				   {val: 'commPath', dispName: 'Comm path'}, 
 				   {val: 'artifact', dispName: 'Artifact'}, 
-				   {val: 'sysSw', dispName: 'System Sw'}, 
+				   {val: 'sysSw', dispName: 'System sw'}, 
 				   {val: 'path', dispName: 'Path'},
 				   {val: 'actor', dispName: 'Actor'}, 
 				   {val: 'role', dispName: 'Role'}, 
@@ -810,7 +810,7 @@ mxArchiMateTech.prototype.cst = {
 };
 
 mxArchiMateTech.prototype.customProperties = [
-	{name: 'techType', dispName: 'Tech Type', type: 'enum', 
+	{name: 'techType', dispName: 'Tech type', type: 'enum', 
 		enumList: [{val: 'device', dispName: 'Device'}, 
 				   {val: 'plateau', dispName: 'Plateau'}]
 	}
@@ -942,7 +942,7 @@ mxArchiMateMotivational.prototype.cst = {
 };
 
 mxArchiMateMotivational.prototype.customProperties = [
-	{name: 'motivType', dispName: 'Motivational Type', type: 'enum', 
+	{name: 'motivType', dispName: 'Motivational type', type: 'enum', 
 		enumList: [{val: 'stake', dispName: 'Stake'}, 
 				   {val: 'driver', dispName: 'Driver'},
 				   {val: 'assess', dispName: 'Assessment'},

@@ -2473,6 +2473,12 @@ App.prototype.initializeEmbedMode = function()
 		{
 			this.showBanner('EmbedDeprecationFooter', 'app.diagrams.net will stop working for embed mode. Please use embed.diagrams.net.');
 		}
+
+		// Embed mode fires no fileLoaded, see init for the other modes
+		if (this.isOwnGDriveDomain() && (!this.editor.chromeless || this.editor.editable))
+		{
+			this.showAiAssistantBanner();
+		}
 		
 		if (App.embedModePluginsCount > 0 || this.initEmbedDone)
 		{
@@ -2825,7 +2831,11 @@ App.prototype.init = function()
 				var file = this.getCurrentFile();
 				var mode = (file != null) ? file.getMode() : null;
 				
-				if (!mxClient.IS_CHROMEAPP && !mxClient.IS_ANDROID && !mxClient.IS_IOS &&
+				// One banner at a time: the one for AI assistants comes first, in
+				// every mode and storage, and the one for the desktop app with a
+				// later file
+				if (!this.showAiAssistantBanner() &&
+					!mxClient.IS_CHROMEAPP && !mxClient.IS_ANDROID && !mxClient.IS_IOS &&
 					!EditorUi.isElectronApp && !this.isOffline() && urlParams['open'] == null &&
 					urlParams['extAuth'] != '1' && (mode == App.MODE_DEVICE || mode == App.MODE_BROWSER))
 				{
@@ -3148,6 +3158,46 @@ App.prototype.showDownloadDesktopBanner = function()
 	{
 		this.openLink('https://get.diagrams.net/');
 	}), true, true);
+};
+
+/**
+ * Shows a footer to add draw.io to an AI assistant (the MCP server of draw.io)
+ * for 10 seconds, once per session. Opens a page that asks for the assistant
+ * and shows its setup. Closing or clicking the footer hides it for 30 days. It
+ * is shown in every mode (David, 20 December 2026), but never on small screens,
+ * phones and tablets. While another banner is shown, it waits for its end.
+ * Returns true if the footer is shown.
+ */
+App.prototype.showAiAssistantBanner = function()
+{
+	if (mxClient.IS_ANDROID || mxClient.IS_IOS || window.innerWidth <= Editor.smallScreenWidth ||
+		(window.matchMedia != null && window.matchMedia('(pointer: coarse)').matches))
+	{
+		return false;
+	}
+
+	if (this.bannerShowing)
+	{
+		if (this.aiAssistantBannerListener == null)
+		{
+			this.aiAssistantBannerListener = mxUtils.bind(this, function()
+			{
+				this.removeListener(this.aiAssistantBannerListener);
+				this.aiAssistantBannerListener = null;
+				this.showAiAssistantBanner();
+			});
+
+			this.addListener('bannerClosed', this.aiAssistantBannerListener);
+		}
+
+		return false;
+	}
+
+	return this.showBanner('AiAssistantFooter', mxResources.get('addToAiAssistant'),
+		mxUtils.bind(this, function()
+	{
+		this.openLink('https://www.drawio.com/mcp/install/');
+	}), true, true, null, null, null, null, null, 10000, 30);
 };
 
 /**
@@ -3826,8 +3876,8 @@ App.prototype.createTermsNotice = function()
 		return a;
 	});
 
-	var links = {'{1}': link(App.termsUrl, mxResources.get('termsOfUse', null, 'Terms of Use')),
-		'{2}': link(App.privacyUrl, mxResources.get('privacyPolicy', null, 'Privacy Policy'))};
+	var links = {'{1}': link(App.termsUrl, mxResources.get('termsOfUse', null, 'Terms of use')),
+		'{2}': link(App.privacyUrl, mxResources.get('privacyPolicy', null, 'Privacy policy'))};
 	var parts = mxResources.get('termsNotice', null, 'By continuing you agree to the {1} and ' +
 		'have read the {2}.').split(/(\{[12]\})/);
 	var notice = document.createElement('p');
@@ -5082,10 +5132,21 @@ App.prototype.start = function()
 							// Handles possible copy of modified file
 							file.fileChanged();
 
-							window.setTimeout(mxUtils.bind(this, function()
+							// The effect pop of Open in draw.io of the new
+							// lightbox (see Editor.editAsNew) fits the diagram
+							// as #create= with the effect pop
+							if (urlParams['effect'] == 'pop')
 							{
-								this.actions.get('resetView').funct();
-							}), 0);
+								this.initialFitDiagram(1.2);
+								this.popInCells();
+							}
+							else
+							{
+								window.setTimeout(mxUtils.bind(this, function()
+								{
+									this.actions.get('resetView').funct();
+								}), 0);
+							}
 						}
 					});
 
@@ -5446,6 +5507,37 @@ App.parseCreateObject = function(value)
 };
 
 /**
+ * Most cells of a page that popInCells animates, counted with the root and
+ * its layers. Each of the 31 frames of the pop redraws every shape, which
+ * froze the new editor for seconds on large diagrams: larger pages are
+ * shown at once.
+ */
+App.prototype.popInCellsMax = 500;
+
+/**
+ * Pops the shapes of the current page in (the effect pop of #create= and of
+ * the editor that Open in draw.io of the new lightbox opens, see
+ * Editor.editAsNew). Shows them at once if the browser asks for reduced
+ * motion or the page has more than popInCellsMax cells.
+ */
+App.prototype.popInCells = function()
+{
+	var graph = this.editor.graph;
+	var cells = graph.model.getDescendants(graph.model.getRoot());
+
+	if (cells.length <= this.popInCellsMax && (window.matchMedia == null ||
+		!window.matchMedia('(prefers-reduced-motion: reduce)').matches))
+	{
+		Graph.setOpacityForNodes(graph.getNodesForCells(cells), 0);
+
+		window.setTimeout(mxUtils.bind(this, function()
+		{
+			graph.executeAnimations(graph.createPopAnimations(cells, true));
+		}), 200);
+	}
+};
+
+/**
  * Creates a new diagram from the given create object, whose data can be
  * XML, CSV, Mermaid or a prompt for generating a diagram, or is loaded from
  * its url, and invokes done. Applies the optional layouts and stores the
@@ -5487,18 +5579,7 @@ App.prototype.executeCreateObject = function(value, done)
 						// Easter egg: pop effect animates all cells on load
 						if (value.effect == 'pop')
 						{
-							var graph = this.editor.graph;
-							var cells = graph.model.getDescendants(
-								graph.model.getRoot());
-							var nodes = graph.getNodesForCells(cells);
-							Graph.setOpacityForNodes(nodes, 0);
-
-							window.setTimeout(mxUtils.bind(this, function()
-							{
-								var animations = graph.createPopAnimations(
-									cells, true);
-								graph.executeAnimations(animations);
-							}), 200);
+							this.popInCells();
 						}
 
 						// Needs to go before upate of hash if
@@ -7025,14 +7106,14 @@ App.prototype.pickLibrary = function(mode)
 /**
  * Saves the given images as a library with the given name. If file is null,
  * a new library is created in a folder picked for the given or current
- * storage mode, otherwise the given library is renamed if needed and saved.
- * Invokes fn after saving or on error.
+ * storage mode (see getModeForNewFile), otherwise the given library is
+ * renamed if needed and saved. Invokes fn after saving or on error.
  */
 App.prototype.saveLibrary = function(name, images, file, mode, noSpin, noReload, fn)
 {
 	try
 	{
-		mode = (mode != null) ? mode : this.mode;
+		mode = this.getModeForNewFile(mode);
 		noSpin = (noSpin != null) ? noSpin : false;
 		noReload = (noReload != null) ? noReload : false;
 		var xml = this.createLibraryDataFromImages(images);
@@ -7706,7 +7787,8 @@ App.prototype.checkNewFile = function(mode, folderId, filename, success, cancel,
 /**
  * Creates a new file with the given title and data, or an empty diagram, in
  * the given or current storage mode and passes it to fileCreated. Temporary
- * files are created as local files without a storage mode. If cancel is
+ * files, and files in a storage that takes no new files (getModeForNewFile),
+ * are created as local files without a storage mode. If cancel is
  * given, it is called once if the file is not created: right away if the
  * user cancels a question of the storage (replacing a file of the same name,
  * the file picker of the device, the commit message of GitHub or GitLab),
@@ -7721,7 +7803,7 @@ App.prototype.createFile = function(title, data, libs, mode, done, replace, fold
 	EditorUi.debug('App.createFile', [this],
 		'title', [title], 'data', [data],
 		'libs', [libs], 'mode', [mode]);
-	mode = (tempFile) ? null : ((mode != null) ? mode : this.mode);
+	mode = (tempFile) ? null : this.getModeForNewFile(mode);
 
 	// Once, also if more than one error comes in
 	if (cancel != null)

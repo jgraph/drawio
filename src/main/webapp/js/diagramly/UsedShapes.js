@@ -508,6 +508,16 @@
 	};
 
 	/**
+	 * Returns the IDs of other palettes that stay above the library, after the
+	 * search (see placeUsedShapes): none here; the new look adds Recent
+	 * (SimpleUsedShapes.js).
+	 */
+	EditorUi.prototype.getUsedShapesAbove = function()
+	{
+		return [];
+	};
+
+	/**
 	 * Moves the palette of the library after the search, the scratchpad and the
 	 * libraries of files that follow it, so it is above the built-in
 	 * libraries. Libraries opened later are added after the scratchpad or the
@@ -540,6 +550,17 @@
 		for (var i = 0; i < files.length; i++)
 		{
 			top.push(sb.palettes[files[i]][0]);
+		}
+
+		// The titles of other palettes that stay above it
+		var above = this.getUsedShapesAbove();
+
+		for (var i = 0; i < above.length; i++)
+		{
+			if (sb.palettes[above[i]] != null)
+			{
+				top.push(sb.palettes[above[i]][0]);
+			}
 		}
 
 		// The first title of a palette after the search and the titles of the

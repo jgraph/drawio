@@ -4,6 +4,6 @@
   "description": "The version of workerd that runs this server: the Docker image jgraph/drawio installs it from these files with npm ci, and the tests of the server run on the same",
   "private": true,
   "dependencies": {
-    "workerd": "1.20261006.1"
+    "workerd": "1.20261210.1"
   }
 }

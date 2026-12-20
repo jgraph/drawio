@@ -115,8 +115,8 @@ mxShapeMockupiPhone.prototype.customProperties = [
 			       {val: 'bgFlat', dispName: 'Flat'},
 			       {val: 'bgMap', dispName: 'Map'},
 			       {val: 'bgStriped', dispName: 'Striped'}]},
-	{name: 'bodyColor', dispName: 'Body Color', defVal: '#000000', type: 'color', primary:true},
-	{name: 'homeButtonColor', dispName: 'Home Button', defVal: '#bbbbbb', type: 'color', primary:true},
+	{name: 'bodyColor', dispName: 'Body color', defVal: '#000000', type: 'color', primary:true},
+	{name: 'homeButtonColor', dispName: 'Home button', defVal: '#bbbbbb', type: 'color', primary:true},
 	{name: 'cameraColor', dispName: 'Camera', defVal: '#000099', type: 'color', primary:true},
 	{name: 'speakerColor', dispName: 'Speaker', defVal: '#444444', type: 'color', primary:true}
 ];
@@ -1224,9 +1224,9 @@ mxUtils.extend(mxShapeMockupiButtonBar, mxShape);
 
 mxShapeMockupiButtonBar.prototype.customProperties = [
 	{name: 'buttonText', dispName: 'Labels', type: 'string'},
-	{name: 'textColor', dispName: 'Text Color', type: 'color'},
-	{name: 'textColor2', dispName: 'Text2 Color', type: 'color'},
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color'}
+	{name: 'textColor', dispName: 'Text color', type: 'color'},
+	{name: 'textColor2', dispName: 'Text2 color', type: 'color'},
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color'}
 ];
 
 /**
@@ -1446,15 +1446,15 @@ function mxShapeMockupiAppBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiAppBar, mxShape);
 
 mxShapeMockupiAppBar.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Bar Top', defVal: '#eeeeee', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Bar Bottom', defVal: '#999999', type: 'color', primary:true},
-	{name: 'signalColor', dispName: 'Signal Color', defVal: '#0099ff', type: 'color', primary:true},
-	{name: 'statusIconColor', dispName: 'Status Icons', defVal: '#999999', type: 'color', primary:true},
-	{name: 'statusIconAccentColor', dispName: 'Status Icon Accent', defVal: '#cccccc', type: 'color', primary:true},
-	{name: 'compassNeedleColor', dispName: 'Compass Needle', defVal: '#990000', type: 'color', primary:true},
-	{name: 'compassNeedleStroke', dispName: 'Compass Needle Stroke', defVal: '#333333', type: 'color', primary:true},
-	{name: 'callBtnGradient', dispName: 'Battery Highlight', defVal: '#E2FFEB', type: 'color', primary:true},
-	{name: 'callBtnColor', dispName: 'Battery Color', defVal: '#008215', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Bar top', defVal: '#eeeeee', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Bar bottom', defVal: '#999999', type: 'color', primary:true},
+	{name: 'signalColor', dispName: 'Signal color', defVal: '#0099ff', type: 'color', primary:true},
+	{name: 'statusIconColor', dispName: 'Status icons', defVal: '#999999', type: 'color', primary:true},
+	{name: 'statusIconAccentColor', dispName: 'Status icon accent', defVal: '#cccccc', type: 'color', primary:true},
+	{name: 'compassNeedleColor', dispName: 'Compass needle', defVal: '#990000', type: 'color', primary:true},
+	{name: 'compassNeedleStroke', dispName: 'Compass needle stroke', defVal: '#333333', type: 'color', primary:true},
+	{name: 'callBtnGradient', dispName: 'Battery highlight', defVal: '#E2FFEB', type: 'color', primary:true},
+	{name: 'callBtnColor', dispName: 'Battery color', defVal: '#008215', type: 'color', primary:true}
 ];
 
 /**
@@ -1785,8 +1785,8 @@ function mxShapeMockupiTopBarLocked(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiTopBarLocked, mxShape);
 
 mxShapeMockupiTopBarLocked.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Bar Color', defVal: '#000000', type: 'color', primary:true},
-	{name: 'statusIconColor', dispName: 'Status Icons', defVal: '#cccccc', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Bar color', defVal: '#000000', type: 'color', primary:true},
+	{name: 'statusIconColor', dispName: 'Status icons', defVal: '#cccccc', type: 'color', primary:true}
 ];
 
 /**
@@ -2424,10 +2424,10 @@ function mxShapeMockupiComboBox(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiComboBox, mxShape);
 
 mxShapeMockupiComboBox.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Dropdown End', defVal: '#3D5565', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Field Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Chevron Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'textColor2', dispName: 'Text Color', defVal: '#666666', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Dropdown end', defVal: '#3D5565', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Field color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Chevron color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'textColor2', dispName: 'Text color', defVal: '#666666', type: 'color', primary:true}
 ];
 
 /**
@@ -2510,12 +2510,12 @@ mxUtils.extend(mxShapeMockupiOnOffButton, mxShape);
 mxShapeMockupiOnOffButton.prototype.customProperties = [
 	{ name: 'buttonState', dispName: 'State', type: 'enum',
 		enumList: [{val: 'on', dispName: 'On'}, {val: 'off', dispName: 'Off'}]},
-	{name: 'onGradient', dispName: 'On Top', defVal: '#E2FFEB', type: 'color', primary:true},
-	{name: 'onColor', dispName: 'On Bottom', defVal: '#008215', type: 'color', primary:true},
-	{name: 'offGradient', dispName: 'Off Top', defVal: '#cc9999', type: 'color', primary:true},
-	{name: 'offColor', dispName: 'Off Bottom', defVal: '#881100', type: 'color', primary:true},
-	{name: 'handleGradient', dispName: 'Handle Top', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'handleColor', dispName: 'Handle Bottom', defVal: '#888888', type: 'color', primary:true}
+	{name: 'onGradient', dispName: 'On top', defVal: '#E2FFEB', type: 'color', primary:true},
+	{name: 'onColor', dispName: 'On bottom', defVal: '#008215', type: 'color', primary:true},
+	{name: 'offGradient', dispName: 'Off top', defVal: '#cc9999', type: 'color', primary:true},
+	{name: 'offColor', dispName: 'Off bottom', defVal: '#881100', type: 'color', primary:true},
+	{name: 'handleGradient', dispName: 'Handle top', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'handleColor', dispName: 'Handle bottom', defVal: '#888888', type: 'color', primary:true}
 ];
 
 /**
@@ -2789,14 +2789,14 @@ function mxShapeMockupiLockButton(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiLockButton, mxShape);
 
 mxShapeMockupiLockButton.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Panel Bottom', defVal: '#4A4F56', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Panel Top', defVal: '#70757B', type: 'color', primary:true},
-	{name: 'barGradient', dispName: 'Track Bottom', defVal: '#18232D', type: 'color', primary:true},
-	{name: 'barColor', dispName: 'Track Top', defVal: '#1F2933', type: 'color', primary:true},
-	{name: 'handleGradient', dispName: 'Handle Top', defVal: '#E9F3FD', type: 'color', primary:true},
-	{name: 'handleColor', dispName: 'Handle Bottom', defVal: '#ADB7C1', type: 'color', primary:true},
-	{name: 'arrowGradient', dispName: 'Arrow Top', defVal: '#AEB7C1', type: 'color', primary:true},
-	{name: 'arrowColor', dispName: 'Arrow Bottom', defVal: '#667079', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Panel bottom', defVal: '#4A4F56', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Panel top', defVal: '#70757B', type: 'color', primary:true},
+	{name: 'barGradient', dispName: 'Track bottom', defVal: '#18232D', type: 'color', primary:true},
+	{name: 'barColor', dispName: 'Track top', defVal: '#1F2933', type: 'color', primary:true},
+	{name: 'handleGradient', dispName: 'Handle top', defVal: '#E9F3FD', type: 'color', primary:true},
+	{name: 'handleColor', dispName: 'Handle bottom', defVal: '#ADB7C1', type: 'color', primary:true},
+	{name: 'arrowGradient', dispName: 'Arrow top', defVal: '#AEB7C1', type: 'color', primary:true},
+	{name: 'arrowColor', dispName: 'Arrow bottom', defVal: '#667079', type: 'color', primary:true}
 ];
 
 /**
@@ -3049,7 +3049,7 @@ function mxShapeMockupiInfoIcon(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiInfoIcon, mxShape);
 
 mxShapeMockupiInfoIcon.prototype.customProperties = [
-	{name: 'iconColor', dispName: 'Icon Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'iconColor', dispName: 'Icon color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -3264,15 +3264,15 @@ function mxShapeMockupiKeybLetters(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiKeybLetters, mxShape);
 
 mxShapeMockupiKeybLetters.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Keyboard Top', defVal: '#8A97A7', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Keyboard Bottom', defVal: '#425163', type: 'color', primary:true},
-	{name: 'keyGradient', dispName: 'Key Top', defVal: '#EEF3F9', type: 'color', primary:true},
-	{name: 'keyColor', dispName: 'Key Bottom', defVal: '#DBE2E9', type: 'color', primary:true},
-	{name: 'modifierGradient', dispName: 'Modifier Top', defVal: '#8B98A8', type: 'color', primary:true},
-	{name: 'modifierColor', dispName: 'Modifier Bottom', defVal: '#677488', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Modifier Text', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'textColor', dispName: 'Letter Text', defVal: '#000000', type: 'color', primary:true},
-	{name: 'textColor2', dispName: 'Space Text', defVal: '#666666', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Keyboard top', defVal: '#8A97A7', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Keyboard bottom', defVal: '#425163', type: 'color', primary:true},
+	{name: 'keyGradient', dispName: 'Key top', defVal: '#EEF3F9', type: 'color', primary:true},
+	{name: 'keyColor', dispName: 'Key bottom', defVal: '#DBE2E9', type: 'color', primary:true},
+	{name: 'modifierGradient', dispName: 'Modifier top', defVal: '#8B98A8', type: 'color', primary:true},
+	{name: 'modifierColor', dispName: 'Modifier bottom', defVal: '#677488', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Modifier text', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'textColor', dispName: 'Letter text', defVal: '#000000', type: 'color', primary:true},
+	{name: 'textColor2', dispName: 'Space text', defVal: '#666666', type: 'color', primary:true}
 ];
 
 /**
@@ -3491,15 +3491,15 @@ function mxShapeMockupiKeybNumbers(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiKeybNumbers, mxShape);
 
 mxShapeMockupiKeybNumbers.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Keyboard Top', defVal: '#8A97A7', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Keyboard Bottom', defVal: '#425163', type: 'color', primary:true},
-	{name: 'keyGradient', dispName: 'Key Top', defVal: '#EEF3F9', type: 'color', primary:true},
-	{name: 'keyColor', dispName: 'Key Bottom', defVal: '#DBE2E9', type: 'color', primary:true},
-	{name: 'modifierGradient', dispName: 'Modifier Top', defVal: '#8B98A8', type: 'color', primary:true},
-	{name: 'modifierColor', dispName: 'Modifier Bottom', defVal: '#677488', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Modifier Text', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'textColor', dispName: 'Number Text', defVal: '#000000', type: 'color', primary:true},
-	{name: 'textColor2', dispName: 'Space Text', defVal: '#666666', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Keyboard top', defVal: '#8A97A7', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Keyboard bottom', defVal: '#425163', type: 'color', primary:true},
+	{name: 'keyGradient', dispName: 'Key top', defVal: '#EEF3F9', type: 'color', primary:true},
+	{name: 'keyColor', dispName: 'Key bottom', defVal: '#DBE2E9', type: 'color', primary:true},
+	{name: 'modifierGradient', dispName: 'Modifier top', defVal: '#8B98A8', type: 'color', primary:true},
+	{name: 'modifierColor', dispName: 'Modifier bottom', defVal: '#677488', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Modifier text', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'textColor', dispName: 'Number text', defVal: '#000000', type: 'color', primary:true},
+	{name: 'textColor2', dispName: 'Space text', defVal: '#666666', type: 'color', primary:true}
 ];
 
 /**
@@ -3705,15 +3705,15 @@ mxUtils.extend(mxShapeMockupiKeybSymbols, mxShape);
  * Paints the vertex shape.
  */
 mxShapeMockupiKeybSymbols.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Keyboard Top', defVal: '#8A97A7', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Keyboard Bottom', defVal: '#425163', type: 'color', primary:true},
-	{name: 'keyGradient', dispName: 'Key Top', defVal: '#EEF3F9', type: 'color', primary:true},
-	{name: 'keyColor', dispName: 'Key Bottom', defVal: '#DBE2E9', type: 'color', primary:true},
-	{name: 'modifierGradient', dispName: 'Modifier Top', defVal: '#8B98A8', type: 'color', primary:true},
-	{name: 'modifierColor', dispName: 'Modifier Bottom', defVal: '#677488', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Modifier Text', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'textColor', dispName: 'Symbol Text', defVal: '#000000', type: 'color', primary:true},
-	{name: 'textColor2', dispName: 'Space Text', defVal: '#666666', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Keyboard top', defVal: '#8A97A7', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Keyboard bottom', defVal: '#425163', type: 'color', primary:true},
+	{name: 'keyGradient', dispName: 'Key top', defVal: '#EEF3F9', type: 'color', primary:true},
+	{name: 'keyColor', dispName: 'Key bottom', defVal: '#DBE2E9', type: 'color', primary:true},
+	{name: 'modifierGradient', dispName: 'Modifier top', defVal: '#8B98A8', type: 'color', primary:true},
+	{name: 'modifierColor', dispName: 'Modifier bottom', defVal: '#677488', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Modifier text', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'textColor', dispName: 'Symbol text', defVal: '#000000', type: 'color', primary:true},
+	{name: 'textColor2', dispName: 'Space text', defVal: '#666666', type: 'color', primary:true}
 ];
 
 mxShapeMockupiKeybSymbols.prototype.paintVertexShape = function(c, x, y, w, h)
@@ -3968,11 +3968,11 @@ function mxShapeMockupiDirection(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiDirection, mxShape);
 
 mxShapeMockupiDirection.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Ring Color', defVal: '#008cff', type: 'color', primary:true},
-	{name: 'directionColor', dispName: 'Direction Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'strokeColor3', dispName: 'Dot Stroke', defVal: '#006cdf', type: 'color', primary:true},
-	{name: 'dotGradient', dispName: 'Dot Gradient', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Dot Color', defVal: '#007cef', type: 'color', primary:true}
+	{name: 'strokeColor2', dispName: 'Ring color', defVal: '#008cff', type: 'color', primary:true},
+	{name: 'directionColor', dispName: 'Direction color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'strokeColor3', dispName: 'Dot stroke', defVal: '#006cdf', type: 'color', primary:true},
+	{name: 'dotGradient', dispName: 'Dot gradient', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Dot color', defVal: '#007cef', type: 'color', primary:true}
 ];
 
 /**
@@ -4043,16 +4043,16 @@ mxUtils.extend(mxShapeMockupiLocationBar, mxShape);
 
 mxShapeMockupiLocationBar.prototype.customProperties = [
 	{name: 'buttonText', dispName: 'Text', type: 'string'},
-	{name: 'barPos', dispName: 'Callout Position', type: 'float', min:0, defVal:80},
-	{name: 'pointerPos', dispName: 'Callout Orientation', type: 'enum',
+	{name: 'barPos', dispName: 'Callout position', type: 'float', min:0, defVal:80},
+	{name: 'pointerPos', dispName: 'Callout orientation', type: 'enum',
 		enumList: [{val: 'bottom', dispName: 'Bottom'}, {val: 'top', dispName: 'Top'}]
 	},
-	{name: 'fillColor2', dispName: 'Callout Bottom', defVal: '#000000', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Callout Top', defVal: '#888888', type: 'color', primary:true},
-	{name: 'strokeColor2', dispName: 'Callout Outline', defVal: '#000000', type: 'color', primary:true},
-	{name: 'buttonGradient', dispName: 'Button Top', defVal: '#8BbEff', type: 'color', primary:true},
-	{name: 'buttonColor', dispName: 'Button Bottom', defVal: '#135Ec8', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Chevron Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Callout bottom', defVal: '#000000', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Callout top', defVal: '#888888', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Callout outline', defVal: '#000000', type: 'color', primary:true},
+	{name: 'buttonGradient', dispName: 'Button top', defVal: '#8BbEff', type: 'color', primary:true},
+	{name: 'buttonColor', dispName: 'Button bottom', defVal: '#135Ec8', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Chevron color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -4178,9 +4178,9 @@ function mxShapeMockupiCallDialog(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiCallDialog, mxShape);
 
 mxShapeMockupiCallDialog.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Dialog Color', defVal: '#000000', type: 'color', primary:true},
-	{name: 'strokeColor2', dispName: 'Border & Grid', defVal: '#888888', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Icon Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Dialog color', defVal: '#000000', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Border & grid', defVal: '#888888', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Icon color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -4376,14 +4376,14 @@ function mxShapeMockupiCallButtons(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiCallButtons, mxShape);
 
 mxShapeMockupiCallButtons.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Border & Grid', defVal: '#008cff', type: 'color', primary:true},
-	{name: 'fillColor2', dispName: 'Background Start', defVal: '#0F1B2B', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Background End', defVal: '#4F5B6B', type: 'color', primary:true},
-	{name: 'textColor', dispName: 'Number Text', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'textColor2', dispName: 'Letter Labels', defVal: '#bbbbbb', type: 'color', primary:true},
-	{name: 'callBtnGradient', dispName: 'Call Button Highlight', defVal: '#E2FFEB', type: 'color', primary:true},
-	{name: 'callBtnColor', dispName: 'Call Button Color', defVal: '#008215', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Icon Color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Border & grid', defVal: '#008cff', type: 'color', primary:true},
+	{name: 'fillColor2', dispName: 'Background start', defVal: '#0F1B2B', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Background end', defVal: '#4F5B6B', type: 'color', primary:true},
+	{name: 'textColor', dispName: 'Number text', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'textColor2', dispName: 'Letter labels', defVal: '#bbbbbb', type: 'color', primary:true},
+	{name: 'callBtnGradient', dispName: 'Call button highlight', defVal: '#E2FFEB', type: 'color', primary:true},
+	{name: 'callBtnColor', dispName: 'Call button color', defVal: '#008215', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Icon color', defVal: '#ffffff', type: 'color', primary:true},
 	{name: 'strokeColor3', dispName: 'Backspace X', defVal: '#0F1B2B', type: 'color', primary:true}
 ];
 
@@ -4537,13 +4537,13 @@ mxUtils.extend(mxShapeMockupiOption, mxShape);
 
 mxShapeMockupiOption.prototype.customProperties = [
 	{name: 'buttonText', dispName: 'Text', type: 'string'},
-	{name: 'barPos', dispName: 'Callout Position', type: 'float', min:0, defVal:80},
-	{name: 'pointerPos', dispName: 'Callout Orientation', type: 'enum',
+	{name: 'barPos', dispName: 'Callout position', type: 'float', min:0, defVal:80},
+	{name: 'pointerPos', dispName: 'Callout orientation', type: 'enum',
 		enumList: [{val: 'bottom', dispName: 'Bottom'}, {val: 'top', dispName: 'Top'}]
 	},
-	{name: 'fillColor2', dispName: 'Callout Bottom', defVal: '#000000', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Callout Top', defVal: '#888888', type: 'color', primary:true},
-	{name: 'strokeColor2', dispName: 'Callout Outline', defVal: '#000000', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Callout bottom', defVal: '#000000', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Callout top', defVal: '#888888', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Callout outline', defVal: '#000000', type: 'color', primary:true}
 ];
 
 /**
@@ -4729,9 +4729,9 @@ mxUtils.extend(mxShapeMockupiHorButtonBar, mxShape);
 
 mxShapeMockupiHorButtonBar.prototype.customProperties = [
 	{name: 'buttonText', dispName: 'Labels', type: 'string'},
-	{name: 'textColor', dispName: 'Text Color', type: 'color'},
-	{name: 'textColor2', dispName: 'Text2 Color', type: 'color'},
-	{name: 'strokeColor2', dispName: 'Stroke2 Color', type: 'color'}
+	{name: 'textColor', dispName: 'Text color', type: 'color'},
+	{name: 'textColor2', dispName: 'Text2 color', type: 'color'},
+	{name: 'strokeColor2', dispName: 'Stroke2 color', type: 'color'}
 ];
 
 /**
@@ -4941,9 +4941,9 @@ function mxShapeMockupiPin(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiPin, mxShape);
 
 mxShapeMockupiPin.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Fill3 Color', type: 'color', primary:true},
-	{name: 'pinStemColor', dispName: 'Pin Stem', defVal: '#666666', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Fill3 color', type: 'color', primary:true},
+	{name: 'pinStemColor', dispName: 'Pin stem', defVal: '#666666', type: 'color', primary:true}
 ];
 
 /**
@@ -5002,13 +5002,13 @@ function mxShapeMockupiVideoControls(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiVideoControls, mxShape);
 
 mxShapeMockupiVideoControls.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, defVal:20},
-	{name: 'fillColor2', dispName: 'Panel Color', defVal: '#000000', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'Icon Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'barGradient', dispName: 'Bar Highlight', defVal: '#444444', type: 'color', primary:true},
-	{name: 'barColor', dispName: 'Bar Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'progressGradient', dispName: 'Progress Highlight', defVal: '#96D1FF', type: 'color', primary:true},
-	{name: 'progressColor', dispName: 'Progress Color', defVal: '#003377', type: 'color', primary:true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, defVal:20},
+	{name: 'fillColor2', dispName: 'Panel color', defVal: '#000000', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'Icon color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'barGradient', dispName: 'Bar highlight', defVal: '#444444', type: 'color', primary:true},
+	{name: 'barColor', dispName: 'Bar color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'progressGradient', dispName: 'Progress highlight', defVal: '#96D1FF', type: 'color', primary:true},
+	{name: 'progressColor', dispName: 'Progress color', defVal: '#003377', type: 'color', primary:true}
 ];
 
 /**
@@ -5194,14 +5194,14 @@ function mxShapeMockupiURLBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiURLBar, mxShape);
 
 mxShapeMockupiURLBar.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Bar Top', defVal: '#cccccc', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Bar Bottom', defVal: '#003377', type: 'color', primary:true},
-	{name: 'fieldColor', dispName: 'Field Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'fieldStroke', dispName: 'Field Outline', defVal: '#008cff', type: 'color', primary:true},
-	{name: 'cancelBtnGradient', dispName: 'Cancel Btn Top', defVal: '#cccccc', type: 'color', primary:true},
-	{name: 'cancelBtnColor', dispName: 'Cancel Btn Bottom', defVal: '#001144', type: 'color', primary:true},
-	{name: 'iconBgColor', dispName: 'X Icon Circle', defVal: '#bbbbbb', type: 'color', primary:true},
-	{name: 'iconColor', dispName: 'X Icon Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'fillColor2', dispName: 'Bar top', defVal: '#cccccc', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Bar bottom', defVal: '#003377', type: 'color', primary:true},
+	{name: 'fieldColor', dispName: 'Field color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'fieldStroke', dispName: 'Field outline', defVal: '#008cff', type: 'color', primary:true},
+	{name: 'cancelBtnGradient', dispName: 'Cancel btn top', defVal: '#cccccc', type: 'color', primary:true},
+	{name: 'cancelBtnColor', dispName: 'Cancel btn bottom', defVal: '#001144', type: 'color', primary:true},
+	{name: 'iconBgColor', dispName: 'X icon circle', defVal: '#bbbbbb', type: 'color', primary:true},
+	{name: 'iconColor', dispName: 'X icon color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -5281,11 +5281,11 @@ function mxShapeMockupiSlider(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiSlider, mxShape);
 
 mxShapeMockupiSlider.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, defVal:20},
-	{name: 'barGradient', dispName: 'Bar Highlight', defVal: '#444444', type: 'color', primary:true},
-	{name: 'barColor', dispName: 'Bar Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'progressGradient', dispName: 'Progress Highlight', defVal: '#96D1FF', type: 'color', primary:true},
-	{name: 'progressColor', dispName: 'Progress Color', defVal: '#003377', type: 'color', primary:true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, defVal:20},
+	{name: 'barGradient', dispName: 'Bar highlight', defVal: '#444444', type: 'color', primary:true},
+	{name: 'barColor', dispName: 'Bar color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'progressGradient', dispName: 'Progress highlight', defVal: '#96D1FF', type: 'color', primary:true},
+	{name: 'progressColor', dispName: 'Progress color', defVal: '#003377', type: 'color', primary:true}
 ];
 
 /**
@@ -5372,11 +5372,11 @@ function mxShapeMockupiProgressBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiProgressBar, mxShape);
 
 mxShapeMockupiProgressBar.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, defVal:40},
-	{name: 'fillColor2', dispName: 'Bar Top', defVal: '#444444', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Bar Bottom', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'progressGradient', dispName: 'Progress Highlight', defVal: '#96D1FF', type: 'color', primary:true},
-	{name: 'progressColor', dispName: 'Progress Color', defVal: '#003377', type: 'color', primary:true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, defVal:40},
+	{name: 'fillColor2', dispName: 'Bar top', defVal: '#444444', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Bar bottom', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'progressGradient', dispName: 'Progress highlight', defVal: '#96D1FF', type: 'color', primary:true},
+	{name: 'progressColor', dispName: 'Progress color', defVal: '#003377', type: 'color', primary:true}
 ];
 
 /**
@@ -5454,9 +5454,9 @@ function mxShapeMockupiCloudProgressBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiCloudProgressBar, mxShape);
 
 mxShapeMockupiCloudProgressBar.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, defVal:20},
-	{name: 'fillColor2', dispName: 'Bar Color', defVal: '#5C6E86', type: 'color', primary:true},
-	{name: 'progressColor', dispName: 'Progress Color', defVal: '#8AD155', type: 'color', primary:true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, defVal:20},
+	{name: 'fillColor2', dispName: 'Bar color', defVal: '#5C6E86', type: 'color', primary:true},
+	{name: 'progressColor', dispName: 'Progress color', defVal: '#8AD155', type: 'color', primary:true}
 ];
 
 /**
@@ -5529,13 +5529,13 @@ function mxShapeMockupiDownloadBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiDownloadBar, mxShape);
 
 mxShapeMockupiDownloadBar.prototype.customProperties = [
-	{name: 'barPos', dispName: 'Handle Position', type: 'float', min:0, defVal:30},
-	{name: 'fillColor2', dispName: 'Panel Top', defVal: '#00ccff', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Panel Bottom', defVal: '#0066cc', type: 'color', primary:true},
-	{name: 'barGradient', dispName: 'Track Highlight', defVal: '#96D1FF', type: 'color', primary:true},
-	{name: 'barColor', dispName: 'Track Color', defVal: '#003377', type: 'color', primary:true},
-	{name: 'progressGradient', dispName: 'Progress Highlight', defVal: '#aaaaaa', type: 'color', primary:true},
-	{name: 'progressColor', dispName: 'Progress Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'barPos', dispName: 'Handle position', type: 'float', min:0, defVal:30},
+	{name: 'fillColor2', dispName: 'Panel top', defVal: '#00ccff', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Panel bottom', defVal: '#0066cc', type: 'color', primary:true},
+	{name: 'barGradient', dispName: 'Track highlight', defVal: '#96D1FF', type: 'color', primary:true},
+	{name: 'barColor', dispName: 'Track color', defVal: '#003377', type: 'color', primary:true},
+	{name: 'progressGradient', dispName: 'Progress highlight', defVal: '#aaaaaa', type: 'color', primary:true},
+	{name: 'progressColor', dispName: 'Progress color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -5678,7 +5678,7 @@ function mxShapeMockupiIconGrid(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeMockupiIconGrid, mxShape);
 
 mxShapeMockupiIconGrid.prototype.customProperties = [
-	{name: 'gridSize', dispName: 'Grid Size', type: 'string'},
+	{name: 'gridSize', dispName: 'Grid size', type: 'string'},
 ];
 
 /**
@@ -6067,8 +6067,8 @@ mxShapeMockupiPad.prototype.customProperties = [
 	{name: 'bgStyle', dispName: 'Background', type: 'enum',
 		enumList: [{val: 'bgGreen', dispName: 'Green'}, {val: 'bgWhite', dispName: 'White'}, {val: 'bgGray', dispName: 'Gray'}, {val: 'bgFlat', dispName: 'Flat'}, {val: 'bgMap', dispName: 'Map'}, {val: 'bgStriped', dispName: 'Striped'}]
 	},
-	{name: 'bodyColor', dispName: 'Body Color', defVal: '#000000', type: 'color', primary:true},
-	{name: 'homeButtonColor', dispName: 'Home Button', defVal: '#bbbbbb', type: 'color', primary:true},
+	{name: 'bodyColor', dispName: 'Body color', defVal: '#000000', type: 'color', primary:true},
+	{name: 'homeButtonColor', dispName: 'Home button', defVal: '#bbbbbb', type: 'color', primary:true},
 	{name: 'cameraColor', dispName: 'Camera', defVal: '#000099', type: 'color', primary:true}
 ];
 
@@ -6682,7 +6682,7 @@ mxShapeMockupRRect.prototype.cst = {
 };
 
 mxShapeMockupRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:5},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:5},
 ];
 
 /**
@@ -6727,7 +6727,7 @@ mxShapeIosTopButton.prototype.cst = {
 };
 
 mxShapeIosTopButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:5},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:5},
 ];
 
 /**
@@ -6780,7 +6780,7 @@ mxShapeIosBottomButton.prototype.cst = {
 };
 
 mxShapeIosBottomButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:5},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:5},
 ];
 
 /**
@@ -6909,7 +6909,7 @@ mxShapeMockupFancyRRect.prototype.cst = {
 };
 
 mxShapeMockupFancyRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:8}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:8}
 ];
 
 /**

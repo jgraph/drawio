@@ -27,16 +27,16 @@ mxShapeIBMBox.prototype.cst = {
 };
 
 mxShapeIBMBox.prototype.customProperties = [
-	{name: 'prType', dispName: 'Box Type', defVal: 'cloud', type: 'enum',
+	{name: 'prType', dispName: 'Box type', defVal: 'cloud', type: 'enum',
 		enumList: [{val: 'cloud', dispName: 'IBM Cloud'},
 				   {val: 'vpc', dispName: 'VPC'},
 				   {val: 'region', dispName: 'Region'},
 				   {val: 'zone', dispName: 'Zone'},
 				   {val: 'subnet', dispName: 'Subnet ACL'},
-				   {val: 'public', dispName: 'Public Network'},
-				   {val: 'enterprise', dispName: 'Enterprise Network'},
-				   {val: 'classic', dispName: 'Classic Infrastructure'}]},
-	{name: 'iconColor', dispName: 'Icon Color', defVal: '#ffffff', type: 'color', primary: true}
+				   {val: 'public', dispName: 'Public network'},
+				   {val: 'enterprise', dispName: 'Enterprise network'},
+				   {val: 'classic', dispName: 'Classic infrastructure'}]},
+	{name: 'iconColor', dispName: 'Icon color', defVal: '#ffffff', type: 'color', primary: true}
 ];
 
 /**

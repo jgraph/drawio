@@ -6,102 +6,17 @@
   <welcome-file-list>
     <welcome-file>index.html</welcome-file>
   </welcome-file-list>
-  <servlet>
-    <description/>
-    <display-name>ProxyServlet</display-name>
-    <servlet-name>ProxyServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.ProxyServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>ProxyServlet</servlet-name>
-    <url-pattern>/proxy</url-pattern>
-  </servlet-mapping>
-  <!-- No servlet for /embed2.js: the WAR serves the static file embed2.js,
-       a viewer loader that reads no URL, and the Docker image the embed2
-       worker (src/main/server/workers/embed2) since 33.0.0. -->
-  <servlet>
-    <description/>
-    <display-name>ImgurRedirect</display-name>
-    <servlet-name>ImgurRedirect</servlet-name>
-    <servlet-class>com.mxgraph.online.ImgurRedirectServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>ImgurRedirect</servlet-name>
-    <url-pattern>/i/*</url-pattern>
-  </servlet-mapping>
-  <servlet>
-    <description/>
-    <display-name>GitHubAuthServlet</display-name>
-    <servlet-name>GitHubAuthServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.GitHubAuthServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>GitHubAuthServlet</servlet-name>
-    <url-pattern>/github2</url-pattern>
-  </servlet-mapping>
-  <servlet>
-    <display-name>LogServlet</display-name>
-    <servlet-name>LogServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.LogServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>LogServlet</servlet-name>
-    <url-pattern>/log</url-pattern>
-  </servlet-mapping>
-    <servlet>
-    <description/>
-    <display-name>MSGraphAuthServlet</display-name>
-    <servlet-name>MSGraphAuthServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.MSGraphAuthServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>MSGraphAuthServlet</servlet-name>
-    <url-pattern>/microsoft</url-pattern>
-  </servlet-mapping>
-  <servlet>
-    <description/>
-    <display-name>GoogleAuthServlet</display-name>
-    <servlet-name>GoogleAuthServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.GoogleAuthServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>GoogleAuthServlet</servlet-name>
-    <url-pattern>/google</url-pattern>
-  </servlet-mapping>
-  <servlet>
-    <description/>
-    <display-name>ExportProxyServlet</display-name>
-    <servlet-name>ExportProxyServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.ExportProxyServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>ExportProxyServlet</servlet-name>
-    <url-pattern>/export</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>ExportProxyServlet</servlet-name>
-    <url-pattern>/service/*</url-pattern>
-  </servlet-mapping>
-  <servlet>
-    <description/>
-    <display-name>GitlabAuthServlet</display-name>
-    <servlet-name>GitlabAuthServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.GitlabAuthServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>GitlabAuthServlet</servlet-name>
-    <url-pattern>/gitlab</url-pattern>
-  </servlet-mapping>
-  <servlet>
-    <description/>
-    <display-name>DropboxAuthServlet</display-name>
-    <servlet-name>DropboxAuthServlet</servlet-name>
-    <servlet-class>com.mxgraph.online.DropboxAuthServlet</servlet-class>
-  </servlet>
-  <servlet-mapping>
-    <servlet-name>DropboxAuthServlet</servlet-name>
-    <url-pattern>/dropbox</url-pattern>
-  </servlet-mapping>
+  <!-- No servlets since plan phase 5 of the Java back-end retirement (Dec
+       2026): App Engine serves the static files, and Cloudflare workers
+       answer the old servlets' paths (/embed.js and /i/* embed2,
+       /.well-known/* the well-known worker, /log the log worker; /oldproxy
+       is gone), checked by test/servlet-workers. Only on the draw.io and
+       diagrams.net hosts: Cloudflare routes no worker for *.appspot.com, so
+       drawdotio.appspot.com and the version hosts X-Y-Z-dot-drawdotio
+       answer these paths with 404, on purpose (nothing of ours calls them
+       there; old embeds that load drawdotio.appspot.com/embed.js stop
+       working). draw.io has no Java back-end since December 2026, and the
+       public repository gets this file as it is. -->
   <mime-mapping>
     <extension>css</extension>
     <mime-type>text/css</mime-type>

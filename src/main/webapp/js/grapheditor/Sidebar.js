@@ -476,7 +476,9 @@ Sidebar.prototype.resetEntries = function()
 
 /**
  * Replaces the maps of the libraries with the new ones that were collected
- * since the last refresh (see resetEntries) once all entries were added.
+ * since the last refresh (see resetEntries) once all entries were added. The
+ * copies that waited for the maps count for the recent shapes then (see
+ * EditorUi.addRecentShapesOfCopies).
  */
 Sidebar.prototype.endLibMapsRebuild = function()
 {
@@ -488,6 +490,13 @@ Sidebar.prototype.endLibMapsRebuild = function()
 		this.shapeMatches = null;
 		this.oldShapeMatches = null;
 		this.shapeIndexes = null;
+	}
+
+	if (this.editorUi != null && this.editorUi.sidebar == this &&
+		this.editorUi.pendingRecentShapesOfCopies != null &&
+		this.isStyleToLibsLoaded())
+	{
+		this.editorUi.addPendingRecentShapesOfCopies();
 	}
 };
 
@@ -1881,18 +1890,27 @@ Sidebar.prototype.getPaletteShape = function(style, accept)
 
 /**
  * Returns the entry of the palette shapes (see getPaletteShapes) of the given
- * library of the style to libraries map with the given name and key or null.
+ * library of the style to libraries map with the given name and key or null:
+ * the first with the given optional title, else the first one.
  */
-Sidebar.prototype.getShapeEntry = function(lib, name, key)
+Sidebar.prototype.getShapeEntry = function(lib, name, key, title)
 {
 	var shapes = this.getPaletteShapes(this.getPaletteIdForLibrary(lib));
 	var result = null;
 
-	for (var i = 0; i < shapes.length && result == null; i++)
+	for (var i = 0; i < shapes.length; i++)
 	{
 		if (shapes[i].name == name && shapes[i].key == key)
 		{
-			result = shapes[i];
+			if (title == null || shapes[i].title == title)
+			{
+				result = shapes[i];
+				break;
+			}
+			else if (result == null)
+			{
+				result = shapes[i];
+			}
 		}
 	}
 
@@ -1902,9 +1920,9 @@ Sidebar.prototype.getShapeEntry = function(lib, name, key)
 /**
  * Returns the entry of the palette shapes (see getPaletteShapes) with the
  * given name and key in the palettes of the library with the given ID or
- * null.
+ * null, with the given optional title if there is one (see getShapeEntry).
  */
-Sidebar.prototype.getLibraryShape = function(id, name, key)
+Sidebar.prototype.getLibraryShape = function(id, name, key, title)
 {
 	var keys = (this.shapeKeys != null && typeof name === 'string') ? this.shapeKeys[name] : null;
 	var libs = (keys != null && typeof key === 'string') ? keys[key] : null;
@@ -1914,7 +1932,7 @@ Sidebar.prototype.getLibraryShape = function(id, name, key)
 	{
 		if (libs[i].id == id)
 		{
-			result = this.getShapeEntry(libs[i], name, key);
+			result = this.getShapeEntry(libs[i], name, key, title);
 		}
 	}
 
@@ -1929,6 +1947,17 @@ Sidebar.prototype.getLibraryShape = function(id, name, key)
 Sidebar.prototype.isBasicLibrary = function(id)
 {
 	return id == 'general';
+};
+
+/**
+ * Returns true if the shapes of the library with the given ID are kept as
+ * recent shapes (see addRecentShapes). This implementation returns true for
+ * all libraries other than the basic library (see isBasicLibrary), whose
+ * shapes the shape picker shows anyway.
+ */
+Sidebar.prototype.isRecentShapesLibrary = function(id)
+{
+	return !this.isBasicLibrary(id);
 };
 
 /**
@@ -1953,7 +1982,7 @@ Sidebar.prototype.maxRecentShapeLength = 300;
  * Adds the shapes of palettes of the given cells that were inserted from the
  * sidebar, the shape picker or the inline toolbar to the recent shapes of
  * their libraries other than the basic library (see getShapeMatches and
- * isBasicLibrary). The recent shapes are an array of objects with the ID of
+ * isRecentShapesLibrary). The recent shapes are an array of objects with the ID of
  * a library and its shapes as arrays of the name and the key, the most recent
  * first. Fires recentShapesChanged on the UI if shapes were added, so that
  * they can be stored, and returns true if shapes were added.
@@ -1972,7 +2001,7 @@ Sidebar.prototype.addRecentShapes = function(cells)
 		{
 			var id = matches[j].lib.id;
 
-			if (seen[id] == null && !this.isBasicLibrary(id) && matches[j].name.length +
+			if (seen[id] == null && this.isRecentShapesLibrary(id) && matches[j].name.length +
 				matches[j].key.length <= this.maxRecentShapeLength)
 			{
 				seen[id] = true;
@@ -1992,9 +2021,12 @@ Sidebar.prototype.addRecentShapes = function(cells)
 
 /**
  * Adds the shape with the given name and key to the recent shapes of the
- * library with the given ID (see addRecentShapes).
+ * library with the given ID (see addRecentShapes). The optional title tells
+ * the shape among the shapes of the library with the same name and key, eg.
+ * Rectangle and Square of General, whose keys ignore aspect; it is the third
+ * item of the shape in the recent shapes.
  */
-Sidebar.prototype.addRecentShape = function(id, name, key)
+Sidebar.prototype.addRecentShape = function(id, name, key, title)
 {
 	var lib = {id: id, shapes: []};
 
@@ -2007,12 +2039,14 @@ Sidebar.prototype.addRecentShape = function(id, name, key)
 		}
 	}
 
-	var shapes = [[name, key]];
+	title = (typeof title === 'string' && title.length > 0) ? title : null;
+	var shapes = [(title != null) ? [name, key, title] : [name, key]];
 
 	for (var i = 0; Array.isArray(lib.shapes) && i < lib.shapes.length &&
 		shapes.length < this.maxRecentShapes; i++)
 	{
-		if (Array.isArray(lib.shapes[i]) && (lib.shapes[i][0] != name || lib.shapes[i][1] != key))
+		if (Array.isArray(lib.shapes[i]) && (lib.shapes[i][0] != name || lib.shapes[i][1] != key ||
+			(lib.shapes[i][2] || null) != title))
 		{
 			shapes.push(lib.shapes[i]);
 		}
@@ -2029,13 +2063,15 @@ Sidebar.prototype.addRecentShape = function(id, name, key)
 
 /**
  * Returns the entries of the recent shapes of the library with the given ID
- * (see addRecentShapes and getLibraryShape), the most recent first.
+ * (see addRecentShapes and getLibraryShape), the most recent first, none for
+ * a library whose shapes are no recent shapes (see isRecentShapesLibrary),
+ * eg. that another UI that shares the stored recent shapes added.
  */
 Sidebar.prototype.getRecentShapes = function(id)
 {
 	var result = [];
 
-	for (var i = 0; i < this.recentShapes.length; i++)
+	for (var i = 0; i < this.recentShapes.length && this.isRecentShapesLibrary(id); i++)
 	{
 		var lib = this.recentShapes[i];
 
@@ -2044,7 +2080,7 @@ Sidebar.prototype.getRecentShapes = function(id)
 			for (var j = 0; j < lib.shapes.length; j++)
 			{
 				var entry = (Array.isArray(lib.shapes[j])) ? this.getLibraryShape(
-					id, lib.shapes[j][0], lib.shapes[j][1]) : null;
+					id, lib.shapes[j][0], lib.shapes[j][1], lib.shapes[j][2]) : null;
 
 				if (entry != null)
 				{
@@ -4814,7 +4850,7 @@ Sidebar.prototype.createTitle = function(label)
 	// fold handler as before.
 	var iconHit = document.createElement('span');
 	iconHit.setAttribute('title', mxResources.get('collapseExpand',
-		null, 'Collapse/Expand'));
+		null, 'Collapse/expand'));
 	iconHit.style.cssText = 'position:absolute;left:0;top:0;' +
 		'width:24px;height:100%;cursor:pointer';
 	elt.appendChild(iconHit);
@@ -6944,16 +6980,21 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		if (enabled && cells != null && currentStyleTarget != null && activeArrow == styleTarget)
 		{
 			// Replaces the shape of the edge label under the mouse
+			// A shape change counts for the recent shapes like an insert, with
+			// the shape of the library, never the changed cells
 			if (styleTargetLabel)
 			{
 				graph.setSelectionCell(graph.updateEdgeLabelShape(
 					cells[firstVertex], currentStyleTarget.cell));
+				this.addRecentShapes([cells[firstVertex]]);
 			}
 			else
 			{
 				var tmp = graph.isCellSelected(currentStyleTarget.cell) ? graph.getSelectionCells() : [currentStyleTarget.cell];
-				graph.updateShapes((graph.model.isEdge(currentStyleTarget.cell)) ? cells[0] : cells[firstVertex], tmp, true);
+				var source = (graph.model.isEdge(currentStyleTarget.cell)) ? cells[0] : cells[firstVertex];
+				graph.updateShapes(source, tmp, true);
 				graph.setSelectionCells(tmp);
+				this.addRecentShapes([source]);
 			}
 		}
 		else if (enabled && cells != null && activeArrow != null && currentTargetState != null && activeArrow != styleTarget)
@@ -7912,6 +7953,13 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 		var temp = graph.getEditableCells(graph.getSelectionCells());
 		graph.updateShapes(cells[0], temp, true);
 		graph.scrollCellToVisible(temp);
+
+		// A shape change counts for the recent shapes like an insert, with
+		// the shape of the library, never the changed cells
+		if (temp.length > 0)
+		{
+			this.addRecentShapes([cells[0]]);
+		}
 	}
 	else
 	{

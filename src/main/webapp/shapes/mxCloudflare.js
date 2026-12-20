@@ -27,13 +27,13 @@ mxShapeCloudflareCard.prototype.cst = {
 };
 
 mxShapeCloudflareCard.prototype.customProperties = [
-	{name: 'iconColor', dispName: 'Icon Color', type: 'color', defVal: '#F6821F', primary: true},
-	{name: 'iconPosition', dispName: 'Icon Position', type: 'enum', defVal: 'top',
+	{name: 'iconColor', dispName: 'Icon color', type: 'color', defVal: '#F6821F', primary: true},
+	{name: 'iconPosition', dispName: 'Icon position', type: 'enum', defVal: 'top',
 		enumList: [{val: 'top', dispName: 'Top'}, {val: 'left', dispName: 'Left'},
-			{val: 'topLeft', dispName: 'Top Left'}, {val: 'center', dispName: 'Center'},
+			{val: 'topLeft', dispName: 'Top left'}, {val: 'center', dispName: 'Center'},
 			{val: 'none', dispName: 'None'}]},
-	{name: 'iconSize', dispName: 'Icon Size', type: 'float', min: 0, defVal: 40},
-	{name: 'iconSpacing', dispName: 'Icon Spacing', type: 'float', min: 0, defVal: 14}
+	{name: 'iconSize', dispName: 'Icon size', type: 'float', min: 0, defVal: 40},
+	{name: 'iconSpacing', dispName: 'Icon spacing', type: 'float', min: 0, defVal: 14}
 ];
 
 /**

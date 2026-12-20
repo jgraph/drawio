@@ -172,20 +172,16 @@
 	};
 
 	/**
-	 * Adds the collaboration items for the current file as one section. If
-	 * followMe is true, Present to Everyone has the name Follow me, as in
-	 * Share of Simple and Fusion (View of Simple, see addShareMenuItems).
+	 * Adds the collaboration items for the current file as one section.
 	 */
-	Menus.prototype.addCollaborationItems = function(menu, parent, followMe)
+	Menus.prototype.addCollaborationItems = function(menu, parent)
 	{
 		var file = this.editorUi.getCurrentFile();
 
 		if (file != null && file.isRealtimeEnabled() && file.isRealtimeSupported())
 		{
 			this.addMenuItems(menu, ['-', 'showRemoteCursors', 'shareCursor',
-				'bringEveryoneToMe'], parent);
-			this.addMenuItem(menu, 'presentToEveryone', parent, null, null,
-				(followMe) ? mxResources.get('followMe') : null);
+				'bringEveryoneToMe', 'presentToEveryone'], parent);
 		}
 	};
 
@@ -396,12 +392,11 @@
 	 * is hidden (hideMenuItems). Files with collaborators in
 	 * realtime (Google Drive and OneDrive, see isFollowMeShown) also have
 	 * Follow me (the action
-	 * presentToEveryone with the name of Fusion; the driver, 17 November 2026:
+	 * presentToEveryone; the driver, 17 November 2026:
 	 * "in Google Mode vielleicht noch Follow Me. Bei Share") and Bring
 	 * Everyone to Me after Explore, as in Share of Fusion (the driver, 16
-	 * November 2026); View of Simple keeps them and also names the action
-	 * Follow me while this menu is on (addCollaborationItems), Classic, Sketch
-	 * and Minimal keep Present to Everyone in their menus.
+	 * November 2026); View of Simple keeps them (addCollaborationItems), as
+	 * the menus of Classic, Sketch and Minimal do.
 	 */
 	Menus.prototype.addShareMenuItems = function(menu, parent)
 	{
@@ -486,8 +481,8 @@
 
 		if (this.isFollowMeShown())
 		{
-			this.addShareMenuDecoration(this.addMenuItem(menu, 'presentToEveryone', parent,
-				null, null, mxResources.get('followMe')), 'presentToEveryone');
+			this.addShareMenuDecoration(this.addMenuItem(menu, 'presentToEveryone', parent),
+				'presentToEveryone');
 			this.addShareMenuDecoration(this.addMenuItem(menu, 'bringEveryoneToMe', parent),
 				'bringEveryoneToMe');
 		}
@@ -537,19 +532,6 @@
 	{
 		return (this.isShareSubmenu()) ? this.addSubmenu('share', menu, parent) :
 			this.addMenuItem(menu, 'share', parent);
-	};
-
-	/**
-	 * Returns true if all menus of this look name Present to Everyone Follow
-	 * me: Simple while Share has the menu of Fusion (the switch shareMenu),
-	 * whose View then takes the name of Share (addShareMenuItems). Classic
-	 * keeps Present to Everyone in its other menus, and Fusion has its own
-	 * names (Actions.simpleLabels in SimpleMenus.js). The omnibox shows the
-	 * same name (diagramly/Omnibox.js).
-	 */
-	Menus.prototype.isFollowMeName = function()
-	{
-		return Editor.getFeatureTheme() == 'simple' && Editor.isFeatureEnabled('shareMenu');
 	};
 
 	/**
@@ -899,13 +881,11 @@
 			editorUi.openTemplateDialog();
 		})).isEnabled = isGraphEnabled;
 
-		var pageAction = mxResources.get('page');
-
 		// Shown in the Pages menu if the tabs show page groups. Added before
 		// insertPage, which the search of the sidebar finds for "insert page"
 		// as it returns the last action that matches (see Sidebar.addSearchPalette).
 		editorUi.actions.put('insertPageGroup', new Action(mxResources.get('insertPageGroup',
-			null, 'Insert Group') + '...', function()
+			null, 'Insert group') + '...', function()
 		{
 			editorUi.insertPageGroup();
 		})).isEnabled = function()
@@ -926,17 +906,17 @@
 			}
 		})).isEnabled = function() { return editorUi.currentPage != null; };
 
-		editorUi.actions.put('removePage', new Action(mxResources.get('removeIt', [pageAction]), function()
+		editorUi.actions.put('removePage', new Action(mxResources.get('removePage'), function()
 		{
 			editorUi.removePage(editorUi.currentPage);
 		})).isEnabled = function() { return editorUi.currentPage != null; };
 
-		editorUi.actions.put('renamePage', new Action(mxResources.get('renameIt', [pageAction]) + '...', function()
+		editorUi.actions.put('renamePage', new Action(mxResources.get('renamePage') + '...', function()
 		{
 			editorUi.renamePage(editorUi.currentPage);
 		})).isEnabled = function() { return editorUi.currentPage != null; };
 
-		editorUi.actions.put('duplicatePage', new Action(mxResources.get('duplicateIt', [pageAction]), function()
+		editorUi.actions.put('duplicatePage', new Action(mxResources.get('duplicatePage'), function()
 		{
 			var page = editorUi.currentPage;
 			editorUi.duplicatePage(page, mxResources.get('copyOf', [page.getName()]));
@@ -952,7 +932,7 @@
 		};
 
 		var pageGroupsAction = editorUi.actions.put('pageGroups', new Action(
-			mxResources.get('pageGroups', null, 'Page Groups'), function()
+			mxResources.get('pageGroups', null, 'Page groups'), function()
 		{
 			editorUi.setPageGroupsEnabled(!editorUi.isPageGroupsEnabled());
 		}));
@@ -985,10 +965,10 @@
 			editorUi.bringEveryoneToMe();
 		});
 
-		var presentToEveryoneAction = editorUi.actions.addAction('presentToEveryone', function()
+		var presentToEveryoneAction = editorUi.actions.put('presentToEveryone', new Action('followMe', function()
 		{
 			editorUi.togglePresenting();
-		});
+		}));
 
 		presentToEveryoneAction.setToggleAction(true);
 		presentToEveryoneAction.setSelectedCallback(function() { return editorUi.isPresenting(); });
@@ -1047,11 +1027,7 @@
 
 		var pagesAction = editorUi.actions.addAction('pageTabs', function()
 		{
-			// Where the tabs cannot be turned off (Fusion) there is no switch
-			if (!editorUi.isTabContainerAlwaysShown())
-			{
-				editorUi.setTabContainerVisible(!editorUi.isTabContainerVisible(), true);
-			}
+			editorUi.setTabContainerVisible(!editorUi.isTabContainerVisible(), true);
 		});
 		
 		pagesAction.setToggleAction(true);
@@ -1173,7 +1149,7 @@
 
 		if (window.mxFreehand)
 		{
-			var freehandAction = editorUi.actions.put('insertFreehand', new Action('freehand', function()
+			var freehandAction = editorUi.actions.put('insertFreehand', new Action('draw', function()
 			{
 				// Drawing and the Hand tool of Simple are one tool at a time. The
 				// Hand of Fusion stays: it is Read-only (EditorUi.isHandReadOnly),
@@ -1562,7 +1538,7 @@
 			}
 		}));
 		
-		editorUi.actions.addAction('revisionHistory...', function()
+		editorUi.actions.put('revisionHistory', new Action('versionHistory...', function()
 		{
 			if (!editorUi.isRevisionHistorySupported())
 			{
@@ -1582,7 +1558,7 @@
 					editorUi.handleError((err != null) ? err : mxResources.get('notAvailable'));
 				}));
 			}
-		});
+		}));
 		
 		editorUi.actions.addAction('createRevision', function()
 		{
@@ -1909,13 +1885,20 @@
 
 				if (isFinite(val) && val > 0)
 				{
+					// The export of the click in the desktop app, also if the
+					// other pages are prepared later (see exportSvg in
+					// EditorUi.js, which takes it itself when it starts)
+					var exportHandle = (allPages && saveFn == null && typeof errorFn !== 'function' &&
+						EditorUi.isElectronApp && typeof editorUi.beginLastExport === 'function') ?
+						editorUi.beginLastExport('svg') : null;
+
 					var run = function()
 					{
 						editorUi.exportSvg(val / 100, transparentBackground, ignoreSelection,
 							addShadow, editable, embedImages, border, !cropImage, currentPage,
 							linkTarget, theme, exportType, embedFonts, saveFn, embedCellMetadata,
 							grid, icons, allPages, null, optimize, imageSize, errorFn,
-							cancelled, tags, labelsAsImages);
+							cancelled, tags, labelsAsImages, exportHandle);
 					};
 
 					if (allPages)
@@ -3280,6 +3263,14 @@
 				console.log('states checked', count, 'invalid', invalid);
 			}));
 	
+			// What the text dialogs of Check File and Diff/Sync act on: the
+			// file, its name and its storage (the subtitle of their layout)
+			var getDevSubtitle = function()
+			{
+				return (typeof MessageTemplate !== 'undefined') ?
+					MessageTemplate.getFileSubtitle(editorUi.getCurrentFile()) : null;
+			};
+
 			editorUi.actions.addAction('testCheckFile', mxUtils.bind(this, function()
 			{
 				var xml = (editorUi.pages != null && editorUi.getCurrentFile() != null) ?
@@ -3444,7 +3435,10 @@
 					}
 				});
 		    	
-				editorUi.showDialog(dlg.container, 620, 460, true, true, null, null, null, new mxRectangle(0, 0, 440, 280));
+				var size = editorUi.layoutTextareaDialog(dlg, 'Paste Data:', {width: 620, height: 460,
+					minSize: new mxRectangle(0, 0, 440, 280)}, getDevSubtitle());
+				editorUi.showDialog(dlg.container, size.width, size.height, true, true, null, null, null,
+					size.minSize, null, size.key);
 				dlg.init();
 			}));
 	
@@ -3518,7 +3512,10 @@
 							snapshot, editorUi.pages), null, 2);
 					}
 					
-					editorUi.showDialog(dlg.container, 620, 460, true, true, null, null, null, new mxRectangle(0, 0, 440, 280));
+					var size = editorUi.layoutTextareaDialog(dlg, 'Diff/Sync:', {width: 620, height: 460,
+						minSize: new mxRectangle(0, 0, 440, 280)}, getDevSubtitle());
+					editorUi.showDialog(dlg.container, size.width, size.height, true, true, null, null, null,
+						size.minSize, null, size.key);
 					dlg.init();
 				}
 				else
@@ -4007,7 +4004,7 @@
 			}
 		}));
 
-		editorUi.actions.put('createShape', new Action('shape' + '...', function(evt)
+		editorUi.actions.put('createShape', new Action('customShape...', function(evt)
 		{
 			if (graph.isEnabled())
 			{
@@ -5028,7 +5025,7 @@
 
 		openFolderAction.getTitle = function()
 		{
-			return mxResources.get('openIt', [mxResources.get('folder')]) + '...';
+			return mxResources.get('openFolder') + '...';
 		};
 
 		editorUi.actions.put('openFolder', openFolderAction);
@@ -6052,9 +6049,11 @@
 			this.addMenuItems(menu, this.getEmbedAppItems(), parent);
 		})));
 
-		var addInsertAction = function(method)
+		// The optional key is the name of the action (one name per command in
+		// every theme, docs/fusion-glossary.md), else the title of the method
+		var addInsertAction = function(method, key)
 		{
-			var title = mxResources.get(method);
+			var title = (key != null) ? key : mxResources.get(method);
 
 			editorUi.actions.put(method, new Action(title + '...', function(evt)
 			{
@@ -6143,7 +6142,7 @@
 		addLayoutContainerAction('circle', treeSeed);
 
 		addInsertAction('mermaid');
-		addInsertAction('fromText');
+		addInsertAction('fromText', 'textOrOutline');
 		addInsertAction('formatSql');
 
 		// Always available: both outputs (editable diagram group and static
@@ -6244,7 +6243,7 @@
 			}
 		}, null, null, 'D')).isEnabled = isGraphEnabled;
 		
-		editorUi.actions.put('insertNote', new Action('note', function(evt)
+		editorUi.actions.put('insertNote', new Action('stickyNote', function(evt)
 		{
 			if (graph.isEnabled() && !graph.isCellLocked(graph.getDefaultParent()))
 			{
@@ -6274,7 +6273,7 @@
 			}
 		}, null, null, 'R')).isEnabled = isGraphEnabled;
 
-		editorUi.actions.put('insertEdge', new Action('line', function(evt)
+		editorUi.actions.put('insertEdge', new Action('connector', function(evt)
 		{
 			if (graph.isEnabled() && !graph.isCellLocked(graph.getDefaultParent()))
 			{
@@ -6337,7 +6336,7 @@
 		}));
 		
 		// Shape picker action for passiveScroll mode (shows inline shape picker instead of shapes panel)
-		editorUi.actions.put('showShapePicker', new Action(mxResources.get('shapes') + '...', function()
+		editorUi.actions.put('showShapePicker', new Action('shape...', function()
 		{
 			// The picker is placed in the scrolled content of the container,
 			// so without a point of the context menu it is in the middle of
@@ -6377,7 +6376,7 @@
 
 				editorUi.menus.addMenuItems(menu, ['-', 'insertFreehand', 'generate', '-'], parent);
 				editorUi.menus.addSubmenu('layout', menu, parent);
-				editorUi.menus.addSubmenu('insertAdvanced', menu, parent, mxResources.get('advanced'));
+				editorUi.menus.addSubmenu('insertAdvanced', menu, parent, mxResources.get('moreOptions'));
 			}
 			else if (Editor.currentTheme == 'sketch')
 			{
@@ -6399,7 +6398,7 @@
 
 				editorUi.menus.addMenuItems(menu, ['-', 'insertFreehand', 'generate', '-'], parent);
 				editorUi.menus.addSubmenu('layout', menu, parent);
-				editorUi.menus.addSubmenu('insertAdvanced', menu, parent, mxResources.get('advanced'));
+				editorUi.menus.addSubmenu('insertAdvanced', menu, parent, mxResources.get('moreOptions'));
 			}
 			else
 			{
@@ -6431,16 +6430,16 @@
 					}
 
 					this.addSubmenu('layout', menu, parent);
-					this.addSubmenu('insertLayout', menu, parent, mxResources.get('insert'));
+					this.addSubmenu('insertLayout', menu, parent, mxResources.get('selfArrangingContainer'));
 					menu.addSeparator(parent);
 					this.addSubmenu('table', menu, parent);
 				}
 				else
 				{
-					this.addSubmenu('insertLayout', menu, parent, mxResources.get('layout'));
+					this.addSubmenu('insertLayout', menu, parent, mxResources.get('selfArrangingContainer'));
 				}
 
-				this.addSubmenu('insertAdvanced', menu, parent, mxResources.get('advanced'));
+				this.addSubmenu('insertAdvanced', menu, parent, mxResources.get('moreOptions'));
 			}
 		})));
 
@@ -6456,7 +6455,7 @@
 				'organic', 'circle'], parent);
 		})));
 
-		editorUi.actions.put('csv', new Action(mxResources.get('csv') + '...', function()
+		editorUi.actions.put('csv', new Action('spreadsheetCsv...', function()
 		{
 			graph.popupMenuHandler.hideMenu();
 			editorUi.showImportCsvDialog();
@@ -7058,7 +7057,7 @@
 					editorUi.menus.addMenuItems(menu, ['toolRail'], parent);
 				}
 	
-				if (editorUi.isPageMenuVisible() && !editorUi.isTabContainerAlwaysShown())
+				if (editorUi.isPageMenuVisible())
 				{
 					editorUi.menus.addMenuItems(menu, ['pageTabs'], parent);
 				}
@@ -7089,9 +7088,7 @@
 					editorUi.menus.addMenuItems(menu, ['comments'], parent);
 				}
 
-				// Follow me as in Share (addShareMenuItems) while Share has the
-				// menu of Fusion
-				this.addCollaborationItems(menu, parent, this.isFollowMeName());
+				this.addCollaborationItems(menu, parent);
 
 				// Read-only directly above Fullscreen: a drag pans there instead of
 				// the rubber band (EditorUi.isReadOnlyPanEnabled; the driver,

@@ -409,9 +409,11 @@ var com;
 			                              	  	c.height = bitmap.height;
 			                            		var ctx = c.getContext("2d");
 			                            		ctx.putImageData(bitmap.imageData, 0, 0);
-			                            		var jpgData = c.toDataURL("image/jpeg");
-	                                            /* put */ (mediaData[filename] = jpgData.substr(23)); //23 is the length of "data:image/jpeg;base64,"
-	
+			                            		// PNG keeps the alpha of 32 bpp bitmaps, JPEG is smaller for
+			                            		// opaque ones (Shape.parseShapeElem reads the type from the data)
+			                            		var imgData = c.toDataURL(bitmap.isOpaque() ? "image/jpeg" : "image/png");
+	                                            /* put */ (mediaData[filename] = imgData.substring(imgData.indexOf(",") + 1));
+
 			        	                    	processedFiles++;
 			        	                    	doneCheck();
 			           	                   	});
@@ -6854,6 +6856,41 @@ var com;
                         ;
                         return null;
                     };
+                    /**
+                     * Returns the stops of a FillGradient section, one {ix, del, cell} per
+                     * IX: del if its first row is deleted, cell is its first
+                     * GradientStopColor (null without one). Read once, as all instances of
+                     * a master share its section: callers must not change the result.
+                     * @return {*} byIx, all stops by "ix" + IX, and list, the stops that are
+                     * not deleted in the order of IX
+                     */
+                    Section.prototype.getGradientStops = function () {
+                        if (this.gradientStops == null) {
+                            var stops = [];
+                            var byIx = {};
+                            var rows = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectChildNamedElements(this.elem, "Row");
+                            for (var i = 0; i < rows.length; i++) {
+                                var ix = parseInt(rows[i].getAttribute("IX"));
+                                ix = isNaN(ix) ? i : ix;
+                                // Prefixed: IX is file content
+                                var stop = byIx["ix" + ix];
+                                if (stop == null) {
+                                    stop = { ix: ix, del: rows[i].getAttribute("Del") == "1", cell: null };
+                                    byIx["ix" + ix] = stop;
+                                    stops.push(stop);
+                                }
+                                var cells = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectChildNamedElements(rows[i], "Cell");
+                                for (var j = 0; j < cells.length && stop.cell == null; j++) {
+                                    if (cells[j].getAttribute("N") == "GradientStopColor") {
+                                        stop.cell = cells[j];
+                                    }
+                                }
+                            }
+                            stops.sort(function (a, b) { return a.ix - b.ix; });
+                            this.gradientStops = { byIx: byIx, list: stops.filter(function (stop) { return !stop.del; }) };
+                        }
+                        return this.gradientStops;
+                    };
                     return Section;
                 }());
                 vsdx.Section = Section;
@@ -9904,6 +9941,40 @@ var com;
 
                         return false;
                     };
+                    /**
+                     * Returns the GradientStopColor cells of the first and the last stop of
+                     * the explicit gradient fill. A shape holds only the stop rows that it
+                     * changes, so its rows replace the rows with the same IX of its master
+                     * shape. Deleted rows (Del='1') are left out.
+                     * @return {Array} the two cells, null for a stop without color, or an
+                     * empty array without stops
+                     */
+                    Style.prototype.getGradientStopCells = function () {
+                        var none = { byIx: {}, list: [] };
+                        var section = this.sections["FillGradient"];
+                        var masterSection = (this.masterShape != null) ? this.masterShape.sections["FillGradient"] : null;
+                        var own = (section != null) ? section.getGradientStops() : none;
+                        var base = (masterSection != null) ? masterSection.getGradientStops() : none;
+                        var cells = [];
+                        for (var last = 0; last < 2; last++) {
+                            var stop = own.list[last ? own.list.length - 1 : 0];
+                            // The master's stop, past the ones that the shape has rows for
+                            var i = last ? base.list.length - 1 : 0;
+                            while (base.list[i] != null && own.byIx["ix" + base.list[i].ix] != null) {
+                                i += last ? -1 : 1;
+                            }
+                            var baseStop = base.list[i];
+                            if (stop == null || (baseStop != null && (last ? baseStop.ix > stop.ix : baseStop.ix < stop.ix))) {
+                                stop = baseStop;
+                            }
+                            if (stop != null) {
+                                // The shape's cell first, then the master's
+                                baseStop = base.byIx["ix" + stop.ix];
+                                cells.push((stop.cell == null && baseStop != null) ? baseStop.cell : stop.cell);
+                            }
+                        }
+                        return cells;
+                    };
                     Style.prototype.getFillColor = function () {
                         var fillGradientEnabled = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0");
                         if ((function (o1, o2) { if (o1 && o1.equals) {
@@ -9912,10 +9983,11 @@ var com;
                         else {
                             return o1 === o2;
                         } })("1", fillGradientEnabled)) {
-                            var fillGradient = this.sections["FillGradient"] || (this.masterShape != null ? this.masterShape.sections["FillGradient"] : null);
-                            if (fillGradient != null) {
-                                var color = this.getColor(fillGradient.getIndexedCell("0", "GradientStopColor"));
-                                if (color != null && !(color.length === 0))
+                            var stopCells = this.getGradientStopCells();
+                            if (stopCells.length > 0) {
+                                var color = this.getColor(stopCells[0]);
+                                // Themed stops take the fill below, as in getGradient
+                                if (color != null && !(color.length === 0) && color != "Themed")
                                     return color;
                             }
                         }
@@ -10977,7 +11049,9 @@ var com;
                                 {
                                     /* put */ (this.imageData["iData"] = iData);
                                     if ((function (str, searchString) { var pos = str.length - searchString.length; var lastIndex = str.indexOf(searchString, pos); return lastIndex !== -1 && lastIndex === pos; })(target.toLowerCase(), ".bmp")) {
-                                        compression = "jpg";
+                                        // Converted to PNG or JPEG by mxVsdxCodec.decodeVsdx
+                                        // ("iVBO" is the start of the PNG signature in Base64)
+                                        compression = (iData.substring(0, 4) == "iVBO") ? "png" : "jpg";
                                     }
                                     /* put */ (this.imageData["iType"] = compression);
                                 }
@@ -12658,10 +12732,9 @@ var com;
                         // Only explicit gradients: the colors of themed ones (theme stops
                         // with modifiers) come out too strong (see isFillGradientEnabled)
                         if (this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0") == "1") {
-                            var fillGradient = this.sections["FillGradient"] || (this.masterShape != null ? this.masterShape.sections["FillGradient"] : null);
-                            if (fillGradient != null) {
-                                var rows = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectChildNamedElements(fillGradient.elem, "Row");
-                                var color = (rows.length > 0) ? this.getColor(fillGradient.getIndexedCell(/* get */ rows[rows.length - 1].getAttribute("IX"), "GradientStopColor")) : null;
+                            var stopCells = this.getGradientStopCells();
+                            if (stopCells.length > 0) {
+                                var color = this.getColor(stopCells[stopCells.length - 1]);
                                 // Themed stops take the theme's gradient below
                                 if (color != null && !(color.length === 0) && color != "Themed")
                                     return color;
@@ -12692,6 +12765,32 @@ var com;
                      * @private
                      */
                     /*private*/ VsdxShape.prototype.getGradientDirection = function () {
+                        if (this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0") == "1") {
+                            // FillGradientDir 1 to 5 are radial gradients from a corner, the
+                            // center or an edge: draw.io has the one from the center
+                            var kind = parseInt(this.getValue(this.getCellElement$java_lang_String("FillGradientDir"), "0"));
+                            if (kind >= 1 && kind <= 5) {
+                                return "radial";
+                            }
+                            // A linear gradient runs from the first stop at FillGradientAngle
+                            // (radians), clockwise from east on the page, to the nearest of
+                            // the four directions of draw.io (within 45 degrees). Without
+                            // the cell it keeps the default, south (Visio's 90 degrees).
+                            var angle = parseFloat(this.getValue(this.getCellElement$java_lang_String("FillGradientAngle"), ""));
+                            if (isFinite(angle)) {
+                                var deg = ((angle * 180 / Math.PI) % 360 + 360) % 360;
+                                if (deg < 45 || deg >= 315) {
+                                    return mxConstants.DIRECTION_EAST;
+                                }
+                                else if (deg < 135) {
+                                    return mxConstants.DIRECTION_SOUTH;
+                                }
+                                else if (deg < 225) {
+                                    return mxConstants.DIRECTION_WEST;
+                                }
+                                return mxConstants.DIRECTION_NORTH;
+                            }
+                        }
                         var direction = "";
                         var fillPattern = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_PATTERN), "0");
                         if ((function (o1, o2) { if (o1 && o1.equals) {
@@ -12783,8 +12882,8 @@ var com;
                      */
                     VsdxShape.prototype.getTopSpacing = function () {
                         var topMargin = this.getTextTopMargin();
-                        topMargin = (topMargin / 2 - 2.8) * 100 / 100;
-                        return topMargin;
+                        // draw.io adds spacing (2 by default) to each side of the label
+                        return topMargin - 2;
                     };
                     /**
                      * Returns the bottom spacing of the label in pixels.<br/>
@@ -12793,8 +12892,8 @@ var com;
                      */
                     VsdxShape.prototype.getBottomSpacing = function () {
                         var bottomMargin = this.getTextBottomMargin();
-                        bottomMargin = (bottomMargin / 2 - 2.8) * 100 / 100;
-                        return bottomMargin;
+                        // draw.io adds spacing (2 by default) to each side of the label
+                        return bottomMargin - 2;
                     };
                     /**
                      * Returns the left spacing of the label in pixels.<br/>
@@ -12803,8 +12902,8 @@ var com;
                      */
                     VsdxShape.prototype.getLeftSpacing = function () {
                         var leftMargin = this.getTextLeftMargin();
-                        leftMargin = (leftMargin / 2 - 2.8) * 100 / 100;
-                        return leftMargin;
+                        // draw.io adds spacing (2 by default) to each side of the label
+                        return leftMargin - 2;
                     };
                     /**
                      * Returns the right spacing of the label in pixels.<br/>
@@ -12813,8 +12912,8 @@ var com;
                      */
                     VsdxShape.prototype.getRightSpacing = function () {
                         var rightMargin = this.getTextRightMargin();
-                        rightMargin = (rightMargin / 2 - 2.8) * 100 / 100;
-                        return rightMargin;
+                        // draw.io adds spacing (2 by default) to each side of the label
+                        return rightMargin - 2;
                     };
                     /**
                      * Checks if the label must be rotated.<br/>

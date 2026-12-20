@@ -23,8 +23,8 @@
  * and its font in every theme, on the diagram container, see
  * getThemeClass), and fusion.css in Fusion, which sets no class
  * (SimpleSuggestions.js). Fusion adds Suggested, the Spacing of ties and the
- * Omnibox to More, Bundle and the flow rows (SimpleSuggestions.js) and the
- * sentence case of its labels (SimpleWording.js) through the hooks below.
+ * Omnibox to More, Bundle and the flow rows (SimpleSuggestions.js) through
+ * the hooks below.
  */
 (function()
 {

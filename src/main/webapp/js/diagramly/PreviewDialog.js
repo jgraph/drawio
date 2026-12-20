@@ -2991,13 +2991,24 @@ PreviewDialog.fixExportHeight = function(div, height)
 };
 
 /**
+ * Returns true if the Export dialog and Print with the preview of its sheets
+ * are used in the chromeless view: false here, the new lightbox overrides it
+ * (LightboxModern.js).
+ */
+EditorUi.prototype.isChromelessPreviewEnabled = function()
+{
+	return false;
+};
+
+/**
  * Returns true if the actions of the formats open the Export dialog (see
- * Editor.isExportDialogEnabled).
+ * Editor.isExportDialogEnabled), not in the chromeless view unless
+ * isChromelessPreviewEnabled.
  */
 EditorUi.prototype.isExportDialogEnabled = function()
 {
 	return Editor.isExportDialogEnabled != null && Editor.isExportDialogEnabled() &&
-		!this.editor.isChromelessView();
+		(!this.editor.isChromelessView() || this.isChromelessPreviewEnabled());
 };
 
 /**
@@ -3036,7 +3047,8 @@ EditorUi.prototype.installExportDialogActions = function()
 {
 	var ui = this;
 
-	if (this.editor.isChromelessView() || this.actions.get('simpleExport') != null)
+	if ((this.editor.isChromelessView() && !this.isChromelessPreviewEnabled()) ||
+		this.actions.get('simpleExport') != null)
 	{
 		return;
 	}
@@ -3284,7 +3296,8 @@ EditorUi.prototype.installExportDialogActions = function()
 
 			if (pending != null && Date.now() - pending.time < 30000 && elt != null &&
 				elt.nodeType == mxConstants.NODETYPE_ELEMENT && !transparent &&
-				!this.editor.isChromelessView() && this.isExportFormatDialog(elt, pending.format))
+				(!this.editor.isChromelessView() || this.isChromelessPreviewEnabled()) &&
+				this.isExportFormatDialog(elt, pending.format))
 			{
 				try
 				{
@@ -3587,9 +3600,14 @@ EditorUi.prototype.storeLastExport = function(id)
 			// never end, so only the last entries are kept
 			var record = {format: last.format, values: stored};
 			var pending = (this.lastExportsPending != null) ? this.lastExportsPending : [];
-			// The event of the click (window.event, see beginLastExport)
+			// The event of the click (window.event, see beginLastExport) and
+			// the number of the export in the session, so that a file that
+			// began before it in another event never takes it (see
+			// claimLastExport)
+			this.lastExportsStored = ((this.lastExportsStored != null) ?
+				this.lastExportsStored : 0) + 1;
 			var entry = {format: last.format, before: mxSettings.getLastExport(),
-				stored: record, event: window.event};
+				stored: record, event: window.event, number: this.lastExportsStored};
 			pending.push(entry);
 			this.lastExportsPending = pending.slice(-EditorUi.maxLastExportsPending);
 			mxSettings.setLastExport(record);
@@ -3627,9 +3645,11 @@ EditorUi.prototype.storeLastExport = function(id)
  * and storeLastExport). The task ends with a timeout of 0 ms, after the
  * listeners of the click that started it: files of the task that no export of
  * the task took (of the same event) then belong to the first stored export of
- * their format that no file belongs to yet, as files that are made later (a
- * PNG of the main process, an SVG with images) come in the order of the
- * clicks.
+ * their format that no file belongs to yet and that was stored before the file
+ * began, as files that are made later (a PNG of the main process, an SVG with
+ * images) come in the order of the clicks, after the click stored the export.
+ * An export that a click of the same task stores after the file began, in
+ * another event, waits for a file of its own (Codex on #2330).
  */
 EditorUi.prototype.getLastExportTask = function()
 {
@@ -3648,7 +3668,8 @@ EditorUi.prototype.getLastExportTask = function()
 			for (var i = 0; i < task.handles.length; i++)
 			{
 				task.handles[i].event = null;
-				this.bindLastExport(task.handles[i], this.claimLastExport(task.handles[i].format));
+				this.bindLastExport(task.handles[i], this.claimLastExport(
+					task.handles[i].format, task.handles[i].stored));
 			}
 
 			// Keeps no events in the stored exports
@@ -3668,16 +3689,20 @@ EditorUi.prototype.getLastExportTask = function()
 /**
  * Returns the first stored export of the given format (an ID of
  * EditorUi.exportFormats) that no file belongs to yet, or null, and marks it
- * as begun (see beginLastExport).
+ * as begun (see beginLastExport). With the given number of exports that were
+ * stored in the session when the file began (lastExportsStored), only one of
+ * those: an export that was stored later is not the export of that file.
  */
-EditorUi.prototype.claimLastExport = function(id)
+EditorUi.prototype.claimLastExport = function(id, stored)
 {
 	var pending = (this.lastExportsPending != null) ? this.lastExportsPending : [];
 	var result = null;
 
 	for (var i = 0; i < pending.length && result == null; i++)
 	{
-		if (pending[i].format == id && !pending[i].begun)
+		if (pending[i].format == id && !pending[i].begun &&
+			(stored == null || pending[i].number == null ||
+			pending[i].number <= stored))
 		{
 			result = pending[i];
 			result.begun = true;
@@ -3718,8 +3743,11 @@ EditorUi.getLastExportFormat = function(format)
 /**
  * Returns the handle of the file with the given format that the desktop app
  * is about to save (saveData in ElectronApp.js) or asks the main process to
- * make (saveRequest), or of the Animation export that the desktop app starts
- * (exportPageAnimation in EditorUi.js). The file ends it with endLastExport.
+ * make (saveRequest), or of the Animation export, the SVG or the image that
+ * the desktop app starts (exportPageAnimation, exportSvg and exportImage in
+ * EditorUi.js, in the click, so that the file of a plugin that reaches
+ * saveData before the file of the click takes nothing of the click; Codex on
+ * #2346). The file ends it with endLastExport.
  * The handle belongs to the export of its format that is stored in the same
  * task and in the same event (window.event, the click or key of the dialog;
  * see storeLastExport), before the file (Print stores the PDF before it
@@ -3732,8 +3760,11 @@ EditorUi.getLastExportFormat = function(format)
  * not the click), so it never takes the export of a click whose file is made
  * later too, also if both come in the same task (Codex on the fix of #2326).
  * A file of a task that stores no export of its format in its event belongs
- * to the first stored export of its format that no file belongs to yet, at the
- * end of the task (see getLastExportTask): exports of the same format that
+ * to the first stored export of its format that no file belongs to yet and
+ * that was stored before the file began, at the end of the task (see
+ * getLastExportTask), so a file without an export of its own (a plugin's)
+ * never takes the export of a later click whose file is still made (Codex on
+ * #2330): exports of the same format that
  * overlap get their files in the order in which they were stored, as files
  * that are made later come in the order of the clicks. The tolerance of this:
  * files of the same format that are made in another order end each other's
@@ -3745,7 +3776,9 @@ EditorUi.prototype.beginLastExport = function(format)
 {
 	var id = EditorUi.getLastExportFormat(format);
 	var task = this.getLastExportTask();
-	var handle = {format: id, entry: null, bound: false, event: window.event};
+	// The number of exports stored before the file began (see claimLastExport)
+	var handle = {format: id, entry: null, bound: false, event: window.event,
+		stored: (this.lastExportsStored != null) ? this.lastExportsStored : 0};
 	var entry = null;
 
 	for (var i = 0; i < task.entries.length && entry == null; i++)

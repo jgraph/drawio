@@ -28,7 +28,7 @@ mxShapeBootstrapRRect.prototype.cst = {
 };
 
 mxShapeBootstrapRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -73,7 +73,7 @@ mxShapeBootstrapTopButton.prototype.cst = {
 };
 
 mxShapeBootstrapTopButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -126,7 +126,7 @@ mxShapeBootstrapBottomButton.prototype.cst = {
 };
 
 mxShapeBootstrapBottomButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -179,7 +179,7 @@ mxShapeBootstrapRightButton.prototype.cst = {
 };
 
 mxShapeBootstrapRightButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -232,7 +232,7 @@ mxShapeBootstrapLeftButton.prototype.cst = {
 };
 
 mxShapeBootstrapLeftButton.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10}
 ];
 
 /**
@@ -516,7 +516,7 @@ mxShapeBootstrapTabTop.prototype.cst = {
 };
 
 mxShapeBootstrapTabTop.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:5}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:5}
 ];
 
 /**
@@ -581,7 +581,7 @@ mxShapeBootstrapImage.prototype.cst = {
 };
 
 mxShapeBootstrapImage.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:5}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:5}
 ];
 
 /**
@@ -698,8 +698,8 @@ mxUtils.extend(mxShapeBootstrapCheckbox2, mxShape);
 
 mxShapeBootstrapCheckbox2.prototype.customProperties = [
 	{name: 'checked', dispName: 'Checked', type: 'bool', defVal: false},
-	{name: 'checkedFill', dispName: 'Checked Fill Color', type: 'color', defVal: '#ffffff'},
-	{name: 'checkedStroke', dispName: 'Checked Stroke Color', type: 'color', defVal: '#000000'}
+	{name: 'checkedFill', dispName: 'Checked fill color', type: 'color', defVal: '#ffffff'},
+	{name: 'checkedStroke', dispName: 'Checked stroke color', type: 'color', defVal: '#000000'}
 ];
 
 mxShapeBootstrapCheckbox2.prototype.cst = {
@@ -812,8 +812,8 @@ mxUtils.extend(mxShapeBootstrapRadioButton2, mxShape);
 
 mxShapeBootstrapRadioButton2.prototype.customProperties = [
 	{name: 'checked', dispName: 'Checked', type: 'bool', defVal: false},
-	{name: 'checkedFill', dispName: 'Checked Fill Color', type: 'color', defVal: '#ffffff'},
-	{name: 'checkedStroke', dispName: 'Checked Stroke Color', type: 'color', defVal: '#000000'}
+	{name: 'checkedFill', dispName: 'Checked fill color', type: 'color', defVal: '#ffffff'},
+	{name: 'checkedStroke', dispName: 'Checked stroke color', type: 'color', defVal: '#000000'}
 ];
 
 mxShapeBootstrapRadioButton2.prototype.cst = {
@@ -991,12 +991,12 @@ mxShapeBootstrapRating.prototype.cst = {
 };
 
 mxShapeBootstrapRating.prototype.customProperties = [
-	{name: 'ratingStyle', dispName: 'Rating Style', type: 'enum', 
+	{name: 'ratingStyle', dispName: 'Rating style', type: 'enum', 
 		enumList: [{val: 'heart', dispName: 'Heart'}, 
 		   {val: 'star', dispName: 'Star'}]
 	},
-	{name: 'ratingScale', dispName: 'Rating Scale', type: 'int', min:1, defVal:5}, 
-	{name: 'emptyFillColor', dispName: 'Inactive Color', type: 'color', defVal:'none'},
+	{name: 'ratingScale', dispName: 'Rating scale', type: 'int', min:1, defVal:5}, 
+	{name: 'emptyFillColor', dispName: 'Inactive color', type: 'color', defVal:'none'},
 	{name: 'grade', dispName: 'Grade', type: 'int', min:1, defVal:3} 
 ];
 
@@ -1171,12 +1171,12 @@ function mxShapeBootstrapRangeInput(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBootstrapRangeInput, mxShape);
 
 mxShapeBootstrapRangeInput.prototype.customProperties = [
-	{name: 'dx', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:0.3},
-	{name: 'rangeStyle', dispName: 'Range Style', type: 'enum', 
+	{name: 'dx', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:0.3},
+	{name: 'rangeStyle', dispName: 'Range style', type: 'enum', 
 		enumList: [{val: 'rect', dispName: 'Rectangle'}, 
 				   {val: 'rounded', dispName: 'Rounded'}]
 	},
-	{name: 'handleStyle', dispName: 'Handle Style', type: 'enum', 
+	{name: 'handleStyle', dispName: 'Handle style', type: 'enum', 
 		enumList: [{val: 'rect', dispName: 'Rectangle'}, 
 				   {val: 'circle', dispName: 'Circle'}]
 	}
@@ -1305,9 +1305,9 @@ function mxShapeBootstrapSwitch(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBootstrapSwitch, mxShape);
 
 mxShapeBootstrapSwitch.prototype.customProperties = [
-	{name: 'buttonState', dispName: 'Button State', type: 'bool', defVal : true},
-	{name: 'onStrokeColor', dispName: 'On Stroke Color', type: 'color'},
-	{name: 'onFillColor', dispName: 'On Fill Color', type: 'color'},
+	{name: 'buttonState', dispName: 'Button state', type: 'bool', defVal : true},
+	{name: 'onStrokeColor', dispName: 'On stroke color', type: 'color'},
+	{name: 'onFillColor', dispName: 'On fill color', type: 'color'},
 ];
 
 mxShapeBootstrapSwitch.prototype.cst = {
@@ -1435,9 +1435,9 @@ mxUtils.extend(mxShapeInfographicPopover, mxActor);
 mxShapeInfographicPopover.prototype.cst = {SHAPE_POPOVER : 'mxgraph.bootstrap.popover'};
 
 mxShapeInfographicPopover.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10},
-	{name:'dx', dispName:'Callout Position', min:0, defVal: 100},
-	{name:'dy', dispName:'Callout Size', min:0, defVal: 30}
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10},
+	{name:'dx', dispName:'Callout position', min:0, defVal: 100},
+	{name:'dy', dispName:'Callout size', min:0, defVal: 30}
 ];
 
 /**

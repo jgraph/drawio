@@ -817,6 +817,9 @@
 	 * __gCrWeb is the object that Chrome for iOS defines in its pages for
 	 * its own scripts; a script of the browser that runs in the page before
 	 * or without it fails at line 1 (the app has no such name).
+	 * "Identifier 'Shop' has already been declared" is the error of a script
+	 * that an extension or in-app browser evaluates in the page a second time,
+	 * like that of nativeIframe (the app declares no such name).
 	 */
 	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.',
 		'Error invoking postMessage: Java object is gone', '__firefox__',
@@ -828,7 +831,8 @@
 		'LanxinJsBridge',
 		'evaluating \'grandParentNode.parentNode\'',
 		'Can\'t find variable: __gCrWeb',
-		'evaluating \'node.WX_Trans_id\''];
+		'evaluating \'node.WX_Trans_id\'',
+		'Identifier \'Shop\' has already been declared'];
 
 	/**
 	 * Returns the given file hash for logs: the type character (eg. G for
@@ -6800,6 +6804,19 @@
 	};
 
 	/**
+	 * Returns the storage mode for a new file or library that is created in
+	 * the given or current mode: null (no storage yet, decide later) for
+	 * GitLab without the opt-in gl=1, as its files open read-only (see
+	 * GitLabFile.isEditable), else that mode.
+	 */
+	EditorUi.prototype.getModeForNewFile = function(mode)
+	{
+		mode = (mode != null) ? mode : this.mode;
+
+		return (mode == App.MODE_GITLAB && urlParams['gl'] != '1') ? null : mode;
+	};
+
+	/**
 	 * Returns the diagram ID from the URL hash without the hash sign and any
 	 * parameters after a second hash sign.
 	 */
@@ -8802,8 +8819,13 @@
 	 * the sidebar the names and titles of its palettes (eg. AWS / Compute)
 	 * and its titles there (eg. Lambda, or Ellipse and Circle; see
 	 * Sidebar.getShapeMatches, which needs the style to libraries map of the
-	 * idle time). Names longer than EditorUi.maxShapeKindNameLength are left
-	 * out (see addShapeKindName).
+	 * idle time), unless a later named style draws another shape than the one
+	 * that the palettes know the style by (the last key shape or else the
+	 * named style at the start, see Sidebar.getShapeName), eg. not the
+	 * palettes of hexagons for shape=hexagon;ellipse;, but for
+	 * shape=rhombus;ellipse;rhombus;, which is drawn as its key shape again.
+	 * Names longer than EditorUi.maxShapeKindNameLength are left out (see
+	 * addShapeKindName).
 	 */
 	EditorUi.prototype.getShapeKindTokens = function(style)
 	{
@@ -8818,6 +8840,12 @@
 		var image = null;
 		var fill = null;
 		var stroke = null;
+
+		// The shape that the palettes know the style by, as it is drawn (the
+		// last key shape, or else the shape of the named style at the start),
+		// and whether a named style after the start set the drawn shape
+		var keyShape = null;
+		var later = false;
 
 		for (var i = 0; i < parts.length; i++)
 		{
@@ -8837,6 +8865,16 @@
 				if (ns != null)
 				{
 					shape = (ns[mxConstants.STYLE_SHAPE] != null) ? ns[mxConstants.STYLE_SHAPE] : shape;
+
+					if (i == 0)
+					{
+						keyShape = shape;
+					}
+					else if (ns[mxConstants.STYLE_SHAPE] != null)
+					{
+						later = true;
+					}
+
 					fill = (ns[mxConstants.STYLE_FILLCOLOR] != null) ? ns[mxConstants.STYLE_FILLCOLOR] : fill;
 					stroke = (ns[mxConstants.STYLE_STROKECOLOR] != null) ? ns[mxConstants.STYLE_STROKECOLOR] : stroke;
 				}
@@ -8849,6 +8887,8 @@
 				if (key == mxConstants.STYLE_SHAPE)
 				{
 					shape = value;
+					keyShape = value;
+					later = false;
 				}
 				else if (key == mxConstants.STYLE_IMAGE)
 				{
@@ -8867,7 +8907,11 @@
 					tokens['rounded'] = true;
 				}
 
-				if (value.substring(0, 8) == 'mxgraph.')
+				// Stencil names of other keys (eg. resIcon); the shape is added
+				// below as it is drawn, as a later shape or named style replaces
+				// it (eg. shape=mxgraph.flowchart.decision;shape=ellipse; is an
+				// ellipse)
+				if (key != mxConstants.STYLE_SHAPE && value.substring(0, 8) == 'mxgraph.')
 				{
 					this.addShapeKindName(tokens, value);
 				}
@@ -8901,7 +8945,12 @@
 
 		var sidebar = this.sidebar;
 
-		if (sidebar != null && typeof sidebar.getShapeMatches === 'function' &&
+		// A named style after the start that draws another shape than the one
+		// that the palettes know the style by replaces it, but not one that
+		// draws the same shape again (see Sidebar.getShapeName)
+		var replaced = later && shape != keyShape;
+
+		if (!replaced && sidebar != null && typeof sidebar.getShapeMatches === 'function' &&
 			typeof sidebar.getPaletteShapes === 'function')
 		{
 			var matches = sidebar.getShapeMatches(style);
@@ -10114,9 +10163,13 @@
 			}), null, mxResources.get('close'), null, null,
 			null, true, null, null, helpLink, buttons, elt);
 		
+		// The key in the browser storage is the subtitle of the layout of
+		// the text dialogs (layoutTextareaDialog)
 		var w = (buttons != null && buttons.length > 2) ? 500 : 440;
-		this.showDialog(dlg.container, 660, 480, true, false,
-			null, null, null, new mxRectangle(0, 0, w, 280));
+		var size = this.layoutTextareaDialog(dlg, title, {width: 660, height: 480,
+			minSize: new mxRectangle(0, 0, w, 280)}, key);
+		this.showDialog(dlg.container, size.width, size.height, true, false,
+			null, null, null, size.minSize, null, size.key);
 		dlg.init();
 	};
 
@@ -11637,18 +11690,23 @@
 	 * Creates a popup banner. A banner without an ID has no "Don't show
 	 * again" option and is shown again on every call. A sticky banner
 	 * stays until it is closed or clicked, wraps its text and is hidden
-	 * while dialogs are shown.
+	 * while dialogs are shown. Other banners hide after the given duration
+	 * in ms, by default 5 seconds if small, else 30 seconds. With hideDays,
+	 * closing or clicking the banner hides it for that many days, not for
+	 * good, and one that hides by itself is shown again in the next session.
+	 * Fires bannerClosed on this object when the banner is gone.
 	 */
-	EditorUi.prototype.showBanner = function(id, text, onclick, doNotShowAgainOnClose, small, positionCss, t1, t2, to, sticky)
+	EditorUi.prototype.showBanner = function(id, text, onclick, doNotShowAgainOnClose, small, positionCss, t1, t2, to, sticky, duration, hideDays)
 	{
 		var result = false;
 		
 		// mxSettings is not in the viewer bundles, which show the banner
 		// for the image export in the lightbox
-		if (!this.bannerShowing && !this['hideBanner' + id] &&
-			(!isLocalStorage || typeof mxSettings === 'undefined' ||
-			mxSettings.settings == null ||
-			mxSettings.settings['close' + id] == null))
+		var closed = (isLocalStorage && typeof mxSettings !== 'undefined' &&
+			mxSettings.settings != null) ? mxSettings.settings['close' + id] : null;
+
+		if (!this.bannerShowing && !this['hideBanner' + id] && (closed == null ||
+			(hideDays != null && !(Date.now() - closed < hideDays * 86400000))))
 		{
 			positionCss = (positionCss != null) ? positionCss : 'bottom:10px;left:50%;';
 			t1 = (t1 != null) ? t1 : 'translate(-50%,120%)';
@@ -11679,7 +11737,8 @@
 
 			var img = img = document.createElement('img');
 			img.setAttribute('src', Editor.crossImage);
-			img.setAttribute('title', mxResources.get((doNotShowAgainOnClose) ? 'doNotShowAgain' : 'close'));
+			img.setAttribute('title', mxResources.get((doNotShowAgainOnClose &&
+				hideDays == null) ? 'doNotShowAgain' : 'close'));
 			img.setAttribute('border', '0');
 			
 			if (!small)
@@ -11749,7 +11808,7 @@
 				}
 			}
 
-			var onclose = mxUtils.bind(this, function()
+			var onclose = mxUtils.bind(this, function(timedOut)
 			{
 				if (banner.parentNode != null)
 				{
@@ -11765,13 +11824,15 @@
 					{
 						this['hideBanner' + id] = true;
 	
-						if (isLocalStorage && typeof mxSettings !== 'undefined' &&
-							mxSettings.settings != null)
+						if (!(timedOut && hideDays != null) && isLocalStorage &&
+							typeof mxSettings !== 'undefined' && mxSettings.settings != null)
 						{
 							mxSettings.settings['close' + id] = Date.now();
 							mxSettings.save();
 						}
 					}
+
+					this.fireEvent(new mxEventObject('bannerClosed'));
 				}
 			});
 			
@@ -11784,13 +11845,13 @@
 				}));
 			}
 			
-			var hide = mxUtils.bind(this, function()
+			var hide = mxUtils.bind(this, function(timedOut)
 			{
 				mxUtils.setPrefixedStyle(banner.style, 'transform', t1);
 				
 				window.setTimeout(mxUtils.bind(this, function()
 				{
-					onclose();
+					onclose(timedOut);
 				}), delay);
 			});
 			
@@ -11821,7 +11882,10 @@
 			
 			if (!sticky)
 			{
-				window.setTimeout(hide, (small) ? 5000 : 30000);
+				window.setTimeout(function()
+				{
+					hide(true);
+				}, (duration != null) ? duration : ((small) ? 5000 : 30000));
 			}
 
 			result = true;
@@ -11880,16 +11944,19 @@
 	};
 	
 	/**
-	 * 
+	 * Saves the given canvas as a file of the given format with saveData,
+	 * which ends the optional handle of its export in the desktop app (see
+	 * exportImage).
 	 */
-	EditorUi.prototype.saveCanvas = function(canvas, xml, format, ignorePageName, dpi)
+	EditorUi.prototype.saveCanvas = function(canvas, xml, format, ignorePageName, dpi, exportHandle)
 	{
 		var ext = ((format == 'jpeg') ? 'jpg' : format);
 		var filename = this.getBaseFilename(ignorePageName) +
 			((xml != null) ? '.drawio' : '') + '.' + ext;
    	    var data = this.createImageDataUri(canvas, xml, format, dpi);
 
-   	    this.saveData(filename, ext, data.substring(data.lastIndexOf(',') + 1), 'image/' + format, true);
+   	    this.saveData(filename, ext, data.substring(data.lastIndexOf(',') + 1), 'image/' + format, true,
+			null, exportHandle);
 	};
 
 	/**
@@ -12029,7 +12096,7 @@
 		optSection.className = 'geDialogSection';
 
 		var transparent = this.addCheckbox(optSection, mxResources.get('transparentBackground',
-			null, 'Transparent Background'), (this.lastExportTransparent != null) ?
+			null, 'Transparent background'), (this.lastExportTransparent != null) ?
 			this.lastExportTransparent : false, null, null, null, null, null, true);
 
 		div.appendChild(optSection);
@@ -12377,13 +12444,15 @@
 
 	/**
 	 * Hook to lay out the given TextareaDialog with the given title of
-	 * showTextDialog and of the merge of a revision before it is shown.
+	 * showTextDialog, of the merge of a revision, of Preferences
+	 * (showLocalStorageDialog) and of the developer dialogs (Menus.js) before
+	 * it is shown. The optional subtitle is what the dialog acts on (text).
 	 * Returns the size of its content, its smallest size and the key of its
 	 * size ({width, height, minSize, key}, see showDialog). This
 	 * implementation keeps the layout of the dialog and returns the given
 	 * size of the dialog of before (see CodeDialogs.js).
 	 */
-	EditorUi.prototype.layoutTextareaDialog = function(dlg, title, size)
+	EditorUi.prototype.layoutTextareaDialog = function(dlg, title, size, subtitle)
 	{
 		return size;
 	};
@@ -12621,12 +12690,16 @@
 	/**
 	 * Image export in viewer is only allowed for same domain or hosted environments
 	 * but disabled to avoid cross domain image export in canvas which isn't allowed.
+	 * The previews of jgraph's own Cloudflare Pages project drawio-dev
+	 * (<branch>.drawio-dev.pages.dev, no other host of pages.dev) count as
+	 * hosted, so that their lightbox shows image export as the app does.
 	 */
 	EditorUi.prototype.isChromelessImageExportEnabled = function()
 	{
 		return this.getServiceName() != 'draw.io' ||
 			/.*\.draw\.io$/.test(window.location.hostname) ||
-			/.*\.diagrams\.net$/.test(window.location.hostname);
+			/.*\.diagrams\.net$/.test(window.location.hostname) ||
+			/.*\.drawio-dev\.pages\.dev$/.test(window.location.hostname);
 	};
 
 	/**
@@ -14104,13 +14177,36 @@
 	 * its font where the font is not installed (Labels as Images, off by
 	 * default: the text cannot be selected or searched, is a raster image and
 	 * the file is bigger, see replaceAlternateContent).
+	 * In the desktop app, the file that this saves with saveData (no saveFn)
+	 * ends the given handle of its export (beginLastExport in
+	 * PreviewDialog.js) or one that it takes when it starts, in the click that
+	 * asked for it: the file, which is made later, then ends the export of
+	 * that click, not a file of another export of SVG (a plugin's) that
+	 * reaches saveData before it (Codex on #2346). An export that is not made
+	 * (an error, the spinner of another export) ends it as not saved.
 	 */
 	EditorUi.prototype.exportSvg = function(scale, transparentBackground, ignoreSelection, addShadow,
 		editable, embedImages, border, noCrop, currentPage, linkTarget, theme, exportType,
 		embedFonts, saveFn, addSvgData, grid, icons, allPages, timeout, optimize,
-		imageSize, errorFn, cancelled, tags, labelsAsImages)
+		imageSize, errorFn, cancelled, tags, labelsAsImages, exportHandle)
 	{
 		var quiet = typeof errorFn === 'function';
+
+		if (exportHandle == null && !quiet && saveFn == null && EditorUi.isElectronApp &&
+			typeof this.beginLastExport === 'function')
+		{
+			exportHandle = this.beginLastExport('svg');
+		}
+
+		// Ends the export of the file as not saved (see endLastExport)
+		var notMade = mxUtils.bind(this, function()
+		{
+			if (exportHandle != null)
+			{
+				this.endLastExport('svg', false, exportHandle);
+				exportHandle = null;
+			}
+		});
 
 		// The pictures of the labels need the fonts in the SVG
 		labelsAsImages = labelsAsImages == true && embedFonts == true;
@@ -14143,7 +14239,9 @@
 		// Waits for the outlines of images that edges end on (see Graph.waitForOutlines)
 		if (this.editor.graph.hasPendingOutlines())
 		{
-			var args = arguments;
+			// With the handle of the export (the last argument)
+			var args = Array.prototype.slice.call(arguments, 0, 25);
+			args[25] = exportHandle;
 
 			this.editor.graph.waitForOutlines(mxUtils.bind(this, function()
 			{
@@ -14174,7 +14272,7 @@
 							editable, embedImages, border, noCrop, currentPage, linkTarget,
 							theme, exportType, embedFonts, saveFn, addSvgData, grid, icons,
 							allPages, this.exportRetryTimeout, optimize, imageSize,
-							null, null, tags, labelsAsImages);
+							null, null, tags, labelsAsImages, exportHandle);
 					}
 				}));
 
@@ -14290,10 +14388,15 @@
 				{
 		    		if (this.isLocalFileSave() || svg.length <= MAX_REQUEST_SIZE)
 		    		{
-		    			this.saveData(filename, 'svg', svg, 'image/svg+xml');
+		    			// The file ends its export from here (see saveData in
+		    			// ElectronApp.js)
+		    			var handle = exportHandle;
+		    			exportHandle = null;
+		    			this.saveData(filename, 'svg', svg, 'image/svg+xml', null, null, handle);
 		    		}
 		    		else
 		    		{
+		    			notMade();
 		    			this.handleError({message: mxResources.get('drawingTooLarge')},
 							mxResources.get('error'), mxUtils.bind(this, function()
 						{
@@ -14432,6 +14535,7 @@
 								}
 								else if (!timedOut && !replaced)
 								{
+									notMade();
 									this.spinner.stop();
 									this.handleError(e);
 								}
@@ -14504,9 +14608,15 @@
 				}
 				else
 				{
+					notMade();
 					this.handleError(e);
 				}
 			}
+		}
+		else
+		{
+			// The spinner of another export: this one is not made
+			notMade();
 		}
 	};
 	
@@ -16886,7 +16996,7 @@
 			var initialPageLbl = document.createElement('span');
 			initialPageLbl.className = 'geDialogFormLabel';
 			mxUtils.write(initialPageLbl, mxResources.get('initialPage',
-				null, 'Initial Page') + ':');
+				null, 'Initial page') + ':');
 			initialPageRow.appendChild(initialPageLbl);
 
 			initialPageSelect = document.createElement('select');
@@ -20487,11 +20597,32 @@
 	/**
 	 * Exports the current page as an image. The optional timeout replaces
 	 * exportTimeout, a retry after the timeout uses exportRetryTimeout.
+	 * In the desktop app, the file ends the given handle of its export
+	 * (beginLastExport in PreviewDialog.js) or one that this takes when it
+	 * starts, in the click that asked for it, as in exportSvg (Codex on
+	 * #2346). An export that is not made ends it as not saved.
 	 */
 	EditorUi.prototype.exportImage = function(scale, transparentBackground, ignoreSelection, addShadow,
-		editable, border, noCrop, currentPage, format, grid, dpi, theme, exportType, timeout)
+		editable, border, noCrop, currentPage, format, grid, dpi, theme, exportType, timeout,
+		exportHandle)
 	{
 		format = (format != null) ? format : 'png';
+
+		if (exportHandle == null && EditorUi.isElectronApp &&
+			typeof this.beginLastExport === 'function')
+		{
+			exportHandle = this.beginLastExport(format);
+		}
+
+		// Ends the export of the file as not saved (see endLastExport)
+		var notMade = mxUtils.bind(this, function()
+		{
+			if (exportHandle != null)
+			{
+				this.endLastExport(format, false, exportHandle);
+				exportHandle = null;
+			}
+		});
 
 		// An export that finishes after its timeout keeps its result, which
 		// Retry saves. Before that, Retry replaces the export.
@@ -20513,6 +20644,7 @@
 					}
 					catch (e)
 					{
+						notMade();
 						this.handleError(e);
 					}
 				}
@@ -20521,7 +20653,7 @@
 					replaced = true;
 					this.exportImage(scale, transparentBackground, ignoreSelection, addShadow,
 						editable, border, noCrop, currentPage, format, grid, dpi, theme, exportType,
-						this.exportRetryTimeout);
+						this.exportRetryTimeout, exportHandle);
 				}
 			}));
 
@@ -20559,7 +20691,12 @@
 							var save = mxUtils.bind(this, function()
 							{
 								this.saveCanvas(canvas, xml, format,
-									(this.pages == null || this.pages.length == 0), dpi);
+									(this.pages == null || this.pages.length == 0), dpi,
+									exportHandle);
+
+								// The file ends its export from here (see
+								// saveData in ElectronApp.js)
+								exportHandle = null;
 							});
 
 							if (timedOut)
@@ -20575,6 +20712,7 @@
 						{
 							if (!timedOut)
 							{
+								notMade();
 								this.handleError(e);
 							}
 						}
@@ -20583,6 +20721,7 @@
 				{
 					if (!timedOut)
 					{
+						notMade();
 						this.spinner.stop();
 						this.handleError(e);
 					}
@@ -20591,9 +20730,15 @@
 			}
 			catch (e)
 			{
+				notMade();
 				this.spinner.stop();
 				this.handleError(e);
 			}
+		}
+		else
+		{
+			// The spinner of another export: this one is not made
+			notMade();
 		}
 	};
 
@@ -29553,10 +29698,10 @@
 
 		// Persist the global current edge style (the toolbar dropdown's choice for new
 		// edges when nothing is selected) across sessions. styleChanged fires with
-		// force=true only for no-selection picks and "Set as Default Style"
+		// force=true only for no-selection picks and "Set as default style"
 		// (edgeStyleChange with edges.length==0 / setDefaultStyle) — i.e. genuine
 		// current-style changes, not per-cell edits or programmatic resets. Restored in
-		// updateDefaultStyles; cleared by the "Clear Default Style" action.
+		// updateDefaultStyles; cleared by the "Clear default style" action.
 		this.addListener('styleChanged', mxUtils.bind(this, function(sender, evt)
 		{
 			if (evt.getProperty('force') && typeof mxSettings !== 'undefined' &&
@@ -29701,15 +29846,18 @@
 
 		updateIcons();
 
-		// A switch into or out of Fusion without a restart shows or removes
-		// the icons of the diagram
-		this.addListener('currentThemeChanged', function()
+		// A switch into or out of Fusion without a restart, or the row of
+		// Settings › Canvas of Fusion, shows or removes the icons of the diagram
+		var refreshIcons = function()
 		{
 			if (updateIcons())
 			{
 				graph.refresh();
 			}
-		});
+		};
+
+		this.addListener('currentThemeChanged', refreshIcons);
+		this.addListener('canvasFeaturesChanged', refreshIcons);
 
 		graph.showNoteIcons = Editor.showNoteIcons && urlParams['note-icons'] != '0';
 
@@ -35836,6 +35984,9 @@
 			}
 
 			graph.setSelectionCells(cells);
+
+			// The pasted shapes count for the recent shapes like an insert
+			this.addRecentShapesOfCopies(cells);
 		}
 		else if (pasteAsLabel && graph.getSelectionCount() == 1)
 		{
@@ -36321,16 +36472,21 @@
 	EditorUi.prototype.pasteFromLocalClipboard = function(pt)
 	{
 		var graph = this.editor.graph;
+		var cells = null;
 
 		graph.getModel().beginUpdate();
 		try
 		{
-			graph.moveCellsTo(mxClipboard.paste(graph), pt);
+			cells = mxClipboard.paste(graph);
+			graph.moveCellsTo(cells, pt);
 		}
 		finally
 		{
 			graph.getModel().endUpdate();
 		}
+
+		// The pasted shapes count for the recent shapes like an insert
+		this.addRecentShapesOfCopies(cells);
 	};
 
 	/**
@@ -40069,13 +40225,24 @@
 					{
 						if (data.viewport != null)
 						{
+							// Keeps the diagram point at the top, left corner of the
+							// container. The refresh keeps it already if the frame
+							// was resized before the editor updated the translate
+							// for the new size (EditorUi.initCanvas), so the change
+							// of the translate is not added to the scroll position.
+							// Uses the scroll position before the browser clamped
+							// it to the canvas of the smaller frame.
 							var graph = this.editor.graph;
-							var tx = graph.view.translate.x;
-							var ty = graph.view.translate.y;
+							var s = graph.view.scale;
+							var scroll = (graph.getUnclampedScroll != null) ? graph.getUnclampedScroll() :
+								new mxPoint(this.diagramContainer.scrollLeft, this.diagramContainer.scrollTop);
+							var dx = scroll.x - graph.view.translate.x * s;
+							var dy = scroll.y - graph.view.translate.y * s;
 							this.embedViewport = data.viewport;
 							graph.refresh();
-							this.diagramContainer.scrollTop -= (ty - graph.view.translate.y) * graph.view.scale;
-							this.diagramContainer.scrollLeft -= (tx - graph.view.translate.x) * graph.view.scale;
+							s = graph.view.scale;
+							this.diagramContainer.scrollTop = Math.round(dy + graph.view.translate.y * s);
+							this.diagramContainer.scrollLeft = Math.round(dx + graph.view.translate.x * s);
 							this.fireEvent(new mxEventObject('embedViewportChanged'));
 						}
 
@@ -42545,10 +42712,6 @@
 		select.className = 'geBtn';
 		select.style.marginRight = '8px';
 		select.style.maxWidth = '180px';
-
-		// The items are names of the app (resources) with their index as their
-		// value, not names of the user (see SimpleUi.isSentenceCaseOption)
-		select.setAttribute('data-option-names', 'resources');
 
 		var placeholder = document.createElement('option');
 		placeholder.value = '';
@@ -50281,8 +50444,7 @@
 		
 		var findReplace = this.actions.get('findReplace');
 		findReplace.setEnabled(this.diagramContainer.style.display != 'none');
-		findReplace.label = mxResources.get('find') + ((graph.isEnabled()) ?
-			'/' + mxResources.get('replace') : '');
+		findReplace.label = mxResources.get((graph.isEnabled()) ? 'findReplace' : 'find');
 		
 		var state = graph.view.getState(graph.getSelectionCell());
 		this.actions.get('editShape').setEnabled(active && state != null &&
@@ -54596,6 +54758,12 @@ var ConfirmDialog = function(editorUi, message, okFn, cancelFn, okLabel, cancelL
 	};
 	
 	this.container = div;
+
+	// The layout of the message of the theme (MessageTemplate.js)
+	if (editorUi != null && typeof editorUi.installMessageLayout === 'function')
+	{
+		editorUi.installMessageLayout(this, 'confirm', arguments);
+	}
 };
 
 /**

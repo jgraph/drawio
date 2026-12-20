@@ -50,9 +50,9 @@ mxArchiMate4Element.prototype.customProperties = [
 				   {val: 'rounded', dispName: 'Rounded'},
 				   {val: 'oct', dispName: 'Octagonal'}]
 	},
-	{name: 'appType', dispName: 'Element Type', type: 'enum',
+	{name: 'appType', dispName: 'Element type', type: 'enum',
 		enumList: [{val: 'generic', dispName: 'Generic'},
-				   {val: 'role', dispName: 'Role / Stakeholder'},
+				   {val: 'role', dispName: 'Role / stakeholder'},
 				   {val: 'collab', dispName: 'Collaboration'},
 				   {val: 'path', dispName: 'Path'},
 				   {val: 'serv', dispName: 'Service'},
@@ -71,24 +71,24 @@ mxArchiMate4Element.prototype.customProperties = [
 				   {val: 'amValue', dispName: 'Value'},
 				   {val: 'resource', dispName: 'Resource'},
 				   {val: 'capability', dispName: 'Capability'},
-				   {val: 'valueStream', dispName: 'Value Stream'},
-				   {val: 'course', dispName: 'Course of Action'},
-				   {val: 'actor', dispName: 'Business Actor'},
+				   {val: 'valueStream', dispName: 'Value stream'},
+				   {val: 'course', dispName: 'Course of action'},
+				   {val: 'actor', dispName: 'Business actor'},
 				   {val: 'interface', dispName: 'Interface'},
-				   {val: 'interface2', dispName: 'Interface (Alternative)'},
-				   {val: 'passive', dispName: 'Object (Passive)'},
+				   {val: 'interface2', dispName: 'Interface (alternative)'},
+				   {val: 'passive', dispName: 'Object (passive)'},
 				   {val: 'product', dispName: 'Product'},
 				   {val: 'comp', dispName: 'Component'},
 				   {val: 'node', dispName: 'Node'},
 				   {val: 'device', dispName: 'Device'},
-				   {val: 'sysSw', dispName: 'System Software'},
-				   {val: 'netw', dispName: 'Communication Network'},
-				   {val: 'distribution', dispName: 'Distribution Network'},
+				   {val: 'sysSw', dispName: 'System software'},
+				   {val: 'netw', dispName: 'Communication network'},
+				   {val: 'distribution', dispName: 'Distribution network'},
 				   {val: 'equipment', dispName: 'Equipment'},
 				   {val: 'facility', dispName: 'Facility'},
 				   {val: 'artifact', dispName: 'Artifact'},
 				   {val: 'material', dispName: 'Material'},
-				   {val: 'workPackage', dispName: 'Work Package'},
+				   {val: 'workPackage', dispName: 'Work package'},
 				   {val: 'deliverable', dispName: 'Deliverable'},
 				   {val: 'plateau', dispName: 'Plateau'}]
 	},
@@ -99,9 +99,9 @@ mxArchiMate4Element.prototype.customProperties = [
 				   {val: 'business', dispName: 'Business'},
 				   {val: 'application', dispName: 'Application'},
 				   {val: 'technology', dispName: 'Technology'},
-				   {val: 'implementation', dispName: 'Implementation and Migration'}]
+				   {val: 'implementation', dispName: 'Implementation and migration'}]
 	},
-	{name: 'archiBadge', dispName: 'Domain Letter', type: 'bool', defVal: false}
+	{name: 'archiBadge', dispName: 'Domain letter', type: 'bool', defVal: false}
 ];
 
 /**

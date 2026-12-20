@@ -135,7 +135,7 @@ mxShapeSysMLPackage.prototype.cst = {
 };
 
 mxShapeSysMLPackage.prototype.customProperties = [
-	{name: 'labelX', dispName: 'Header Width', type: 'float', min:0, defVal:90} 
+	{name: 'labelX', dispName: 'Header width', type: 'float', min:0, defVal:90} 
 ];
 
 mxShapeSysMLPackage.prototype.getConstraints = function(style, w, h)
@@ -243,7 +243,7 @@ mxShapeSysMLPackage2.prototype.cst = {
 };
 
 mxShapeSysMLPackage2.prototype.customProperties = [
-	{name: 'labelX', dispName: 'Header Width', type: 'float', min:0, defVal:90} 
+	{name: 'labelX', dispName: 'Header width', type: 'float', min:0, defVal:90} 
 ];
 
 /**
@@ -644,14 +644,14 @@ mxShapeSysMLItemFlow.prototype.cst = {
 };
 
 mxShapeSysMLItemFlow.prototype.customProperties = [
-	{name: 'flowDir', dispName: 'Flow Direction', type: 'enum',
+	{name: 'flowDir', dispName: 'Flow direction', type: 'enum',
 		enumList:[
 			{val:'n', dispName:'North'},
 			{val:'s', dispName:'South'},
 			{val:'e', dispName:'East'},
 			{val:'w', dispName:'West'}
 		]},
-		{name: 'flowType', dispName: 'Flow Type', type: 'enum',
+		{name: 'flowType', dispName: 'Flow type', type: 'enum',
 			enumList:[
 				{val:'in', dispName:'In'},
 				{val:'out', dispName:'Out'}
@@ -3178,15 +3178,15 @@ mxShapeSysMLPort.prototype.cst = {
 };
 
 mxShapeSysMLPort.prototype.customProperties = [
-	{name: 'sysMLPortType', dispName: 'Port Type', type: 'enum',
+	{name: 'sysMLPortType', dispName: 'Port type', type: 'enum',
 		enumList:[
 			{val:'empty', dispName:'Empty'},
-			{val:'flowN', dispName:'Flow Up'},
-			{val:'flowE', dispName:'Flow Right'},
-			{val:'flowS', dispName:'Flow Down'},
-			{val:'flowW', dispName:'Flow Left'},
-			{val:'doubleH', dispName:'Double Horizontal'},
-			{val:'doubleV', dispName:'Double Vertical'}
+			{val:'flowN', dispName:'Flow up'},
+			{val:'flowE', dispName:'Flow right'},
+			{val:'flowS', dispName:'Flow down'},
+			{val:'flowW', dispName:'Flow left'},
+			{val:'doubleH', dispName:'Double horizontal'},
+			{val:'doubleV', dispName:'Double vertical'}
 		]}
 ];
 

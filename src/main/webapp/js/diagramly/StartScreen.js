@@ -877,7 +877,7 @@ EditorUi.prototype.createStartSplashLayout = function(dlg, skin)
 		card.className = classes.card;
 		var icon = document.createElement('div');
 		icon.className = classes.cardIcon;
-		var img = skin.createStorageIcon(this, this.mode, c.storage);
+		var img = skin.createStorageIcon(this, this.getModeForNewFile(), c.storage);
 
 		if (img != null)
 		{
@@ -1439,6 +1439,7 @@ EditorUi.prototype.createOpenBrowserLayout = function()
 		window.listBrowserFiles(function(filesInfo)
 		{
 			var focused = list.contains(document.activeElement);
+			var previous = chosen;
 			list.textContent = '';
 			rows = [];
 			chosen = null;
@@ -1458,16 +1459,31 @@ EditorUi.prototype.createOpenBrowserLayout = function()
 				}
 			}
 
+			// The chosen row stays chosen after Delete of another one (also
+			// one chosen while the deletion ran), so that Open takes it
+			var kept = null;
+
+			for (var i = 0; i < rows.length && kept == null; i++)
+			{
+				if (previous != null && rows[i].getAttribute('data-title') == previous)
+				{
+					kept = rows[i];
+				}
+			}
+
+			// The focus stays in the list after Delete, the first row (or the
+			// kept one) has it in a dialog that is shown; the chosen row
+			// follows the focus
+			var focus = focused || (document.body.contains(elt) && !elt.contains(document.activeElement) &&
+				!mxClient.IS_TOUCH);
+
 			if (rows.length == 0)
 			{
 				showMessage(mxResources.get('noFiles'));
 			}
-			// The focus stays in the list after Delete, the first row has it
-			// in a dialog that is shown; the chosen row follows the focus
-			else if (focused || (document.body.contains(elt) && !elt.contains(document.activeElement) &&
-				!mxClient.IS_TOUCH))
+			else if (kept != null || focus)
 			{
-				choose(rows[0], true);
+				choose((kept != null) ? kept : rows[0], focus);
 			}
 			else
 			{
@@ -1825,8 +1841,12 @@ EditorUi.prototype.createOpenCreateLayout = function(dlg)
 	}, mxResources.get('where'), skin);
 	body.appendChild(tiles);
 
+	// The chosen place that still loads (see addLogo of the dialog)
+	var loading = false;
+
 	tiles.onChange = function(entry)
 	{
+		loading = entry != null && entry.tile.disabled;
 		primary.disabled = entry == null || entry.tile.disabled;
 	};
 
@@ -1888,15 +1908,21 @@ EditorUi.prototype.createOpenCreateLayout = function(dlg)
 
 	// Enter in the name runs Create with the chosen place (the listener of
 	// the name in the dialog always chose the device), before that listener;
-	// while Create is off (the place still loads or failed) that listener
-	// runs as before
+	// while the chosen place still loads Enter does nothing, as Create (that
+	// listener would create the file on the device while the dialog shows
+	// the place); with no place chosen (it failed) that listener runs as
+	// before
 	elt.addEventListener('keypress', function(evt)
 	{
-		if (evt.keyCode == 13 && evt.target == c.name && !primary.disabled)
+		if (evt.keyCode == 13 && evt.target == c.name && (!primary.disabled || loading))
 		{
 			evt.stopPropagation();
 			evt.preventDefault();
-			primary.click();
+
+			if (!primary.disabled)
+			{
+				primary.click();
+			}
 		}
 	}, true);
 

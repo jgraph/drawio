@@ -90,11 +90,13 @@ var LibavoidRouting =
 	// The other routing input of the edge ends: the fixed connection points
 	// (fixedConstraint), the snapToPoint anchors (snapPoints, from the points
 	// or the shape of the terminal) and the jetty sizes (jettyFor), plus the
-	// routing flag itself, so that turning it on routes the edge, and the
-	// spacing of the edge (spacingFor).
+	// routing flag itself, so that turning it on routes the edge, the
+	// spacing of the edge (spacingFor) and the distance of its lane
+	// (edgeSpacingFor).
 	endStyles: ['exitX', 'exitY', 'exitPerimeter', 'entryX', 'entryY',
 		'entryPerimeter', 'snapToPoint', 'points', 'shape', 'jettySize',
-		'sourceJettySize', 'targetJettySize', 'libavoidRouting', 'libavoidSpacing'],
+		'sourceJettySize', 'targetJettySize', 'libavoidRouting', 'libavoidSpacing',
+		'libavoidEdgeSpacing'],
 
 	// The arrows and their sizes, routing input of an edge only for an end
 	// with jettySize=auto (jettyFor).
@@ -189,9 +191,16 @@ LibavoidRouting.run = function(editorUi, opts, done)
 
 			var edgeCells = LibavoidRouting.getTargetEdges(graph);
 
+			// The auto-routed edges in lanes next to the selected ones are
+			// solved with them (addLaneEdges), else a lane routed alone takes
+			// the line of the others and is drawn on top of them. Only their
+			// routes change, not their styles or ends (routeCells)
+			var lanes = LibavoidRouting.addLaneEdges(graph, edgeCells);
+			var context = (lanes.length > edgeCells.length) ? lanes.slice(edgeCells.length) : null;
+
 			editorUi.executeLayout(function()
 			{
-				LibavoidRouting.routeCells(graph, Avoid, edgeCells, opts, true);
+				LibavoidRouting.routeCells(graph, Avoid, edgeCells, opts, true, context);
 			}, false, function()
 			{
 				finish(true);
@@ -447,6 +456,17 @@ LibavoidRouting.installAutoRouting = function(editorUi)
 		}
 	});
 
+	// A deleted edge in a lane leaves room for the others (rerouteRemovedLanes)
+	graph.addListener(mxEvent.CELLS_REMOVED, function(sender, evt)
+	{
+		var cells = evt.getProperty('cells');
+
+		if (cells != null)
+		{
+			LibavoidRouting.rerouteRemovedLanes(graph, cells);
+		}
+	});
+
 	// Edge reconnected to a different terminal.
 	graph.addListener(mxEvent.CELL_CONNECTED, function(sender, evt)
 	{
@@ -614,9 +634,11 @@ LibavoidRouting.installAutoRouting = function(editorUi)
 
 	// A shape moved or resized => re-route flagged edges that are affected: the
 	// ones CONNECTED to it, plus any whose route the shape now overlaps (an
-	// obstacle dropped onto an edge) or just vacated. autoReroute parks the solve
-	// until this edit's BEFORE_UNDO (after any childLayout of the gesture has
-	// run), still atomic with the move (one undo).
+	// obstacle dropped onto an edge) or just vacated. An edge that a move
+	// carried along with both its ends, clear of every shape that stayed, keeps
+	// its translated route, as in the move preview (getRigidEdges). autoReroute
+	// parks the solve until this edit's BEFORE_UNDO (after any childLayout of
+	// the gesture has run), still atomic with the move (one undo).
 	var onMoveResize = function(sender, evt)
 	{
 		var cells = evt.getProperty('cells');
@@ -642,7 +664,8 @@ LibavoidRouting.installAutoRouting = function(editorUi)
 
 			moved.push(cells[i]);
 
-			// Connected auto-edges always re-route.
+			// Connected auto-edges re-route, unless the move carried them
+			// along rigidly (getRigidEdges below).
 			var edges = model.getEdges(cells[i]);
 
 			for (j = 0; j < edges.length; j++)
@@ -685,11 +708,19 @@ LibavoidRouting.installAutoRouting = function(editorUi)
 
 		LibavoidRouting.collectOverlappingEdges(graph, regions, map);
 
+		// A move (not a resize or an arrange, which leave the edges where they
+		// are) keeps the edges it carried along rigidly, as the preview does
+		// (solveMovePreview). Not under a childLayout container: its layout
+		// runs at BEFORE_UNDO and may place the ends anew.
+		var rigid = (dx != null && dy != null && previous == null &&
+			!LibavoidRouting.anyInLayoutContainer(graph, cells)) ?
+			LibavoidRouting.getRigidEdges(graph, cells, map) : null;
+
 		// Re-route the affected edges (routeCells uses the same configured strategy as
 		// the live preview, so the dropped route matches what was previewed). The moved
 		// vertices ride along so the parked flush can re-expand the affected set
-		// against their POST-childLayout positions.
-		LibavoidRouting.autoReroute(graph, values(map), moved);
+		// against their POST-childLayout positions, without the rigid edges.
+		LibavoidRouting.autoReroute(graph, values(map), moved, rigid);
 	};
 
 	graph.addListener(mxEvent.CELLS_MOVED, onMoveResize);
@@ -852,8 +883,9 @@ LibavoidRouting.installAutoRouting = function(editorUi)
  * on commit (drag-end / insert), not per frame. edgeBounds is an optional array of
  * the auto-edges with their route bounds (getAutoEdgeBounds) collected before, so
  * the shape-move preview walks the cells once per drag (getMovePreviewCache).
+ * skip (optional) holds edges by id that are never added (getRigidEdges).
  */
-LibavoidRouting.collectOverlappingEdges = function(graph, regions, map, edgeBounds)
+LibavoidRouting.collectOverlappingEdges = function(graph, regions, map, edgeBounds, skip)
 {
 	if (regions == null || regions.length == 0)
 	{
@@ -869,7 +901,7 @@ LibavoidRouting.collectOverlappingEdges = function(graph, regions, map, edgeBoun
 		var bb = edgeBounds[i].bounds;
 		var id = c.getId();
 
-		if (map[id] != null)
+		if (map[id] != null || (skip != null && skip[id] != null))
 		{
 			continue;
 		}
@@ -1136,8 +1168,12 @@ LibavoidRouting.createStyleFilter = function(graph, keys)
  * positions (see flushReroute). An edge-less park only matters when such a
  * vertex sits under a live layout container — anywhere else nothing moves
  * after the event — so plain-canvas gestures skip the parking entirely.
+ *
+ * rigid (optional) holds the edges by id that a move carried along rigidly
+ * (getRigidEdges): the flush does not add them again by their overlap with
+ * the moved vertices.
  */
-LibavoidRouting.autoReroute = function(graph, edgeCells, vertexCells)
+LibavoidRouting.autoReroute = function(graph, edgeCells, vertexCells, rigid)
 {
 	var hasEdges = (edgeCells != null && edgeCells.length > 0);
 
@@ -1145,12 +1181,12 @@ LibavoidRouting.autoReroute = function(graph, edgeCells, vertexCells)
 	{
 		if (hasEdges || LibavoidRouting.anyInLayoutContainer(graph, vertexCells))
 		{
-			LibavoidRouting.parkReroute(graph, edgeCells, vertexCells);
+			LibavoidRouting.parkReroute(graph, edgeCells, vertexCells, rigid);
 		}
 	}
 	else if (hasEdges)
 	{
-		LibavoidRouting.solveReroute(graph, edgeCells);
+		LibavoidRouting.solveReroute(graph, edgeCells, rigid);
 	}
 };
 
@@ -1185,9 +1221,10 @@ LibavoidRouting.anyInLayoutContainer = function(graph, cells)
  * resolved and measured NOW as well as at flush time: at park time the chain
  * and bounds still reflect the pre-layout state (a vertex dragged OUT of a
  * stack records the container it left before resizeParent shrinks it), the
- * flush adds the post-layout boxes.
+ * flush adds the post-layout boxes. rigid (optional, by id) adds to the edges
+ * that the flush leaves out of its overlap test (see autoReroute).
  */
-LibavoidRouting.parkReroute = function(graph, edgeCells, vertexCells)
+LibavoidRouting.parkReroute = function(graph, edgeCells, vertexCells, rigid)
 {
 	var pending = graph.__libavoidPendingReroute;
 	var i;
@@ -1196,7 +1233,15 @@ LibavoidRouting.parkReroute = function(graph, edgeCells, vertexCells)
 	{
 		pending = graph.__libavoidPendingReroute = {edges: Object.create(null),
 			vertices: Object.create(null), containers: Object.create(null),
-			regions: []};
+			regions: [], rigid: Object.create(null)};
+	}
+
+	if (rigid != null)
+	{
+		for (var id in rigid)
+		{
+			pending.rigid[id] = rigid[id];
+		}
 	}
 
 	if (edgeCells != null)
@@ -1282,7 +1327,9 @@ LibavoidRouting.addLayoutContainers = function(graph, cell, containers, regions)
  * CELLS_MOVED fires before the reparent) — become overlap regions, so edges
  * whose obstacles the layout shifted (a stack re-flowing its items,
  * resizeParent growing the container) are caught even though those writes fire
- * no graph events. Cleared before solving so a listener firing mid-flush
+ * no graph events. Edges that a move carried along rigidly (pending.rigid)
+ * are not added by their overlap, as they rode along with the moved vertices
+ * (getRigidEdges). Cleared before solving so a listener firing mid-flush
  * starts a new cycle instead of extending this one.
  */
 LibavoidRouting.flushReroute = function(graph)
@@ -1322,7 +1369,7 @@ LibavoidRouting.flushReroute = function(graph)
 		}
 	}
 
-	LibavoidRouting.collectOverlappingEdges(graph, regions, pending.edges);
+	LibavoidRouting.collectOverlappingEdges(graph, regions, pending.edges, null, pending.rigid);
 
 	var edges = [];
 
@@ -1331,7 +1378,7 @@ LibavoidRouting.flushReroute = function(graph)
 		edges.push(pending.edges[id]);
 	}
 
-	LibavoidRouting.solveReroute(graph, edges);
+	LibavoidRouting.solveReroute(graph, edges, pending.rigid);
 };
 
 /**
@@ -1339,9 +1386,12 @@ LibavoidRouting.flushReroute = function(graph)
  * WASM is already warm (so it merges into the caller's ongoing edit for atomic
  * undo), else deferred until the loader resolves (cold start, first use only).
  * Writes only waypoints — the edge already carries orthogonalEdgeStyle (paired
- * with the flag), so no style churn per move.
+ * with the flag), so no style churn per move. skip (optional) holds the edges
+ * by id that a move carried along rigidly (getRigidEdges): the edges in lanes
+ * near the given ones (addLaneEdges) are taken without them, so that they
+ * keep the route that the preview of the move showed.
  */
-LibavoidRouting.solveReroute = function(graph, edgeCells)
+LibavoidRouting.solveReroute = function(graph, edgeCells, skip)
 {
 	if (edgeCells == null || edgeCells.length == 0)
 	{
@@ -1376,6 +1426,7 @@ LibavoidRouting.solveReroute = function(graph, edgeCells)
 			return;
 		}
 
+		live = LibavoidRouting.addLaneEdges(graph, live, skip);
 		model.beginUpdate();
 
 		try
@@ -1401,6 +1452,229 @@ LibavoidRouting.solveReroute = function(graph, edgeCells)
 	{
 		window.__libavoidReady.then(run);
 	}
+};
+
+/**
+ * A deleted edge in a lane (edgeSpacingFor) leaves room for the others: the
+ * edges in lanes whose routes overlap the box of the two terminals it had and
+ * of its route as drawn, grown by its distance, are solved again, in the same
+ * edit (one undo brings all of them back). Only edges in lanes, so that a
+ * delete changes nothing else. A removed edge keeps its terminals
+ * (mxChildChange.connect), and the view keeps its state until the edit ends
+ * (the model's CHANGE), so its waypoints and free ends count too (review of
+ * the lanes, December 2026: a lane next to a deleted edge with a free end
+ * kept its place). An approximation: lanes in the box away from the route are
+ * solved again too (with the same neighbours they keep their lanes), and an
+ * edge that is not drawn (in a collapsed container) counts only with its
+ * terminals.
+ */
+LibavoidRouting.rerouteRemovedLanes = function(graph, cells)
+{
+	var model = graph.getModel();
+	var regions = [];
+
+	for (var i = 0; i < cells.length; i++)
+	{
+		var c = cells[i];
+
+		if (c != null && model.isEdge(c) && !model.contains(c))
+		{
+			var style = graph.getCellStyle(c);
+			var spacing = (mxUtils.getValue(style, LibavoidRouting.STYLE, null) == '1') ?
+				LibavoidRouting.edgeSpacingFor(style) : null;
+			var box = null;
+
+			for (var k = 0; k < 2 && spacing != null; k++)
+			{
+				var t = c.getTerminal(k == 0);
+				var b = (t != null && model.contains(t)) ?
+					LibavoidRouting.getAbsoluteObstacleBounds(graph, t) : null;
+
+				if (b != null)
+				{
+					box = (box == null) ? {x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h} :
+						{x0: Math.min(box.x0, b.x), y0: Math.min(box.y0, b.y),
+						x1: Math.max(box.x1, b.x + b.w), y1: Math.max(box.y1, b.y + b.h)};
+				}
+			}
+
+			// The route as drawn, in absolute model coordinates
+			var state = (spacing != null && graph.view != null) ? graph.view.getState(c) : null;
+			var pts = (state != null) ? state.absolutePoints : null;
+
+			for (k = 0; pts != null && k < pts.length; k++)
+			{
+				if (pts[k] != null)
+				{
+					var px = pts[k].x / graph.view.scale - graph.view.translate.x;
+					var py = pts[k].y / graph.view.scale - graph.view.translate.y;
+
+					box = (box == null) ? {x0: px, y0: py, x1: px, y1: py} :
+						{x0: Math.min(box.x0, px), y0: Math.min(box.y0, py),
+						x1: Math.max(box.x1, px), y1: Math.max(box.y1, py)};
+				}
+			}
+
+			if (box != null)
+			{
+				regions.push({x: box.x0 - spacing, y: box.y0 - spacing,
+					width: box.x1 - box.x0 + 2 * spacing, height: box.y1 - box.y0 + 2 * spacing});
+			}
+		}
+	}
+
+	if (regions.length > 0)
+	{
+		var found = Object.create(null);
+		var lanes = [];
+
+		LibavoidRouting.collectOverlappingEdges(graph, regions, found);
+
+		for (var id in found)
+		{
+			if (LibavoidRouting.edgeSpacingFor(graph.getCellStyle(found[id])) != null)
+			{
+				lanes.push(found[id]);
+			}
+		}
+
+		LibavoidRouting.autoReroute(graph, lanes);
+	}
+};
+
+/**
+ * Returns the given auto-routed edges and the edges in lanes (edgeSpacingFor)
+ * whose route bounds (edgeRouteBounds, grown by the larger distance of the
+ * two lanes) overlap those of the edges in lanes among them, and those of the
+ * edges added, so that libavoid sees all edges whose lanes it nudges apart.
+ * Auto-routed edges without a lane are added where they overlap one (grown
+ * by its distance), without searching on from them. A given edge without a
+ * lane adds the edges in lanes that it overlaps (grown by their distance),
+ * and the search goes on from those: re-routed alone, it would take the line
+ * that a lane next to it left to it (review of the lanes, December 2026). At
+ * most maxLaneEdges edges; the given edges if no edge of the model has the
+ * key of the lanes (a test of the style strings, createStyleFilter), so other
+ * edges route as before. skip (optional) holds edges by id that are never
+ * added, the ones a move carried along rigidly (getRigidEdges, as in
+ * collectOverlappingEdges).
+ */
+LibavoidRouting.addLaneEdges = function(graph, edgeCells, skip)
+{
+	var inLanes = Object.create(null);
+	var count = 0;
+	var i, j;
+
+	for (i = 0; i < edgeCells.length; i++)
+	{
+		var spacing = LibavoidRouting.edgeSpacingFor(graph.getCellStyle(edgeCells[i]));
+
+		if (spacing != null)
+		{
+			inLanes[edgeCells[i].getId()] = spacing;
+			count++;
+		}
+	}
+
+	if (count >= LibavoidRouting.maxLaneEdges || (count == 0 && !LibavoidRouting.hasLaneEdges(graph)))
+	{
+		return edgeCells;
+	}
+
+	var given = Object.create(null);
+
+	for (i = 0; i < edgeCells.length; i++)
+	{
+		given[edgeCells[i].getId()] = true;
+	}
+
+	// Candidates are the other auto-routed edges. Those without the key are
+	// taken where they overlap a lane, so that libavoid sees them together
+	// (else the lane takes the line of the one without the key and is drawn
+	// on top of it), but the search does not go on from them. The given ones
+	// without the key take only lanes (spacing null in the group)
+	var group = [];
+	var candidates = [];
+	var all = LibavoidRouting.getAutoEdgeBounds(graph);
+
+	for (i = 0; i < all.length; i++)
+	{
+		var c = all[i].cell;
+
+		if (given[c.getId()] === true)
+		{
+			group.push({bounds: all[i].bounds, spacing: (inLanes[c.getId()] != null) ? inLanes[c.getId()] : null});
+		}
+		else if (skip == null || skip[c.getId()] == null)
+		{
+			candidates.push({cell: c, bounds: all[i].bounds,
+				spacing: LibavoidRouting.edgeSpacingFor(graph.getCellStyle(c))});
+		}
+	}
+
+	// Breadth first: each bound of the group (the given edges, then the edges
+	// in lanes added) is tested once against the candidates left,
+	// so the work is at most the group times the candidates
+	var result = edgeCells.slice();
+
+	for (j = 0; j < group.length && count < LibavoidRouting.maxLaneEdges; j++)
+	{
+		var g = group[j].bounds;
+
+		for (i = 0; i < candidates.length && count < LibavoidRouting.maxLaneEdges; i++)
+		{
+			var cand = candidates[i];
+
+			if (cand == null || (cand.spacing == null && group[j].spacing == null))
+			{
+				continue;
+			}
+
+			var d = Math.max((group[j].spacing != null) ? group[j].spacing : 0,
+				(cand.spacing != null) ? cand.spacing : 0);
+			var bb = cand.bounds;
+
+			if (bb != null && bb.x - d <= g.x + g.width && g.x <= bb.x + bb.width + d &&
+				bb.y - d <= g.y + g.height && g.y <= bb.y + bb.height + d)
+			{
+				result.push(cand.cell);
+				candidates[i] = null;
+				count++;
+
+				if (cand.spacing != null)
+				{
+					group.push({bounds: bb, spacing: cand.spacing});
+				}
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * True if an auto-routed edge of the model may be in a lane (edgeSpacingFor):
+ * its style string names libavoidEdgeSpacing, or a style of the stylesheet
+ * sets it (createStyleFilter over getFlaggedCells). No style is resolved, so
+ * a model without lanes costs a test of the style strings of its routed
+ * edges (addLaneEdges).
+ */
+LibavoidRouting.hasLaneEdges = function(graph)
+{
+	var model = graph.getModel();
+	var index = LibavoidRouting.getFlaggedCells(graph);
+	var keyed = LibavoidRouting.createStyleFilter(graph, ['libavoidEdgeSpacing']);
+
+	for (var id in index.cells)
+	{
+		var c = index.cells[id];
+
+		if (model.getCell(id) == c && model.isEdge(c) && keyed(c) && index.flagged(c))
+		{
+			return true;
+		}
+	}
+
+	return false;
 };
 
 /**
@@ -1803,6 +2077,41 @@ LibavoidRouting.spacingFor = function(style)
 };
 
 /**
+ * Distance between the lanes of auto-routed edges (the edgeSpacing of the
+ * routing core, model px) from the libavoidEdgeSpacing style of the edge, or
+ * null. Edges with it that would lie on top of each other are solved together
+ * and nudged apart by libavoid (computeRoutesIndependent, addLaneEdges); edges
+ * without it route as before. Positive finite numbers only, at least 1 and at
+ * most 999 (AvoidRouting.maxEdgeSpacing), as the style of a crafted diagram
+ * could set any number.
+ */
+LibavoidRouting.edgeSpacingFor = function(style)
+{
+	var value = parseFloat(mxUtils.getValue(style, 'libavoidEdgeSpacing', null));
+
+	return (isFinite(value) && value > 0) ? Math.min(999, Math.max(1, value)) : null;
+};
+
+/**
+ * Largest number of edges with lanes (edgeSpacingFor) that a re-route adds
+ * (addLaneEdges): the lanes of a solve grow with the edges whose routes
+ * overlap, and a solve grows with more than the square of its connectors.
+ */
+LibavoidRouting.maxLaneEdges = 50;
+
+/**
+ * Number of edges that the buckets of computeRoutes can always take from
+ * other buckets (laneContext). Above it a bucket takes at most as many as it
+ * has itself, and all buckets together at most as many as there are edges. At
+ * a shape with many edges every bucket takes nearly all of them, so a crafted
+ * diagram with many clearances (libavoidSpacing) solved all edges once per
+ * clearance: 300 edges with 15 clearances took 53 s instead of 0.3 s (release
+ * check of 33.0.4). Enough for 48 edges at one shape, the most in real
+ * diagrams, with five clearances.
+ */
+LibavoidRouting.maxLaneContext = 200;
+
+/**
  * True if the view renders the given cell (mxGraphView.validateCell): the cell
  * and its ancestors up to the view's root are visible and no ancestor below
  * that root is collapsed. Unlike a view state, this also holds for a cell
@@ -1878,6 +2187,9 @@ LibavoidRouting.samePoints = function(a, b)
  * update (executeLayout for the menu, a plain beginUpdate for auto). When
  * setStyle is true, also forces orthogonalEdgeStyle (the menu converts edges);
  * auto-routing leaves the style alone (the flag already pairs with it).
+ * The optional context edges are solved and written with the given ones (the
+ * lanes next to them, see run), but keep their styles and the ends of their
+ * routes (no resetRouteEnds, no style pass).
  *
  * @returns {boolean} whether any edge was routed.
  */
@@ -1904,12 +2216,28 @@ LibavoidRouting.danglingPoint = function(graph, edge, source)
 	return {x: p.x + off.x, y: p.y + off.y};
 };
 
-LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle)
+LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle, context)
 {
 	var model = graph.getModel();
 	var vertices = LibavoidRouting.collectVertices(graph);
 	var byId = Object.create(null);
-	var edges = LibavoidRouting.createRouteEdges(graph, vertices, edgeCells, byId);
+	var hasContext = context != null && context.length > 0;
+	var edges = LibavoidRouting.createRouteEdges(graph, vertices,
+		(hasContext) ? edgeCells.concat(context) : edgeCells, byId);
+	var own = null;
+
+	if (hasContext)
+	{
+		own = Object.create(null);
+
+		for (var j = 0; j < edgeCells.length; j++)
+		{
+			if (edgeCells[j] != null)
+			{
+				own[edgeCells[j].getId()] = true;
+			}
+		}
+	}
 
 	if (edges.length == 0)
 	{
@@ -1921,7 +2249,10 @@ LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle)
 	// fixed connection points that the user sets
 	if (opts != null && (opts.resetConnectionPoints || opts.facingSides))
 	{
-		LibavoidRouting.resetRouteEnds(vertices, edges, opts.facingSides, !opts.resetConnectionPoints);
+		LibavoidRouting.resetRouteEnds(vertices, (own == null) ? edges : edges.filter(function(e)
+		{
+			return own[e.id] === true;
+		}), opts.facingSides, !opts.resetConnectionPoints);
 	}
 
 	// Route via the configured strategy (independentRouting). Independent per-edge
@@ -1980,20 +2311,26 @@ LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle)
 		routedEdges.push(edge);
 	}
 
-	if (routedEdges.length > 0 && setStyle)
+	// The context edges keep their styles
+	var styled = (own == null) ? routedEdges : routedEdges.filter(function(edge)
+	{
+		return own[edge.getId()] === true;
+	});
+
+	if (styled.length > 0 && setStyle)
 	{
 		// Keep orthogonalEdgeStyle (libavoid is already orthogonal) so segments
 		// stay draggable; leave endpoints floating — each route meets a shape at
 		// a side midpoint, which is where a floating orthogonal endpoint connects.
-		graph.setCellStyles(mxConstants.STYLE_EDGE, 'orthogonalEdgeStyle', routedEdges);
-		graph.setCellStyles(mxConstants.STYLE_CURVED, '0', routedEdges);
+		graph.setCellStyles(mxConstants.STYLE_EDGE, 'orthogonalEdgeStyle', styled);
+		graph.setCellStyles(mxConstants.STYLE_CURVED, '0', styled);
 
 		// One corner style for all routed edges (opts.corners of the tile
 		// Connectors only of Arrange my diagram), else the corners stay
 		if (opts != null && (opts.corners == 'rounded' || opts.corners == 'sharp'))
 		{
 			graph.setCellStyles(mxConstants.STYLE_ROUNDED,
-				(opts.corners == 'rounded') ? '1' : '0', routedEdges);
+				(opts.corners == 'rounded') ? '1' : '0', styled);
 		}
 
 		// The routes ignored the fixed connection points (see resetRouteEnds)
@@ -2001,7 +2338,7 @@ LibavoidRouting.routeCells = function(graph, Avoid, edgeCells, opts, setStyle)
 		{
 			for (var i = 0; i < LibavoidRouting.connectionPointKeys.length; i++)
 			{
-				graph.setCellStyles(LibavoidRouting.connectionPointKeys[i], null, routedEdges);
+				graph.setCellStyles(LibavoidRouting.connectionPointKeys[i], null, styled);
 			}
 		}
 	}
@@ -2173,7 +2510,8 @@ LibavoidRouting.createRouteEdges = function(graph, vertices, edgeCells, byId, of
 				targetSides: tVertex ? LibavoidRouting.maskSides(st, graph.getCellStyle(t), false) : null,
 				sourceJetty: sVertex ? LibavoidRouting.jettyFor(st, true) : 0,
 				targetJetty: tVertex ? LibavoidRouting.jettyFor(st, false) : 0,
-				shapeBufferDistance: LibavoidRouting.spacingFor(st)});
+				shapeBufferDistance: LibavoidRouting.spacingFor(st),
+				edgeSpacing: LibavoidRouting.edgeSpacingFor(st)});
 			byId[c.getId()] = c;
 		}
 	}
@@ -2987,6 +3325,163 @@ LibavoidRouting.edgeRouteBounds = function(graph, edge)
 	return {x: minX, y: minY, width: maxX - minX, height: maxY - minY};
 };
 
+/**
+ * The boxes that the routing core routes around for the given obstacles
+ * (vertices of collectVertices or addTerminalVertex, absolute model coords):
+ * a shape with its label outside (labelPerimeter=1) grown to the label, and
+ * the label itself (AvoidRouting.withOutsideLabels); a turned shape as the
+ * box it is drawn in (AvoidRouting.obstacleBounds). Boxes {x, y, w, h} for
+ * isRouteClear.
+ */
+LibavoidRouting.getDrawnObstacles = function(vertices)
+{
+	var boxes = AvoidRouting.withOutsideLabels(vertices, []).vertices;
+	var result = [];
+
+	for (var i = 0; i < boxes.length; i++)
+	{
+		result.push(AvoidRouting.obstacleBounds(boxes[i]));
+	}
+
+	return result;
+};
+
+/**
+ * True if the route of the edge, moved by dx, dy, keeps the routing gap (its
+ * spacing, else shapeBufferDistance) to every one of the given obstacles
+ * ({x, y, w, h}, absolute model coords, the drawn boxes of
+ * getDrawnObstacles). The test of a rigid move, shared by the move preview
+ * (solveMovePreview) and the drop (getRigidEdges): only a shape that did not
+ * move can newly conflict with a route that moved along with both its ends.
+ * The route is its bounding box (edgeRouteBounds): an over-approximation
+ * that re-routes more often than needed, never less; an edge without route
+ * bounds is never clear.
+ */
+LibavoidRouting.isRouteClear = function(graph, edge, dx, dy, obstacles)
+{
+	var bb = LibavoidRouting.edgeRouteBounds(graph, edge);
+
+	if (bb == null)
+	{
+		return false;
+	}
+
+	var eb = LibavoidRouting.spacingFor(graph.getCellStyle(edge));
+	eb = (eb != null) ? eb : LibavoidRouting.shapeBufferDistance;
+
+	for (var i = 0; i < obstacles.length; i++)
+	{
+		var o = obstacles[i];
+
+		if (bb.x + dx <= o.x + o.w + eb && o.x - eb <= bb.x + dx + bb.width &&
+			bb.y + dy <= o.y + o.h + eb && o.y - eb <= bb.y + dy + bb.height)
+		{
+			return false;
+		}
+	}
+
+	return true;
+};
+
+/**
+ * The auto-edges of map that a move (CELLS_MOVED) carried along rigidly, the
+ * same rule as the move preview (solveMovePreview): the edge and both its
+ * terminals (vertices) moved by the one offset, as each of them or one of its
+ * ancestors is among the moved cells, and the moved route keeps the routing
+ * gap to every shape that stayed (isRouteClear). Their translated route is
+ * what the preview showed, so they are removed from map and not routed again;
+ * returns them by id, or null if there are none. Called after the move, so
+ * the geometries in the model are already the moved ones. Cells not in the
+ * model (the copies of a cloning move, added later) never count.
+ */
+LibavoidRouting.getRigidEdges = function(graph, cells, map)
+{
+	var model = graph.getModel();
+	var ids = Object.create(null);
+	var candidates = [];
+	var id, i, s, t;
+
+	for (i = 0; i < cells.length; i++)
+	{
+		if (cells[i] != null && model.contains(cells[i]))
+		{
+			ids[cells[i].getId()] = true;
+		}
+	}
+
+	var isMoved = function(cell)
+	{
+		while (cell != null)
+		{
+			if (ids[cell.getId()])
+			{
+				return true;
+			}
+
+			cell = model.getParent(cell);
+		}
+
+		return false;
+	};
+
+	for (id in map)
+	{
+		s = model.getTerminal(map[id], true);
+		t = model.getTerminal(map[id], false);
+
+		if (s != null && t != null && model.isVertex(s) && model.isVertex(t) &&
+			model.contains(map[id]) && isMoved(map[id]) && isMoved(s) && isMoved(t))
+		{
+			candidates.push(map[id]);
+		}
+	}
+
+	if (candidates.length == 0)
+	{
+		return null;
+	}
+
+	// The obstacles of the solve (collectVertices plus the transparentBounds
+	// terminals of the affected edges) that did not move.
+	var vertices = LibavoidRouting.collectVertices(graph);
+	var added = Object.create(null);
+	var stationary = [];
+
+	for (id in map)
+	{
+		LibavoidRouting.addTerminalVertex(graph, vertices, added,
+			model.getTerminal(map[id], true));
+		LibavoidRouting.addTerminalVertex(graph, vertices, added,
+			model.getTerminal(map[id], false));
+	}
+
+	for (i = 0; i < vertices.length; i++)
+	{
+		var c = model.getCell(vertices[i].id);
+
+		if (c == null || !isMoved(c))
+		{
+			stationary.push(vertices[i]);
+		}
+	}
+
+	stationary = LibavoidRouting.getDrawnObstacles(stationary);
+	var rigid = null;
+
+	for (i = 0; i < candidates.length; i++)
+	{
+		if (LibavoidRouting.isRouteClear(graph, candidates[i], 0, 0, stationary))
+		{
+			id = candidates[i].getId();
+			rigid = (rigid != null) ? rigid : Object.create(null);
+			rigid[id] = candidates[i];
+			delete map[id];
+		}
+	}
+
+	return rigid;
+};
+
 // ── Live endpoint-drag preview (tier 2) ──────────────────────────────────────
 // While the user drags an edge's source/target handle, route the dashed preview
 // EXACTLY the way the drop commits. Wired from mxEdgeSegmentHandler.getPreviewPoints
@@ -3702,9 +4197,12 @@ LibavoidRouting.getMovePreviewCache = function(graph, handler)
 			}
 		}
 
+		// The stationary shapes as drawn (isRouteClear); the solve takes
+		// vertices as they are.
 		cache = {moving: moving, connected: connected,
 			edgeBounds: LibavoidRouting.getAutoEdgeBounds(graph),
-			vertices: vertices, movingIndex: movingIndex, stationary: stationary};
+			vertices: vertices, movingIndex: movingIndex,
+			stationary: LibavoidRouting.getDrawnObstacles(stationary)};
 
 		cache.listener = function()
 		{
@@ -3845,7 +4343,6 @@ LibavoidRouting.solveMovePreview = function(graph, handler, mdx, mdy)
 		}
 	}
 
-	var buffer = LibavoidRouting.shapeBufferDistance;
 	var edgeArray = [];
 	var byId = Object.create(null);
 
@@ -3891,34 +4388,12 @@ LibavoidRouting.solveMovePreview = function(graph, handler, mdx, mdy)
 		// of a stationary obstacle (only those can newly conflict; everything
 		// moving keeps its relative geometry). Only applies with two vertex ends;
 		// a dangling end's free point stays put, so always re-solve those.
+		// The drop keeps the same edges (getRigidEdges in onMoveResize).
 		if (sVertex && tVertex &&
-			handler.isCellMoving(c) && handler.isCellMoving(s) && handler.isCellMoving(t))
+			handler.isCellMoving(c) && handler.isCellMoving(s) && handler.isCellMoving(t) &&
+			LibavoidRouting.isRouteClear(graph, c, mdx, mdy, stationary))
 		{
-			var bb = LibavoidRouting.edgeRouteBounds(graph, c);
-
-			if (bb != null)
-			{
-				var hit = false;
-				var eb = LibavoidRouting.spacingFor(graph.getCellStyle(c));
-				eb = (eb != null) ? eb : buffer;
-
-				for (i = 0; i < stationary.length; i++)
-				{
-					var o = stationary[i];
-
-					if (bb.x + mdx <= o.x + o.w + eb && o.x - eb <= bb.x + mdx + bb.width &&
-						bb.y + mdy <= o.y + o.h + eb && o.y - eb <= bb.y + mdy + bb.height)
-					{
-						hit = true;
-						break;
-					}
-				}
-
-				if (!hit)
-				{
-					continue;
-				}
-			}
+			continue;
 		}
 
 		var est = graph.getCellStyle(c);
@@ -3934,7 +4409,8 @@ LibavoidRouting.solveMovePreview = function(graph, handler, mdx, mdy)
 			targetSides: tVertex ? LibavoidRouting.maskSides(est, graph.getCellStyle(t), false) : null,
 			sourceJetty: sVertex ? LibavoidRouting.jettyFor(est, true) : 0,
 			targetJetty: tVertex ? LibavoidRouting.jettyFor(est, false) : 0,
-			shapeBufferDistance: LibavoidRouting.spacingFor(est)});
+			shapeBufferDistance: LibavoidRouting.spacingFor(est),
+			edgeSpacing: LibavoidRouting.edgeSpacingFor(est)});
 		byId[c.getId()] = c;
 	}
 
@@ -4503,25 +4979,155 @@ LibavoidRouting.computeRoutes = function(Avoid, vertices, edges, opts)
 			}
 		}
 
+		// Edges in lanes (edgeSpacing, see edgeSpacingFor) stay in the bucket
+		// of their clearance: the core nudges them apart from the others in it,
+		// and from those of other buckets next to them (laneContext)
 		(buckets[eff] = buckets[eff] || []).push(e);
 	}
 
 	var out = Object.create(null);
+	var context = LibavoidRouting.laneContext(byId, buckets);
 
 	for (var key in buckets)
 	{
-		var r = AvoidRouting.computeRoutes(Avoid, vertices, buckets[key], {
+		var extra = (context != null) ? context[key] : null;
+		var r = AvoidRouting.computeRoutes(Avoid, vertices,
+			(extra != null) ? buckets[key].concat(extra.edges) : buckets[key], {
 			shapeBufferDistance: parseFloat(key),
 			idealNudgingDistance: nudge
 		});
 
 		for (var id in r)
 		{
-			out[id] = r[id];
+			if (extra == null || extra.ids[id] !== true)
+			{
+				out[id] = r[id];
+			}
 		}
 	}
 
 	return out;
+};
+
+/**
+ * The edges of other buckets of computeRoutes that a bucket with edges in
+ * lanes (edgeSpacing) solves with its own as {key: {edges, ids}}, or null:
+ * the core nudges its lanes apart from them too, and their routes of that
+ * solve are dropped, as each edge keeps the route of its own bucket. Else
+ * two lanes with different clearances (libavoidSpacing, or a gap that caps
+ * it) were each solved alone and drawn on the same line (review of the
+ * lanes, December 2026). Taken are the edges whose corridor (the box of
+ * their ends, a shape or a free point) lies within the larger edge spacing
+ * of the corridor of an edge in a lane of the bucket. An approximation: a
+ * route that leaves the box of its ends (a detour) is missed where it does,
+ * an edge taken routes with the clearance of the bucket, so that the lanes
+ * of the two solves may differ by the difference of the clearances, and the
+ * neighbours of an edge taken in its own bucket are not taken. Buckets
+ * without lanes take none, so that their edges route as before. The work is
+ * the edges in lanes times all edges, and only with two or more buckets.
+ * A bucket takes at most as many edges as it has itself, and all buckets
+ * together at most as many as there are edges (maxLaneContext if that is
+ * more), from the smallest clearance up, so that all solves of a large
+ * diagram together have at most twice its edges. A bucket that needs more
+ * takes none: its lanes are nudged apart from each other only and can lie on
+ * the line of a lane with another clearance.
+ */
+LibavoidRouting.laneContext = function(byId, buckets)
+{
+	// In the order of the clearances, not of the edges: the preview and the
+	// commit give the edges in different orders
+	var keys = Object.keys(buckets).sort(function(a, b) { return a - b; });
+
+	if (keys.length < 2)
+	{
+		return null;
+	}
+
+	// The box of the ends of an edge in absolute coordinates, or null
+	var corridor = function(e)
+	{
+		var box = null;
+		var ends = [AvoidRouting.obstacleBounds(byId[e.source]) || e.sourcePoint,
+			AvoidRouting.obstacleBounds(byId[e.target]) || e.targetPoint];
+
+		for (var i = 0; i < ends.length; i++)
+		{
+			var b = ends[i];
+
+			if (b == null || !isFinite(b.x) || !isFinite(b.y))
+			{
+				return null;
+			}
+
+			var w = (b.w != null && isFinite(b.w)) ? b.w : 0;
+			var h = (b.h != null && isFinite(b.h)) ? b.h : 0;
+			box = (box == null) ? {x0: b.x, y0: b.y, x1: b.x + w, y1: b.y + h} :
+				{x0: Math.min(box.x0, b.x), y0: Math.min(box.y0, b.y),
+				x1: Math.max(box.x1, b.x + w), y1: Math.max(box.y1, b.y + h)};
+		}
+
+		return box;
+	};
+
+	var all = [];
+	var i, j;
+
+	for (i = 0; i < keys.length; i++)
+	{
+		var list = buckets[keys[i]];
+
+		for (j = 0; j < list.length; j++)
+		{
+			all.push({key: keys[i], edge: list[j], box: corridor(list[j]),
+				spacing: AvoidRouting.laneSpacing(list[j].edgeSpacing)});
+		}
+	}
+
+	var result = null;
+	var left = Math.max(LibavoidRouting.maxLaneContext, all.length);
+
+	for (i = 0; i < keys.length; i++)
+	{
+		var entry = {edges: [], ids: Object.create(null)};
+		var limit = Math.min(left, Math.max(LibavoidRouting.maxLaneContext, buckets[keys[i]].length));
+		var lanes = all.filter(function(a)
+		{
+			return a.key == keys[i] && a.spacing != null && a.box != null;
+		});
+
+		for (j = 0; j < all.length && lanes.length > 0 && entry.edges.length <= limit; j++)
+		{
+			var a = all[j];
+
+			if (a.key == keys[i] || a.box == null)
+			{
+				continue;
+			}
+
+			for (var k = 0; k < lanes.length; k++)
+			{
+				var l = lanes[k].box;
+				var d = Math.max(lanes[k].spacing, (a.spacing != null) ? a.spacing : 0);
+
+				if (a.box.x0 - d <= l.x1 && l.x0 <= a.box.x1 + d && a.box.y0 - d <= l.y1 && l.y0 <= a.box.y1 + d)
+				{
+					entry.edges.push(a.edge);
+					entry.ids[a.edge.id] = true;
+
+					break;
+				}
+			}
+		}
+
+		if (entry.edges.length > 0 && entry.edges.length <= limit)
+		{
+			left -= entry.edges.length;
+			result = result || Object.create(null);
+			result[keys[i]] = entry;
+		}
+	}
+
+	return result;
 };
 
 /**
@@ -4549,6 +5155,12 @@ LibavoidRouting.computeRoutesIndependent = function(Avoid, vertices, edges, opts
 		return out;
 	}
 
+	// Edges in lanes (edgeSpacingFor) are solved together, so that libavoid
+	// sees the segments that would lie on top of each other and nudges them
+	// apart. The others stay alone. The core orders a solve with lanes by id.
+	var lanes = [];
+	var id;
+
 	for (var i = 0; i < edges.length; i++)
 	{
 		if (edges[i] == null)
@@ -4556,11 +5168,28 @@ LibavoidRouting.computeRoutesIndependent = function(Avoid, vertices, edges, opts
 			continue;
 		}
 
+		if (edges[i].edgeSpacing != null)
+		{
+			lanes.push(edges[i]);
+
+			continue;
+		}
+
 		var r = LibavoidRouting.computeRoutes(Avoid, vertices, [edges[i]], opts);
 
-		for (var id in r)
+		for (id in r)
 		{
 			out[id] = r[id];
+		}
+	}
+
+	if (lanes.length > 0)
+	{
+		var lr = LibavoidRouting.computeRoutes(Avoid, vertices, lanes, opts);
+
+		for (id in lr)
+		{
+			out[id] = lr[id];
 		}
 	}
 

@@ -64,7 +64,7 @@ mxShapePidValve.prototype.cst = {
 };
 
 mxShapePidValve.prototype.customProperties = [
-	{name: 'defState', dispName: 'Default State', type: 'enum', defVal:'open',
+	{name: 'defState', dispName: 'Default state', type: 'enum', defVal:'open',
 		enumList: [
 			{val:'closed', dispName:'Closed'},
 			{val:'open', dispName:'Open'}
@@ -73,7 +73,7 @@ mxShapePidValve.prototype.customProperties = [
 		enumList: [
 			{val:'man', dispName:'Manual'},
 			{val:'diaph', dispName:'Diphragm'},
-			{val:'balDiaph', dispName:'Balanced Diaphragm'},
+			{val:'balDiaph', dispName:'Balanced diaphragm'},
 			{val:'motor', dispName:'Motor'},
 			{val:'none', dispName:'None'},
 			{val:'spring', dispName:'Spring'},
@@ -81,13 +81,13 @@ mxShapePidValve.prototype.customProperties = [
 			{val:'powered', dispName:'Powered'},
 			{val:'solenoid', dispName:'Solenoid'},
 			{val:'solenoidManRes', dispName:'Solenoid w/ Manual Reset'},
-			{val:'singActing', dispName:'Single Acting'},
-			{val:'dblActing', dispName:'Double Acting'},
-			{val:'pilotCyl', dispName:'Pilot Cylinder'},
+			{val:'singActing', dispName:'Single acting'},
+			{val:'dblActing', dispName:'Double acting'},
+			{val:'pilotCyl', dispName:'Pilot cylinder'},
 			{val:'digital', dispName:'Digital'},
 			{val:'weight', dispName:'Weight'},
 			{val:'key', dispName:'Key'},
-			{val:'elHyd', dispName:'Electro-Hidraulic'}
+			{val:'elHyd', dispName:'Electro-hidraulic'}
 	]},
 	{name: 'valveType', dispName: 'Type', type: 'enum', defVal:'gate',
 		enumList: [
@@ -97,11 +97,11 @@ mxShapePidValve.prototype.customProperties = [
 			{val:'globe', dispName:'Globe'},
 			{val:'needle', dispName:'Needle'},
 			{val:'plug', dispName:'Plug'},
-			{val:'selfDrain', dispName:'Self Draining'},
+			{val:'selfDrain', dispName:'Self draining'},
 			{val:'angle', dispName:'Angle'},
-			{val:'angleGlobe', dispName:'Angle Globe'},
-			{val:'threeWay', dispName:'Three Way'},
-//			{val:'angBlow', dispName:'Angle Blowdown'},
+			{val:'angleGlobe', dispName:'Angle globe'},
+			{val:'threeWay', dispName:'Three way'},
+//			{val:'angBlow', dispName:'Angle blowdown'},
 			{val:'ball', dispName:'Ball'}
 	]},
 ];

@@ -3166,7 +3166,7 @@ DrawioFile.prototype.addLastChangeStatus = function()
 			var label = mxUtils.htmlEntities(mxResources.get('lastChange', [str]));
 			var rev = (this.isRevisionHistorySupported()) ? 'data-action="revisionHistory" ' : '';
 			var title = label + ((this.isRevisionHistorySupported()) ? ' - ' +
-				mxUtils.htmlEntities(mxResources.get('revisionHistory')) : '');
+				mxUtils.htmlEntities(mxResources.get('versionHistory')) : '');
 
 			this.ui.editor.setStatus('<div ' + rev + 'title="' + title + '">' + label + '</div>');
 		}));

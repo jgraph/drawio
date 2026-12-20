@@ -2,9 +2,9 @@
 
 The server endpoints of draw.io as JavaScript workers. Each source runs
 unchanged on Cloudflare Workers, where draw.io's production configures it,
-and is to run on [workerd](https://github.com/cloudflare/workerd), the
+and runs on [workerd](https://github.com/cloudflare/workerd), the
 open-source runtime of Cloudflare Workers, in the self-hosted Docker image,
-replacing the Java servlets of `src/main/server/java`.
+where it replaced draw.io's former Java servlets.
 
 | Folder | Path | What it does |
 |--------|------|--------------|
@@ -47,8 +47,11 @@ its header lists them. On SIGTERM (`docker stop`) workerd answers the
 requests in progress and ends; it does not wait for `waitUntil`, so the
 self-hosted path must not leave work there that has to finish (the workers
 write their log lines to the console at once). The Docker image that runs it is not published yet. The
-proxy, and embed2 for the URLs of `fetch=`, rely on their runtime's network
-to refuse internal addresses (Cloudflare's network in production); do not
+proxy, and embed2 for the URLs of `fetch=`, refuse an internal address in
+the URL itself in any spelling (`readHosts`, `isInternalAddress`, the same
+text in both and checked by `test/proxy-worker`), but rely on their
+runtime's network to refuse the names of internal addresses and the
+redirects to them (Cloudflare's network in production); do not
 expose them under `wrangler dev` or any network that reaches private
 addresses. The config runs them behind the network of
 [`../selfhost/network.capnp`](../selfhost/network.capnp): workerd's

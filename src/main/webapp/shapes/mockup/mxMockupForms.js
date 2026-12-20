@@ -277,10 +277,10 @@ mxShapeMockupColorPicker.prototype.cst = {
 };
 
 mxShapeMockupColorPicker.prototype.customProperties = [
-	{name: 'chosenColor', dispName: 'Current Color', defVal: '#aaddff', type: 'color', primary:true},
-	{name: 'frameStrokeColor', dispName: 'Frame Color', defVal: '#999999', type: 'color', primary:true},
-	{name: 'indicatorColor', dispName: 'Indicator Color', defVal: '#ffffff', type: 'color', primary:true},
-	{name: 'arrowColor', dispName: 'Arrow Color', defVal: '#999999', type: 'color', primary:true}
+	{name: 'chosenColor', dispName: 'Current color', defVal: '#aaddff', type: 'color', primary:true},
+	{name: 'frameStrokeColor', dispName: 'Frame color', defVal: '#999999', type: 'color', primary:true},
+	{name: 'indicatorColor', dispName: 'Indicator color', defVal: '#ffffff', type: 'color', primary:true},
+	{name: 'arrowColor', dispName: 'Arrow color', defVal: '#999999', type: 'color', primary:true}
 ];
 
 /**
@@ -358,9 +358,9 @@ mxShapeMockupComboBox.prototype.cst = {
 };
 
 mxShapeMockupComboBox.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary:true},
-	{name: 'fillColor3', dispName: 'Fill3 Color', type: 'color', primary:true, defVal:'#ffffff'},
-	{name: 'fillColor4', dispName: 'Fill4 Color', type: 'color', primary:true, defVal:'#ffffff'}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary:true},
+	{name: 'fillColor3', dispName: 'Fill3 color', type: 'color', primary:true, defVal:'#ffffff'},
+	{name: 'fillColor4', dispName: 'Fill4 color', type: 'color', primary:true, defVal:'#ffffff'}
 ];
 
 /**
@@ -470,13 +470,13 @@ mxShapeMockupSpinner.prototype.customProperties = [
 	{name: 'spinLayout', dispName: 'Layout', type: 'enum', 
 		enumList: [{val: 'right', dispName: 'Right'}, {val: 'left', dispName: 'Left'}, {val: 'top', dispName: 'Top'}, {val: 'bottom', dispName: 'Bottom'}, {val: 'vertical', dispName: 'Vertical'}, {val: 'horizontal', dispName: 'Horizontal'}]
 	},
-	{name: 'spinStyle', dispName: 'Spinner Style', type: 'enum', 
+	{name: 'spinStyle', dispName: 'Spinner style', type: 'enum', 
 		enumList: [{val: 'merged', dispName: 'Merged'}, {val: 'normal', dispName: 'Normal'}]
 	},
-	{name: 'adjStyle', dispName: 'Button Style', type: 'enum', 
+	{name: 'adjStyle', dispName: 'Button style', type: 'enum', 
 		enumList: [{val: 'triangle', dispName: 'Triangle'}, {val: 'plusMinus', dispName: '+/-'}, {val: 'arrow', dispName: 'Arrow'}]
 	},
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary:true, defVal:'#ffffff'}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary:true, defVal:'#ffffff'}
 ];
 
 /**
@@ -1179,14 +1179,14 @@ mxShapeMockupHorSlider.prototype.cst = {
 };
 
 mxShapeMockupHorSlider.prototype.customProperties = [
-	{name: 'sliderStyle', dispName: 'Slider Style', type: 'enum', 
+	{name: 'sliderStyle', dispName: 'Slider style', type: 'enum', 
 		enumList: [{val: 'basic', dispName: 'Basic'}, {val: 'fancy', dispName: 'Fancy'}]
 	},
-	{name: 'handleStyle', dispName: 'Handle Style', type: 'enum', 
+	{name: 'handleStyle', dispName: 'Handle style', type: 'enum', 
 		enumList: [{val: 'triangle', dispName: 'Triangle'}, {val: 'circle', dispName: 'Circle'}, {val: 'handle', dispName: 'Handle'}]
 	},
-	{name: 'sliderPos', dispName: 'Handle Position', type: 'float'},
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color'},
+	{name: 'sliderPos', dispName: 'Handle position', type: 'float'},
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color'},
 ];
 
 /**
@@ -1835,7 +1835,7 @@ mxShapeMockupSearchBox.prototype.cst = {
 };
 
 mxShapeMockupSearchBox.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Icon Color', type: 'color', primary:true},
+	{name: 'strokeColor2', dispName: 'Icon color', type: 'color', primary:true},
 ];
 
 /**
@@ -2381,7 +2381,7 @@ mxShapeMockupFormsRRect.prototype.cst = {
 };
 
 mxShapeMockupFormsRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Arc Size', type: 'float', min:0, defVal:10},
+	{name: 'rSize', dispName: 'Arc size', type: 'float', min:0, defVal:10},
 ];
 
 /**

@@ -27,7 +27,7 @@ mxShapeEipMessageExpiration.prototype.cst = {
 };
 
 mxShapeEipMessageExpiration.prototype.customProperties = [
-	{name: 'handsColor', dispName: 'Hands Color', defVal: '#808080', type: 'color', primary:true}
+	{name: 'handsColor', dispName: 'Hands color', defVal: '#808080', type: 'color', primary:true}
 ];
 
 /**
@@ -97,7 +97,7 @@ mxShapeEipReturnAddress.prototype.cst = {
 };
 
 mxShapeEipReturnAddress.prototype.customProperties = [
-	{name: 'stampColor', dispName: 'Stamp Color', defVal: '#EDEDED', type: 'color', primary:true}
+	{name: 'stampColor', dispName: 'Stamp color', defVal: '#EDEDED', type: 'color', primary:true}
 ];
 
 /**
@@ -229,8 +229,8 @@ mxShapeEipMessageChannel.prototype.cst = {
 };
 
 mxShapeEipMessageChannel.prototype.customProperties = [
-	{name: 'channelColor1', dispName: 'Channel Color 1', defVal: '#e6e6e6', type: 'color', primary:true},
-	{name: 'channelColor2', dispName: 'Channel Color 2', defVal: '#808080', type: 'color', primary:true}
+	{name: 'channelColor1', dispName: 'Channel color 1', defVal: '#e6e6e6', type: 'color', primary:true},
+	{name: 'channelColor2', dispName: 'Channel color 2', defVal: '#808080', type: 'color', primary:true}
 ];
 
 /**
@@ -325,9 +325,9 @@ mxShapeEipDatatypeChannel.prototype.cst = {
 };
 
 mxShapeEipDatatypeChannel.prototype.customProperties = [
-	{name: 'channelColor1', dispName: 'Channel Color 1', defVal: '#e6e6e6', type: 'color', primary:true},
-	{name: 'channelColor2', dispName: 'Channel Color 2', defVal: '#808080', type: 'color', primary:true},
-	{name: 'markerColor', dispName: 'Marker Color', defVal: '#fffbc0', type: 'color', primary:true}
+	{name: 'channelColor1', dispName: 'Channel color 1', defVal: '#e6e6e6', type: 'color', primary:true},
+	{name: 'channelColor2', dispName: 'Channel color 2', defVal: '#808080', type: 'color', primary:true},
+	{name: 'markerColor', dispName: 'Marker color', defVal: '#fffbc0', type: 'color', primary:true}
 ];
 
 /**
@@ -429,10 +429,10 @@ mxShapeEipDeadLetterChannel.prototype.cst = {
 };
 
 mxShapeEipDeadLetterChannel.prototype.customProperties = [
-	{name: 'channelColor1', dispName: 'Channel Color 1', defVal: '#e6e6e6', type: 'color', primary:true},
-	{name: 'channelColor2', dispName: 'Channel Color 2', defVal: '#808080', type: 'color', primary:true},
-	{name: 'markerColor', dispName: 'Marker Color', defVal: '#ff0000', type: 'color', primary:true},
-	{name: 'markerIconColor', dispName: 'Marker Icon', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'channelColor1', dispName: 'Channel color 1', defVal: '#e6e6e6', type: 'color', primary:true},
+	{name: 'channelColor2', dispName: 'Channel color 2', defVal: '#808080', type: 'color', primary:true},
+	{name: 'markerColor', dispName: 'Marker color', defVal: '#ff0000', type: 'color', primary:true},
+	{name: 'markerIconColor', dispName: 'Marker icon', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -539,9 +539,9 @@ mxShapeEipInvalidMessageChannel.prototype.cst = {
 };
 
 mxShapeEipInvalidMessageChannel.prototype.customProperties = [
-	{name: 'channelColor1', dispName: 'Channel Color 1', defVal: '#e6e6e6', type: 'color', primary:true},
-	{name: 'channelColor2', dispName: 'Channel Color 2', defVal: '#808080', type: 'color', primary:true},
-	{name: 'markerColor', dispName: 'Marker Color', defVal: '#ffe040', type: 'color', primary:true}
+	{name: 'channelColor1', dispName: 'Channel color 1', defVal: '#e6e6e6', type: 'color', primary:true},
+	{name: 'channelColor2', dispName: 'Channel color 2', defVal: '#808080', type: 'color', primary:true},
+	{name: 'markerColor', dispName: 'Marker color', defVal: '#ffe040', type: 'color', primary:true}
 ];
 
 /**

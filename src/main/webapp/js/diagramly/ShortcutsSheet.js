@@ -218,10 +218,10 @@ EditorUi.prototype.isShortcutsSheetEnabled = function()
 
 /**
  * Returns the groups of the shortcuts sheet as [{title, rows: [{label,
- * keys}]}] in the given skin: the keys of the look (skin.addGeneral), then
- * the actions with a shortcut that the omnibox lists (visible, not hidden by
- * the configuration) by their place in the menus (the order of the menus),
- * then the others.
+ * keys}]}] in the given skin: the keys of the look (skin.addGeneral) and
+ * Shift for a resize with a handle, then the actions with a shortcut that
+ * the omnibox lists (visible, not hidden by the configuration) by their
+ * place in the menus (the order of the menus), then the others.
  */
 EditorUi.prototype.getShortcutGroups = function(skin)
 {
@@ -252,6 +252,12 @@ EditorUi.prototype.getShortcutGroups = function(skin)
 	};
 
 	skin.addGeneral(this, add);
+
+	// Shift while a handle resizes a shape keeps its proportions, or frees
+	// them where Constrain Proportions is on (isConstrainedEvent of
+	// mxVertexHandler in Graph.js), as in shortcuts.svg
+	add(mxResources.get('general'), mxResources.get('keepOrFreeProportions'),
+		Editor.shiftKey + '+' + mxResources.get('resize'), -1);
 	var entries = [];
 
 	try

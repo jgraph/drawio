@@ -1467,8 +1467,6 @@ div.mxPopupMenu.geShareMenu tr.geMenuCaption>td {
 	font-size: 11px;
 	line-height: 16px;
 	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
 	color: light-dark(var(--text-color), var(--dark-text-color));
 	opacity: 0.8;
 }
@@ -3946,6 +3944,119 @@ button.gePreviewFormat[aria-checked="true"] {
 
 .geMessageTemplate .geMessageSubtitle {
 	overflow-wrap: anywhere;
+}
+
+/* The messages on the Message template in the Classic skin
+   (MessageTemplate.js, EditorUi.createErrorLayout and createConfirmLayout;
+   the driver, 16 December 2026: every theme has every dialog of Fusion):
+   the title as the headline, the text 13/20 on the left in the strong text
+   color of the theme, which scrolls if it is long while the headline and
+   the buttons stay, Remember this setting as a checkbox row and the
+   buttons on the right in the order of the caller */
+.geMessageTemplate.geMessageDialog {
+	--mt-text: light-dark(var(--strong-text-color), var(--dark-strong-text-color));
+	display: flex;
+	flex-direction: column;
+	max-height: 100%;
+	text-align: left;
+}
+
+.geMessageDialog .geMessageReplaced {
+	display: none !important;
+}
+
+/* A long title takes at most three lines (its tooltip has all of it), so
+   the text and the buttons keep their room in a short window */
+.geMessageDialog > .gePreviewHead > h3 {
+	display: -webkit-box;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+
+/* In a short window (a phone held sideways under the bars of its browser)
+   the headline takes one line, so the text keeps lines of its own next to
+   buttons that wrap into rows */
+@media (max-height: 360px) {
+	.geMessageDialog > .gePreviewHead > h3 {
+		-webkit-line-clamp: 1;
+	}
+}
+
+/* The text gets smaller than its content where the room is short and
+   scrolls, but keeps its first line (20): where the headline, that line and
+   the buttons are higher than the room, the whole message scrolls (the
+   first child of .geDialog) and the text is never 0 high */
+.geMessageDialog > .geMessageText {
+	flex: 0 1 auto;
+	min-height: 20px;
+	margin: 0;
+	padding: 0 2px;
+	/* HTML wider than the message (a preformatted line, an image) scrolls
+	   sideways to its end */
+	overflow-x: auto;
+	overflow-y: auto;
+	color: var(--mt-text);
+	font-size: 13px;
+	line-height: 20px;
+	overflow-wrap: anywhere;
+}
+
+/* A message without a headline: its first line clears the close button of
+   the dialog (28 wide, 10 from the right of the frame, 24 of which is the
+   inset), dialog-close-clear in 19-popover-close-steady.js */
+.geMessageDialog > .geMessageText:first-child {
+	padding-right: 16px;
+}
+
+/* A message without text keeps no empty line */
+.geMessageDialog > .geMessageText:empty {
+	min-height: 0;
+}
+
+.geMessageDialog > .geMessageRemember {
+	flex-shrink: 0;
+	margin-top: 16px;
+	color: var(--mt-text);
+}
+
+.geMessageDialog > .geMessageButtons {
+	display: flex;
+	flex-wrap: wrap;
+	flex-shrink: 0;
+	justify-content: flex-end;
+	row-gap: 8px;
+	margin-top: 24px;
+}
+
+/* The warning about a custom GitLab server (createGitLabWarningLayout): its
+   paragraphs 8 apart, the requested server wraps in the text, Learn more on
+   the left of the footer, 12 as the links of the footers of the other
+   templates */
+.geMessageGitLab > .geMessageText p {
+	margin: 0 0 8px 0;
+}
+
+.geMessageGitLab > .geMessageText p:last-child {
+	margin-bottom: 0;
+}
+
+.geMessageGitLab > .geMessageText code {
+	overflow-wrap: anywhere;
+}
+
+/* The text as a tab stop while it overflows (MessageTemplate.installScrollStop):
+   the focus ring of the template inside its scroll area, which clips outside */
+.geMessageDialog > .geMessageText[tabindex]:focus-visible {
+	outline: 2px solid var(--mt-accent);
+	outline-offset: -2px;
+}
+
+.geMessageDialog > .geMessageButtons > .geMessageLink {
+	align-self: center;
+	margin-right: auto;
+	font-size: 12px;
 }
 
 /* About draw.io in the Classic skin (MessageTemplate.js,
@@ -7912,7 +8023,7 @@ button.geLibEditorDelete:focus-visible {
 /* Plugins, Configuration and the languages available offline of Fusion in
    the Classic skin (SettingsLayouts.js, the rows pluginsDialog, configDialog
    and languageDialog of Editor.featureDefaults) */
-.gePlugins, .geLanguages {
+.gePlugins, .geLanguages, .geStorageBrowser {
 	--se-line: light-dark(var(--field-border-color), var(--dark-field-border-color));
 	--se-card: light-dark(var(--card-color), var(--dark-card-color));
 	--se-text: light-dark(var(--strong-text-color), var(--dark-strong-text-color));
@@ -7924,7 +8035,7 @@ button.geLibEditorDelete:focus-visible {
 	color: var(--se-text);
 }
 
-.gePluginsReplaced, .geLanguagesReplaced {
+.gePluginsReplaced, .geLanguagesReplaced, .geStorageBrowserReplaced, .geStorageBrowserHidden {
 	display: none !important;
 }
 
@@ -8085,7 +8196,7 @@ button.gePluginsDelete:focus-visible {
 	flex: none;
 }
 
-.geLanguagesSearch {
+.geLanguagesSearch, .geStorageBrowserSearch {
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -8099,12 +8210,13 @@ button.gePluginsDelete:focus-visible {
 	color: var(--se-text-2);
 }
 
-.geLanguagesSearch:focus-within {
+.geLanguagesSearch:focus-within, .geStorageBrowserSearch:focus-within {
 	outline: 2px solid var(--se-accent);
 	outline-offset: -2px;
 }
 
-.geDialog .geLanguagesSearch input[type="search"] {
+.geDialog .geLanguagesSearch input[type="search"],
+.geDialog .geStorageBrowserSearch input[type="search"] {
 	flex: 1;
 	min-width: 0;
 	height: 100%;
@@ -8194,6 +8306,176 @@ button.gePluginsDelete:focus-visible {
 	}
 }
 /* End of Plugins and the offline languages */
+
+/* The storage pickers of GitHub, GitLab, Trello and OneDrive in the Classic
+   skin (StorageBrowser.js): the headline with the storage below it, the
+   search with the Refresh of the client, the path and the rows of the client
+   in a card that scrolls; the images of the client stay. The colors are
+   those of Plugins and the offline languages above; Fusion has its own skin
+   in fusion.css */
+.geStorageBrowser {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	box-sizing: border-box;
+}
+
+.geStorageBrowser > .geStorageBrowserWrapper {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden !important;
+}
+
+.geStorageBrowserWrapper > * {
+	flex: none;
+}
+
+.geStorageBrowserHead {
+	margin-bottom: 12px;
+}
+
+.geDialog .geStorageBrowserHead > h3 {
+	margin: 0 0 4px 0;
+}
+
+.geStorageBrowserTools {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.geStorageBrowserTools > .geStorageBrowserSearch {
+	flex: 1 1 auto;
+	margin-bottom: 0;
+}
+
+/* The Refresh of the client, which it places in the corner of the list */
+.geStorageBrowserTools > .geButton {
+	position: static !important;
+	flex: none;
+	margin: 0 !important;
+	cursor: pointer;
+}
+
+.geStorageBrowserWrapper > .geStorageBrowserBody {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	color: var(--se-text);
+}
+
+.geStorageBrowserBody > .geStorageBrowserList {
+	flex: 1 1 auto;
+	box-sizing: border-box;
+	min-height: 0;
+	overflow: auto;
+	padding: 4px !important;
+	border: 1px solid var(--se-line) !important;
+	border-radius: 6px;
+	background: var(--se-card);
+	white-space: normal !important;
+	line-height: 20px;
+}
+
+.geStorageBrowserCrumbs {
+	margin: 0 0 4px 0 !important;
+	padding: 4px 8px;
+	color: var(--se-text-2);
+	overflow-wrap: anywhere;
+}
+
+.geStorageBrowserCrumbs a {
+	color: var(--se-accent) !important;
+	cursor: pointer;
+}
+
+.geStorageBrowserRow, .geStorageBrowserAction {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	min-height: 28px;
+	padding: 2px 8px !important;
+	border-radius: 4px;
+	background: transparent !important;
+}
+
+.geStorageBrowserRow:hover, .geStorageBrowserAction:hover {
+	background: var(--se-hover) !important;
+}
+
+.geStorageBrowserRow > img {
+	flex: none;
+	margin: 0 !important;
+}
+
+.geStorageBrowserRow > img.geStorageBrowserThumb {
+	width: auto !important;
+	height: 28px !important;
+	max-width: 56px;
+	border: none !important;
+}
+
+.geStorageBrowserRow > a, .geStorageBrowserAction > a {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--se-text) !important;
+	text-decoration: none !important;
+	cursor: pointer;
+}
+
+.geStorageBrowserAction > a, a.geStorageBrowserMore {
+	color: var(--se-accent) !important;
+}
+
+a.geStorageBrowserMore {
+	display: block;
+	padding: 4px 8px;
+	cursor: pointer;
+}
+
+.geStorageBrowserMessage {
+	padding: 8px;
+	color: var(--se-text-2);
+}
+
+.geStorageBrowserNone {
+	padding-top: 8px;
+}
+
+/* The picker of OneDrive fills the body */
+.geStorageBrowserWrapper > .geStorageBrowserOneDrive {
+	position: relative;
+}
+
+.geStorageBrowserOneDrive .odFileListGrid tr.geStorageBrowserHidden {
+	display: none !important;
+}
+
+/* The picker paints its texts gray and the selected row and category light
+   blue in light and dark (mxODPicker.js): the colors of the skin instead */
+.geStorageBrowserOneDrive .odCatsListLbl,
+.geStorageBrowserOneDrive .odCatListTitle {
+	color: var(--se-text-2);
+}
+
+.geStorageBrowserOneDrive .odFileTitle {
+	color: var(--se-text) !important;
+}
+
+.geStorageBrowserOneDrive .odCatListTitle.odCatSelected,
+.geStorageBrowserOneDrive :is(.odOddRow, .odEvenRow).odRowSelected {
+	background: color-mix(in srgb, var(--se-accent) 16%, transparent);
+	color: var(--se-text);
+}
+/* End of the storage pickers */
 
 /* Configuration in the Classic skin (ConfigLayout): the headline with when
    the changes take effect, Editor and JSON as a list, the categories on the
@@ -8997,6 +9279,93 @@ button.geCfgCategory.geCfgOn {
 		flex: 1 1 100%;
 		width: auto;
 	}
+}
+
+/* The step editors of the animation of a page and of the action of a link
+   (AnimationDialog) on the Rules template in the Classic skin
+   (RulesLayout.js, createAnimationLayout): what the steps act on as the
+   subtitle, the steps as cards on the background of the window, Loop and
+   Disabled at the start of their row, Edit as JSON first in the footer.
+   The window keeps the frame of the theme; Fusion has its own skin in
+   fusion.css */
+.geRulesSteps > .geRulesSubtitle {
+	flex: 0 0 auto;
+	margin: -4px 0 12px 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.geRulesSteps > .geRulesStepsHeader {
+	justify-content: flex-start !important;
+	gap: 16px;
+	min-height: 24px;
+}
+
+.geRulesSteps > .geRulesStepsHeader > span {
+	flex: 0 0 auto !important;
+}
+
+.geRulesSteps > .geRulesStepList {
+	gap: 8px;
+	padding: 2px !important;
+	border: none !important;
+	border-radius: 0 !important;
+	background: none !important;
+}
+
+.geRulesSteps .geRulesStepList > [data-step-idx] {
+	box-sizing: border-box;
+	min-height: 44px;
+	padding: 7px 11px !important;
+	border: 1px solid var(--rl-line) !important;
+	border-radius: 8px !important;
+	background: var(--rl-card);
+	color: var(--rl-text);
+}
+
+.geRulesSteps .geRulesStepList > [data-step-idx].geAnimationStepSelected {
+	border-color: var(--rl-accent) !important;
+	background: light-dark(color-mix(in srgb, var(--focus-color) 6%, var(--card-color)),
+		color-mix(in srgb, var(--dark-focus-color) 10%, var(--dark-card-color)));
+}
+
+.geRulesSteps .geRulesStepList > [data-step-idx].geAnimationStepActive {
+	border-color: var(--rl-accent) !important;
+	background: light-dark(color-mix(in srgb, var(--focus-color) 10%, var(--card-color)),
+		color-mix(in srgb, var(--dark-focus-color) 18%, var(--dark-card-color)));
+}
+
+.geRulesSteps .geRulesStepList > [data-step-idx].geAnimationStepActive.geAnimationStepSelected {
+	background: light-dark(color-mix(in srgb, var(--focus-color) 16%, var(--card-color)),
+		color-mix(in srgb, var(--dark-focus-color) 28%, var(--dark-card-color)));
+}
+
+/* The line where a dragged step lands (setDropLine of AnimationDialog) over
+   the border of the card */
+.geRulesSteps .geRulesStepList > [data-step-idx].geAnimationStepDropBefore {
+	border-top: 2px solid var(--rl-accent) !important;
+}
+
+.geRulesSteps .geRulesStepList > [data-step-idx].geAnimationStepDropAfter {
+	border-bottom: 2px solid var(--rl-accent) !important;
+}
+
+.geRulesSteps > div:last-child {
+	align-items: center;
+}
+
+/* The two groups of the footer (Edit as JSON, Preview, Reset and Cancel,
+   Save) shrink to the width of the window and wrap there; their inline flex
+   (0 0 auto, AnimationDialog) cut Preview and Reset off in narrow windows */
+.geRulesSteps > div:last-child > div {
+	flex-wrap: wrap;
+	flex-shrink: 1 !important;
+	min-width: 0;
+}
+
+.geRulesSteps .geRulesJsonBtn {
+	margin: 0;
 }
 
 /* The forms of Simple on the layouts of Fusion in the Classic skin
@@ -12482,8 +12851,6 @@ button.geLayoutSegment[aria-pressed="true"]:hover {
 .geMoreShapesSectionHeader {
 	font-size: 11px;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.5px;
 	color: light-dark(#5f5f63, var(--dark-secondary-text-color));
 	background-color: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.04));
 	padding: 8px 12px 8px 16px;
@@ -13858,6 +14225,46 @@ a.geMarkupSourceBtn {
 /* Forced colors replace the colour of the layer: an outline instead */
 @media (forced-colors: active) {
 	.geCommentContainer.geCommentFlash {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+}
+
+/* A library that the user switched on opens at its place in the shapes and its
+   title and shapes flash for a moment (Sidebar.flashPalette,
+   Sidebar.flashDuration): an inset shadow above their background and below
+   their content, as Fusion fixes the background of the titles. The titles
+   are inverted in dark mode (.geDarkMode .geTitle), so theirs is the inverse
+   of the colour of the shapes */
+.geSidebarFlash {
+	--ge-sidebar-flash: light-dark(#fde293, #5c4a00);
+	animation: geSidebarFlash 2s ease-out;
+}
+
+.geDarkMode .geTitle.geSidebarFlash {
+	--ge-sidebar-flash: #a3b5ff;
+}
+
+@keyframes geSidebarFlash {
+	0%, 40% {
+		box-shadow: inset 0 0 0 100vmax var(--ge-sidebar-flash);
+	}
+	100% {
+		box-shadow: inset 0 0 0 100vmax transparent;
+	}
+}
+
+/* Without motion they are marked while the flash lasts, without the fade */
+@media (prefers-reduced-motion: reduce) {
+	.geSidebarFlash {
+		animation: none;
+		box-shadow: inset 0 0 0 100vmax var(--ge-sidebar-flash);
+	}
+}
+
+/* Forced colors replace the colour of the shadow: an outline instead */
+@media (forced-colors: active) {
+	.geSidebarFlash {
 		outline: 2px solid Highlight;
 		outline-offset: -2px;
 	}
@@ -15248,8 +15655,6 @@ html body.geEditor:not(.geDarkMode) .geInlineToolbarUi :is(.geSmToolbarPanel, .g
 	font-size: var(--sm-fs-caption);
 	line-height: 16px;
 	font-weight: 650;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
 	color: var(--sm-text-3);
 	white-space: normal;
 }

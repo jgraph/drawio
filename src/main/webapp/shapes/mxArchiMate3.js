@@ -84,7 +84,7 @@ mxArchiMate3Application.prototype.customProperties = [
 			       {val: 'rounded', dispName: 'Rounded'}, 
 			       {val: 'oct', dispName: 'Octagonal'}]
 	},
-	{name: 'appType', dispName: 'App Type', type: 'enum', 
+	{name: 'appType', dispName: 'App type', type: 'enum', 
 		enumList: [{val: 'generic', dispName: 'Generic'},
 				   {val: 'comp', dispName: 'Component'}, 
 				   {val: 'collab', dispName: 'Collaboration'}, 
@@ -102,7 +102,7 @@ mxArchiMate3Application.prototype.customProperties = [
 				   {val: 'event2', dispName: 'Event2'}, 
 				   {val: 'node', dispName: 'Node'}, 
 				   {val: 'netw', dispName: 'Network'}, 
-				   {val: 'commPath', dispName: 'Comm Path'}, 
+				   {val: 'commPath', dispName: 'Comm path'}, 
 				   {val: 'actor', dispName: 'Actor'}, 
 				   {val: 'assess', dispName: 'Assessment'}, 
 				   {val: 'goal', dispName: 'Goal'}, 
@@ -126,12 +126,12 @@ mxArchiMate3Application.prototype.customProperties = [
 				   {val: 'material', dispName: 'Material'}, 
 				   {val: 'meaning', dispName: 'Meaning'}, 
 				   {val: 'distribution', dispName: 'Distribution'}, 
-				   {val: 'sysSw', dispName: 'System Sw'}, 
+				   {val: 'sysSw', dispName: 'System sw'}, 
 				   {val: 'artifact', dispName: 'Artifact'}, 
 				   {val: 'path', dispName: 'Path'},
 				   {val: 'amValue', dispName: 'Value'},
-				   {val: 'valueStream', dispName: 'Value Stream'},
-				   {val: 'workPackage', dispName: 'Work Package'}]
+				   {val: 'valueStream', dispName: 'Value stream'},
+				   {val: 'workPackage', dispName: 'Work package'}]
 }];
 
 /**

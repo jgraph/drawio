@@ -721,26 +721,26 @@ mxShapeElectricalDualInLineIC.prototype.cst = {
 };
 
 mxShapeElectricalDualInLineIC.prototype.customProperties = [
-	{name: 'pinStyle', dispName: 'Pin Style', type: 'enum', defVal:'line',
+	{name: 'pinStyle', dispName: 'Pin style', type: 'enum', defVal:'line',
 		enumList:[
 			{val:'line', dispName:'Line'},
 			{val:'square', dispName:'Square'}
 		]},
-	{name: 'startPin', dispName: 'Starting Pin', type: 'enum', defVal:'n',
+	{name: 'startPin', dispName: 'Starting pin', type: 'enum', defVal:'n',
 		enumList:[
 			{val:'n', dispName:'N'},
 			{val:'e', dispName:'E'},
 			{val:'s', dispName:'S'},
 			{val:'w', dispName:'W'}
 		]},
-	{name: 'pinSpacing', dispName: 'Pin Spacing', type: 'float', min:1, defVal:20},
-	{name: 'pinLabelType', dispName: 'Pin Label Type', type: 'enum', defVal:'gen',
+	{name: 'pinSpacing', dispName: 'Pin spacing', type: 'float', min:1, defVal:20},
+	{name: 'pinLabelType', dispName: 'Pin label type', type: 'enum', defVal:'gen',
 		enumList:[
 			{val:'gen', dispName:'Generated'},
 			{val:'cust', dispName:'Custom'}
 		]},
-	{name: 'labelCount', dispName: 'Number of Labels', type: 'int', defVal: 20, dependentProps: ['labelNames']},
-	{name: 'labelNames', dispName: 'Label Names', type: 'staticArr', subType: 'string', sizeProperty: 'labelCount', subDefVal: 'a'}
+	{name: 'labelCount', dispName: 'Number of labels', type: 'int', defVal: 20, dependentProps: ['labelNames']},
+	{name: 'labelNames', dispName: 'Label names', type: 'staticArr', subType: 'string', sizeProperty: 'labelCount', subDefVal: 'a'}
 ];
 
 /**
@@ -1122,26 +1122,26 @@ mxShapeElectricalQFPIC.prototype.cst = {
 };
 
 mxShapeElectricalQFPIC.prototype.customProperties = [
-	{name: 'pinStyle', dispName: 'Pin Style', type: 'enum', defVal:'line',
+	{name: 'pinStyle', dispName: 'Pin style', type: 'enum', defVal:'line',
 		enumList:[
 			{val:'line', dispName:'Line'},
 			{val:'square', dispName:'Square'}
 		]},
-	{name: 'startPin', dispName: 'Starting Pin', type: 'enum', defVal:'sw',
+	{name: 'startPin', dispName: 'Starting pin', type: 'enum', defVal:'sw',
 		enumList:[
 			{val:'sw', dispName:'SW'},
 			{val:'nw', dispName:'NW'},
 			{val:'ne', dispName:'NE'},
 			{val:'se', dispName:'SE'}
 		]},
-	{name: 'pinSpacing', dispName: 'Pin Spacing', type: 'float', min:1, defVal:20},
-	{name: 'pinLabelType', dispName: 'Pin Label Type', type: 'enum', defVal:'gen',
+	{name: 'pinSpacing', dispName: 'Pin spacing', type: 'float', min:1, defVal:20},
+	{name: 'pinLabelType', dispName: 'Pin label type', type: 'enum', defVal:'gen',
 		enumList:[
 			{val:'gen', dispName:'Generated'},
 			{val:'cust', dispName:'Custom'}
 		]},
-	{name: 'labelCount', dispName: 'Number of Labels', type: 'int', defVal: 40, dependentProps: ['labelNames']},
-	{name: 'labelNames', dispName: 'Label Names', type: 'staticArr', subType: 'string', sizeProperty: 'labelCount', subDefVal: 'a'}
+	{name: 'labelCount', dispName: 'Number of labels', type: 'int', defVal: 40, dependentProps: ['labelNames']},
+	{name: 'labelNames', dispName: 'Label names', type: 'staticArr', subType: 'string', sizeProperty: 'labelCount', subDefVal: 'a'}
 ];
 
 /**
@@ -1549,7 +1549,7 @@ mxShapeElectricalMux.prototype.customProperties = [
 			{val:'mux', dispName:'Mux'},
 			{val:'demux', dispName:'Demux'}
 		]},
-	{name: 'selectorPins', dispName: 'Selector Pins', type: 'int', min:1, max:8, defVal:1},
+	{name: 'selectorPins', dispName: 'Selector pins', type: 'int', min:1, max:8, defVal:1},
 ];
 
 /**
@@ -1913,11 +1913,11 @@ mxShapeElectricalSource.prototype.cst = {
 };
 
 mxShapeElectricalSource.prototype.customProperties = [
-	{name: 'elSourceType', dispName: 'Source Type', type: 'enum', defVal: 'independent',
+	{name: 'elSourceType', dispName: 'Source type', type: 'enum', defVal: 'independent',
 		enumList: [{val: 'independent', dispName: 'Independent'}, 
 			       {val: 'dependent', dispName: 'Dependent'}]
 	},
-	{name: 'elSignalType', dispName: 'Signal Type', type: 'enum', defVal: 'ac',
+	{name: 'elSignalType', dispName: 'Signal type', type: 'enum', defVal: 'ac',
 		enumList: [{val: 'ac', dispName: 'AC'}, 
 	       	   {val: 'none', dispName: 'None'},
 	       	   {val: 'square', dispName: 'Square'},
@@ -1925,14 +1925,14 @@ mxShapeElectricalSource.prototype.customProperties = [
 	       	   {val: 'sawtooth', dispName: 'Sawtooth'},
 	       	   {val: 'noise', dispName: 'Noise'},
 	       	   {val: 'ideal', dispName: 'Ideal'},
-	       	   {val: 'expSquib', dispName: 'Explosive Squib'},
+	       	   {val: 'expSquib', dispName: 'Explosive squib'},
 	       	   {val: 'pulse', dispName: 'Pulse'},
-	       	   {val: 'invPulse', dispName: 'Inverse Pulse'},
-	       	   {val: 'chopSquare', dispName: 'Chopped Square'},
-	       	   {val: 'stepOn', dispName: 'Step On'},
-	       	   {val: 'stepOff', dispName: 'Step Off'},
-	       	   {val: 'dc1', dispName: 'DC Horizontal'},
-		       {val: 'dc2', dispName: 'DC Vertical'},
+	       	   {val: 'invPulse', dispName: 'Inverse pulse'},
+	       	   {val: 'chopSquare', dispName: 'Chopped square'},
+	       	   {val: 'stepOn', dispName: 'Step on'},
+	       	   {val: 'stepOff', dispName: 'Step off'},
+	       	   {val: 'dc1', dispName: 'DC horizontal'},
+		       {val: 'dc2', dispName: 'DC vertical'},
 		       {val: 'dc3', dispName: 'DC Plus minus'}]
 	}
 ];
@@ -2162,7 +2162,7 @@ mxShapeElectricalTwoWaySwitch.prototype.cst = {
 };
 
 mxShapeElectricalTwoWaySwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'int', min:1, defVal: '1'}
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'int', min:1, defVal: '1'}
 ];
 
 /**
@@ -2240,7 +2240,7 @@ mxShapeElectricalPushbutton.prototype.cst = {
 };
 
 mxShapeElectricalPushbutton.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2323,7 +2323,7 @@ mxShapeElectricalSingleSwitch.prototype.cst = {
 };
 
 mxShapeElectricalSingleSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2398,7 +2398,7 @@ mxShapeElectricalSwitchDisconnector.prototype.cst = {
 };
 
 mxShapeElectricalSwitchDisconnector.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2471,7 +2471,7 @@ mxShapeElectricalFuse2.prototype.cst = {
 };
 
 mxShapeElectricalFuse2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2551,7 +2551,7 @@ mxShapeElectricalLiquidLevelActuatedSwitch.prototype.cst = {
 };
 
 mxShapeElectricalLiquidLevelActuatedSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2638,7 +2638,7 @@ mxShapeElectricalLiquidLevelActuatedSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalLiquidLevelActuatedSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2737,7 +2737,7 @@ mxShapeElectricalGasFlowActuatedSwitch.prototype.cst = {
 };
 
 mxShapeElectricalGasFlowActuatedSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2841,7 +2841,7 @@ mxShapeElectricalFlowActuatedSwitch.prototype.cst = {
 };
 
 mxShapeElectricalFlowActuatedSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -2925,7 +2925,7 @@ mxShapeElectricalPressureActuatedSwitch.prototype.cst = {
 };
 
 mxShapeElectricalPressureActuatedSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3013,7 +3013,7 @@ mxShapeElectricalTemperatureActuatedSwitch.prototype.cst = {
 };
 
 mxShapeElectricalTemperatureActuatedSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3101,7 +3101,7 @@ mxShapeElectricalSafetyInterlockSwitch.prototype.cst = {
 };
 
 mxShapeElectricalSafetyInterlockSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3181,7 +3181,7 @@ mxShapeElectricalTemperatureSwitch.prototype.cst = {
 };
 
 mxShapeElectricalTemperatureSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3255,7 +3255,7 @@ mxShapeElectricalThermostat2.prototype.cst = {
 };
 
 mxShapeElectricalThermostat2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3329,7 +3329,7 @@ mxShapeElectricalLimitSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalLimitSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3408,7 +3408,7 @@ mxShapeElectricalCircuitBreaker2.prototype.cst = {
 };
 
 mxShapeElectricalCircuitBreaker2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -3479,7 +3479,7 @@ mxShapeElectricalSelectorSwitch3Position2.prototype.cst = {
 };
 
 mxShapeElectricalSelectorSwitch3Position2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'int', min:1, max:3, defVal: '1',}
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'int', min:1, max:3, defVal: '1',}
 ];
 
 /**
@@ -3588,7 +3588,7 @@ mxShapeElectricalSelectorSwitch4Position2.prototype.cst = {
 };
 
 mxShapeElectricalSelectorSwitch4Position2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'int', min:1, max:4, defVal: '1',}
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'int', min:1, max:4, defVal: '1',}
 ];
 
 /**
@@ -3715,7 +3715,7 @@ mxShapeElectricalSelectorSwitch6Position2.prototype.cst = {
 };
 
 mxShapeElectricalSelectorSwitch6Position2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'int', min:1, max:6, defVal: '1',}
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'int', min:1, max:6, defVal: '1',}
 ];
 
 /**
@@ -3878,7 +3878,7 @@ mxShapeElectricalShortingSelectorSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalShortingSelectorSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'int', min:1, max:4, defVal: '1',}
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'int', min:1, max:4, defVal: '1',}
 ];
 
 /**
@@ -3996,7 +3996,7 @@ mxShapeElectricalProximityLimitSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalProximityLimitSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4082,7 +4082,7 @@ mxShapeElectricalInertiaSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalInertiaSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4169,7 +4169,7 @@ mxShapeElectricalPushbuttonBreak2.prototype.cst = {
 };
 
 mxShapeElectricalPushbuttonBreak2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4250,7 +4250,7 @@ mxShapeElectricalManualSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalManualSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4329,7 +4329,7 @@ mxShapeElectricalTwoWayContact2.prototype.cst = {
 };
 
 mxShapeElectricalTwoWayContact2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'neutral',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'neutral',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'neutral', dispName:'Neutral'},
@@ -4409,7 +4409,7 @@ mxShapeElectricalPassingMakeContact2.prototype.cst = {
 };
 
 mxShapeElectricalPassingMakeContact2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4477,7 +4477,7 @@ mxShapeElectricalDPST2.prototype.cst = {
 };
 
 mxShapeElectricalDPST2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4576,7 +4576,7 @@ mxShapeElectricalSpringReturn3.prototype.cst = {
 };
 
 mxShapeElectricalSpringReturn3.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4657,7 +4657,7 @@ mxShapeElectricalLimitSwitch.prototype.cst = {
 };
 
 mxShapeElectricalLimitSwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -4738,7 +4738,7 @@ mxShapeElectricalDPDT3.prototype.cst = {
 };
 
 mxShapeElectricalDPDT3.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'}
@@ -4855,7 +4855,7 @@ mxShapeElectricalTwoPositionSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalTwoPositionSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'}
@@ -4972,7 +4972,7 @@ mxShapeElectricalThreePositionSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalThreePositionSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'},
@@ -5070,7 +5070,7 @@ mxShapeElectricalFourPositionSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalFourPositionSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'},
@@ -5219,7 +5219,7 @@ mxShapeElectricalPushbuttonMakeSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalPushbuttonMakeSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'}
@@ -5296,7 +5296,7 @@ mxShapeElectricalPushbuttonTwoCircuitSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalPushbuttonTwoCircuitSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'}
@@ -5383,7 +5383,7 @@ mxShapeElectricalTimeDelaySwitch.prototype.cst = {
 };
 
 mxShapeElectricalTimeDelaySwitch.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -5466,7 +5466,7 @@ mxShapeElectricalTimeDelaySwitch2.prototype.cst = {
 };
 
 mxShapeElectricalTimeDelaySwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -5548,7 +5548,7 @@ mxShapeElectricalIsolatorSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalIsolatorSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}
@@ -5617,7 +5617,7 @@ mxShapeElectricalChangeoverContactSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalChangeoverContactSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: '1',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: '1',
 		enumList:[
 			{val:'1', dispName:'1'},
 			{val:'2', dispName:'2'}
@@ -5693,7 +5693,7 @@ mxShapeElectricalReedSwitch2.prototype.cst = {
 };
 
 mxShapeElectricalReedSwitch2.prototype.customProperties = [
-	{name: 'elSwitchState', dispName: 'Switch State', type: 'enum', defVal: 'on',
+	{name: 'elSwitchState', dispName: 'Switch state', type: 'enum', defVal: 'on',
 		enumList:[
 			{val:'on', dispName:'On'},
 			{val:'off', dispName:'Off'}

@@ -6044,11 +6044,11 @@
 				{val:'square', dispName:'Square'},
 				{val:'rounded', dispName:'Round'},
 				{val:'snip', dispName:'Snip'},
-				{val:'invRound', dispName:'Inv. Round'},
+				{val:'invRound', dispName:'Inv. round'},
 				{val:'fold', dispName:'Fold'}
 			]},
-		{name: 'size', dispName: 'Corner Size', type: 'float', defVal:10},
-		{name: 'absoluteCornerSize', dispName: 'Abs. Corner Size', type: 'bool', defVal:true},
+		{name: 'size', dispName: 'Corner size', type: 'float', defVal:10},
+		{name: 'absoluteCornerSize', dispName: 'Abs. corner size', type: 'bool', defVal:true},
 		{name: 'indent', dispName:'Indent', type:'float', defVal:2},
 		{name: 'rectOutline', dispName: 'Outline', type: 'enum', defVal:'single',
 			enumList:[
@@ -6056,53 +6056,53 @@
 				{val:'double', dispName:'Double'},
 				{val:'frame', dispName:'Frame'}
 			]},
-		{name: 'fillColor2', dispName:'Inside Fill Color', type:'color', defVal:'none'},
-		{name: 'gradientColor2', dispName:'Inside Gradient Color', type:'color', defVal:'none'},
-		{name: 'gradientDirection2', dispName: 'Inside Gradient Direction', type: 'enum', defVal:'south',
+		{name: 'fillColor2', dispName:'Inside fill color', type:'color', defVal:'none'},
+		{name: 'gradientColor2', dispName:'Inside gradient color', type:'color', defVal:'none'},
+		{name: 'gradientDirection2', dispName: 'Inside gradient direction', type: 'enum', defVal:'south',
 			enumList:[
 				{val:'south', dispName:'South'},
 				{val:'west', dispName:'West'},
 				{val:'north', dispName:'North'},
 				{val:'east', dispName:'East'}
 		]},
-		{name: 'top', dispName:'Top Line', type:'bool', defVal:true},
+		{name: 'top', dispName:'Top line', type:'bool', defVal:true},
 		{name: 'right', dispName:'Right', type:'bool', defVal:true},
-		{name: 'bottom', dispName:'Bottom Line', type:'bool', defVal:true},
+		{name: 'bottom', dispName:'Bottom line', type:'bool', defVal:true},
 		{name: 'left', dispName:'Left ', type:'bool', defVal:true},
-		{name: 'topLeftStyle', dispName: 'Top Left Style', type: 'enum', defVal:'default',
+		{name: 'topLeftStyle', dispName: 'Top left style', type: 'enum', defVal:'default',
 		enumList:[
 			{val:'default', dispName:'Default'},
 			{val:'square', dispName:'Square'},
 			{val:'rounded', dispName:'Round'},
 			{val:'snip', dispName:'Snip'},
-			{val:'invRound', dispName:'Inv. Round'},
+			{val:'invRound', dispName:'Inv. round'},
 			{val:'fold', dispName:'Fold'}
 		]},
-		{name: 'topRightStyle', dispName: 'Top Right Style', type: 'enum', defVal:'default',
+		{name: 'topRightStyle', dispName: 'Top right style', type: 'enum', defVal:'default',
 			enumList:[
 				{val:'default', dispName:'Default'},
 				{val:'square', dispName:'Square'},
 				{val:'rounded', dispName:'Round'},
 				{val:'snip', dispName:'Snip'},
-				{val:'invRound', dispName:'Inv. Round'},
+				{val:'invRound', dispName:'Inv. round'},
 				{val:'fold', dispName:'Fold'}
 		]},
-		{name: 'bottomRightStyle', dispName: 'Bottom Right Style', type: 'enum', defVal:'default',
+		{name: 'bottomRightStyle', dispName: 'Bottom right style', type: 'enum', defVal:'default',
 			enumList:[
 				{val:'default', dispName:'Default'},
 				{val:'square', dispName:'Square'},
 				{val:'rounded', dispName:'Round'},
 				{val:'snip', dispName:'Snip'},
-				{val:'invRound', dispName:'Inv. Round'},
+				{val:'invRound', dispName:'Inv. round'},
 				{val:'fold', dispName:'Fold'}
 		]},
-		{name: 'bottomLeftStyle', dispName: 'Bottom Left Style', type: 'enum', defVal:'default',
+		{name: 'bottomLeftStyle', dispName: 'Bottom left style', type: 'enum', defVal:'default',
 			enumList:[
 				{val:'default', dispName:'Default'},
 				{val:'square', dispName:'Square'},
 				{val:'rounded', dispName:'Round'},
 				{val:'snip', dispName:'Snip'},
-				{val:'invRound', dispName:'Inv. Round'},
+				{val:'invRound', dispName:'Inv. round'},
 				{val:'fold', dispName:'Fold'}
 		]},
 	];

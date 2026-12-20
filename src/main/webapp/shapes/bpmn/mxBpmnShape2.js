@@ -50,19 +50,19 @@ mxBpmnShape.prototype.customProperties = [
 				   {val: 'compensation', dispName: 'Compensation'}, 
 				   {val: 'signal', dispName: 'Signal'}, 
 				   {val: 'multiple', dispName: 'Multiple'}, 
-				   {val: 'parallelMultiple', dispName: 'Parallel Multiple'}, 
+				   {val: 'parallelMultiple', dispName: 'Parallel multiple'}, 
 				   {val: 'terminate', dispName: 'Terminate'}, 
-				   {val: 'exclusiveGw', dispName: 'Exclusive Gw'}, 
-				   {val: 'parallelGw', dispName: 'Parallel Gw'}, 
-				   {val: 'complexGw', dispName: 'Complex Gw'}]
+				   {val: 'exclusiveGw', dispName: 'Exclusive gw'}, 
+				   {val: 'parallelGw', dispName: 'Parallel gw'}, 
+				   {val: 'complexGw', dispName: 'Complex gw'}]
 	},
-	{name: 'outline', dispName: 'Event Type', type: 'enum', defVal:'standard', 
+	{name: 'outline', dispName: 'Event type', type: 'enum', defVal:'standard', 
 		enumList: [{val: 'standard', dispName: 'Standard'}, 
 				   {val: 'eventInt', dispName: 'Interrupting'}, 
-				   {val: 'eventNonint', dispName: 'Non-Interrupting'}, 
+				   {val: 'eventNonint', dispName: 'Non-interrupting'}, 
 				   {val: 'catching', dispName: 'Catching'}, 
-				   {val: 'boundInt', dispName: 'Bound Interrupting'}, 
-				   {val: 'boundNonint', dispName: 'Bound Non-Interrupting'}, 
+				   {val: 'boundInt', dispName: 'Bound interrupting'}, 
+				   {val: 'boundNonint', dispName: 'Bound non-interrupting'}, 
 				   {val: 'throwing', dispName: 'Throwing'}, 
 				   {val: 'end', dispName: 'End'}, 
 				   {val: 'none', dispName: 'None'}]
@@ -874,16 +874,16 @@ mxShapeBpmnEvent.prototype.customProperties = [
 				   {val: mxShapeBpmnEvent.prototype.eventEnum.COMPENSATION, dispName: 'Compensation'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventEnum.SIGNAL, dispName: 'Signal'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventEnum.MULTIPLE, dispName: 'Multiple'}, 
-				   {val: mxShapeBpmnEvent.prototype.eventEnum.PAR_MULTI, dispName: 'Parallel Multiple'}, 
+				   {val: mxShapeBpmnEvent.prototype.eventEnum.PAR_MULTI, dispName: 'Parallel multiple'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventEnum.TERMINATE, dispName: 'Terminate'}]
 	},
-	{name: mxShapeBpmnEvent.prototype.miscEnum.OUTLINE, dispName: 'Event Type', type: 'enum', defVal:mxShapeBpmnEvent.prototype.eventTypeEnum.START_STANDARD, 
+	{name: mxShapeBpmnEvent.prototype.miscEnum.OUTLINE, dispName: 'Event type', type: 'enum', defVal:mxShapeBpmnEvent.prototype.eventTypeEnum.START_STANDARD, 
 		enumList: [{val: mxShapeBpmnEvent.prototype.eventTypeEnum.START_STANDARD, dispName: 'Standard'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.EVENT_SP_INT, dispName: 'Interrupting'}, 
-				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.EVENT_SP_NONINT, dispName: 'Non-Interrupting'}, 
+				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.EVENT_SP_NONINT, dispName: 'Non-interrupting'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.CATCHING, dispName: 'Catching'}, 
-				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.BOUND_INT, dispName: 'Bound Interrupting'}, 
-				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.BOUND_NONINT, dispName: 'Bound Non-Interrupting'}, 
+				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.BOUND_INT, dispName: 'Bound interrupting'}, 
+				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.BOUND_NONINT, dispName: 'Bound non-interrupting'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.THROWING, dispName: 'Throwing'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.END, dispName: 'End'}, 
 				   {val: mxShapeBpmnEvent.prototype.eventTypeEnum.NONE, dispName: 'None'}]
@@ -1538,25 +1538,25 @@ mxShapeBpmn2Task.prototype.customProperties = [
 		enumList: [{val: 'task', dispName: 'Task'}, 
 				   {val: 'transaction', dispName: 'Transaction'}, 
 				   {val: 'call', dispName: 'Call'}, 
-				   {val: 'subprocess', dispName: 'Sub-Process'}]}, 
-	{name: 'taskMarker', dispName: 'Task Marker', defVal: 'abstract', type: 'enum', 
+				   {val: 'subprocess', dispName: 'Sub-process'}]}, 
+	{name: 'taskMarker', dispName: 'Task marker', defVal: 'abstract', type: 'enum', 
 		enumList: [{val: 'abstract', dispName: 'Abstract'}, 
 				   {val: 'service', dispName: 'Service'}, 
 				   {val: 'send', dispName: 'Send'}, 
 				   {val: 'receive', dispName: 'Receive'}, 
 				   {val: 'user', dispName: 'User'},
 				   
-				   {val: 'nime', dispName: 'Non-Interrupting Message Event'}, 
+				   {val: 'nime', dispName: 'Non-interrupting message event'}, 
 				   
 				   {val: 'manual', dispName: 'Manual'}, 
-				   {val: 'businessRule', dispName: 'Business Rule'}, 
+				   {val: 'businessRule', dispName: 'Business rule'}, 
 				   {val: 'script', dispName: 'Script'}]}, 
 	{name: 'isLoopSub', dispName: 'Subprocess', type: 'bool'}, 
-	{name: 'isLoopStandard', dispName: 'Standard Loop', type: 'bool'}, 
-	{name: 'isLoopMultiParallel', dispName: 'Multi-Instance Parallel Loop', type: 'bool'}, 
-	{name: 'isLoopMultiSeq', dispName: 'Multi-Instance Sequential Loop', type: 'bool'}, 
-	{name: 'isLoopComp', dispName: 'Compensation Loop', type: 'bool'},
-	{name: 'isAdHoc', dispName: 'Ad Hoc', type: 'bool'}
+	{name: 'isLoopStandard', dispName: 'Standard loop', type: 'bool'}, 
+	{name: 'isLoopMultiParallel', dispName: 'Multi-instance parallel loop', type: 'bool'}, 
+	{name: 'isLoopMultiSeq', dispName: 'Multi-instance sequential loop', type: 'bool'}, 
+	{name: 'isLoopComp', dispName: 'Compensation loop', type: 'bool'},
+	{name: 'isAdHoc', dispName: 'Ad hoc', type: 'bool'}
 ];
 
 mxShapeBpmn2Task.prototype.customProperties = mxShapeBpmn2Task.prototype.customProperties.concat(mxShapeBpmnEvent.prototype.customProperties);
@@ -1840,25 +1840,25 @@ mxShapeBpmn2Task2.prototype.customProperties = [
 		enumList: [{val: 'task', dispName: 'Task'}, 
 				   {val: 'transaction', dispName: 'Transaction'}, 
 				   {val: 'call', dispName: 'Call'}, 
-				   {val: 'subprocess', dispName: 'Sub-Process'}]}, 
-	{name: 'taskMarker', dispName: 'Task Marker', defVal: 'abstract', type: 'enum', 
+				   {val: 'subprocess', dispName: 'Sub-process'}]}, 
+	{name: 'taskMarker', dispName: 'Task marker', defVal: 'abstract', type: 'enum', 
 		enumList: [{val: 'abstract', dispName: 'Abstract'}, 
 				   {val: 'service', dispName: 'Service'}, 
 				   {val: 'send', dispName: 'Send'}, 
 				   {val: 'receive', dispName: 'Receive'}, 
 				   {val: 'user', dispName: 'User'},
 				   
-				   {val: 'nime', dispName: 'Non-Interrupting Message Event'}, 
+				   {val: 'nime', dispName: 'Non-interrupting message event'}, 
 				   
 				   {val: 'manual', dispName: 'Manual'}, 
-				   {val: 'businessRule', dispName: 'Business Rule'}, 
+				   {val: 'businessRule', dispName: 'Business rule'}, 
 				   {val: 'script', dispName: 'Script'}]}, 
 	{name: 'isLoopSub', dispName: 'Subprocess', type: 'bool'}, 
-	{name: 'isLoopStandard', dispName: 'Standard Loop', type: 'bool'}, 
-	{name: 'isLoopMultiParallel', dispName: 'Multi-Instance Parallel Loop', type: 'bool'}, 
-	{name: 'isLoopMultiSeq', dispName: 'Multi-Instance Sequential Loop', type: 'bool'}, 
-	{name: 'isLoopComp', dispName: 'Compensation Loop', type: 'bool'},
-	{name: 'isAdHoc', dispName: 'Ad Hoc', type: 'bool'}
+	{name: 'isLoopStandard', dispName: 'Standard loop', type: 'bool'}, 
+	{name: 'isLoopMultiParallel', dispName: 'Multi-instance parallel loop', type: 'bool'}, 
+	{name: 'isLoopMultiSeq', dispName: 'Multi-instance sequential loop', type: 'bool'}, 
+	{name: 'isLoopComp', dispName: 'Compensation loop', type: 'bool'},
+	{name: 'isAdHoc', dispName: 'Ad hoc', type: 'bool'}
 ];
 
 mxShapeBpmn2Task2.prototype.customProperties = mxShapeBpmn2Task2.prototype.customProperties.concat(mxShapeBpmnEvent.prototype.customProperties);
@@ -2182,7 +2182,7 @@ mxShapeBpmn2Data.prototype.cst = {
 };
 
 mxShapeBpmn2Data.prototype.customProperties = [
-	{name: 'bpmnTransferType', dispName: 'Transfer Type', defVal: 'none', type: 'enum', 
+	{name: 'bpmnTransferType', dispName: 'Transfer type', defVal: 'none', type: 'enum', 
 		enumList: [{val: 'none', dispName: 'None'}, 
 				   {val: 'input', dispName: 'Input'}, 
 				   {val: 'output', dispName: 'Output'}]}, 
@@ -2286,7 +2286,7 @@ mxShapeBpmn2Data2.prototype.cst = {
 };
 
 mxShapeBpmn2Data2.prototype.customProperties = [
-	{name: 'bpmnTransferType', dispName: 'Transfer Type', defVal: 'none', type: 'enum', 
+	{name: 'bpmnTransferType', dispName: 'Transfer type', defVal: 'none', type: 'enum', 
 		enumList: [{val: 'none', dispName: 'None'}, 
 				   {val: 'input', dispName: 'Input'}, 
 				   {val: 'output', dispName: 'Output'}]}, 

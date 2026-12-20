@@ -1077,7 +1077,7 @@ RulesLayout.skins.classic = {
 		var head = document.createElement('div');
 		head.className = 'geRulesHead';
 		var h3 = document.createElement('h3');
-		mxUtils.write(h3, mxResources.get('styleRules', null, 'Style Rules'));
+		mxUtils.write(h3, mxResources.get('styleRules', null, 'Style rules'));
 		head.appendChild(h3);
 
 		return head;
@@ -1139,5 +1139,445 @@ RulesLayout.skins.classic = {
 	isPhone: function()
 	{
 		return window.matchMedia != null && window.matchMedia('(max-width: 639px)').matches;
+	}
+};
+
+/**
+ * The step editors of the animation of a page and of the action of a link
+ * (AnimationDialog, CustomActionDialog) on the Rules template of Fusion in
+ * every look that has it (the driver, 16 December 2026: every dialog of
+ * Fusion in every theme): non-modal windows, so that shapes can be picked on
+ * the canvas while they are open, with what the steps act on as the subtitle,
+ * the steps as cards, Edit Text as Edit as JSON first in the footer, Save as
+ * the primary action, Escape for Cancel and the focus in the window while it
+ * is shown. The controls of the window stay its controls with their
+ * listeners (AnimationDialog.controls) and are only moved and restyled, so
+ * Save writes the same steps as the window of before.
+ *
+ * The layout (EditorUi.createAnimationLayout) takes the part steps of a skin
+ * of RulesLayout.skins: the Classic skin below (its CSS in grapheditor.css
+ * under .geRulesSteps) behind the feature animationDialog of
+ * Editor.featureDefaults (Editor.isAnimationDialogEnabled), or the skin of
+ * Fusion, which SimpleRules.js adds. The window of before is shown where the
+ * feature is off.
+ */
+RulesLayout.stepsWidth = 640;
+
+RulesLayout.stepsHeight = 600;
+
+/**
+ * Returns true if the step editors show the Rules template: the feature
+ * animationDialog of Editor.featureDefaults (animationDialog in the
+ * configuration and the URL), on in every theme online and in the desktop
+ * app, off in Confluence and Jira, the embed mode and the public build. The
+ * theme Fusion always has it.
+ */
+Editor.isAnimationDialogEnabled = function()
+{
+	return Editor.isFeatureEnabled('animationDialog');
+};
+
+/**
+ * Lays out the given step editor (AnimationDialog) on the Rules template in
+ * the Classic skin where the feature is on (Fusion lays it out in
+ * SimpleRules.js). Called at the end of the constructor of AnimationDialog
+ * with the cells of the action of a link (null for the animation of the
+ * page).
+ */
+EditorUi.prototype.installAnimationLayout = function(dlg, cells)
+{
+	if (!this.editor.isChromelessView() && Editor.isAnimationDialogEnabled() &&
+		RulesLayout.getSkin() == RulesLayout.skins.classic)
+	{
+		try
+		{
+			this.createAnimationLayout(dlg, cells, RulesLayout.skins.classic);
+		}
+		catch (e)
+		{
+			EditorUi.debug('EditorUi.installAnimationLayout', [this], 'error', [e]);
+		}
+	}
+};
+
+/**
+ * Restyles the given step editor (AnimationDialog) with the part steps of
+ * the given skin (RulesLayout.skins): the subtitle with the file and the page
+ * or the shape of the link, Loop and Disabled as switches where the skin has
+ * them, Edit as JSON on the left of the footer, Escape cancels, the focus
+ * moves into the window when it is shown and back to where it was when it is
+ * hidden, and the size of the template for windows that were not moved or
+ * resized. Sets dlg.rulesLayout ({skin}). Keeps the layout of before if the
+ * dialog has changed.
+ */
+EditorUi.prototype.createAnimationLayout = function(dlg, cells, skin)
+{
+	var ui = this;
+	var steps = (skin != null) ? skin.steps : null;
+	var c = (dlg != null) ? dlg.controls : null;
+	var wnd = (dlg != null) ? dlg.window : null;
+
+	if (steps == null || c == null || c.div == null || c.actions == null || c.advanced == null ||
+		c.advancedLabel == null || c.steps == null || c.header == null || wnd == null || wnd.div == null)
+	{
+		return;
+	}
+
+	var cls = steps.classes;
+	dlg.rulesLayout = {skin: skin};
+	RulesLayout.addClasses(wnd.div, cls.window);
+	RulesLayout.addClasses(c.div, cls.content);
+	RulesLayout.addClasses(c.steps, cls.list);
+
+	// Loop and Disabled as switches where the skin has them
+	var switches = [c.loop, c.disabled];
+
+	for (var i = 0; i < switches.length; i++)
+	{
+		if (switches[i] != null)
+		{
+			if (steps.switchRole != null)
+			{
+				switches[i].setAttribute('role', steps.switchRole);
+			}
+
+			RulesLayout.addClasses(switches[i].parentNode, cls.check);
+		}
+	}
+
+	// Edit Text is Edit as JSON in the footer
+	RulesLayout.addClasses(c.advancedLabel, cls.replaced);
+	var jsonBtn = document.createElement('button');
+	jsonBtn.setAttribute('type', 'button');
+	jsonBtn.className = cls.jsonBtn;
+	steps.addIcon(jsonBtn, 'code');
+	mxUtils.write(jsonBtn, mxResources.get('editAsJson', null, 'Edit as JSON'));
+
+	var updateJson = function()
+	{
+		jsonBtn.setAttribute('aria-pressed', (c.advanced.checked) ? 'true' : 'false');
+		jsonBtn.classList.toggle(cls.on, c.advanced.checked);
+	};
+
+	mxEvent.addListener(jsonBtn, 'click', function()
+	{
+		c.advanced.checked = !c.advanced.checked;
+		c.advanced.dispatchEvent(new Event('change'));
+		updateJson();
+	});
+
+	mxEvent.addListener(c.advanced, 'change', updateJson);
+	updateJson();
+
+	if (steps.prepareFields != null)
+	{
+		steps.prepareFields(ui, c);
+	}
+
+	// What the steps act on as the subtitle (the file and the page, or the
+	// shape of the link), written as text
+	RulesLayout.addClasses(c.div, cls.template);
+	var sub = document.createElement('div');
+	sub.className = cls.subtitle;
+	c.div.insertBefore(sub, c.div.firstChild);
+
+	var updateSubtitle = function()
+	{
+		sub.textContent = '';
+		mxUtils.write(sub, ((cells != null && cells.length > 0) ?
+			steps.getCellsSubtitle(ui, cells) :
+			steps.getPageSubtitle(ui)) || '');
+	};
+
+	updateSubtitle();
+
+	// The page of the subtitle follows the current page
+	ui.editor.addListener('pageSelected', updateSubtitle);
+
+	wnd.addListener(mxEvent.DESTROY, function()
+	{
+		ui.editor.removeListener(updateSubtitle);
+	});
+
+	// Edit as JSON on the left of the footer before Preview (else in the
+	// place of Edit Text, at the end of the header)
+	var left = (c.preview != null) ? c.preview.parentNode : null;
+
+	if (left != null)
+	{
+		left.insertBefore(jsonBtn, c.preview);
+	}
+	else
+	{
+		c.advancedLabel.parentNode.insertBefore(jsonBtn, c.advancedLabel);
+	}
+
+	// Escape closes an open popover of a selector chip first (it keeps the
+	// focus on its chip), then cancels
+	var chipsOpen = function()
+	{
+		return c.chips != null && typeof c.chips.isPopoverOpen === 'function' && c.chips.isPopoverOpen();
+	};
+
+	// The window stays after a switch to another theme, whose skin may have
+	// no Escape and no focus handling for it (steps.isActive)
+	mxEvent.addListener(wnd.div, 'keydown', function(evt)
+	{
+		if (evt.key == 'Escape' && !evt.defaultPrevented && !mxEvent.isConsumed(evt) &&
+			wnd.isVisible() && steps.isActive())
+		{
+			if (chipsOpen())
+			{
+				c.chips.closePopover();
+				mxEvent.consume(evt);
+			}
+			else if (c.cancel != null)
+			{
+				c.cancel.click();
+				mxEvent.consume(evt);
+			}
+		}
+	});
+
+	var opener = null;
+
+	var shown = function()
+	{
+		if (!steps.isActive())
+		{
+			opener = null;
+
+			return;
+		}
+
+		var active = document.activeElement;
+		opener = (active != null && active != document.body && !wnd.div.contains(active)) ? active : null;
+		updateSubtitle();
+
+		// Phones keep the keyboard closed
+		window.setTimeout(function()
+		{
+			if (wnd.isVisible() && !wnd.div.contains(document.activeElement) && !steps.isPhone())
+			{
+				var target = (c.title != null && c.title.offsetParent != null) ? c.title :
+					((c.picker != null && c.picker.offsetParent != null) ? c.picker : c.save);
+
+				if (target != null)
+				{
+					target.focus();
+				}
+			}
+		}, 0);
+	};
+
+	wnd.addListener(mxEvent.SHOW, shown);
+
+	// The dialog shows its window before this layout
+	if (wnd.isVisible())
+	{
+		shown();
+	}
+
+	wnd.addListener(mxEvent.HIDE, function()
+	{
+		// No popover of a chip stays behind a hidden window
+		if (chipsOpen())
+		{
+			c.chips.closePopover();
+		}
+
+		var active = document.activeElement;
+
+		if (opener != null && document.body.contains(opener) && steps.isActive() &&
+			(active == null || active == document.body || wnd.div.contains(active)))
+		{
+			opener.focus();
+		}
+
+		opener = null;
+	});
+
+	RulesLayout.addClasses(c.header, cls.header);
+
+	// The header of an action has no Loop and no Disabled, only Edit Text,
+	// which Edit as JSON replaces: an empty row where the skin hides it
+	if (c.loop == null && c.disabled == null)
+	{
+		RulesLayout.addClasses(c.header, cls.emptyHeader);
+	}
+
+	// The title of an action as a field with its label
+	if (c.titleRow != null)
+	{
+		RulesLayout.addClasses(c.titleRow, cls.titleRow);
+	}
+
+	// The size of the template for windows that were not moved or resized
+	// (the stored state wins, see installWindowPersistence)
+	steps.placeWindow(ui, wnd, (c.kind == 'page') ? 'animation' : 'customAction');
+};
+
+/**
+ * The part steps of the Classic skin (EditorUi.createAnimationLayout): the
+ * frame of the windows of the theme, the steps as cards, Loop and Disabled
+ * as checkboxes, Edit as JSON without a glyph and the fields of the window
+ * of before. The CSS is in grapheditor.css under .geRulesSteps, which takes
+ * the colors of .geRules.
+ */
+RulesLayout.skins.classic.steps = {
+	classes: {window: 'geRulesWindow', content: 'geRules geRulesSteps', template: '',
+		subtitle: 'geDialogHint geRulesSubtitle', list: 'geRulesStepList', check: 'geRulesCheck',
+		replaced: 'geRulesReplaced',
+		jsonBtn: 'geBtn geRulesJsonBtn', on: 'geRulesOn', header: 'geRulesStepsHeader',
+		emptyHeader: 'geRulesReplaced',
+		titleRow: 'geRulesTitleRow'},
+	// Loop and Disabled stay checkboxes
+	switchRole: null,
+	/**
+	 * The window keeps Escape and the focus in every theme.
+	 */
+	isActive: function()
+	{
+		return true;
+	},
+	/**
+	 * The buttons have no glyphs.
+	 */
+	addIcon: function(btn, name)
+	{
+		// No glyph
+	},
+	getCellsSubtitle: function(ui, cells)
+	{
+		return FormTemplate.getCellsSubtitle(ui.editor.graph, cells);
+	},
+	getPageSubtitle: function(ui)
+	{
+		return FormTemplate.getPageSubtitle(ui);
+	},
+	/**
+	 * Returns true on phones, where the focus would open the keyboard.
+	 */
+	isPhone: function()
+	{
+		return RulesLayout.skins.classic.isPhone();
+	},
+	/**
+	 * The size of the template (RulesLayout.stepsWidth × stepsHeight) in the
+	 * middle of the window, limited to the window with a margin of 32 (8 in
+	 * narrow or short windows), if the window was not moved or resized (key
+	 * is the name of its stored state). The minimum size of the window
+	 * (360 × 360 in AnimationDialog) goes down to that size also where a
+	 * state is stored, so that it fits phones and short windows (down to
+	 * 216 × 216, below that it overflows). As mxWindow.fit only moves a
+	 * window, the window also shrinks where it is larger than the window of
+	 * the browser with a margin of 8: after
+	 * restoreWindowState (which runs after this, so deferred), when it is
+	 * shown and when the window of the browser gets smaller (a turn, the
+	 * keyboard); it grows back up to its size of before when the window of
+	 * the browser gets larger again, unless it was resized in between.
+	 */
+	placeWindow: function(ui, wnd, key)
+	{
+		var limits = function()
+		{
+			var ww = window.innerWidth || document.documentElement.clientWidth;
+			var wh = window.innerHeight || document.documentElement.clientHeight;
+			var margin = (ww < 640 || wh < 480) ? 8 : RulesLayout.windowMargin;
+
+			// maxWidth and maxHeight: the largest size that fits with a
+			// margin of 8, where a window that is larger shrinks
+			return {ww: ww, wh: wh, margin: margin,
+				w: Math.max(Math.min(RulesLayout.stepsWidth, ww - 2 * margin), 200),
+				h: Math.max(Math.min(RulesLayout.stepsHeight, wh - 2 * margin), 200),
+				maxWidth: Math.max(ww - 16, 200), maxHeight: Math.max(wh - 16, 200)};
+		};
+
+		var lowerMinimum = function(l)
+		{
+			if (wnd.minimumSize != null)
+			{
+				wnd.minimumSize = new mxRectangle(0, 0, Math.min(wnd.minimumSize.width, l.w),
+					Math.min(wnd.minimumSize.height, l.h));
+			}
+		};
+
+		var l = limits();
+		lowerMinimum(l);
+
+		if (typeof mxSettings === 'undefined' || mxSettings.getWindowState(key) == null)
+		{
+			wnd.setSize(l.w, l.h);
+			wnd.setLocation(Math.max(l.margin, (l.ww - l.w) / 2), Math.max(l.margin, (l.wh - l.h) / 2));
+		}
+
+		// The size of the window before it was shrunk to the window of the
+		// browser, to grow back to
+		var wanted = null;
+
+		// The resize handler of the window (installResizeHandler of
+		// installDialogDocking, whose listener of the resize event runs
+		// before fitToBrowser) shrinks a window that is larger than the
+		// window of the browser in setLocation: its size of before is kept
+		// here, else fitToBrowser would only see the shrunk size and a turn
+		// and back would restore that
+		var setLocation = wnd.setLocation;
+
+		wnd.setLocation = function(x, y)
+		{
+			if (wanted == null && this.div != null && !this.minimized && this.dockState == null)
+			{
+				var w = parseFloat(this.div.style.width);
+				var h = parseFloat(this.div.style.height);
+				var ww = window.innerWidth || document.documentElement.clientWidth;
+				var wh = window.innerHeight || document.documentElement.clientHeight;
+
+				if (w > ww || h > wh)
+				{
+					wanted = {w: w, h: h};
+				}
+			}
+
+			setLocation.apply(this, arguments);
+		};
+
+		var fitToBrowser = function()
+		{
+			if (wnd.div == null || !wnd.isVisible())
+			{
+				return;
+			}
+
+			var l = limits();
+			lowerMinimum(l);
+			var w = parseFloat(wnd.div.style.width) || wnd.div.offsetWidth;
+			var h = parseFloat(wnd.div.style.height) || wnd.div.offsetHeight;
+			var target = (wanted != null) ? wanted : {w: w, h: h};
+			var nw = Math.min(target.w, l.maxWidth);
+			var nh = Math.min(target.h, l.maxHeight);
+
+			if (nw != w || nh != h)
+			{
+				wanted = (nw < target.w || nh < target.h) ? target : null;
+				wnd.setSize(nw, nh);
+			}
+
+			wnd.fit();
+		};
+
+		mxEvent.addListener(window, 'resize', fitToBrowser);
+		wnd.addListener(mxEvent.SHOW, fitToBrowser);
+
+		wnd.addListener(mxEvent.RESIZE_END, function()
+		{
+			wanted = null;
+		});
+
+		wnd.addListener(mxEvent.DESTROY, function()
+		{
+			mxEvent.removeListener(window, 'resize', fitToBrowser);
+		});
+
+		window.setTimeout(fitToBrowser, 0);
 	}
 };

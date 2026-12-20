@@ -820,12 +820,27 @@
 		// in the look of the theme, which opens what More Shapes opens
 		// (Sidebar.isLibrariesButtonShown, updateMoreShapes), in Simple online
 		// first (the driver, 25 November 2026: "das bitte ins simple theme
-		// übernehmen und 'More Shapes' ersetzen"); Classic, Sketch, Minimal and
+		// übernehmen und 'More shapes' ersetzen"); Classic, Sketch, Minimal and
 		// Atlas keep More Shapes. Fusion always has it in the footer of its
 		// Shapes card, where it shows the libraries in the card
 		// (SimpleShapeLibraries.js)
 		librariesButton: {url: 'librariesButton', config: 'librariesButton',
 			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// A library that the user switches on (More Shapes, the list of the
+		// libraries of the Shapes card of Fusion) stays at its place in the
+		// shapes, with its first palette opened, scrolled into view and
+		// flashed for a moment, instead of closed and out of view
+		// (Sidebar.showEntriesAndReveal, Sidebar.revealPalettes), in Fusion
+		// and Simple (Nr. 10 of the steps of Fusion, 15 December 2026:
+		// libraries "awful in Fusion", "less scrolling in Simple"; at its
+		// place since the driver, 17 December 2026: "nicht zuoberst anzeigen,
+		// sondern wie bisher, aber ausklappen"); neither the order of the
+		// palettes nor whether one is open is stored. Classic, Sketch,
+		// Minimal and Atlas show it closed as before. Only the URL switches
+		// it (revealNewLibrary=0), no key of the configuration, so the
+		// Configuration dialog has no toggle for it
+		revealNewLibrary: {url: 'revealNewLibrary',
+			kennedy: false, simple: true, fusion: true},
 		// The page overview in the menu of the page tabs: the pages as a list
 		// or as tiles with previews, with a search (PageOverview.js,
 		// EditorUi.isPageOverviewEnabled) in Classic, Simple, Sketch, Minimal
@@ -1022,6 +1037,19 @@
 			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
 			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
 			atlas: Editor.featureOnlineAndDesktop},
+		// The step editors of the animation of a page and of the action of a
+		// link (AnimationDialog, CustomActionDialog) on the Rules template of
+		// Fusion: what the steps act on as the subtitle, the steps as cards,
+		// Edit as JSON in the footer, the size of the template, Escape for
+		// Cancel (Editor.isAnimationDialogEnabled, createAnimationLayout in
+		// RulesLayout.js, Fusion's skin in SimpleRules.js) in the Classic skin
+		// in every theme online and in the desktop app (the driver, 16
+		// December 2026: every dialog of Fusion in every theme); Fusion is
+		// built on it
+		animationDialog: {url: 'animationDialog', config: 'animationDialog',
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// The dialogs of Fusion in Simple, package 5 (the driver, 18 November
 		// 2026: "bring ALL Fusion dialogs into the Simple theme", named only
 		// Simple): one layout per dialog in app.min.js in the Classic skin in
@@ -1083,6 +1111,17 @@
 			kennedy: Editor.featureOnlineAndDesktop, simple: true, fusion: true, fixed: ['fusion'],
 			sketch: Editor.featureOnlineAndDesktop, min: Editor.featureOnlineAndDesktop,
 			atlas: Editor.featureOnlineAndDesktop},
+		// The storage pickers of GitHub, GitLab, Trello and OneDrive on the
+		// layout of Fusion's Browser pattern in the Classic skin (a search
+		// over the rows, Refresh, the path and the rows; StorageBrowser.js,
+		// SimpleFiles.js), online in Classic, Simple, Sketch, Minimal and Atlas
+		// (the driver, 16 December 2026: every dialog of Fusion in every
+		// theme); the desktop app has none of these storages, embeds,
+		// Confluence and Jira and the public build keep the dialogs of
+		// before; Fusion is built on it
+		storagePickers: {url: 'storagePickers', config: 'storagePickers',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
 		// The Text Outline of Fusion in Simple (the driver, 20 November 2026,
 		// instead of the dropped panels of batch 15: "die fünf fehlenden
 		// Dinge aus der Prüfung (4ydm) als kleinen Batch für Simple"): the
@@ -1170,13 +1209,16 @@
 			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
 			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
 		// The text dialogs on the Code template of Fusion: a text that is only
-		// shown (showTextDialog, with Copy) and the merge of a revision
-		// (showRevisionMergeDialog) with the headline without its colon, the
-		// code field with line numbers and the secondary actions on the left
-		// (createTextareaDialogLayout in CodeDialogs.js, Fusion's
-		// createSimpleTextareaLayout in SimpleCode.js) in the Classic skin in
-		// every theme online and in the desktop app (the driver, 16 December
-		// 2026: every dialog of Fusion in every theme); Fusion is built on it
+		// shown (showTextDialog, with Copy), the merge of a revision
+		// (showRevisionMergeDialog), Preferences of the Configuration dialog
+		// (showLocalStorageDialog, the key as the subtitle) and Check File and
+		// Diff/Sync of test=1 (Menus.js, the file as the subtitle) with the
+		// headline without its colon, the code field with line numbers and the
+		// secondary actions on the left (createTextareaDialogLayout in
+		// CodeDialogs.js, Fusion's createSimpleTextareaLayout in SimpleCode.js)
+		// in the Classic skin in every theme online and in the desktop app (the
+		// driver, 16 December 2026: every dialog of Fusion in every theme);
+		// Fusion is built on it
 		textareaDialogs: {url: 'textareaDialogs', config: 'textareaDialogs',
 			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
 			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
@@ -1267,6 +1309,26 @@
 		// other prompts keep theirs. Fusion is built on it, for
 		// all its prompts
 		renameDialog: {url: 'renameDialog', config: 'renameDialog',
+			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
+			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
+		// The messages on the Message template of Fusion: errors and
+		// information (ErrorDialog: alert, showError, handleError) with their
+		// title as the headline and Got it for a single OK, confirmations
+		// (ConfirmDialog: confirm) with Confirm for OK and Remember this
+		// setting as a checkbox row, and the prompts without content of their
+		// own (FilenameDialog: custom zoom, prompt and the others) with their
+		// label as the headline, the message of a blocked pop-up (PopupDialog)
+		// and the warning about a custom GitLab server
+		// (CustomGitLabUrlWarningDialog) with Got it (Editor.isMessageDialogEnabled,
+		// installMessageLayout and installPromptLayout in MessageTemplate.js)
+		// in the Classic skin in Simple, Classic, Sketch, Minimal and Atlas in
+		// the web app and the desktop app (the driver, 16 December 2026:
+		// every theme has every dialog of Fusion); embeds, Confluence and
+		// Jira and the public build keep the dialogs of before, and so do the
+		// confirmations with images on their buttons. Fusion has its own
+		// (SimpleMessages.js)
+		messageDialogs: {url: 'messageDialogs', config: 'messageDialogs',
 			kennedy: Editor.featureOnlineAndDesktop, simple: Editor.featureOnlineAndDesktop,
 			fusion: true, fixed: ['fusion'], sketch: Editor.featureOnlineAndDesktop,
 			min: Editor.featureOnlineAndDesktop, atlas: Editor.featureOnlineAndDesktop},
@@ -1439,13 +1501,14 @@
 			kennedy: false, simple: Editor.featureOnline, fusion: true},
 		// The colors of the canvas in the accent of the theme
 		// (Graph.getCanvasPalette below, Graph.canvasPalettes): selection
-		// borders over a casing, handles, the feedback of connections and
-		// drops in the accent instead of green, the drop targets of the
-		// shapes, Replace, the rubber band and the guides, in light and dark
-		// mode; the orange handles stay. On in Fusion on every platform (the
-		// driver, 25 November 2026: "wie empfohlen") and in Simple online
-		// first in its own accent (the same day: "in fusion und simple theme
-		// einbauen"), off in Classic, Sketch, Minimal and Atlas, which keep
+		// borders (the box of several shapes over a casing), handles, the
+		// feedback of connections and drops in the accent instead of green,
+		// the drop targets of the shapes, Replace, the rubber band and the
+		// guides, in light and dark mode; the orange handles stay. On in
+		// Fusion on every platform (the driver, 25 November 2026: "wie
+		// empfohlen") and in Simple online first in its own accent (the same
+		// day: "in fusion und simple theme einbauen"), off in Classic,
+		// Sketch, Minimal and Atlas, which keep
 		// the light blues of before; the URL and the configuration only change
 		// the other themes
 		canvasAccent: {url: 'canvasAccent', config: 'canvasAccent',
@@ -1454,16 +1517,17 @@
 		// variant C of Fusion, #1708): crisp lines of one pixel, at 100 % only
 		// the major lines, the lines between them fading in from 100 to 200 %,
 		// the major lines doubled when zoomed out, for the canvas only (every
-		// export draws the grid of Classic, jgraph/drawio-desktop#2617); on in
-		// Fusion on every platform, off in Classic, Simple,
-		// Sketch, Minimal and Atlas, which keep their grid unless the URL or the
-		// configuration turn it on (the driver, 27 November 2026: "die neue
+		// export draws the grid of Classic, jgraph/drawio-desktop#2617); off in
+		// every theme, a fixed grid the standard (the driver, 17 December 2026,
+		// after Kym: "the grid shouldn't change"; it was on in Fusion), on
+		// where the URL, the configuration or the switch of Settings › Canvas
+		// of Fusion turn it on (the driver, 27 November 2026: "die neue
 		// grid-rendering option im fusion theme, ist das ein config switch, so
 		// dass die anderen themes das auch aktivieren können? wenn nein bitte
 		// adden"). The colors stay those of the grid of each theme (Fusion
 		// draws Classic's defaults in its colors, also with the row off)
 		adaptiveGrid: {url: 'adaptiveGrid', config: 'adaptiveGrid',
-			kennedy: false, simple: false, fusion: true},
+			kennedy: false, simple: false, fusion: false},
 		// About draw.io as the version at the end of the Help menu, one dialog
 		// for every theme with the line of the update of the online app
 		// (EditorUi.showAboutDialog in MessageTemplate.js; the driver, 1
@@ -1659,6 +1723,19 @@
 	};
 
 	/**
+	 * The box of several selected shapes is faint and shows its handles only
+	 * near them (Nr. 11 of the stages of Fusion, Kym, 15 December 2026: "looks
+	 * grouped"; the concept: in Fusion and in Simple online, whose default
+	 * shows the box). Classic, Sketch, Minimal and Atlas keep the box of a
+	 * configured multiSelectionHandles with its handles, as before.
+	 */
+	Graph.prototype.isMultiSelectionHoverReveal = function()
+	{
+		return Editor.currentTheme == 'simple' ||
+			(typeof Editor.isSimpleModern === 'function' && Editor.isSimpleModern());
+	};
+
+	/**
 	 * Returns true if the editor shows the icons of links on the cells of
 	 * the diagram: link-icons=1 and link-icons=0 in the URL win over
 	 * showLinkIcons in the configuration, which wins over the default of the
@@ -1683,6 +1760,29 @@
 	{
 		return Editor.isFeatureEnabled('showTooltipIcons') ||
 			(Editor.showTooltipIcons == true && urlParams['tooltip-icons'] != '0');
+	};
+
+	/**
+	 * The features of Editor.featureDefaults that the user switches in
+	 * Settings › Canvas of Fusion (Nr. 4 of the acceptance of Fusion,
+	 * SimpleSettings.js): the defaults of the canvas that differ between
+	 * Classic, Simple and Fusion. The choice is stored per browser in
+	 * canvasFeatures of mxSettings (Settings.js) and applies in Fusion only.
+	 */
+	Editor.canvasFeatures = ['adaptiveGrid', 'multiSelectionHandles', 'intersectionSelect',
+		'interactiveRubberband', 'shapeInlineToolbars', 'showLinkIcons', 'showTooltipIcons',
+		'undoToast'];
+
+	/**
+	 * Returns the choice of the user in Settings › Canvas for the given
+	 * feature in Fusion (mxSettings.getCanvasFeature), else null: Classic,
+	 * Simple and the other themes keep their defaults.
+	 */
+	Editor.getFeatureUserValue = function(name, theme)
+	{
+		return (theme == 'fusion' && typeof mxSettings !== 'undefined' &&
+			mxSettings.getCanvasFeature != null) ?
+			mxSettings.getCanvasFeature(name) : null;
 	};
 
 	/**
@@ -2281,7 +2381,7 @@
 		{
 			graph.refresh();
 		}},
-		{name: 'enumerateValue', dispName: 'Enumerate Value', type: 'string', defVal: '', isVisible: function(state, format)
+		{name: 'enumerateValue', dispName: 'Enumerate value', type: 'string', defVal: '', isVisible: function(state, format)
 		{
 			return mxUtils.getValue(state.style, 'enumerate', '0') == '1';
 		}},
@@ -2294,17 +2394,17 @@
         	return mxUtils.getValue(state.style, 'comic', '0') == '1' ||
         		mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1';
         }},
-        {name: 'fillWeight', dispName: 'Fill Weight', type: 'int', defVal: -1, isVisible: function(state, format)
+        {name: 'fillWeight', dispName: 'Fill weight', type: 'int', defVal: -1, isVisible: function(state, format)
         {
         	return (mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' ||
 				Editor.isPatternFillStyle(state.style)) && state.vertices.length > 0;
         }},
-        {name: 'hachureGap', dispName: 'Hachure Gap', type: 'int', defVal: -1, isVisible: function(state, format)
+        {name: 'hachureGap', dispName: 'Hachure gap', type: 'int', defVal: -1, isVisible: function(state, format)
         {
         	return (mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' ||
 				Editor.isPatternFillStyle(state.style)) && state.vertices.length > 0;
         }},
-        {name: 'hachureAngle', dispName: 'Hachure Angle', type: 'int', defVal: -41, isVisible: function(state, format)
+        {name: 'hachureAngle', dispName: 'Hachure angle', type: 'int', defVal: -41, isVisible: function(state, format)
         {
         	// The dots pattern ignores the hachure angle in normal mode
         	return (mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' ||
@@ -2312,7 +2412,7 @@
 				mxUtils.getValue(state.style, 'fillStyle', 'auto') != 'dots')) &&
 				state.vertices.length > 0;
         }},
-        {name: 'curveFitting', dispName: 'Curve Fitting', type: 'float', defVal: 0.95, isVisible: function(state, format)
+        {name: 'curveFitting', dispName: 'Curve fitting', type: 'float', defVal: 0.95, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1';
         }},
@@ -2320,37 +2420,37 @@
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1';
         }},
-        {name: 'disableMultiStroke', dispName: 'Disable Multi Stroke', type: 'bool', defVal: false, isVisible: function(state, format)
+        {name: 'disableMultiStroke', dispName: 'Disable multi stroke', type: 'bool', defVal: false, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1';
         }},
-        {name: 'disableMultiStrokeFill', dispName: 'Disable Multi Stroke Fill', type: 'bool', defVal: false, isVisible: function(state, format)
+        {name: 'disableMultiStrokeFill', dispName: 'Disable multi stroke fill', type: 'bool', defVal: false, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
 				state.vertices.length > 0;
         }},
-        {name: 'dashOffset', dispName: 'Dash Offset', type: 'int', defVal: -1, isVisible: function(state, format)
+        {name: 'dashOffset', dispName: 'Dash offset', type: 'int', defVal: -1, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
 				state.vertices.length > 0;
         }},
-        {name: 'dashGap', dispName: 'Dash Gap', type: 'int', defVal: -1, isVisible: function(state, format)
+        {name: 'dashGap', dispName: 'Dash gap', type: 'int', defVal: -1, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
 				state.vertices.length > 0;
         }},
-        {name: 'zigzagOffset', dispName: 'Zigzag Offset', type: 'int', defVal: -1, isVisible: function(state, format)
+        {name: 'zigzagOffset', dispName: 'Zigzag offset', type: 'int', defVal: -1, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
 				state.vertices.length > 0;
         }},
-        {name: 'sketchStyle', dispName: 'Sketch Style', type: 'enum', defVal: 'rough',
+        {name: 'sketchStyle', dispName: 'Sketch style', type: 'enum', defVal: 'rough',
         	enumList: [{val: 'rough', dispName: 'Rough'}, {val: 'comic', dispName: 'Comic'}],
         	isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1';
         }},
-		{name: mxConstants.STYLE_SHADOWCOLOR, dispName: 'Shadow Color', type: 'color', getDefaultValue: function()
+		{name: mxConstants.STYLE_SHADOWCOLOR, dispName: 'Shadow color', type: 'color', getDefaultValue: function()
 		{
 			return mxConstants.SHADOWCOLOR;
 		}, isVisible: function(state, format)
@@ -2358,7 +2458,7 @@
 			return mxUtils.getValue(state.style, mxConstants.STYLE_SHADOW, '0') == '1' ||
 				mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_SHADOW, '0') == '1';
 		}},
-		{name: mxConstants.STYLE_SHADOW_OPACITY, dispName: 'Shadow Opacity', type: 'int', min: 0, max: 100, getDefaultValue: function()
+		{name: mxConstants.STYLE_SHADOW_OPACITY, dispName: 'Shadow opacity', type: 'int', min: 0, max: 100, getDefaultValue: function()
 		{
 			return mxConstants.SHADOW_OPACITY * 100;
 		}, isVisible: function(state, format)
@@ -2366,7 +2466,7 @@
 			return mxUtils.getValue(state.style, mxConstants.STYLE_SHADOW, '0') == '1' ||
 				mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_SHADOW, '0') == '1';
 		}},
-		{name: mxConstants.STYLE_SHADOW_OFFSET_X, dispName: 'Shadow Offset X', type: 'int', getDefaultValue: function()
+		{name: mxConstants.STYLE_SHADOW_OFFSET_X, dispName: 'Shadow offset X', type: 'int', getDefaultValue: function()
 		{
 			return mxConstants.SHADOW_OFFSET_X;
 		}, isVisible: function(state, format)
@@ -2374,7 +2474,7 @@
 			return mxUtils.getValue(state.style, mxConstants.STYLE_SHADOW, '0') == '1' ||
 				mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_SHADOW, '0') == '1';
 		}},
-		{name: mxConstants.STYLE_SHADOW_OFFSET_Y, dispName: 'Shadow Offset Y', type: 'int', getDefaultValue: function()
+		{name: mxConstants.STYLE_SHADOW_OFFSET_Y, dispName: 'Shadow offset Y', type: 'int', getDefaultValue: function()
 		{
 			return mxConstants.SHADOW_OFFSET_Y;
 		}, isVisible: function(state, format)
@@ -2382,7 +2482,7 @@
 			return mxUtils.getValue(state.style, mxConstants.STYLE_SHADOW, '0') == '1' ||
 				mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_SHADOW, '0') == '1';
 		}},
-		{name: mxConstants.STYLE_SHADOW_BLUR, dispName: 'Shadow Blur', type: 'int', min: 0, getDefaultValue: function()
+		{name: mxConstants.STYLE_SHADOW_BLUR, dispName: 'Shadow blur', type: 'int', min: 0, getDefaultValue: function()
 		{
 			return mxConstants.SHADOW_BLUR;
 		}, isVisible: function(state, format)
@@ -2390,14 +2490,14 @@
 			return mxUtils.getValue(state.style, mxConstants.STYLE_SHADOW, '0') == '1' ||
 				mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_SHADOW, '0') == '1';
 		}},
-        {name: 'linecap', dispName: 'Line Cap', type: 'enum', defVal: null,
+        {name: 'linecap', dispName: 'Line cap', type: 'enum', defVal: null,
         	enumList: [{val: null, dispName: 'Flat'}, {val: 'round', dispName: 'Round'}, {val: 'square', dispName: 'Square'}]
         },
-		{name: 'linejoin', dispName: 'Line Join', type: 'enum', defVal: null,
+		{name: 'linejoin', dispName: 'Line join', type: 'enum', defVal: null,
         	enumList: [{val: null, dispName: 'Miter'}, {val: 'arcs', dispName: 'Arcs'}, {val: 'bevel', dispName: 'Bevel'},
-			{val: 'miter-clip', dispName: 'Miter-Clip'}, {val: 'round', dispName: 'Round'}]
+			{val: 'miter-clip', dispName: 'Miter-clip'}, {val: 'round', dispName: 'Round'}]
         },
-		{name: 'miterlimit', dispName: 'Miter Limit', type: 'int', min: 1, defVal: 4, isVisible: function(state, format)
+		{name: 'miterlimit', dispName: 'Miter limit', type: 'int', min: 1, defVal: 4, isVisible: function(state, format)
 		{
 			var linejoin = mxUtils.getValue(state.style, 'linejoin', 'miter');
 
@@ -2422,12 +2522,12 @@
 	 */
 	Editor.commonEdgeProperties = [
         {type: 'separator'},
-        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
         {name: 'bezier', dispName: 'Bezier', type: 'bool', defVal: false, isVisible: function(state)
         {
     		return mxUtils.getValue(state.style, 'curved', '0') == '1';
         }},
-        {name: 'trimCurve', dispName: 'Trim Curve', type: 'bool', defVal: false, isVisible: function(state)
+        {name: 'trimCurve', dispName: 'Trim curve', type: 'bool', defVal: false, isVisible: function(state)
         {
 			// Shapes that paint curves with mxConnector.paintCutCurve
 			var shape = mxUtils.getValue(state.style, mxConstants.STYLE_SHAPE, 'connector');
@@ -2436,51 +2536,51 @@
 				mxUtils.getValue(state.style, 'bezier', '0') == '1') &&
 				(shape == 'connector' || shape == 'filledEdge' || shape == 'wire' || shape == 'pipe');
         }},
-        {name: 'sourcePortConstraint', dispName: 'Source Constraint', type: 'enum', defVal: 'none',
+        {name: 'sourcePortConstraint', dispName: 'Source constraint', type: 'enum', defVal: 'none',
         	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'},
         		{val: 'northsouth', dispName: 'North + South'}, {val: 'eastwest', dispName: 'East + West'}]
         },
-        {name: 'targetPortConstraint', dispName: 'Target Constraint', type: 'enum', defVal: 'none',
+        {name: 'targetPortConstraint', dispName: 'Target constraint', type: 'enum', defVal: 'none',
         	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'},
         		{val: 'northsouth', dispName: 'North + South'}, {val: 'eastwest', dispName: 'East + West'}]
         },
-        {name: 'jettySize', dispName: 'Jetty Size', type: 'int', min: 0, defVal: 'auto', allowAuto: true, isVisible: function(state)
+        {name: 'jettySize', dispName: 'Jetty size', type: 'int', min: 0, defVal: 'auto', allowAuto: true, isVisible: function(state)
         {
     		return mxUtils.getValue(state.style, mxConstants.STYLE_EDGE, null) == 'orthogonalEdgeStyle';
         }},
-        {name: 'segment', dispName: 'Segment Size', type: 'int', min: 0, defVal: mxConstants.ENTITY_SEGMENT, isVisible: function(state)
+        {name: 'segment', dispName: 'Segment size', type: 'int', min: 0, defVal: mxConstants.ENTITY_SEGMENT, isVisible: function(state)
         {
     		return mxUtils.getValue(state.style, mxConstants.STYLE_EDGE, null) == 'entityRelationEdgeStyle';
         }},
-        {name: 'fillOpacity', dispName: 'Fill Opacity', type: 'int', min: 0, max: 100, defVal: 100},
-        {name: 'strokeOpacity', dispName: 'Stroke Opacity', type: 'int', min: 0, max: 100, defVal: 100},
-        {name: 'startFill', dispName: 'Start Fill', type: 'bool', defVal: true},
-		{name: 'startFillColor', dispName: 'Start Fill Color', type: 'color', defVal: null},
-		{name: 'startStrokeColor', dispName: 'Start Stroke Color', type: 'color', defVal: null},
-        {name: 'endFill', dispName: 'End Fill', type: 'bool', defVal: true},
-		{name: 'endFillColor', dispName: 'End Fill Color', type: 'color', defVal: null},
-		{name: 'endStrokeColor', dispName: 'End Stroke Color', type: 'color', defVal: null},
-        {name: 'perimeterSpacing', dispName: 'Terminal Spacing', type: 'float', defVal: 0},
-        {name: 'anchorPointDirection', dispName: 'Anchor Direction', type: 'bool', defVal: true},
-        {name: 'snapToPoint', dispName: 'Snap to Point', type: 'bool', defVal: false},
-        {name: 'fixedPointSpacing', dispName: 'Fixed Point Spacing', type: 'bool', defVal: false},
-        {name: 'dashPattern', dispName: 'Dash Pattern', type: 'numbers', defVal: ''},
-        {name: 'fixDash', dispName: 'Fixed Dash', type: 'bool', defVal: false},
-		{name: 'flowAnimationType', dispName: 'Flow Type', type: 'enum', defVal: 'dash',
+        {name: 'fillOpacity', dispName: 'Fill opacity', type: 'int', min: 0, max: 100, defVal: 100},
+        {name: 'strokeOpacity', dispName: 'Stroke opacity', type: 'int', min: 0, max: 100, defVal: 100},
+        {name: 'startFill', dispName: 'Start fill', type: 'bool', defVal: true},
+		{name: 'startFillColor', dispName: 'Start fill color', type: 'color', defVal: null},
+		{name: 'startStrokeColor', dispName: 'Start stroke color', type: 'color', defVal: null},
+        {name: 'endFill', dispName: 'End fill', type: 'bool', defVal: true},
+		{name: 'endFillColor', dispName: 'End fill color', type: 'color', defVal: null},
+		{name: 'endStrokeColor', dispName: 'End stroke color', type: 'color', defVal: null},
+        {name: 'perimeterSpacing', dispName: 'Terminal spacing', type: 'float', defVal: 0},
+        {name: 'anchorPointDirection', dispName: 'Anchor direction', type: 'bool', defVal: true},
+        {name: 'snapToPoint', dispName: 'Snap to point', type: 'bool', defVal: false},
+        {name: 'fixedPointSpacing', dispName: 'Fixed point spacing', type: 'bool', defVal: false},
+        {name: 'dashPattern', dispName: 'Dash pattern', type: 'numbers', defVal: ''},
+        {name: 'fixDash', dispName: 'Fixed dash', type: 'bool', defVal: false},
+		{name: 'flowAnimationType', dispName: 'Flow type', type: 'enum', defVal: 'dash',
 			enumList: [{val: 'dash', dispName: 'Dashes'}, {val: 'ring', dispName: 'Ring'},
 			{val: 'dot', dispName: 'Dot'}], isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'flowAnimation', null) == '1';
 			}
 		},
-		{name: 'flowAnimationDuration', dispName: 'Flow Duration', type: 'int', getDefaultValue: function(state)
+		{name: 'flowAnimationDuration', dispName: 'Flow duration', type: 'int', getDefaultValue: function(state)
 		{
 			return (Editor.isFlowRingsAnimation(state)) ? Graph.defaultFlowRingDuration : 500;
 		}, isVisible: function(state)
 		{
 			return mxUtils.getValue(state.style, 'flowAnimation', null) == '1';
 		}},
-		{name: 'flowAnimationSize', dispName: 'Flow Size', type: 'float', min: 0, getDefaultValue: function(state)
+		{name: 'flowAnimationSize', dispName: 'Flow size', type: 'float', min: 0, getDefaultValue: function(state)
 		{
 			var sw = mxUtils.getNumber(state.style, mxConstants.STYLE_STROKEWIDTH, 1);
 
@@ -2491,54 +2591,54 @@
 		{
 			return Editor.isFlowRingsAnimation(state);
 		}},
-		{name: 'flowAnimationCount', dispName: 'Flow Count', type: 'int', min: 1,
+		{name: 'flowAnimationCount', dispName: 'Flow count', type: 'int', min: 1,
 			max: Graph.maxFlowRingCount, defVal: 1, isVisible: function(state)
 		{
 			return Editor.isFlowRingsAnimation(state);
 		}},
-		{name: 'flowAnimationLoop', dispName: 'Flow Loop', type: 'bool', defVal: true, isVisible: function(state)
+		{name: 'flowAnimationLoop', dispName: 'Flow loop', type: 'bool', defVal: true, isVisible: function(state)
 		{
 			return Editor.isFlowRingsAnimation(state);
 		}},
 		// The slot in the flow cycle of the page, 0 for none (Graph.getFlowSlotCycle)
-		{name: 'flowAnimationSlot', dispName: 'Flow Slot', type: 'int', min: 0,
+		{name: 'flowAnimationSlot', dispName: 'Flow slot', type: 'int', min: 0,
 			max: Graph.maxFlowSlotCount, defVal: 0, isVisible: function(state)
 		{
 			return Editor.isFlowRingsAnimation(state);
 		}},
-		{name: 'flowAnimationSlotCount', dispName: 'Flow Slots', type: 'int', min: 0,
+		{name: 'flowAnimationSlotCount', dispName: 'Flow slots', type: 'int', min: 0,
 			max: Graph.maxFlowSlotCount, defVal: 0, isVisible: function(state)
 		{
 			return Editor.isFlowRingsAnimation(state);
 		}},
-		{name: 'flowAnimationTimingFunction', dispName: 'Flow Timing', type: 'enum', defVal: 'linear',
+		{name: 'flowAnimationTimingFunction', dispName: 'Flow timing', type: 'enum', defVal: 'linear',
 			enumList: [{val: 'linear', dispName: 'Linear'}, {val: 'ease', dispName: 'Ease'}, {val: 'ease-in', dispName: 'Ease-in'},
 			{val: 'ease-out', dispName: 'Ease-out'}, {val: 'ease-in-out', dispName: 'Ease-in-out'}], isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'flowAnimation', null) == '1';
 			}
 		},
-		{name: 'flowAnimationDirection', dispName: 'Flow Direction', type: 'enum', defVal: 'normal',
+		{name: 'flowAnimationDirection', dispName: 'Flow direction', type: 'enum', defVal: 'normal',
 			enumList: [{val: 'normal', dispName: 'Normal'}, {val: 'reverse', dispName: 'Reverse'},
-			{val: 'alternate', dispName: 'Alternate'}, {val: 'alternate-reverse', dispName: 'Alternate-Reverse'}],
+			{val: 'alternate', dispName: 'Alternate'}, {val: 'alternate-reverse', dispName: 'Alternate-reverse'}],
 			isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'flowAnimation', null) == '1';
 			}
 		},
 		{name: 'editable', dispName: 'Editable', type: 'bool', defVal: true},
-        {name: 'metaEdit', dispName: 'Edit Dialog', type: 'bool', defVal: false},
-        {name: 'backgroundOutline', dispName: 'Background Outline', type: 'bool', defVal: false},
+        {name: 'metaEdit', dispName: 'Edit dialog', type: 'bool', defVal: false},
+        {name: 'backgroundOutline', dispName: 'Background outline', type: 'bool', defVal: false},
         {name: 'bendable', dispName: 'Bendable', type: 'bool', defVal: true},
-        {name: 'collapsedPoints', dispName: 'Collapsed Waypoints', type: 'bool', defVal: true},
+        {name: 'collapsedPoints', dispName: 'Collapsed waypoints', type: 'bool', defVal: true},
         {name: 'movable', dispName: 'Movable', type: 'bool', defVal: true},
         {name: 'cloneable', dispName: 'Cloneable', type: 'bool', defVal: true},
         {name: 'deletable', dispName: 'Deletable', type: 'bool', defVal: true},
-        {name: 'noJump', dispName: 'No Jumps', type: 'bool', defVal: false},
-        {name: 'jumpLayers', dispName: 'Jump Other Layers', type: 'bool', defVal: true},
-		{name: 'ignoreEdge', dispName: 'Ignore Edge', type: 'bool', defVal: false},
-        {name: 'orthogonalLoop', dispName: 'Loop Routing', type: 'bool', defVal: false},
-		{name: 'orthogonal', dispName: 'Orthogonal Ends', type: 'bool', defVal: false, isVisible: function(state, format)
+        {name: 'noJump', dispName: 'No jumps', type: 'bool', defVal: false},
+        {name: 'jumpLayers', dispName: 'Jump other layers', type: 'bool', defVal: true},
+		{name: 'ignoreEdge', dispName: 'Ignore edge', type: 'bool', defVal: false},
+        {name: 'orthogonalLoop', dispName: 'Loop routing', type: 'bool', defVal: false},
+		{name: 'orthogonal', dispName: 'Orthogonal ends', type: 'bool', defVal: false, isVisible: function(state, format)
 		{
 			// Orthogonal routings already imply orthogonal ends and isometric routings
 			// ignore them (see Graph.isOrthogonal and the Orthogonal Ends option in
@@ -2569,7 +2669,7 @@
 	 * Property for the rounded outline of rectangles and labels (connection points
 	 * and floating edges, see Graph.isRoundedPerimeter).
 	 */
-	Editor.roundedPerimeterProperty = {name: 'roundedPerimeter', dispName: 'Rounded Perimeter',
+	Editor.roundedPerimeterProperty = {name: 'roundedPerimeter', dispName: 'Rounded perimeter',
 		type: 'bool', defVal: false, isVisible: function(state, format)
 		{
 			return mxUtils.getValue(state.style, mxConstants.STYLE_ROUNDED, '0') == '1';
@@ -2592,7 +2692,7 @@
     		return state.vertices.length == 1 && state.edges.length == 0 && graph.isTableCell(state.vertices[0]);
         }},
         {type: 'separator'},
-        {name: 'resizeLastRow', dispName: 'Resize Last Row', type: 'bool', getDefaultValue: function(state, format)
+        {name: 'resizeLastRow', dispName: 'Resize last row', type: 'bool', getDefaultValue: function(state, format)
         {
         	var cell = (state.vertices.length == 1 && state.edges.length == 0) ? state.vertices[0] : null;
         	var graph = format.editorUi.editor.graph;
@@ -2606,7 +2706,7 @@
     		return state.vertices.length == 1 && state.edges.length == 0 &&
     			graph.isTable(state.vertices[0]);
         }},
-        {name: 'resizeLast', dispName: 'Resize Last Column', type: 'bool', getDefaultValue: function(state, format)
+        {name: 'resizeLast', dispName: 'Resize last column', type: 'bool', getDefaultValue: function(state, format)
         {
         	var cell = (state.vertices.length == 1 && state.edges.length == 0) ? state.vertices[0] : null;
         	var graph = format.editorUi.editor.graph;
@@ -2620,35 +2720,35 @@
     		return state.vertices.length == 1 && state.edges.length == 0 &&
     			graph.isTable(state.vertices[0]);
         }},
-        {name: 'fillOpacity', dispName: 'Fill Opacity', type: 'int', min: 0, max: 100, defVal: 100},
-        {name: 'strokeOpacity', dispName: 'Stroke Opacity', type: 'int', min: 0, max: 100, defVal: 100},
-		{name: 'multipleCount', dispName: 'Multiple Count', type: 'int', min: 1, max: Graph.maxMultipleCount, getDefaultValue: function()
+        {name: 'fillOpacity', dispName: 'Fill opacity', type: 'int', min: 0, max: 100, defVal: 100},
+        {name: 'strokeOpacity', dispName: 'Stroke opacity', type: 'int', min: 0, max: 100, defVal: 100},
+		{name: 'multipleCount', dispName: 'Multiple count', type: 'int', min: 1, max: Graph.maxMultipleCount, getDefaultValue: function()
 		{
 			return Graph.defaultMultipleCount;
 		}, isVisible: function(state, format)
 		{
 			return mxUtils.getValue(state.style, 'multiple', '0') == '1';
 		}},
-		{name: 'multipleDx', dispName: 'Multiple Offset X', type: 'float', getDefaultValue: function()
+		{name: 'multipleDx', dispName: 'Multiple offset X', type: 'float', getDefaultValue: function()
 		{
 			return Graph.defaultMultipleDx;
 		}, isVisible: function(state, format)
 		{
 			return mxUtils.getValue(state.style, 'multiple', '0') == '1';
 		}},
-		{name: 'multipleDy', dispName: 'Multiple Offset Y', type: 'float', getDefaultValue: function()
+		{name: 'multipleDy', dispName: 'Multiple offset Y', type: 'float', getDefaultValue: function()
 		{
 			return Graph.defaultMultipleDy;
 		}, isVisible: function(state, format)
 		{
 			return mxUtils.getValue(state.style, 'multiple', '0') == '1';
 		}},
-        {name: 'overflow', dispName: 'Text Overflow', defVal: 'visible', type: 'enum',
+        {name: 'overflow', dispName: 'Text overflow', defVal: 'visible', type: 'enum',
         	enumList: [{val: 'visible', dispName: 'Visible'}, {val: 'hidden', dispName: 'Hidden'}, {val: 'block', dispName: 'Block'},
         		{val: 'fill', dispName: 'Fill'}, {val: 'width', dispName: 'Width'}]
         },
-		{name: 'shapeInsideShape', dispName: 'Text Flow Shape', type: 'enum', defVal: null,
-			enumList: [{val: null, dispName: 'Automatic'}, {val: 'dataStorage', dispName: 'Data Storage'},
+		{name: 'shapeInsideShape', dispName: 'Text flow shape', type: 'enum', defVal: null,
+			enumList: [{val: null, dispName: 'Automatic'}, {val: 'dataStorage', dispName: 'Data storage'},
 				{val: 'ellipse', dispName: 'Ellipse'}, {val: 'hexagon', dispName: 'Hexagon'},
 				{val: 'or', dispName: 'Or'}, {val: 'parallelogram', dispName: 'Parallelogram'},
 				{val: 'rhombus', dispName: 'Rhombus'}, {val: 'step', dispName: 'Step'},
@@ -2677,8 +2777,8 @@
 					}
 				}
 			}},
-		{name: 'shapeInsidePadding', dispName: 'Text Flow Padding', type: 'float', min: 0, defVal: 2},
-        {name: 'noLabel', dispName: 'Hide Label', type: 'bool', defVal: false},
+		{name: 'shapeInsidePadding', dispName: 'Text flow padding', type: 'float', min: 0, defVal: 2},
+        {name: 'noLabel', dispName: 'Hide label', type: 'bool', defVal: false},
         {name: 'direction', dispName: 'Direction', type: 'enum', defVal: 'east',
         	enumList: [{val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'}]
         },
@@ -2686,7 +2786,7 @@
         	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'},
         		{val: 'northsouth', dispName: 'North + South'}, {val: 'eastwest', dispName: 'East + West'}]
         },
-        {name: 'portConstraintRotation', dispName: 'Rotate Constraint', type: 'bool', defVal: false},
+        {name: 'portConstraintRotation', dispName: 'Rotate constraint', type: 'bool', defVal: false},
         {name: 'connectable', dispName: 'Connectable', type: 'bool', getDefaultValue: function(state, format)
         {
         	var cell = (state.vertices.length > 0 && state.edges.length == 0) ? state.vertices[0] : null;
@@ -2697,9 +2797,9 @@
         {
     		return state.vertices.length > 0 && state.edges.length == 0;
         }},
-        {name: 'allowArrows', dispName: 'Allow Arrows', type: 'bool', defVal: true},
-        {name: 'snapToPoint', dispName: 'Snap to Point', type: 'bool', defVal: false},
-        {name: 'outlineConnect', dispName: 'Outline Connect', defVal: '1', type: 'enum',
+        {name: 'allowArrows', dispName: 'Allow arrows', type: 'bool', defVal: true},
+        {name: 'snapToPoint', dispName: 'Snap to point', type: 'bool', defVal: false},
+        {name: 'outlineConnect', dispName: 'Outline connect', defVal: '1', type: 'enum',
         	enumList: [{val: '1', dispName: 'Default'}, {val: '0', dispName: 'Delayed'},
         		{val: '2', dispName: 'Always'}, {val: '3', dispName: 'Never'}]
         },
@@ -2714,7 +2814,7 @@
         			{val: 'centerPerimeter', dispName: 'Center'}, {val: 'cloudPerimeter', dispName: 'Cloud'},
         			{val: 'outlinePerimeter', dispName: 'Outline'}]
         },
-        {name: 'labelPerimeter', dispName: 'Label Perimeter', type: 'bool', defVal: false,
+        {name: 'labelPerimeter', dispName: 'Label perimeter', type: 'bool', defVal: false,
         	isVisible: function(state, format)
         	{
         		// Edges end at a label outside the shape on one side (mxGraphView.getLabelPerimeterSide)
@@ -2723,7 +2823,7 @@
         		return state.vertices.length > 0 && state.edges.length == 0 &&
         			Graph.isLabelOutsideOnSide(graph.getCellStyle(state.vertices[0]));
         	}},
-        {name: 'fixDash', dispName: 'Fixed Dash', type: 'bool', defVal: false},
+        {name: 'fixDash', dispName: 'Fixed dash', type: 'bool', defVal: false},
         {name: 'container', dispName: 'Container', type: 'bool', getDefaultValue: function(state, format)
         {
         	var cell = (state.vertices.length > 0 && state.edges.length == 0) ? state.vertices[0] : null;
@@ -2734,7 +2834,7 @@
         {
     		return state.vertices.length > 0 && state.edges.length == 0;
         }},
-        {name: 'containerType', dispName: 'Container Type', type: 'enum', defVal: null,
+        {name: 'containerType', dispName: 'Container type', type: 'enum', defVal: null,
         	enumList: [{val: null, dispName: 'Default'}, {val: 'tree', dispName: 'Tree'}],
         	isVisible: function(state, format)
         {
@@ -2744,7 +2844,7 @@
         	return cell != null && (graph.isSwimlane(cell) || graph.isContainer(cell) ||
         		graph.model.getChildCount(cell) > 0 || state.style['containerType'] != null);
         }},
-        {name: 'dropTarget', dispName: 'Drop Target', type: 'bool', getDefaultValue: function(state, format)
+        {name: 'dropTarget', dispName: 'Drop target', type: 'bool', getDefaultValue: function(state, format)
         {
         	var cell = (state.vertices.length == 1 && state.edges.length == 0) ? state.vertices[0] : null;
         	var graph = format.editorUi.editor.graph;
@@ -2765,7 +2865,7 @@
         {
     		return state.vertices.length == 1 && state.edges.length == 0;
         }},
-        {name: 'foldingIconSize', dispName: 'Folding Icon Size', type: 'int', min: 1, getDefaultValue: function(state, format)
+        {name: 'foldingIconSize', dispName: 'Folding icon size', type: 'int', min: 1, getDefaultValue: function(state, format)
         {
         	return format.editorUi.editor.graph.expandedImage.width;
         }, isVisible: function(state, format)
@@ -2775,7 +2875,7 @@
     		return state.vertices.length == 1 && state.edges.length == 0 &&
     			graph.isCellFoldable(state.vertices[0]);
         }},
-        {name: 'recursiveResize', dispName: 'Resize Children', type: 'bool', defVal: true, isVisible: function(state, format)
+        {name: 'recursiveResize', dispName: 'Resize children', type: 'bool', defVal: true, isVisible: function(state, format)
         {
     		return state.vertices.length == 1 && state.edges.length == 0 &&
     			!format.editorUi.editor.graph.isSwimlane(state.vertices[0]) &&
@@ -2783,7 +2883,7 @@
         }},
         {name: 'expand', dispName: 'Expand', type: 'bool', defVal: true},
 		{name: 'contract', dispName: 'Contract', type: 'bool', defVal: false},
-		{name: 'selectParentFirst', dispName: 'Select Parent First', type: 'bool',
+		{name: 'selectParentFirst', dispName: 'Select parent first', type: 'bool',
 			defVal: false, isVisible: function(state, format)
 			{
 				if (state.vertices.length != 1 || state.edges.length > 0)
@@ -2804,8 +2904,8 @@
         	return (state.vertices.length > 0) ? model.isVertex(model.getParent(state.vertices[0])) : false;
         }},
         {name: 'editable', dispName: 'Editable', type: 'bool', defVal: true},
-        {name: 'editIcon', dispName: 'Edit Icon', type: 'bool', defVal: false},
-        {name: 'moveIcon', dispName: 'Move Icon', type: 'bool', defVal: false,
+        {name: 'editIcon', dispName: 'Edit icon', type: 'bool', defVal: false},
+        {name: 'moveIcon', dispName: 'Move icon', type: 'bool', defVal: false,
         	getDefaultValue: function(state, format)
         	{
         		var cell = (state.vertices.length == 1 && state.edges.length == 0) ?
@@ -2815,50 +2915,50 @@
         		return cell != null && graph.isTransparentBounds != null &&
         			graph.isTransparentBounds(cell);
         	}},
-        {name: 'connectIcon', dispName: 'Connect Icon', type: 'bool',
+        {name: 'connectIcon', dispName: 'Connect icon', type: 'bool',
         	getDefaultValue: function(state, format)
         	{
         		return Editor.showConnectHandle === true;
         	}},
-        {name: 'lockedGroup', dispName: 'Locked Group', type: 'enum', defVal: null,
+        {name: 'lockedGroup', dispName: 'Locked group', type: 'enum', defVal: null,
         	enumList: [{val: null, dispName: 'Default'}, {val: '0', dispName: 'Unlocked'}, {val: '1', dispName: 'Locked'}], isVisible: function(state, format)
 			{
 				return state.vertices.length > 0 && state.edges.length == 0;
 			}
         },
-        {name: 'lockedGroupIcon', dispName: 'Lock Icon', type: 'enum', defVal: null,
+        {name: 'lockedGroupIcon', dispName: 'Lock icon', type: 'enum', defVal: null,
         	enumList: [{val: null, dispName: 'Default'}, {val: '0', dispName: 'Disabled'}, {val: '1', dispName: 'Visible'}], isVisible: function(state, format)
 			{
 				return state.vertices.length > 0 && state.edges.length == 0;
 			}
         },
-        {name: 'metaEdit', dispName: 'Edit Dialog', type: 'bool', defVal: false},
-        {name: 'backgroundOutline', dispName: 'Background Outline', type: 'bool', defVal: false},
+        {name: 'metaEdit', dispName: 'Edit dialog', type: 'bool', defVal: false},
+        {name: 'backgroundOutline', dispName: 'Background outline', type: 'bool', defVal: false},
         {name: 'movable', dispName: 'Movable', type: 'bool', defVal: true},
-        {name: 'movableLabel', dispName: 'Movable Label', type: 'bool', defVal: false, isVisible: function(state, format)
+        {name: 'movableLabel', dispName: 'Movable label', type: 'bool', defVal: false, isVisible: function(state, format)
         {
     		var geo = (state.vertices.length > 0) ? format.editorUi.editor.graph.getCellGeometry(state.vertices[0]) : null;
     		
     		return geo != null && !geo.relative;
         }},
         {name: 'autosize', dispName: 'Autosize', type: 'bool', defVal: false},
-		{name: 'autosizeGrid', dispName: 'Autosize Grid', type: 'enum', defVal: null,
+		{name: 'autosizeGrid', dispName: 'Autosize grid', type: 'enum', defVal: null,
         	enumList: [{val: null, dispName: 'Default'}, {val: '1', dispName: 'Enabled'}, {val: '0', dispName: 'Disabled'}], isVisible: function(state, format)
 			{
 				return state.vertices.length > 0 && format.editorUi.editor.graph.isAutoSizeCell(state.vertices[0]);
 			}
         },
-        {name: 'fixedWidth', dispName: 'Fixed Width', type: 'bool', defVal: false},
+        {name: 'fixedWidth', dispName: 'Fixed width', type: 'bool', defVal: false},
         {name: 'resizable', dispName: 'Resizable', type: 'bool', defVal: true},
-        {name: 'resizeWidth', dispName: 'Resize Width', type: 'bool', defVal: false},
-        {name: 'resizeHeight', dispName: 'Resize Height', type: 'bool', defVal: false},
-        {name: 'resizeCentered', dispName: 'Resize Centered', type: 'bool', defVal: false},
+        {name: 'resizeWidth', dispName: 'Resize width', type: 'bool', defVal: false},
+        {name: 'resizeHeight', dispName: 'Resize height', type: 'bool', defVal: false},
+        {name: 'resizeCentered', dispName: 'Resize centered', type: 'bool', defVal: false},
         {name: 'rotatable', dispName: 'Rotatable', type: 'bool', defVal: true},
         {name: 'cloneable', dispName: 'Cloneable', type: 'bool', defVal: true},
         {name: 'deletable', dispName: 'Deletable', type: 'bool', defVal: true},
-        {name: 'treeFolding', dispName: 'Tree Folding', type: 'bool', defVal: false},
-        {name: 'treeMoving', dispName: 'Tree Moving', type: 'bool', defVal: false},
-        {name: 'pointerEvents', dispName: 'Pointer Events', type: 'bool', defVal: true, isVisible: function(state, format)
+        {name: 'treeFolding', dispName: 'Tree folding', type: 'bool', defVal: false},
+        {name: 'treeMoving', dispName: 'Tree moving', type: 'bool', defVal: false},
+        {name: 'pointerEvents', dispName: 'Pointer events', type: 'bool', defVal: true, isVisible: function(state, format)
         {
         	var fillColor = mxUtils.getValue(state.style, mxConstants.STYLE_FILLCOLOR, null);
         	
@@ -2869,11 +2969,11 @@
 				mxUtils.getValue(state.style, mxConstants.STYLE_OPACITY, 100) == 0 ||
 				state.style['pointerEvents'] != null);
         }},
-        {name: 'moveCells', dispName: 'Move Cells on Fold', type: 'bool', defVal: false, isVisible: function(state, format)
+        {name: 'moveCells', dispName: 'Move cells on fold', type: 'bool', defVal: false, isVisible: function(state, format)
         {
         	return state.vertices.length > 0 && format.editorUi.editor.graph.isContainer(state.vertices[0]);
         }},
-		{name: 'expandToFront', dispName: 'Expand to Front', type: 'bool', defVal: false, isVisible: function(state, format)
+		{name: 'expandToFront', dispName: 'Expand to front', type: 'bool', defVal: false, isVisible: function(state, format)
         {
         	return state.vertices.length > 0 && format.editorUi.editor.graph.isContainer(state.vertices[0]);
         }},
@@ -4981,7 +5081,7 @@
 				if (typeof config.resources === 'object' &&
 					!Array.isArray(config.resources))
 				{
-					Editor.customResources = config.resources;
+					Editor.customResources = Editor.getRenamedResources(config.resources);
 					Editor.applyCustomResources();
 				}
 				else
@@ -6012,6 +6112,55 @@
 				Editor.aiModels = config.aiModels;
 			}
 		}
+	};
+
+	/**
+	 * Returns the text that a configuration gives for retired, a resource key
+	 * that was removed from the resource files as a copy of another key that
+	 * differed only in case (resources of Editor.configure, applied by
+	 * Editor.applyCustomResources), else fallback. The places of a removed
+	 * key show the kept key as it is written, and the text of a configuration
+	 * of before for the removed key, so that existing configurations keep
+	 * working.
+	 */
+	Editor.getRetiredResource = function(retired, params, fallback)
+	{
+		return (mxResources.resources[retired] != null) ?
+			mxResources.get(retired, params) : fallback;
+	};
+
+	/**
+	 * The resource keys that one name per command renamed (17 December 2026,
+	 * docs/fusion-glossary.md) and the keys that show their names now, so that
+	 * the texts of existing configurations for the old keys are kept. Not here
+	 * are extras (now settings) and selectVertices (now selectShapes), as their
+	 * new keys are also shown where the old ones never were (the Settings
+	 * dialog, the tooltip of a data source): the title of their menu or action
+	 * reads the text of the old key (Menus.getMenuTitle, Actions.js).
+	 */
+	Editor.renamedResources = {revisionHistory: 'versionHistory', presentToEveryone: 'followMe',
+		selectEdges: 'selectConnectors'};
+
+	/**
+	 * Returns a copy of the given resources of a configuration where the new
+	 * keys of Editor.renamedResources have the texts of the old ones. A new key
+	 * with a text of its own wins over the old one.
+	 */
+	Editor.getRenamedResources = function(resources)
+	{
+		var result = Object.assign({}, resources);
+
+		for (var key in Editor.renamedResources)
+		{
+			var name = Editor.renamedResources[key];
+
+			if (result[key] != null && result[name] == null)
+			{
+				result[name] = result[key];
+			}
+		}
+
+		return result;
 	};
 
 	/**
@@ -10952,13 +11101,13 @@
 		};
 
 		mxCellRenderer.prototype.defaultVertexShape.prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
-	        {name: 'absoluteArcSize', dispName: 'Abs. Arc Size', type: 'bool', defVal: false},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'absoluteArcSize', dispName: 'Abs. arc size', type: 'bool', defVal: false},
 	        Editor.roundedPerimeterProperty,
-	        {name: 'footerSize', dispName: 'Footer Size', type: 'float', min: 0, defVal: 0},
+	        {name: 'footerSize', dispName: 'Footer size', type: 'float', min: 0, defVal: 0},
 	        // primary shows the color in the style panel (see getCustomColors)
 	        // for cells that actually have a footer
-	        {name: 'footerColor', dispName: 'Footer Color', type: 'color', defVal: null,
+	        {name: 'footerColor', dispName: 'Footer color', type: 'color', defVal: null,
 	        	primary: true, isVisible: function(state, format)
 	        	{
 	        		return mxUtils.getValue(state.style, 'footerSize', 0) > 0;
@@ -10966,10 +11115,10 @@
 	      ];
 
 		mxCellRenderer.defaultShapes['ellipse'].prototype.customProperties = [
-	        {name: 'centerRadius', dispName: 'Center Radius', type: 'float', min: 0, defVal: 0},
+	        {name: 'centerRadius', dispName: 'Center radius', type: 'float', min: 0, defVal: 0},
 	        // primary shows the color in the style panel (see getCustomColors)
 	        // for ellipses that actually have a center circle (UML final states)
-	        {name: 'centerColor', dispName: 'Center Color', type: 'color', defVal: null,
+	        {name: 'centerColor', dispName: 'Center color', type: 'color', defVal: null,
 	        	primary: true, isVisible: function(state, format)
 	        	{
 	        		return mxUtils.getValue(state.style, 'centerRadius', 0) > 0;
@@ -10986,14 +11135,14 @@
 
 		mxCellRenderer.defaultShapes['flexArrow'].prototype.customProperties = [
 	        {name: 'width', dispName: 'Width', type: 'float', min:0, defVal: 10},
-	        {name: 'startWidth', dispName: 'Start Width', type: 'float', min:0, defVal: 20},
-	        {name: 'endWidth', dispName: 'End Width', type: 'float', min:0, defVal: 20}
+	        {name: 'startWidth', dispName: 'Start width', type: 'float', min:0, defVal: 20},
+	        {name: 'endWidth', dispName: 'End width', type: 'float', min:0, defVal: 20}
 		];
 
 		mxCellRenderer.defaultShapes['taperedArrow'].prototype.customProperties = [
-	        {name: 'startWidth', dispName: 'Start Width', type: 'float', min:0,
+	        {name: 'startWidth', dispName: 'Start width', type: 'float', min:0,
 	        	defVal: mxCellRenderer.defaultShapes['taperedArrow'].prototype.defaultStartWidth},
-	        {name: 'endWidth', dispName: 'End Width', type: 'float', min:0,
+	        {name: 'endWidth', dispName: 'End width', type: 'float', min:0,
 	        	defVal: mxCellRenderer.defaultShapes['taperedArrow'].prototype.defaultEndWidth}
 		];
 
@@ -11003,148 +11152,148 @@
 		];
 
 		mxCellRenderer.defaultShapes['rhombus'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, max: 50, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, max: 50, defVal: mxConstants.LINE_ARCSIZE},
 	        Editor.roundedPerimeterProperty,
 	        {name: 'double', dispName: 'Double', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['partialRectangle'].prototype.customProperties = [
-	        {name: 'top', dispName: 'Top Line', type: 'bool', defVal: true},
-	        {name: 'bottom', dispName: 'Bottom Line', type: 'bool', defVal: true},
-	        {name: 'left', dispName: 'Left Line', type: 'bool', defVal: true},
-	        {name: 'right', dispName: 'Right Line', type: 'bool', defVal: true}
+	        {name: 'top', dispName: 'Top line', type: 'bool', defVal: true},
+	        {name: 'bottom', dispName: 'Bottom line', type: 'bool', defVal: true},
+	        {name: 'left', dispName: 'Left line', type: 'bool', defVal: true},
+	        {name: 'right', dispName: 'Right line', type: 'bool', defVal: true}
         ];
 		
 		mxCellRenderer.defaultShapes['parallelogram'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        Editor.roundedPerimeterProperty,
-			{name: 'size', dispName: 'Slope Angle', type: 'float', min:0, max: 1, defVal: 0.2, isVisible: function(state)
+			{name: 'size', dispName: 'Slope angle', type: 'float', min:0, max: 1, defVal: 0.2, isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'fixedSize', '0') == '0';
 			}},
-	        {name: 'size', dispName: 'Slope Angle', type: 'float', min:0, defVal: 20, isVisible: function(state)
+	        {name: 'size', dispName: 'Slope angle', type: 'float', min:0, defVal: 20, isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'fixedSize', '0') == '1';
 			}}
 		];
 		
 		mxCellRenderer.defaultShapes['hexagon'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        Editor.roundedPerimeterProperty,
-			{name: 'size', dispName: 'Slope Angle', type: 'float', min:0, max: 1, defVal: 0.25, isVisible: function(state)
+			{name: 'size', dispName: 'Slope angle', type: 'float', min:0, max: 1, defVal: 0.25, isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'fixedSize', '0') == '0';
 			}},
-	        {name: 'size', dispName: 'Slope Angle', type: 'float', min:0, defVal: 25, isVisible: function(state)
+	        {name: 'size', dispName: 'Slope angle', type: 'float', min:0, defVal: 25, isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'fixedSize', '0') == '1';
 			}}
 		];
 		
 		mxCellRenderer.defaultShapes['triangle'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        Editor.roundedPerimeterProperty
 		];
 		
 		mxCellRenderer.defaultShapes['document'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', defVal: 0.3, min:0, max:1},
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['internalStorage'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        Editor.roundedPerimeterProperty,
-	        {name: 'dx', dispName: 'Left Line', type: 'float', min:0, defVal: 20},
-	        {name: 'dy', dispName: 'Top Line', type: 'float', min:0, defVal: 20}
+	        {name: 'dx', dispName: 'Left line', type: 'float', min:0, defVal: 20},
+	        {name: 'dy', dispName: 'Top line', type: 'float', min:0, defVal: 20}
 		];
 		
 		mxCellRenderer.defaultShapes['cube'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, defVal:20 },
-	        {name: 'darkOpacity', dispName: 'Dark Opacity', type: 'float', min:-1, max:1, defVal:0 },
-	        {name: 'darkOpacity2', dispName: 'Dark Opacity 2', type: 'float', min:-1, max:1, defVal:0 },
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'darkOpacity', dispName: 'Dark opacity', type: 'float', min:-1, max:1, defVal:0 },
+	        {name: 'darkOpacity2', dispName: 'Dark opacity 2', type: 'float', min:-1, max:1, defVal:0 },
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 
 		mxCellRenderer.defaultShapes['cylinder'].prototype.customProperties = [
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 
 		mxCellRenderer.defaultShapes['cylinder3'].prototype.customProperties = [
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 
 		mxCellRenderer.defaultShapes['umlState'].prototype.customProperties = [
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['step'].prototype.customProperties = [
-			{name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+			{name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 			Editor.roundedPerimeterProperty,
-	        {name: 'size', dispName: 'Notch Size', type: 'float', min:0, defVal:20},
-	        {name: 'fixedSize', dispName: 'Fixed Size', type: 'bool', defVal:true}
+	        {name: 'size', dispName: 'Notch size', type: 'float', min:0, defVal:20},
+	        {name: 'fixedSize', dispName: 'Fixed size', type: 'bool', defVal:true}
 		];
 		
 		mxCellRenderer.defaultShapes['trapezoid'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        Editor.roundedPerimeterProperty,
-	        {name: 'size', dispName: 'Slope Angle', type: 'float', min:0, max: 1, defVal: 0.2}
+	        {name: 'size', dispName: 'Slope angle', type: 'float', min:0, max: 1, defVal: 0.2}
 		];
 		
 		mxCellRenderer.defaultShapes['tape'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, max:1, defVal:0.4 },
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['note'].prototype.customProperties = [
-	        {name: 'size', dispName: 'Fold Size', type: 'float', min:0, defVal: 30},
-	        {name: 'darkOpacity', dispName: 'Dark Opacity', type: 'float', min:-1, max:1, defVal:0 },
+	        {name: 'size', dispName: 'Fold size', type: 'float', min:0, defVal: 30},
+	        {name: 'darkOpacity', dispName: 'Dark opacity', type: 'float', min:-1, max:1, defVal:0 },
 	    ];
 
 		mxCellRenderer.defaultShapes['note2'].prototype.customProperties = [
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['card'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
-	        {name: 'size', dispName: 'Cutoff Size', type: 'float', min:0, defVal: 30}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'size', dispName: 'Cutoff size', type: 'float', min:0, defVal: 30}
 	    ];
 		
 		mxCellRenderer.defaultShapes['callout'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
-	        {name: 'base', dispName: 'Callout Width', type: 'float', min:0, defVal: 20},
-	        {name: 'size', dispName: 'Callout Length', type: 'float', min:0, defVal: 30},
-	        {name: 'position', dispName: 'Callout Position', type: 'float', min:0, max:1, defVal: 0.5},
-	        {name: 'position2', dispName: 'Callout Tip Position', type: 'float', min:0, max:1, defVal: 0.5}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'base', dispName: 'Callout width', type: 'float', min:0, defVal: 20},
+	        {name: 'size', dispName: 'Callout length', type: 'float', min:0, defVal: 30},
+	        {name: 'position', dispName: 'Callout position', type: 'float', min:0, max:1, defVal: 0.5},
+	        {name: 'position2', dispName: 'Callout tip position', type: 'float', min:0, max:1, defVal: 0.5}
 	    ];
 
 		mxCellRenderer.defaultShapes['wedgeCallout'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        {name: 'tipX', dispName: 'Tip X', type: 'float', min:-100, max:100, defVal: -0.25},
 	        {name: 'tipY', dispName: 'Tip Y', type: 'float', min:-100, max:100, defVal: 1},
-	        {name: 'base', dispName: 'Callout Width', type: 'float', min:0, defVal: 20}
+	        {name: 'base', dispName: 'Callout width', type: 'float', min:0, defVal: 20}
 	    ];
 
 		mxCellRenderer.defaultShapes['folder'].prototype.customProperties = [
-	        {name: 'tabWidth', dispName: 'Tab Width', type: 'float'},
-	        {name: 'tabHeight', dispName: 'Tab Height', type: 'float'},
-	        {name: 'tabPosition', dispName: 'Tap Position', type: 'enum',
+	        {name: 'tabWidth', dispName: 'Tab width', type: 'float'},
+	        {name: 'tabHeight', dispName: 'Tab height', type: 'float'},
+	        {name: 'tabPosition', dispName: 'Tap position', type: 'enum',
 	        	enumList: [{val: 'left', dispName: 'Left'}, {val: 'right', dispName: 'Right'}]
 	        },
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 	    ];
 		
 		mxCellRenderer.defaultShapes['swimlane'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 15},
-	        {name: 'absoluteArcSize', dispName: 'Abs. Arc Size', type: 'bool', defVal: false},
-	        {name: 'startSize', dispName: 'Header Size', type: 'float'},
-	        {name: 'footerSize', dispName: 'Footer Size', type: 'float', min: 0, defVal: 0},
-			{name: 'swimlaneHead', dispName: 'Head Border', type: 'bool', defVal: true},
-			{name: 'swimlaneBody', dispName: 'Body Border', type: 'bool', defVal: true},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: 15},
+	        {name: 'absoluteArcSize', dispName: 'Abs. arc size', type: 'bool', defVal: false},
+	        {name: 'startSize', dispName: 'Header size', type: 'float'},
+	        {name: 'footerSize', dispName: 'Footer size', type: 'float', min: 0, defVal: 0},
+			{name: 'swimlaneHead', dispName: 'Head border', type: 'bool', defVal: true},
+			{name: 'swimlaneBody', dispName: 'Body border', type: 'bool', defVal: true},
 	        {name: 'horizontal', dispName: 'Horizontal', type: 'bool', defVal: true},
-	        {name: 'separatorColor', dispName: 'Separator Color', type: 'color', defVal: null},
-	        {name: 'fixedHeader', dispName: 'Fixed Header', type: 'bool', defVal: true,
+	        {name: 'separatorColor', dispName: 'Separator color', type: 'color', defVal: null},
+	        {name: 'fixedHeader', dispName: 'Fixed header', type: 'bool', defVal: true,
 				getDefaultValue: function(state, format)
 				{
 					var shape = mxCellRenderer.defaultShapes[mxUtils.getValue(state.style, 'shape', '')];
@@ -11154,11 +11303,11 @@
 	    ];
 
 		mxCellRenderer.defaultShapes['table'].prototype.customProperties = [
-			{name: 'rowLines', dispName: 'Row Lines', type: 'bool', defVal: true},
-			{name: 'columnLines', dispName: 'Column Lines', type: 'bool', defVal: true},
-			{name: 'fixedRows', dispName: 'Fixed Rows', type: 'bool', defVal: false},
-			{name: 'resizeLast', dispName: 'Resize Last Column', type: 'bool', defVal: false},
-			{name: 'resizeLastRow', dispName: 'Resize Last Row', type: 'bool', defVal: false},
+			{name: 'rowLines', dispName: 'Row lines', type: 'bool', defVal: true},
+			{name: 'columnLines', dispName: 'Column lines', type: 'bool', defVal: true},
+			{name: 'fixedRows', dispName: 'Fixed rows', type: 'bool', defVal: false},
+			{name: 'resizeLast', dispName: 'Resize last column', type: 'bool', defVal: false},
+			{name: 'resizeLastRow', dispName: 'Resize last row', type: 'bool', defVal: false},
 			{name: 'tableRender', dispName: 'Borders', type: 'enum', defVal: 'separate',
 				enumList: [{val: 'separate', dispName: 'Separate'}, {val: 'collapsed', dispName: 'Collapsed'}]}].
 			concat(mxCellRenderer.defaultShapes['swimlane'].prototype.customProperties).
@@ -11173,7 +11322,7 @@
 	    ];
 		
 		mxCellRenderer.defaultShapes['ext'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 15},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: 15},
 			{name: 'double', dispName: 'Double', type: 'bool', defVal: false},
 	        {name: 'margin', dispName: 'Indent', type: 'float', min: 0, defVal:0}
 	    ];
@@ -11184,28 +11333,28 @@
 	    ];
 		
 		mxCellRenderer.defaultShapes['image'].prototype.customProperties = [
-			{name: 'imageAspect', dispName: 'Fixed Image Aspect', type: 'bool', defVal:true}
+			{name: 'imageAspect', dispName: 'Fixed image aspect', type: 'bool', defVal:true}
 	    ];
 		
 		mxCellRenderer.defaultShapes['label'].prototype.customProperties = [
-			{name: 'imageAspect', dispName: 'Fixed Image Aspect', type: 'bool', defVal:true},
-			{name: 'imageAlign', dispName: 'Image Align', type: 'enum',
+			{name: 'imageAspect', dispName: 'Fixed image aspect', type: 'bool', defVal:true},
+			{name: 'imageAlign', dispName: 'Image align', type: 'enum',
 				enumList: [{val: 'left', dispName: 'Left'}, 
 						   {val: 'center', dispName: 'Center'}, 
 						   {val: 'right', dispName: 'Right'}], defVal: 'left'},
-			{name: 'imageVerticalAlign', dispName: 'Image Vertical Align', type: 'enum',
+			{name: 'imageVerticalAlign', dispName: 'Image vertical align', type: 'enum',
 				enumList: [{val: 'top', dispName: 'Top'}, 
 					       {val: 'middle', dispName: 'Middle'}, 
 					       {val: 'bottom', dispName: 'Bottom'}], defVal: 'middle'},
-	        {name: 'imageWidth', dispName: 'Image Width', type: 'float', min:0, defVal: 24},
-	        {name: 'imageHeight', dispName: 'Image Height', type: 'float', min:0, defVal: 24},
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 12},
-	        {name: 'absoluteArcSize', dispName: 'Abs. Arc Size', type: 'bool', defVal: false},
+	        {name: 'imageWidth', dispName: 'Image width', type: 'float', min:0, defVal: 24},
+	        {name: 'imageHeight', dispName: 'Image height', type: 'float', min:0, defVal: 24},
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: 12},
+	        {name: 'absoluteArcSize', dispName: 'Abs. arc size', type: 'bool', defVal: false},
 	        Editor.roundedPerimeterProperty,
-	        {name: 'footerSize', dispName: 'Footer Size', type: 'float', min: 0, defVal: 0},
+	        {name: 'footerSize', dispName: 'Footer size', type: 'float', min: 0, defVal: 0},
 	        // primary shows the color in the style panel (see getCustomColors)
 	        // for cells that actually have a footer
-	        {name: 'footerColor', dispName: 'Footer Color', type: 'color', defVal: null,
+	        {name: 'footerColor', dispName: 'Footer color', type: 'color', defVal: null,
 	        	primary: true, isVisible: function(state, format)
 	        	{
 	        		return mxUtils.getValue(state.style, 'footerSize', 0) > 0;
@@ -11214,31 +11363,31 @@
 		
 		mxCellRenderer.defaultShapes['dataStorage'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, max:1, defVal:0.1 },
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
 		];
 		
 		mxCellRenderer.defaultShapes['or'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
 		];
 		
 		mxCellRenderer.defaultShapes['xor'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
 		];
 		
 		mxCellRenderer.defaultShapes['manualInput'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, defVal:30 },
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 20},
-	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: 20},
+	        {name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['loopLimit'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, defVal:20 },
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 20}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: 20}
 		];
 		
 		mxCellRenderer.defaultShapes['offPageConnector'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, defVal:38 },
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 20}
+	        {name: 'arcSize', dispName: 'Arc size', type: 'float', min:0, defVal: 20}
 		];
 		
 		mxCellRenderer.defaultShapes['display'].prototype.customProperties = [
@@ -11246,13 +11395,13 @@
 		];
 		
 		mxCellRenderer.defaultShapes['singleArrow'].prototype.customProperties = [
-	        {name: 'arrowWidth', dispName: 'Arrow Width', type: 'float', min: 0, max: 1, defVal: 0.3 },
-	        {name: 'arrowSize', dispName: 'Arrowhead Length', type: 'float', min: 0, max: 1, defVal: 0.2 }
+	        {name: 'arrowWidth', dispName: 'Arrow width', type: 'float', min: 0, max: 1, defVal: 0.3 },
+	        {name: 'arrowSize', dispName: 'Arrowhead length', type: 'float', min: 0, max: 1, defVal: 0.2 }
 		];
 		
 		mxCellRenderer.defaultShapes['doubleArrow'].prototype.customProperties = [
-	        {name: 'arrowWidth', dispName: 'Arrow Width', type: 'float', min: 0, max: 1, defVal: 0.3 },
-	        {name: 'arrowSize', dispName: 'Arrowhead Length', type: 'float', min: 0, max: 1, defVal: 0.2 }
+	        {name: 'arrowWidth', dispName: 'Arrow width', type: 'float', min: 0, max: 1, defVal: 0.3 },
+	        {name: 'arrowSize', dispName: 'Arrowhead length', type: 'float', min: 0, max: 1, defVal: 0.2 }
 		];
 		
 		mxCellRenderer.defaultShapes['cross'].prototype.customProperties = [
@@ -11278,12 +11427,12 @@
 				{val:'umlControl', dispName: 'Control'},
 				]},
 			{name: 'size', dispName:'Height', type:'float', defVal:40, min:0},
-			{name: 'lifelineMirror', dispName:'Mirror Head', type:'bool', defVal:false}
+			{name: 'lifelineMirror', dispName:'Mirror head', type:'bool', defVal:false}
 		];
 		
 		mxCellRenderer.defaultShapes['umlFrame'].prototype.customProperties = [
-			{name: 'width', dispName:'Title Width', type:'float', defVal:60, min:0},
-			{name: 'height', dispName:'Title Height', type:'float', defVal:30, min:0}
+			{name: 'width', dispName:'Title width', type:'float', defVal:60, min:0},
+			{name: 'height', dispName:'Title height', type:'float', defVal:30, min:0}
 		];
 
 		// Space between the lanes of a tie (see mxGraphView.updateTieLayout)
@@ -17521,7 +17670,7 @@
 
 			var span = document.createElement('label');
 			span.setAttribute('for', 'gePrintDlgSkipEmpty');
-			mxUtils.write(span, mxResources.get('skipEmptyPages', null, 'Skip Empty Pages'));
+			mxUtils.write(span, mxResources.get('skipEmptyPages', null, 'Skip empty pages'));
 			skipEmptyRow.appendChild(span);
 
 			optionsSection.appendChild(skipEmptyRow);
@@ -17787,8 +17936,15 @@
 
 				if (div.parentNode == dialog.container)
 				{
-					editorUi.editor.removeListener(removeListener);
 					editorUi.removeListener(updateDarkMode);
+
+					// Removed after the event, as a listener that removes itself
+					// while the event is fired skips the next listener (the one
+					// of the preview of the sheets, see createPrintLayout)
+					window.setTimeout(function()
+					{
+						editorUi.editor.removeListener(removeListener);
+					}, 0);
 				}
 			};
 
@@ -17799,8 +17955,10 @@
 		// template in Classic, Simple, Sketch, Minimal and Atlas (Fusion has
 		// its own layout, see createSimplePrintLayout), also for the PDF of the
 		// Export dialog (see createExportLayout), else the PDF export keeps
-		// this dialog
-		if (((fn == null && Editor.isPrintPreviewEnabled()) || exportPdf) && !editorUi.editor.isChromelessView() &&
+		// this dialog; in the chromeless view only in the new lightbox
+		// (isChromelessPreviewEnabled)
+		if (((fn == null && Editor.isPrintPreviewEnabled()) || exportPdf) && (!editorUi.editor.isChromelessView() ||
+			(typeof editorUi.isChromelessPreviewEnabled === 'function' && editorUi.isChromelessPreviewEnabled())) &&
 			typeof PreviewDialog !== 'undefined' && typeof editorUi.createPrintLayout === 'function' &&
 			PreviewDialog.getSkin() == PreviewDialog.skins.classic &&
 			editorUi.createPrintLayout(div, fn != null) != null)
@@ -18036,7 +18194,7 @@
 
 	/**
 	 * True when two steps differ only by their cell reference and can run as
-	 * a single parallel batch (e.g. three "Fade In" picks on a multi-cell
+	 * a single parallel batch (e.g. three "Fade in" picks on a multi-cell
 	 * selection). wait/flow steps don't batch — flow is instant anyway and
 	 * waits have no cell to fan out. Shared by the engine (batching) and the
 	 * dialog (UI grouping) so both stay in sync.

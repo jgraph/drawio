@@ -24,6 +24,9 @@
  *   otherwise (which turns GitHub off without such a server, and when it is
  *   github.com's API with one: the token of one server would go to the
  *   other);
+ * - a configured GitLab is opted in (urlParams gl=1, unless the page's URL
+ *   sets gl, embed=1 or embedInline=1), so its files stay editable after
+ *   the end of GitLab support in the hosted app (jgraph/drawio#5773);
  * - only the configured GitLab passes the editor's check without its warning
  *   (GitLabClient.DEFAULT_URL); the Java image set
  *   Editor.enableCustomGitLabUrl, which lets any server through, also one
@@ -312,8 +315,15 @@ export function preConfig(env, say)
 	}
 	else
 	{
-		// An empty URL is gitlab.com (Init.js)
-		lines.push('window.DRAWIO_GITLAB_URL = ' + js(gitLab.url) + ';', 'window.DRAWIO_GITLAB_ID = ' + js(gitLab.id) + ';');
+		// An empty URL is gitlab.com (Init.js). The configured GitLab is
+		// opted in (gl=1), so its files stay editable after the end of GitLab
+		// support (GitLabFile.isEditable), unless the page's URL sets gl, and
+		// not in embed mode (also embedInline=1, which Init.js turns into
+		// embed=1 after this script), where gl=1 would add the GitLab client
+		// (App.js)
+		lines.push('window.DRAWIO_GITLAB_URL = ' + js(gitLab.url) + ';', 'window.DRAWIO_GITLAB_ID = ' + js(gitLab.id) + ';',
+			'if (urlParams[\'gl\'] == null && urlParams[\'embed\'] != \'1\' && urlParams[\'embedInline\'] != \'1\') ' +
+			'{ urlParams[\'gl\'] = \'1\'; } //GitLab opted in');
 	}
 
 	if (gitHub == null)

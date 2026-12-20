@@ -240,7 +240,7 @@ function mxShapeAndroidStatusBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeAndroidStatusBar, mxShape);
 
 mxShapeAndroidStatusBar.prototype.customProperties = [
-	{name: 'batteryColor', dispName: 'Battery Color', defVal: '#444444', type: 'color', primary:true}
+	{name: 'batteryColor', dispName: 'Battery color', defVal: '#444444', type: 'color', primary:true}
 ];
 
 /**
@@ -723,7 +723,7 @@ function mxShapeAndroidIndeterminateSpinner(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeAndroidIndeterminateSpinner, mxShape);
 
 mxShapeAndroidIndeterminateSpinner.prototype.customProperties = [
-	{name: 'spinnerColor', dispName: 'Spinner Color', defVal: '#ffffff', type: 'color', primary:true}
+	{name: 'spinnerColor', dispName: 'Spinner color', defVal: '#ffffff', type: 'color', primary:true}
 ];
 
 /**
@@ -930,9 +930,9 @@ function mxShapeAndroidProgressBar(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeAndroidProgressBar, mxShape);
 
 mxShapeAndroidProgressBar.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#444444", primary: true},
-	{name: 'dx1', dispName: 'Middle Bar Length', type: 'float', min:0, max:1, defVal:0.8},
-	{name: 'dx2', dispName: 'Left Bar Length', type: 'float', min:0, max:1, defVal:0.6}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#444444", primary: true},
+	{name: 'dx1', dispName: 'Middle bar length', type: 'float', min:0, max:1, defVal:0.8},
+	{name: 'dx2', dispName: 'Left bar length', type: 'float', min:0, max:1, defVal:0.6}
 ];
 
 mxShapeAndroidProgressBar.prototype.cst = {
@@ -1035,8 +1035,8 @@ function mxShapeAndroidProgressScrubberDisabled(bounds, fill, stroke, strokewidt
 mxUtils.extend(mxShapeAndroidProgressScrubberDisabled, mxShape);
 
 mxShapeAndroidProgressScrubberDisabled.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#444444", primary: true},
-	{name: 'dx', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:0.3}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#444444", primary: true},
+	{name: 'dx', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:0.3}
 ];
 
 mxShapeAndroidProgressScrubberDisabled.prototype.cst = {
@@ -1122,8 +1122,8 @@ function mxShapeAndroidProgressScrubberFocused(bounds, fill, stroke, strokewidth
 mxUtils.extend(mxShapeAndroidProgressScrubberFocused, mxShape);
 
 mxShapeAndroidProgressScrubberFocused.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#444444", primary: true},
-	{name: 'dx', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:0.3}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#444444", primary: true},
+	{name: 'dx', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:0.3}
 ];
 
 mxShapeAndroidProgressScrubberFocused.prototype.cst = {
@@ -1216,8 +1216,8 @@ function mxShapeAndroidProgressScrubberPressed(bounds, fill, stroke, strokewidth
 mxUtils.extend(mxShapeAndroidProgressScrubberPressed, mxShape);
 
 mxShapeAndroidProgressScrubberPressed.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#444444", primary: true},
-	{name: 'dx', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:0.3}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#444444", primary: true},
+	{name: 'dx', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:0.3}
 ];
 
 mxShapeAndroidProgressScrubberPressed.prototype.cst = {
@@ -1311,9 +1311,9 @@ function mxShapeAndroidQuickscroll2(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeAndroidQuickscroll2, mxShape);
 
 mxShapeAndroidQuickscroll2.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', defVal:"#cccccc", primary: true},
-	{name: 'fillColor3', dispName: 'Fill Color 3', type: 'color', defVal:"#666666", primary: true},
-	{name: 'dy', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:0.5}
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', defVal:"#cccccc", primary: true},
+	{name: 'fillColor3', dispName: 'Fill color 3', type: 'color', defVal:"#666666", primary: true},
+	{name: 'dy', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:0.5}
 ];
 
 mxShapeAndroidQuickscroll2.prototype.cst = {
@@ -1405,8 +1405,8 @@ function mxShapeAndroidQuickscroll3(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeAndroidQuickscroll3, mxShape);
 
 mxShapeAndroidQuickscroll3.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', defVal:"#cccccc", primary: true},
-	{name: 'dy', dispName: 'Handle Position', type: 'float', min:0, max:1, defVal:0.5}
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', defVal:"#cccccc", primary: true},
+	{name: 'dy', dispName: 'Handle position', type: 'float', min:0, max:1, defVal:0.5}
 ];
 
 mxShapeAndroidQuickscroll3.prototype.cst = {

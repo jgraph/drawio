@@ -30,11 +30,11 @@ mxShapeAtlassian2Icon.prototype.customProperties = [
 	// the default must remain 'square' forever and non-default shapes are
 	// written explicitly into styles, so key-less diagrams keep rendering
 	// identically.
-	{name: 'tileShape', dispName: 'Tile Shape', type: 'enum', defVal: 'square',
-		enumList: [{val: 'square', dispName: 'Rounded Square'}, {val: 'hex', dispName: 'Hexagon'}]},
-	{name: 'tileColor', dispName: 'Tile Color', type: 'color', defVal: '#1868DB', primary: true},
-	{name: 'tileOutlineColor', dispName: 'Tile Outline', type: 'color', defVal: '#DDDEE1', primary: true},
-	{name: 'wordmarkColor', dispName: 'Text Color', type: 'color', defVal: '#101214', primary: true},
+	{name: 'tileShape', dispName: 'Tile shape', type: 'enum', defVal: 'square',
+		enumList: [{val: 'square', dispName: 'Rounded square'}, {val: 'hex', dispName: 'Hexagon'}]},
+	{name: 'tileColor', dispName: 'Tile color', type: 'color', defVal: '#1868DB', primary: true},
+	{name: 'tileOutlineColor', dispName: 'Tile outline', type: 'color', defVal: '#DDDEE1', primary: true},
+	{name: 'wordmarkColor', dispName: 'Text color', type: 'color', defVal: '#101214', primary: true},
 	// the glyph's scale, canonical to the rounded square (1 = square-native
 	// size on any tile shape). Paint-only, about the cell/slot center, and
 	// deliberately NOT coupled into the tile on/off resize factors — the
@@ -42,7 +42,7 @@ mxShapeAtlassian2Icon.prototype.customProperties = [
 	// explicit value (HEX_GLYPH_FACTOR, or a per-icon atlassian2HexScale
 	// calibration) and the Tile Shape toggle maintains it; the defVal only
 	// seeds the Property row for key-less styles
-	{name: 'glyphScale', dispName: 'Icon Scale', type: 'float', min: 0, defVal: 1}
+	{name: 'glyphScale', dispName: 'Icon scale', type: 'float', min: 0, defVal: 1}
 ];
 
 mxShapeAtlassian2Icon.prototype.cst = {

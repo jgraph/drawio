@@ -34,7 +34,7 @@ DrawioConfigEditor.installCss = function()
  *
  * options:
  *   initialConfig    - starting configuration object
- *   editorContext    - { currentVertexStyle, currentEdgeStyle } for "Use Current" buttons
+ *   editorContext    - { currentVertexStyle, currentEdgeStyle } for "Use current" buttons
  *   darkMode         - apply dark appearance
  *   highContrast     - apply high-contrast appearance
  *   onConfigChanged  - called with the updated config object on every change
@@ -256,12 +256,23 @@ DrawioConfigEditor.install = function(container, options)
 					return;
 				}
 
+				// The name of a toggle may be the resource of the feature
+				// (label, the name in the menus), never a copy of it; a text
+				// that a configuration of before gives for the toggle's own
+				// key (not in the resource files then) still wins
 				var key = toggle.i18n || configResourceKey(toggle.key);
+				var label = toggle.label || key;
 				var name = translate(key);
+
+				if (name == null && label != key)
+				{
+					name = translate(label);
+				}
+
 				var help = translate(key + 'Help');
 
 				setTextNode(field.querySelector('.toggle-field__name'),
-					(name != null) ? name : key);
+					(name != null) ? name : label);
 				setTextNode(field.querySelector('.toggle-field__help'),
 					(help != null) ? help + ' ' : '');
 
@@ -317,6 +328,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'publishLinkDialog' },
 			{ key: 'embedDialog' },
 			{ key: 'renameDialog' },
+			{ key: 'messageDialogs' },
 			{ key: 'authDialog' },
 			{ key: 'imageDialog' },
 			{ key: 'cropDialog' },
@@ -333,6 +345,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'shortcutsDialog' },
 			{ key: 'draftDialog' },
 			{ key: 'homeDialog' },
+			{ key: 'storagePickers' },
 			{ key: 'textOutlineWindow' },
 			{ key: 'libraryDialog' },
 			{ key: 'pluginsDialog' },
@@ -341,6 +354,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'settingsDialog' },
 			{ key: 'propertiesDialog' },
 			{ key: 'styleRulesDialog' },
+			{ key: 'animationDialog' },
 			{ key: 'aboutDialog' },
 			{ key: 'geometryDialog' },
 			{ key: 'connectionPointsDialog' },
@@ -374,7 +388,7 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'forceExplore' },
 			{ key: 'springMove' },
 			{ key: 'enableTidy' },
-			{ key: 'enableLayoutPicker' },
+			{ key: 'enableLayoutPicker', label: 'arrangeMyDiagram' },
 			{ key: 'enableOmnibox' },
 			{ key: 'enableShareMenu' },
 			{ key: 'pageOverview' },
@@ -551,7 +565,7 @@ DrawioConfigEditor.install = function(container, options)
 			toggleGroups[containerId].forEach(function(toggle)
 			{
 				var badge = toggle.experimental ?
-					' <span class="toggle-field__experimental" title="Experimental feature">experimental</span>' : '';
+					' <span class="toggle-field__experimental" title="Experimental feature">Experimental</span>' : '';
 				var helpIcon = toggle.helpLink ?
 					' <a class="toggle-field__helplink" href="' + toggle.helpLink + '" target="_blank" rel="noopener" title="Learn more">?</a>' : '';
 
@@ -1853,7 +1867,7 @@ DrawioConfigEditor.css = [
 	'.geConfigEditor .toggle-field__help { font-size: var(--font-size-xs); color: light-dark(var(--color-text-secondary), var(--color-text-secondary-dark)); }',
 	'.geConfigEditor .toggle-field__experimental {',
 	'  display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; vertical-align: middle;',
-	'  font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;',
+	'  font-size: 9px; font-weight: 600;',
 	'  color: light-dark(#8a5a00, #f0b429); background: light-dark(#fff3d6, rgba(240, 180, 41, 0.15));',
 	'}',
 	'.geConfigEditor .toggle-field__helplink {',
@@ -2318,7 +2332,7 @@ DrawioConfigEditor.html = [
 	'        <p class="field__help"></p>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Enabled Libraries</label>',
+	'        <label>Enabled libraries</label>',
 	'        <div class="tag-list" id="enabledLibraries-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="enabledLibraries-input" placeholder="Add library key (e.g. general, uml)...">',
@@ -2327,7 +2341,7 @@ DrawioConfigEditor.html = [
 	'        <p class="field__help">Libraries available in More Shapes dialog. Leave empty for all.</p>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Default Custom Libraries</label>',
+	'        <label>Default custom libraries</label>',
 	'        <div class="tag-list" id="defaultCustomLibraries-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="defaultCustomLibraries-input" placeholder="Add library ID or URL...">',
@@ -2340,7 +2354,7 @@ DrawioConfigEditor.html = [
 	'        <input type="url" id="cfg-templateFile" data-key="templateFile" placeholder="https://app.diagrams.net/templates/index.xml">',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Template Sections</label>',
+	'        <label>Template sections</label>',
 	'        <div class="tag-list" id="enabledTemplateSections-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="enabledTemplateSections-input" placeholder="Add section (e.g. business, charts)...">',
@@ -2367,7 +2381,7 @@ DrawioConfigEditor.html = [
 	'    <div class="card__header"><h3 class="card__title" data-i18n="cfgSectionFonts"></h3></div>',
 	'    <div class="card__body">',
 	'      <div class="field">',
-	'        <label>Default Fonts</label>',
+	'        <label>Default fonts</label>',
 	'        <div class="tag-list" id="defaultFonts-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="defaultFonts-input" placeholder="Add font name...">',
@@ -2377,7 +2391,7 @@ DrawioConfigEditor.html = [
 	'        <p class="field__help">Font names for the format panel font picker; add a URL for web fonts (e.g. a Google Fonts CSS link)</p>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Custom Fonts</label>',
+	'        <label>Custom fonts</label>',
 	'        <div class="tag-list" id="customFonts-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="customFonts-input" placeholder="Add font name...">',
@@ -2399,7 +2413,7 @@ DrawioConfigEditor.html = [
 	'    <div class="card__header"><h3 class="card__title" data-i18n="cfgSectionColors"></h3></div>',
 	'    <div class="card__body">',
 	'      <div class="field">',
-	'        <label>Preset Colors (upper palette)</label>',
+	'        <label>Preset colors (upper palette)</label>',
 	'        <div class="color-list" id="presetColors-list"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="color" id="presetColors-picker" style="width: 36px; height: 28px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);">',
@@ -2408,7 +2422,7 @@ DrawioConfigEditor.html = [
 	'        </div>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Custom Preset Colors</label>',
+	'        <label>Custom preset colors</label>',
 	'        <div class="color-list" id="customPresetColors-list"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="color" id="customPresetColors-picker" style="width: 36px; height: 28px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);">',
@@ -2418,7 +2432,7 @@ DrawioConfigEditor.html = [
 	'        <p class="field__help" data-i18n="cfgCustomPresetColorsHelp"></p>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Default Colors (lower palette)</label>',
+	'        <label>Default colors (lower palette)</label>',
 	'        <div class="color-list" id="defaultColors-list"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="color" id="defaultColors-picker" style="width: 36px; height: 28px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);">',
@@ -2439,18 +2453,18 @@ DrawioConfigEditor.html = [
 	'    <div class="card__header"><h3 class="card__title" data-i18n="cfgSectionColorSchemes"></h3></div>',
 	'    <div class="card__body">',
 	'      <div class="field">',
-	'        <label>Default Color Schemes</label>',
+	'        <label>Default color schemes</label>',
 	'        <div class="color-scheme-editor" id="defaultColorSchemes-editor"></div>',
 	'        <div class="btn-group mt-sm">',
-	'          <button type="button" class="btn btn--secondary btn--sm" id="defaultColorSchemes-addRow">Add Row</button>',
+	'          <button type="button" class="btn btn--secondary btn--sm" id="defaultColorSchemes-addRow">Add row</button>',
 	'        </div>',
 	'        <p class="field__help">Color schemes for the Style section. Each row is a scheme group.</p>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Custom Color Schemes</label>',
+	'        <label>Custom color schemes</label>',
 	'        <div class="color-scheme-editor" id="customColorSchemes-editor"></div>',
 	'        <div class="btn-group mt-sm">',
-	'          <button type="button" class="btn btn--secondary btn--sm" id="customColorSchemes-addRow">Add Row</button>',
+	'          <button type="button" class="btn btn--secondary btn--sm" id="customColorSchemes-addRow">Add row</button>',
 	'        </div>',
 	'        <p class="field__help">Additional color schemes added before default schemes</p>',
 	'      </div>',
@@ -2467,15 +2481,15 @@ DrawioConfigEditor.html = [
 	'      </div>',
 	'      <div class="field" data-search="font fontFamily fontSize fontColor fillColor strokeColor rounded shape">',
 	'        <div style="display: flex; align-items: center; justify-content: space-between;">',
-	'          <label for="cfg-defaultVertexStyle" style="margin-bottom: 0;">Default Vertex Style (JSON)</label>',
-	'          <button type="button" class="btn btn--secondary btn--sm" id="useCurrentVertexStyle" style="display: none;">Use Current</button>',
+	'          <label for="cfg-defaultVertexStyle" style="margin-bottom: 0;">Default vertex style (JSON)</label>',
+	'          <button type="button" class="btn btn--secondary btn--sm" id="useCurrentVertexStyle" style="display: none;">Use current</button>',
 	'        </div>',
 	'        <textarea id="cfg-defaultVertexStyle" data-key="defaultVertexStyle" data-type="json" placeholder=\'{"fontFamily": "Arial"}\' style="min-height: 60px;"></textarea>',
 	'      </div>',
 	'      <div class="field" data-search="font fontFamily fontSize fontColor edgeStyle orthogonal endArrow connection">',
 	'        <div style="display: flex; align-items: center; justify-content: space-between;">',
-	'          <label for="cfg-defaultEdgeStyle" style="margin-bottom: 0;">Default Edge Style (JSON)</label>',
-	'          <button type="button" class="btn btn--secondary btn--sm" id="useCurrentEdgeStyle" style="display: none;">Use Current</button>',
+	'          <label for="cfg-defaultEdgeStyle" style="margin-bottom: 0;">Default edge style (JSON)</label>',
+	'          <button type="button" class="btn btn--secondary btn--sm" id="useCurrentEdgeStyle" style="display: none;">Use current</button>',
 	'        </div>',
 	'        <textarea id="cfg-defaultEdgeStyle" data-key="defaultEdgeStyle" data-type="json" placeholder=\'{"edgeStyle": "orthogonalEdgeStyle"}\' style="min-height: 60px;"></textarea>',
 	'      </div>',
@@ -2527,7 +2541,7 @@ DrawioConfigEditor.html = [
 	'    <div class="card__header"><h3 class="card__title" data-i18n="cfgSectionMenuCustomization"></h3></div>',
 	'    <div class="card__body">',
 	'      <div class="field">',
-	'        <label>Hidden Menu Items</label>',
+	'        <label>Hidden menu items</label>',
 	'        <div class="tag-list" id="hideMenuItems-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="hideMenuItems-input" placeholder="Add action name (e.g. print, exportPdf)...">',
@@ -2536,7 +2550,7 @@ DrawioConfigEditor.html = [
 	'        <p class="field__help">Action names of menu items to hide</p>',
 	'      </div>',
 	'      <div class="field">',
-	'        <label>Hidden Menus</label>',
+	'        <label>Hidden menus</label>',
 	'        <div class="tag-list" id="hideMenus-tags"></div>',
 	'        <div class="tag-input-wrap">',
 	'          <input type="text" id="hideMenus-input" placeholder="Add menu name (e.g. extras, help)...">',
@@ -2670,10 +2684,10 @@ DrawioConfigEditor.html = [
 	'        <p class="field__help">Timeout in milliseconds before the viewer gives up loading <code>viewerTimeout</code></p>',
 	'      </div>',
 	'      <div class="field" data-config-key="defaultMacroParameters">',
-	'        <label>Default Macro Parameters</label>',
+	'        <label>Default macro parameters</label>',
 	'        <div class="field-row">',
 	'          <div class="field">',
-	'            <label for="cfg-cdmp-tbstyle" style="font-weight: normal;">Toolbar Style</label>',
+	'            <label for="cfg-cdmp-tbstyle" style="font-weight: normal;">Toolbar style</label>',
 	'            <select id="cfg-cdmp-tbstyle">',
 	'              <option value="">- Not set -</option>',
 	'              <option value="top">top</option>',
@@ -2702,9 +2716,9 @@ DrawioConfigEditor.html = [
 	'        </div>',
 	'        <div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 6px;" id="cdmp-booleans">',
 	'          <label class="checkbox"><input type="checkbox" id="cfg-cdmp-lbox" data-tristate="true"> <span>Lightbox</span></label>',
-	'          <label class="checkbox"><input type="checkbox" id="cfg-cdmp-simple" data-tristate="true"> <span>Simple Viewer</span></label>',
+	'          <label class="checkbox"><input type="checkbox" id="cfg-cdmp-simple" data-tristate="true"> <span>Simple viewer</span></label>',
 	'          <label class="checkbox"><input type="checkbox" id="cfg-cdmp-pCenter" data-tristate="true"> <span>Center</span></label>',
-	'          <label class="checkbox"><input type="checkbox" id="cfg-cdmp-hiResPreview" data-tristate="true"> <span>High Resolution Preview</span></label>',
+	'          <label class="checkbox"><input type="checkbox" id="cfg-cdmp-hiResPreview" data-tristate="true"> <span>High resolution preview</span></label>',
 	'        </div>',
 	'      </div>',
 	'    </div>',
@@ -2717,10 +2731,10 @@ DrawioConfigEditor.html = [
 	'      <p class="field__help mb-sm">These options only apply to <strong>Confluence Server / Data Center</strong>.</p>',
 	'      <div id="confluence-toggles"></div>',
 	'      <div class="field" data-config-key="defaultMacroParameters">',
-	'        <label>Default Macro Parameters</label>',
+	'        <label>Default macro parameters</label>',
 	'        <div class="field-row">',
 	'          <div class="field">',
-	'            <label for="cfg-dmp-toolbarStyle" style="font-weight: normal;">Toolbar Style</label>',
+	'            <label for="cfg-dmp-toolbarStyle" style="font-weight: normal;">Toolbar style</label>',
 	'            <select id="cfg-dmp-toolbarStyle">',
 	'              <option value="">- Not set -</option>',
 	'              <option value="top">top</option>',
@@ -2750,7 +2764,7 @@ DrawioConfigEditor.html = [
 	'        <div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 6px;" id="dmp-booleans">',
 	'          <label class="checkbox"><input type="checkbox" id="cfg-dmp-border" data-tristate="true"> <span>Border</span></label>',
 	'          <label class="checkbox"><input type="checkbox" id="cfg-dmp-lightbox" data-tristate="true"> <span>Lightbox</span></label>',
-	'          <label class="checkbox"><input type="checkbox" id="cfg-dmp-simpleViewer" data-tristate="true"> <span>Simple Viewer</span></label>',
+	'          <label class="checkbox"><input type="checkbox" id="cfg-dmp-simpleViewer" data-tristate="true"> <span>Simple viewer</span></label>',
 	'        </div>',
 	'      </div>',
 	'    </div>',

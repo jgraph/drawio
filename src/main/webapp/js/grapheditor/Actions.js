@@ -443,7 +443,11 @@ Actions.prototype.init = function()
 	{
 		try
 		{
-			graph.setSelectionCells(graph.duplicateCells());
+			// The copies count for the recent shapes like an insert
+			graph.setSelectionCells(ui.collectRecentShapesOfCopies(function()
+			{
+				return graph.duplicateCells();
+			}));
 			graph.scrollCellToVisible(graph.getSelectionCell());
 		}
 		catch (e)
@@ -523,7 +527,10 @@ Actions.prototype.init = function()
 
 	this.put('rotateEdge', rotateEdgeAction);
 
-	this.put('selectConnections', new Action('selectEdges', function(evt)
+	// One name per command in every theme, in sentence case (Kym, the driver,
+	// 17 December 2026, docs/fusion-glossary.md): the action names stay, the
+	// labels are the names (the old names are the keywords of the new keys)
+	this.put('selectConnections', new Action('selectConnections', function(evt)
 	{
 		var cell = graph.getSelectionCell();
 		
@@ -532,8 +539,19 @@ Actions.prototype.init = function()
 			graph.addSelectionCells(graph.getEdges(cell));
 		}
 	}));
-	this.addAction('selectVertices', function() { graph.selectVertices(null, true); }, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+I');
-	this.addAction('selectEdges', function() { graph.selectEdges(); }, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+E');
+	var selectVerticesAction = this.put('selectVertices', new Action('selectShapes',
+		function() { graph.selectVertices(null, true); }, null, null,
+		Editor.ctrlKey + '+' + Editor.shiftKey + '+I'));
+
+	// The old key is in no resource file, so it has a resource only if a
+	// configuration gives it a text (as in Menus.getMenuTitle)
+	selectVerticesAction.getTitle = function()
+	{
+		return mxResources.get('selectVertices', null, mxResources.get(this.label));
+	};
+
+	this.put('selectEdges', new Action('selectConnectors', function() { graph.selectEdges(); },
+		null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+E'));
 	this.addAction('selectAll', function() { graph.selectAll(null, true); }, null, null, Editor.ctrlKey + '+A');
 	this.addAction('selectNone', function() { graph.clearSelection(); }, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+A');
 	this.addAction('describeSelection', function()
@@ -755,13 +773,13 @@ Actions.prototype.init = function()
 		}
 	});
 	// Adds action
-	this.addAction('edit', function()
+	this.put('edit', new Action('editText', function()
 	{
 		if (graph.isEnabled())
 		{
 			graph.startEditingAtCell();
 		}
-	}, null, null, 'F2/Enter');
+	}, null, null, 'F2/Enter'));
 	this.addAction('editData...', function()
 	{
 		var cells = graph.getSelectionCells();

@@ -13,8 +13,21 @@ GitLabFile = function(ui, data, meta)
 mxUtils.extend(GitLabFile, GitHubFile);
 
 /**
- * Shows the deprecation notice when the file is opened. GitLab support ends
- * on 31 December 2026, files stay editable until then.
+ * GitLab support ends on 31 December 2026 (jgraph/drawio#5773): files and
+ * libraries (GitLabLibrary inherits this) open read-only, nothing is written
+ * to GitLab, and Save as moves a diagram to another storage. With the opt-in
+ * to GitLab, gl=1 (a link, or the self-hosted image where it configures
+ * GitLab), they stay editable.
+ */
+GitLabFile.prototype.isEditable = function()
+{
+	return urlParams['gl'] == '1' &&
+		GitHubFile.prototype.isEditable.apply(this, arguments);
+};
+
+/**
+ * Shows the deprecation notice when the file is opened, which offers Save as
+ * to move the diagram to another storage.
  */
 GitLabFile.prototype.open = function()
 {

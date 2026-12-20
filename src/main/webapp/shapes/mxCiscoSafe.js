@@ -27,8 +27,8 @@ mxShapeCiscoSafeCompositeIcon.prototype.cst = {
 };
 
 mxShapeCiscoSafeCompositeIcon.prototype.customProperties = [
-	{name: 'bgColor', dispName: 'Background Color', type: 'color', primary: true, defVal: '#C2E0AE'},
-	{name: 'bgDotColor', dispName: 'Background Dot Color', type: 'color', primary: true, defVal: '#ffffff'}
+	{name: 'bgColor', dispName: 'Background color', type: 'color', primary: true, defVal: '#C2E0AE'},
+	{name: 'bgDotColor', dispName: 'Background dot color', type: 'color', primary: true, defVal: '#ffffff'}
 ];
 
 /**

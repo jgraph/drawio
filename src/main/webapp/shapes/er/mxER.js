@@ -1427,7 +1427,7 @@ mxShapeERRRect.prototype.cst = {
 };
 
 mxShapeERRRect.prototype.customProperties = [
-	{name: 'rSize', dispName: 'Rounding Size', type: 'float'},
+	{name: 'rSize', dispName: 'Rounding size', type: 'float'},
 ];
 
 /**

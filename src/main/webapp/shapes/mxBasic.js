@@ -94,9 +94,9 @@ function mxShapeBasicRectCallout(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicRectCallout, mxActor);
 
 mxShapeBasicRectCallout.prototype.customProperties = [
-	{name: 'dx', dispName: 'Callout Position', type: 'float', min:0, defVal:30},
-	{name: 'dy', dispName: 'Callout Size', type: 'float', min:0, defVal:15},
-	{name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	{name: 'dx', dispName: 'Callout position', type: 'float', min:0, defVal:30},
+	{name: 'dy', dispName: 'Callout size', type: 'float', min:0, defVal:15},
+	{name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 ];
 
 mxShapeBasicRectCallout.prototype.cst = {RECT_CALLOUT : 'mxgraph.basic.rectCallout'};
@@ -204,10 +204,10 @@ mxShapeBasicRoundRectCallout.prototype.cst = {ROUND_RECT_CALLOUT : 'mxgraph.basi
 mxShapeBasicRoundRectCallout.prototype.getLabelMargins = mxShapeBasicRectCallout.prototype.getLabelMargins;
 
 mxShapeBasicRoundRectCallout.prototype.customProperties = [
-	{name: 'size', dispName: 'Arc Size', type: 'float', min:0, defVal:5},
-	{name: 'dx', dispName: 'Callout Position', type: 'float', min:0, defVal:30},
-	{name: 'dy', dispName: 'Callout Size', type: 'float', min:0, defVal:15},
-	{name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	{name: 'size', dispName: 'Arc size', type: 'float', min:0, defVal:5},
+	{name: 'dx', dispName: 'Callout position', type: 'float', min:0, defVal:30},
+	{name: 'dy', dispName: 'Callout size', type: 'float', min:0, defVal:15},
+	{name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 ];
 
 /**
@@ -333,7 +333,7 @@ function mxShapeBasicWave(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicWave, mxActor);
 
 mxShapeBasicWave.prototype.customProperties = [
-	{name: 'dy', dispName: 'Wave Size', type: 'float', min:0, max:1, defVal: 0.3}
+	{name: 'dy', dispName: 'Wave size', type: 'float', min:0, max:1, defVal: 0.3}
 ];
 
 mxShapeBasicWave.prototype.cst = {WAVE : 'mxgraph.basic.wave2'};
@@ -432,7 +432,7 @@ function mxShapeBasicOctagon(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicOctagon, mxActor);
 
 mxShapeBasicOctagon.prototype.customProperties = [
-	{name: 'dx', dispName: 'Cutoff Size', type: 'float', min:0, defVal:15}
+	{name: 'dx', dispName: 'Cutoff size', type: 'float', min:0, defVal:15}
 ];
 
 mxShapeBasicOctagon.prototype.cst = {OCTAGON : 'mxgraph.basic.octagon2'};
@@ -524,7 +524,7 @@ function mxShapeBasicIsoCube(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicIsoCube, mxActor);
 
 mxShapeBasicIsoCube.prototype.customProperties = [
-	{name: 'isoAngle', dispName: 'Perspective Angle', type: 'float', min:0, defVal:15}
+	{name: 'isoAngle', dispName: 'Perspective angle', type: 'float', min:0, defVal:15}
 ];
 
 mxShapeBasicIsoCube.prototype.cst = {ISO_CUBE : 'mxgraph.basic.isocube'};
@@ -991,8 +991,8 @@ mxUtils.extend(mxShapeBasicPyramid, mxActor);
 mxShapeBasicPyramid.prototype.customProperties = [
 	{name: 'dx1', dispName: 'Top', type: 'float', min:0, max:1, defVal:0.4},
 	{name: 'dx2', dispName: 'Bottom', type: 'float', min:0, max:1, defVal:0.6},
-	{name: 'dy1', dispName: 'Perspective Left', type: 'float', min:0, max:1, defVal:0.9},
-	{name: 'dy2', dispName: 'Perspective Right', type: 'float', min:0, max:1, defVal:0.8}
+	{name: 'dy1', dispName: 'Perspective left', type: 'float', min:0, max:1, defVal:0.9},
+	{name: 'dy2', dispName: 'Perspective right', type: 'float', min:0, max:1, defVal:0.8}
 ];
 
 mxShapeBasicPyramid.prototype.cst = {PYRAMID : 'mxgraph.basic.pyramid'};
@@ -1306,7 +1306,7 @@ function mxShapeBasicDiagRoundRect(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicDiagRoundRect, mxActor);
 
 mxShapeBasicDiagRoundRect.prototype.customProperties = [
-	{name: 'dx', dispName: 'Rounding Size', type: 'float', min:0, defVal:6},
+	{name: 'dx', dispName: 'Rounding size', type: 'float', min:0, defVal:6},
 ];
 
 mxShapeBasicDiagRoundRect.prototype.cst = {DIAG_ROUND_RECT : 'mxgraph.basic.diag_round_rect'};
@@ -1391,7 +1391,7 @@ function mxShapeBasicCornerRoundRect(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicCornerRoundRect, mxActor);
 
 mxShapeBasicCornerRoundRect.prototype.customProperties = [
-	{name: 'dx', dispName: 'Rounding Size', type: 'float', min:0, defVal:6},
+	{name: 'dx', dispName: 'Rounding size', type: 'float', min:0, defVal:6},
 ];
 
 mxShapeBasicCornerRoundRect.prototype.cst = {CORNER_ROUND_RECT : 'mxgraph.basic.corner_round_rect'};
@@ -1476,7 +1476,7 @@ function mxShapeBasicPlaque(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicPlaque, mxActor);
 
 mxShapeBasicPlaque.prototype.customProperties = [
-	{name: 'dx', dispName: 'Cutoff Size', type: 'float', min:0, defVal:6},
+	{name: 'dx', dispName: 'Cutoff size', type: 'float', min:0, defVal:6},
 ];
 
 mxShapeBasicPlaque.prototype.cst = {PLAQUE : 'mxgraph.basic.plaque'};
@@ -2147,8 +2147,8 @@ function mxShapeBasicLayeredRect(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicLayeredRect, mxActor);
 
 mxShapeBasicLayeredRect.prototype.customProperties = [
-	{name: 'dx', dispName: 'Layer Distance', type: 'float', mix:0, defVal:10},
-	{name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	{name: 'dx', dispName: 'Layer distance', type: 'float', mix:0, defVal:10},
+	{name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 ];
 
 mxShapeBasicLayeredRect.prototype.cst = {LAYERED_RECT : 'mxgraph.basic.layered_rect'};
@@ -2285,7 +2285,7 @@ function mxShapeBasicButton(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicButton, mxActor);
 
 mxShapeBasicButton.prototype.customProperties = [
-	{name: 'dx', dispName: 'Button Height', type: 'float', min:0, defVal:10}
+	{name: 'dx', dispName: 'Button height', type: 'float', min:0, defVal:10}
 ];
 
 mxShapeBasicButton.prototype.cst = {BUTTON : 'mxgraph.basic.button'};
@@ -2398,7 +2398,7 @@ function mxShapeBasicShadedButton(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicShadedButton, mxActor);
 
 mxShapeBasicShadedButton.prototype.customProperties = [
-	{name: 'dx', dispName: 'Button Height', type: 'float', min:0, defVal:10}
+	{name: 'dx', dispName: 'Button height', type: 'float', min:0, defVal:10}
 ];
 
 mxShapeBasicShadedButton.prototype.cst = {SHADED_BUTTON : 'mxgraph.basic.shaded_button'};
@@ -2509,8 +2509,8 @@ function mxShapeBasicPie(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicPie, mxActor);
 
 mxShapeBasicPie.prototype.customProperties = [
-	{name: 'startAngle', dispName: 'Start Angle', type: 'float', min:0, max:1, defVal: 0.2},
-	{name: 'endAngle', dispName: 'End Angle', type: 'float', min:0, max:1, defVal: 0.9}
+	{name: 'startAngle', dispName: 'Start angle', type: 'float', min:0, max:1, defVal: 0.2},
+	{name: 'endAngle', dispName: 'End angle', type: 'float', min:0, max:1, defVal: 0.9}
 ];
 
 mxShapeBasicPie.prototype.cst = {PIE : 'mxgraph.basic.pie'};
@@ -2713,24 +2713,24 @@ function mxShapeBasicArc(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicArc, mxActor);
 
 mxShapeBasicArc.prototype.customProperties = [
-	{name: 'startAngle', dispName: 'Start Angle', type: 'float', min:0, max:1, defVal: 0.3},
-	{name: 'endAngle', dispName: 'End Angle', type: 'float', min:0, max:1, defVal:0.1},
-	{name: 'startArrow', dispName: 'Start Arrow', type: 'enum', defVal: 'none',
+	{name: 'startAngle', dispName: 'Start angle', type: 'float', min:0, max:1, defVal: 0.3},
+	{name: 'endAngle', dispName: 'End angle', type: 'float', min:0, max:1, defVal:0.1},
+	{name: 'startArrow', dispName: 'Start arrow', type: 'enum', defVal: 'none',
 		enumList: [{val: 'none', dispName: 'None'}, {val: 'classic', dispName: 'Classic'},
-			{val: 'classicThin', dispName: 'Classic Thin'}, {val: 'open', dispName: 'Open'},
-			{val: 'openThin', dispName: 'Open Thin'}, {val: 'block', dispName: 'Block'},
-			{val: 'blockThin', dispName: 'Block Thin'}, {val: 'oval', dispName: 'Oval'},
-			{val: 'diamond', dispName: 'Diamond'}, {val: 'diamondThin', dispName: 'Diamond Thin'}]},
-	{name: 'endArrow', dispName: 'End Arrow', type: 'enum', defVal: 'none',
+			{val: 'classicThin', dispName: 'Classic thin'}, {val: 'open', dispName: 'Open'},
+			{val: 'openThin', dispName: 'Open thin'}, {val: 'block', dispName: 'Block'},
+			{val: 'blockThin', dispName: 'Block thin'}, {val: 'oval', dispName: 'Oval'},
+			{val: 'diamond', dispName: 'Diamond'}, {val: 'diamondThin', dispName: 'Diamond thin'}]},
+	{name: 'endArrow', dispName: 'End arrow', type: 'enum', defVal: 'none',
 		enumList: [{val: 'none', dispName: 'None'}, {val: 'classic', dispName: 'Classic'},
-			{val: 'classicThin', dispName: 'Classic Thin'}, {val: 'open', dispName: 'Open'},
-			{val: 'openThin', dispName: 'Open Thin'}, {val: 'block', dispName: 'Block'},
-			{val: 'blockThin', dispName: 'Block Thin'}, {val: 'oval', dispName: 'Oval'},
-			{val: 'diamond', dispName: 'Diamond'}, {val: 'diamondThin', dispName: 'Diamond Thin'}]},
-	{name: 'startFill', dispName: 'Start Fill', type: 'bool', defVal: true},
-	{name: 'endFill', dispName: 'End Fill', type: 'bool', defVal: true},
-	{name: 'startSize', dispName: 'Start Size', type: 'float', min: 1, defVal: 6},
-	{name: 'endSize', dispName: 'End Size', type: 'float', min: 1, defVal: 6}
+			{val: 'classicThin', dispName: 'Classic thin'}, {val: 'open', dispName: 'Open'},
+			{val: 'openThin', dispName: 'Open thin'}, {val: 'block', dispName: 'Block'},
+			{val: 'blockThin', dispName: 'Block thin'}, {val: 'oval', dispName: 'Oval'},
+			{val: 'diamond', dispName: 'Diamond'}, {val: 'diamondThin', dispName: 'Diamond thin'}]},
+	{name: 'startFill', dispName: 'Start fill', type: 'bool', defVal: true},
+	{name: 'endFill', dispName: 'End fill', type: 'bool', defVal: true},
+	{name: 'startSize', dispName: 'Start size', type: 'float', min: 1, defVal: 6},
+	{name: 'endSize', dispName: 'End size', type: 'float', min: 1, defVal: 6}
 ];
 
 mxShapeBasicArc.prototype.cst = {ARC : 'mxgraph.basic.arc'};
@@ -3010,9 +3010,9 @@ function mxShapeBasicPartConcEllipse(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicPartConcEllipse, mxActor);
 
 mxShapeBasicPartConcEllipse.prototype.customProperties = [
-	{name: 'startAngle', dispName: 'Start Angle', type: 'float', min:0, max:1, defVal:0.25},
-	{name: 'endAngle', dispName: 'End Angle', type: 'float', min:0, max:1, defVal:0.1},
-	{name: 'arcWidth', dispName: 'Arc Width', type: 'float', min:0, max:1, defVal:0.5}
+	{name: 'startAngle', dispName: 'Start angle', type: 'float', min:0, max:1, defVal:0.25},
+	{name: 'endAngle', dispName: 'End angle', type: 'float', min:0, max:1, defVal:0.1},
+	{name: 'arcWidth', dispName: 'Arc width', type: 'float', min:0, max:1, defVal:0.5}
 ];
 
 mxShapeBasicPartConcEllipse.prototype.cst = {PART_CONC_ELLIPSE : 'mxgraph.basic.partConcEllipse'};
@@ -3403,7 +3403,7 @@ function mxShapeBasicThreeCornerRoundRect(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeBasicThreeCornerRoundRect, mxActor);
 
 mxShapeBasicThreeCornerRoundRect.prototype.customProperties = [
-	{name: 'dx', dispName: 'Rounding Size', type: 'float', min:0, defVal:6}
+	{name: 'dx', dispName: 'Rounding size', type: 'float', min:0, defVal:6}
 ];
 
 mxShapeBasicThreeCornerRoundRect.prototype.cst = {THREE_CORNER_ROUND_RECT : 'mxgraph.basic.three_corner_round_rect'};
@@ -3789,23 +3789,23 @@ mxUtils.extend(mxShapeBasicPatternFillRect, mxActor);
 mxShapeBasicPatternFillRect.prototype.cst = {PATTERN_FILL_RECT : 'mxgraph.basic.patternFillRect'};
 
 mxShapeBasicPatternFillRect.prototype.customProperties = [
-	{name: 'step', dispName: 'Fill Step', type: 'float', min:0, defVal:5},
-	{name: 'fillStyle', dispName: 'Fill Style', type: 'enum', defVal:'none',
+	{name: 'step', dispName: 'Fill step', type: 'float', min:0, defVal:5},
+	{name: 'fillStyle', dispName: 'Fill style', type: 'enum', defVal:'none',
 		enumList:[
 			{val: 'none', dispName: 'None'},
 			{val: 'diag', dispName: 'Diagonal'},
-			{val: 'diagRev', dispName: 'Diagonal Reverse'},
+			{val: 'diagRev', dispName: 'Diagonal reverse'},
 			{val: 'vert', dispName: 'Vertical'},
 			{val: 'hor', dispName: 'Horizontal'},
 			{val: 'grid', dispName: 'Grid'},
-			{val: 'diagGrid', dispName: 'Diagonal Grid'}
+			{val: 'diagGrid', dispName: 'Diagonal grid'}
 	]},
-	{name: 'fillStrokeWidth', dispName: 'Fill Stroke Width', type: 'float', min:0, defVal:1},
-	{name: 'fillStrokeColor', dispName: 'Fill Stroke Color', type: 'color', defVal:'#cccccc'},
-	{name: 'top', dispName: 'Top Line', type: 'bool', defVal:true},
-	{name: 'right', dispName: 'Right Line', type: 'bool', defVal:true},
-	{name: 'bottom', dispName: 'Bottom Line', type: 'bool', defVal:true},
-	{name: 'left', dispName: 'Left Line', type: 'bool', defVal:true}
+	{name: 'fillStrokeWidth', dispName: 'Fill stroke width', type: 'float', min:0, defVal:1},
+	{name: 'fillStrokeColor', dispName: 'Fill stroke color', type: 'color', defVal:'#cccccc'},
+	{name: 'top', dispName: 'Top line', type: 'bool', defVal:true},
+	{name: 'right', dispName: 'Right line', type: 'bool', defVal:true},
+	{name: 'bottom', dispName: 'Bottom line', type: 'bool', defVal:true},
+	{name: 'left', dispName: 'Left line', type: 'bool', defVal:true}
 ];
 
 /**

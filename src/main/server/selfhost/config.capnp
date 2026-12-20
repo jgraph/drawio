@@ -148,10 +148,15 @@ const preconfig :Workerd.Worker = (
   globalOutbound = "nowhere",
 );
 
+# ALLOW_INTERNAL_10_NET here too: the proxy refuses 10.x URLs itself
+# without it (isInternalAddress), as its egress takes NET10 with it
 const proxy :Workerd.Worker = (
   serviceWorkerScript = embed "../workers/proxy/proxy.js",
   compatibilityDate = "2022-07-12",
-  bindings = [(name = "ENABLE_DRAWIO_PROXY", fromEnvironment = "ENABLE_DRAWIO_PROXY")],
+  bindings = [
+    (name = "ENABLE_DRAWIO_PROXY", fromEnvironment = "ENABLE_DRAWIO_PROXY"),
+    (name = "ALLOW_INTERNAL_10_NET", fromEnvironment = "ALLOW_INTERNAL_10_NET"),
+  ],
   globalOutbound = "proxyEgress",
 );
 

@@ -1,9 +1,10 @@
 # The network of the workers of the self-hosted image, which runs them on
 # workerd (the open-source runtime of Cloudflare Workers): their way to the
-# URLs that a page names (/proxy, the fetch= files of /embed2.js), which the
-# workers check no address of themselves. This network refuses the internal
-# addresses below, as Cloudflare's network does for them in production (for
-# its limits, see Limits).
+# URLs that a page names (/proxy, the fetch= files of /embed2.js). The
+# workers refuse an internal address in the URL itself (isInternalAddress),
+# not the names of internal addresses or redirects to them. This network
+# refuses the internal addresses below, as Cloudflare's network does for
+# them in production (for its limits, see Limits).
 #
 # workerd checks the address of every connection, the addresses a hostname
 # resolves to included (a hostname with none left behaves as if it did not

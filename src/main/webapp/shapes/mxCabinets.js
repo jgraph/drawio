@@ -28,7 +28,7 @@ mxCabinetsCabinet.prototype.cst = {
 };
 
 mxCabinetsCabinet.prototype.customProperties = [
-	{name: 'hasStand', dispName:'Has Stand', type:'bool', defVal:true}
+	{name: 'hasStand', dispName:'Has stand', type:'bool', defVal:true}
 ];
 
 /**

@@ -739,7 +739,7 @@ DrawioFileSync.prototype.updateStatus = function()
 				var label = mxResources.get('lastChange', [str]);
 				var rev = (this.file.isRevisionHistorySupported()) ? 'data-action="revisionHistory" ' : '';
 				var title = mxUtils.htmlEntities(label) + ((this.file.isRevisionHistorySupported()) ?
-					' - ' + mxUtils.htmlEntities(mxResources.get('revisionHistory')) : '');
+					' - ' + mxUtils.htmlEntities(mxResources.get('versionHistory')) : '');
 
 				this.ui.editor.setStatus('<div ' + rev + 'title="' + title + '">' +
 					mxUtils.htmlEntities(label) + '</div>' +

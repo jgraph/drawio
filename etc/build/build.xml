@@ -554,6 +554,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="CodeExamples.js" />
 				<file name="ShortcutsSheet.js" />
 				<file name="DraftLayout.js" />
+				<file name="StorageBrowser.js" />
 				<file name="TextOutlineLayout.js" />
 				<file name="LibraryLayout.js" />
 				<file name="SettingsLayouts.js" />
@@ -691,6 +692,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="CodeExamples.js" />
 				<file name="ShortcutsSheet.js" />
 				<file name="DraftLayout.js" />
+				<file name="StorageBrowser.js" />
 				<file name="TextOutlineLayout.js" />
 				<file name="LibraryLayout.js" />
 				<file name="SettingsLayouts.js" />
@@ -784,7 +786,6 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="SimpleMarkup.js" />
 				<file name="SimplePages.js" />
 				<file name="SimpleMenus.js" />
-				<file name="SimpleWording.js" />
 				<file name="SimpleHelp.js" />
 				<file name="SimpleGenerate.js" />
 				<file name="SimpleShapeLibraries.js" />
@@ -928,32 +929,6 @@ OUTPUT FILES (in src/main/webapp/js/):
 		<delete file="${war.dir}/js/atlas.min.js"/>
 	</target>
 
-	<!-- ======================================================================
-	     JAVA COMPILATION & WAR PACKAGING
-	     ====================================================================== -->
-
-	<path id="javac.class.path">
-		<fileset dir="${war.dir}/WEB-INF/lib" />
-	</path>
-
-	<!--
-	============================================================================
-	TARGET: javac
-	============================================================================
-	Compiles Java servlet classes.
-	
-	OUTPUTS:
-	  - Compiled .class files in ${javac.dir}
-	============================================================================
-	-->
-	<target name="javac" description="Java compilation">
-		<mkdir dir="${javac.dir}"/>
-		<javac includeantruntime="false" srcdir="${src.dir}" destdir="${javac.dir}">
-			<classpath refid="javac.class.path" />
-		</javac>
-		<copy todir="${javac.dir}" file="${src.dir}/log4j.properties" />
-	</target>
-
 	<!--
 	============================================================================
 	TARGET: clean
@@ -962,25 +937,9 @@ OUTPUT FILES (in src/main/webapp/js/):
 	============================================================================
 	-->
 	<target name="clean" description="Cleans build directories">
-		<delete dir="${javac.dir}"/>
 		<delete dir="${build.dir}"/>
 		<delete file="${basedir}/base.min.js"/>
 		<delete file="${basedir}/base-viewer.min.js"/>
-	</target>
-	
-	<!--
-	============================================================================
-	TARGET: war (depends on app, javac)
-	============================================================================
-	Creates a deployable WAR file.
-	
-	OUTPUTS:
-	  - ${build.dir}/${war.name} : WAR archive
-	============================================================================
-	-->
-	<target name="war" depends="app, javac" description="Create the stand-alone war file">
-		<zip destfile="${build.dir}/${war.name}" basedir="${war.dir}" >
-		</zip>
 	</target>
 
 </project>

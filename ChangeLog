@@ -1,3 +1,119 @@
+20-DEC-2026: 33.0.6
+
+- selfhost-network, selfhost-server: see the refusals of workerd 1.20261210.1
+- proxy, embed2, egress: refuse a host with an escaped port or brackets
+- VSDX import: FillGradient rows are read once per section
+- Orthogonal Routing: a hub with many clearances no longer blocks the page
+- Fusion on phones: an empty Recent no longer pushes the first shapes behind More shapes
+- Test shapes-card-recent-phone waits for the shapes of the sheet
+- Self-hosted server starts again with a certificate that workerd does not load
+- Orthogonal Routing: the limit of the lane context grows with the diagram
+- Recent on phones: the focus goes to Close of the sheet where no other title is
+- proxy, embed2, egress: only IPv6 passes in brackets
+- Changes of SimpleTables.js run the test of its controls with foreign nodes
+- Outlines of a large selection keep no gap for a shape that was moved away or deselected
+- Comment of the gaps names a shape that is newly selected next to an outline too
+- Many selected rhombi, hexagons and swimlanes no longer slow down Fusion and Simple
+- Release skill: lessons from 33.0.5
+- Release skill: check the names of a re-run group on the previous tag
+- Offers to add draw.io to an AI assistant in a banner of the app
+- Finds the banner for AI assistants in its tests by key
+
+20-DEC-2026: 33.0.5
+
+- Bump workerd in /src/main/server/selfhost
+- Instructions: a small change runs its own tests, not whole suites
+- Instructions: a small change finds its tests of a big suite by function
+- Release skill: lessons from 33.0.4
+- Keeps the controls of a table working when another script adds nodes to them
+- Draws a library preview once when the observer reports it twice
+- Skips the footer of a dialog when the document has no body
+- Shows an error in the Jira Cloud panel for a file that is not a diagram
+- Stops logging errors of a page script that declares Shop twice
+- Records the client error log groups of 20 December 2026
+- Selected shapes in Fusion and Simple no longer freeze or slow down the page
+- Finds the error of the Jira panel in its test by key
+- Outlines of a large selection all get their gaps with the repaints
+
+20-DEC-2026: 33.0.4
+
+- All settings... in Classic and Atlas: the checkbox Mathematical Typesetting is checked once math is on (Codex on the merge of dev-ga into dev)
+- Create of create= in Classic: Enter in the name does nothing while the chosen storage still loads (Codex on #2337)
+- Find Shape '…' in Diagram: a stencil shape that a later shape in the style replaces is not counted or found (Codex on #2337)
+- Every theme: Fusion's error, confirm and prompt dialogs on the Message template (every dialog of Fusion in every theme, group M) (#2332)
+- no-flag: declare the toggles openDialog and textareaDialogs, the hidden Shape Type of Find and the one Autosave of the menu allSettings of Classic (bundle bb6r of #2337)
+- Every theme: the blocked pop-up and the custom GitLab server warning on Fusion's Message template (row messageDialogs, after group M) (#2333)
+- Message template: isMessageLayoutEnabled checks Fusion positively (simple-classic-seam green again) (#2340)
+- Classic, Simple, Sketch, Minimal and Atlas: Fusion's storage pickers of GitHub, GitLab, Trello and OneDrive in the web app (#2338)
+- Classic, Simple, Sketch, Minimal and Atlas: Fusion's animation window and link action on the Rules template (every dialog of Fusion in every theme, animation) (#2334)
+- simple-modern dialog-message: Classic's prompts, errors and confirmations are on the Message template since #2332, and as before with messageDialogs=0
+- no-flag: declares the toggle of storagePickers with its help in the Configuration dialog (#2338), as for messageDialogs and animationDialog
+- Animation window and storage pickers: three fixes from Codex's review of #2342
+- storage-files browser-tab-rename-replace-after-merge: clicks Confirm of the replace question on the Message template (messageDialogs, #2332)
+- Codex on #2322: the Settings dialog shows Mathematical Typesetting on once math turned on after the math bundle loaded (#2344)
+- Create and Open from › Browser: Enter waits for a place that loads, Delete keeps the chosen diagram (#2345)
+- Desktop app, Export...: a file without an export of its own no longer takes the export of a later click in its task (Codex on #2330) (#2346)
+- Fusion shape editors: the tools of the preview stay whole in a narrow pane (follow-up of #2336) (#2347)
+- Classic, Simple, Sketch, Minimal and Atlas: Preferences and the developer text dialogs on Fusion's Code template (every dialog of Fusion in every theme, text dialogs) (#2350)
+- deep-hierarchy deep-overflow: the error is closed by its button found by key (OK or Got it), as messageDialogs names the only OK of an error Got it in the Classic skin; red in Merge-Test bd6w of #2342
+- new-dialog-from-text-exists, new-dialog-from-text-storage-checks: Replace of the question after the input is also found as Confirm, as messageDialogs names the OK of a confirmation Confirm in the Classic skin; red in bundle baw2 of #2342
+- Resources: no English copies that differ only in case; sentence case written in the English texts, shown as they are (#2360)
+- simple-modern print-preview: the desktop app has Print's preview since #2303 (#2399)
+- Fusion 2.0 (#2307)
+- Fusion: the light fill of a multi-selection as a switch, off by default (multiSelectionFill) (#2402)
+- simple-modern: action-names and resource-case-duplicates green on dev-ga again (after #2307) (#2403)
+- CI builds the Docker image from the public tree on the changes that reach it (selfhost.yml, jobs image-tree and image-build: docker-drawio's dev with its test/image.sh and test/viewer-embed.sh, its scripts without this checkout or token scope and only for pull requests, dev-db and dev-ga), and Dependabot bumps the workerd pin weekly against dev-db
+- selfhost.yml: the time of image-tree and image-build as measured on GitHub's runner
+- image-build-ci holds image-tree and image-build to their own job-level if: (four spaces, ending on its line), reads the workflow with LF line ends and fails on a line break YAML and the check read apart, and finds each break of the self-test only by its own error (review of #2410)
+- proxy, embed2, egress: check the parsed host, in any spelling
+- embed2: the site's own fetch= URLs skip the address check
+- GitLab files and libraries open read-only unless GitLab is opted in with gl=1; the self-hosted image opts in where it configures GitLab [jgraph/drawio#5773]
+- The comment of the GitLab opt-in in preconfig.mjs names no host of draw.io (public-mirror server-public)
+- Self-hosted https that cannot start: the log says why, and once more as the last line of the start; a WARNING for an expired certificate
+- Fusion: the light fill of a multi-selection and its switch multiSelectionFill removed (#2416)
+- Delete the Java back-end: src/main/server/java, its jars and the ant war build
+- Drop the last pointers to the deleted Java back-end
+- selfhost-contract: the sub-path rule is accepted
+- VSDX import: 32 bpp bitmaps keep their alpha (jgraph/drawio#5877)
+- VSDX import: gradient stops come from the shape and its master (jgraph/drawio#5877)
+- VSDX import: text margins are the whole label padding (jgraph/drawio#5877)
+- VSDX import: pictures with a transparent background in EMF (jgraph/drawio#5877)
+- VSDX import: test for the pictures and gradients of jgraph/drawio#5877
+- VSDX import: themed gradient stops and opaque BMPs (review of #2427)
+- Orthogonal Routing: a move keeps the routes of the connectors it carries along, as its preview does (#2428)
+- Tests after #2307: the 40 put-off suites run, labels in sentence case, Settings and Diagram, Bundle in More (#2430)
+- Fusion: an empty Recent says No entries yet; clones and pastes count like an insert; a shape change counts on every path (#2418)
+- Fusion: Pages in the right panel while Page tabs is off (#2423)
+- Selection: a selected shape keeps its stroke; loose shapes get a solid outline outside it (#2414)
+- Inline toolbar: the Replace shape popover keeps clear of the shapes (#2424)
+- Branch rule of 19 Dec: Gaudenz's changes into dev-ga, dev-ga into dev, only critical fixes straight into dev (#2441)
+- Find Shape in Diagram: a later named style that draws another shape leaves out the palettes of the key shape (omnibox red in bundle bmgz) (#2394)
+- New Lightbox: captions in sentence case as written, not in capitals (#2397)
+- simple-modern embed-title-once: File › Rename is clicked with the events of its item (red in Merge-Test bqvj) (#2400)
+- Tests: texts found by their resource keys after sentence case (#2307) (#2420)
+- simple-modern content-widths: expect Pattern on the first level and its twin in More options (red on dev) (#2431)
+- Inline toolbar: a popover keeps its used width at its place; draw-popover expects the title Draw in Classic (#2432)
+- Fusion: Floating toolbar as a tick in … › Show after Ruler (#2433)
+- Fusion: Fill color (light) and Export animation from resources of their own (#2435)
+- Fusion: no case helpers left in the code; titles as the resources write them (#2436)
+- classic-simple app-menu-items: Fusion's Settings has High contrast in place of Appearance again (#2437)
+- Tests: dialog-browser-preview expects Search shapes as its list names it (#2438)
+- Sentence case: the fallbacks in the code as in dia.txt, and no case rule of Fusion's own (#2439)
+- Keeps the visible area when a change arrives after the window was resized (#2352)
+- lightbox-modern open-in: red on dev since #2323, Publish › Link of Classic is on the Form template, its Open is as wide as Links (#2353)
+- Shift frees Constrain Proportions while resizing a shape (#2379)
+- classic-simple child-pins: the box of several shapes is dragged after the mouse showed its handle (red on dev since #2401) (#2444)
+- Orthogonal Routing: lanes for connectors on top of each other (libavoidEdgeSpacing) (#2419)
+- New Lightbox: Share menu, Open in draw.io, nothing over Explore (#2426)
+- Embed dialog: a result too large to show names the Export button (#2422)
+- classic-simple child-pins: the box of several shapes is dragged after the mouse showed its handle (red on dev since #2401) (#2442)
+- macOS menu bar: Settings... (Cmd+,) opens the Settings dialog of Fusion
+- macOS menu bar: Settings of Fusion also with Extras hidden (hideMenus)
+- Texts that a configuration gives for a renamed resource key show again
+- extras and selectVertices keep their text if the configuration also has the new key
+- New after opening a GitLab file creates a file that can be saved
+- The start screen names the storage that Create New Diagram uses
+
 18-DEC-2026: 33.0.3
 
 - GitLab support ends on 31 December 2026, not 2027: the banner of an opened GitLab file gives the date of the announcement [jgraph/drawio#5773]

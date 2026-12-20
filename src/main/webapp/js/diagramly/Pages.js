@@ -330,13 +330,13 @@ EditorUi.prototype.addPageSetupOptions = function(parent, styleLabel, styleConte
 
 		var label = document.createElement('span');
 		label.className = 'geDialogFormLabel';
-		mxUtils.write(label, mxResources.get('altText', null, 'Alt Text') + ':');
+		mxUtils.write(label, mxResources.get('altText', null, 'Alt text') + ':');
 		row.appendChild(styleLabel(label));
 
 		var initialAlt = page.getAlt() || '';
 		var input = document.createElement('textarea');
 		input.setAttribute('rows', '2');
-		input.setAttribute('aria-label', mxResources.get('altText', null, 'Alt Text'));
+		input.setAttribute('aria-label', mxResources.get('altText', null, 'Alt text'));
 		input.style.fontFamily = 'inherit';
 		input.style.resize = 'vertical';
 		input.value = initialAlt;
@@ -978,21 +978,14 @@ ReplaceDiagram.prototype.execute = function()
 EditorUi.prototype.tabContainerVisible = true;
 
 /**
- * Shows or hides the tabs of the pages (View > Page Tabs, stored in the
- * settings if remember is true) and fires tabContainerVisibleChanged, which
- * the toolbar of Simple follows (its Pages button, SimpleClassic.js). Where
- * the tabs are always shown (isTabContainerAlwaysShown, Fusion) a call with
- * remember is ignored: it neither writes the setting of the other themes nor
- * changes it for this session, which a switch to Simple without a restart
- * would show.
+ * Shows or hides the tabs of the pages (View > Page Tabs, … › Pages › Page
+ * tabs in Fusion, stored in the settings if remember is true) and fires
+ * tabContainerVisibleChanged, which the toolbars follow (the Pages button of
+ * Simple in SimpleClassic.js, the squares of the top bar of Fusion in
+ * SimpleModern.js).
  */
 EditorUi.prototype.setTabContainerVisible = function(visible, remember)
 {
-	if (remember && this.isTabContainerAlwaysShown())
-	{
-		return;
-	}
-
 	if (Editor.isSettingsEnabled() && remember)
 	{
 		mxSettings.settings.pages = visible;
@@ -1005,22 +998,12 @@ EditorUi.prototype.setTabContainerVisible = function(visible, remember)
 };
 
 /**
- * Returns true if the tabs of the pages are visible: View > Page Tabs, or
- * always where isTabContainerAlwaysShown returns true.
+ * Returns true if the tabs of the pages are visible (Page Tabs), in every
+ * theme, Fusion too since 17 December 2026.
  */
 EditorUi.prototype.isTabContainerVisible = function()
 {
-	return this.tabContainerVisible || this.isTabContainerAlwaysShown();
-};
-
-/**
- * Returns true if the tabs of the pages cannot be turned off, ie. the stored
- * setting and setTabContainerVisible are ignored and there is no Page Tabs
- * (Fusion overrides this in SimplePages.js). Default is false.
- */
-EditorUi.prototype.isTabContainerAlwaysShown = function()
-{
-	return false;
+	return this.tabContainerVisible;
 };
 
 /**

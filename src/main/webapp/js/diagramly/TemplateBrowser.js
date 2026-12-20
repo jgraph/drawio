@@ -2066,7 +2066,7 @@ EditorUi.prototype.createNewDialogPlace = function(dlg, skin)
 {
 	var c = dlg.controls;
 	var cls = skin.classes;
-	var appMode = this.mode;
+	var appMode = this.getModeForNewFile();
 	var initial = (appMode != null && App.storages[appMode] != null) ? appMode : App.MODE_DEVICE;
 	var where = mxResources.get('where');
 	var place = document.createElement('span');

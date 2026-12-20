@@ -64,39 +64,6 @@
 	};
 
 	/**
-	 * Share of Classic and Simple names Present to Everyone Follow me while it
-	 * has the menu of Fusion (the switch shareMenu, Menus.addShareMenuItems),
-	 * so the omnibox finds the action by both names. Simple, whose View then
-	 * also says Follow me (Menus.isFollowMeName), shows that name; Classic
-	 * shows Present to Everyone, the name of Extras. Fusion has its own names
-	 * (Actions.simpleLabels in SimpleMenus.js).
-	 */
-	var omniboxCreateActionEntry = Omnibox.prototype.createActionEntry;
-
-	Omnibox.prototype.createActionEntry = function(key, action, title, labelKey)
-	{
-		var entry = omniboxCreateActionEntry.apply(this, arguments);
-
-		if (key == 'presentToEveryone' && entry != null && Editor.getFeatureTheme() != 'fusion' &&
-			Editor.isFeatureEnabled('shareMenu'))
-		{
-			var keys = (entry.keys != null) ? entry.keys : this.getResourceKeys(entry.label);
-
-			if (this.editorUi.menus.isFollowMeName())
-			{
-				entry.label = mxResources.get('followMe');
-				entry.keys = ['followMe'].concat(keys);
-			}
-			else
-			{
-				entry.keys = keys.concat(['followMe']);
-			}
-		}
-
-		return entry;
-	};
-
-	/**
 	 * Adds the pages.
 	 */
 	var omniboxCreateEntries = Omnibox.prototype.createEntries;
@@ -328,7 +295,7 @@
 			if (found.total > 0 || found.partial)
 			{
 				result = {group: 'search', icon: Editor.selectImage,
-					label: mxResources.get('findShapeInDiagramFor', [query], 'Find Shape \'{1}\' in Diagram'),
+					label: mxResources.get('findShapeInDiagramFor', [query], 'Find shape \'{1}\' in diagram'),
 					detail: (found.partial) ? ((found.total > 0) ? mxResources.get('toastShapes',
 						[found.total + '+'], '{1} shapes') : null) : ((found.total == 1) ?
 						mxResources.get('toastOneShape', null, '1 shape') :

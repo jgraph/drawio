@@ -241,16 +241,16 @@ Editor.shareImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53M
  */
 Editor.roughFillStyles = [{val: 'auto', dispName: 'Auto', res: 'automatic'}, {val: 'hachure', dispName: 'Hachure', res: 'hachure'},
 	{val: 'solid', dispName: 'Solid', res: 'solid'}, {val: 'zigzag', dispName: 'Zigzag', res: 'zigzag'},
-	{val: 'cross-hatch', dispName: 'Cross Hatch', res: 'crossHatch'}, {val: 'dashed', dispName: 'Dashed', res: 'dashed'},
-	{val: 'zigzag-line', dispName: 'Zigzag Line', res: 'zigzagLine'}];
+	{val: 'cross-hatch', dispName: 'Cross hatch', res: 'crossHatch'}, {val: 'dashed', dispName: 'Dashed', res: 'dashed'},
+	{val: 'zigzag-line', dispName: 'Zigzag line', res: 'zigzagLine'}];
 
 /**
  * Fill styles for normal mode.
  */
 Editor.fillStyles = [{val: 'auto', dispName: 'Auto', res: 'automatic'}, {val: 'hatch', dispName: 'Hatch', res: 'hatch'},
 	{val: 'solid', dispName: 'Solid', res: 'solid'}, {val: 'dots', dispName: 'Dots', res: 'dots'},
-	{val: 'cross-hatch', dispName: 'Cross Hatch', res: 'crossHatch'}, {val: 'dashed', dispName: 'Dashed', res: 'dashed'},
-	{val: 'zigzag-line', dispName: 'Zigzag Line', res: 'zigzagLine'}];
+	{val: 'cross-hatch', dispName: 'Cross hatch', res: 'crossHatch'}, {val: 'dashed', dispName: 'Dashed', res: 'dashed'},
+	{val: 'zigzag-line', dispName: 'Zigzag line', res: 'zigzagLine'}];
 
 /**
  * List of supported custom themes.
@@ -705,7 +705,8 @@ Editor.getFeatureDefault = function(row, theme, platform)
 /**
  * Returns true if the given feature of Editor.featureDefaults is on: the URL
  * parameter of the feature, else its key in the configuration (not with the
- * URL parameter auto), else the default of the given theme (default is the current theme) on the given
+ * URL parameter auto), else the setting of the user (Editor.getFeatureUserValue,
+ * not with the URL parameter auto), else the default of the given theme (default is the current theme) on the given
  * platform (default is the platform of this session). Unknown features are
  * off, and so are the features that the build leaves out (the public build,
  * see Editor.isPublicBuild and publicBuild in Editor.featureDefaults); a
@@ -741,10 +742,34 @@ Editor.isFeatureEnabled = function(name, theme, platform)
 			{
 				result = Editor.featureConfig[row.config] === true;
 			}
+			else if (param != 'auto')
+			{
+				// The setting of the user (Settings › Canvas of Fusion, see
+				// Editor.getFeatureUserValue)
+				var user = Editor.getFeatureUserValue(name, theme);
+
+				if (user != null)
+				{
+					result = user === true;
+				}
+			}
 		}
 	}
 
 	return result;
+};
+
+/**
+ * Returns the value that the user chose for the given feature of
+ * Editor.featureDefaults in the given theme (true or false), or null if the
+ * user chose none, so that the default of the theme applies. The URL and the
+ * configuration win over it (see Editor.isFeatureEnabled). This returns null,
+ * the application returns the switches of Settings › Canvas of Fusion (see
+ * diagramly/Editor.js).
+ */
+Editor.getFeatureUserValue = function(name, theme)
+{
+	return null;
 };
 
 /**
@@ -2053,9 +2078,12 @@ Editor.prototype.getEditBlankUrl = function(params)
 }
 
 /**
- * 
+ * Opens the given XML in a new editor window with the optional title, in the
+ * lightbox if lightbox is true, on the page with the given ID. effect is the
+ * effect of the editor when it shows the diagram (pop, see the client mode of
+ * App.start).
  */
-Editor.prototype.editAsNew = function(xml, title, lightbox, pageId)
+Editor.prototype.editAsNew = function(xml, title, lightbox, pageId, effect)
 {
 	var p = (title != null) ? '?title=' + encodeURIComponent(title) : '';
 	
@@ -2071,6 +2099,11 @@ Editor.prototype.editAsNew = function(xml, title, lightbox, pageId)
 	if (pageId != null)
 	{
 		p += ((p.length > 0) ? '&' : '?') + 'page-id=' + encodeURIComponent(pageId);
+	}
+
+	if (effect != null)
+	{
+		p += ((p.length > 0) ? '&' : '?') + 'effect=' + encodeURIComponent(effect);
 	}
 	
 	if (!navigator.standalone &&
@@ -3803,8 +3836,6 @@ function installDialogEdgeResizeHandles(container, addHandle)
  */
 function installMxWindowEdgeResizeHandles(wnd)
 {
-	var minSize = wnd.minimumSize || new mxRectangle(0, 0, 50, 40);
-
 	var addHandle = function(el, edges)
 	{
 		var startX = null, startY = null;
@@ -3844,6 +3875,11 @@ function installMxWindowEdgeResizeHandles(wnd)
 			if (startX == null) return;
 			var dx = mxEvent.getClientX(evt) - startX;
 			var dy = mxEvent.getClientY(evt) - startY;
+
+			// The minimum size as it is now: a window may replace it after
+			// the handles are installed (eg. lowered to fit a phone), and
+			// mxWindow.setSize applies the current one too
+			var minSize = wnd.minimumSize || new mxRectangle(0, 0, 50, 40);
 
 			var newX = startWinX, newY = startWinY;
 			var newW = startW, newH = startH;
@@ -4277,6 +4313,12 @@ var ErrorDialog = function(editorUi, title, message, buttonText, fn, retry, butt
 	div.appendChild(btns);
 
 	this.container = div;
+
+	// The layout of the message of the theme (MessageTemplate.js)
+	if (editorUi != null && typeof editorUi.installMessageLayout === 'function')
+	{
+		editorUi.installMessageLayout(this, 'error', arguments);
+	}
 };
 
 /**
@@ -5202,7 +5244,7 @@ var PageSetupDialog = function(editorUi)
 		'Changes the style of the shapes whose data matches.'));
 	addPageAction('dataSources', mxResources.get('pageDataSourcesHint', null,
 		'Fills or creates shapes with the rows of Google Sheets or CSV files.'),
-		'refreshDataSources', mxResources.get('refreshAll', null, 'Refresh All'));
+		'refreshDataSources', mxResources.get('refreshAll', null, 'Refresh all'));
 
 	// Apply function
 	var applyFn = function()
@@ -6295,9 +6337,9 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 	// them fading in from 100 to 200 %, and zoomed out the major lines doubled
 	// until they are at least adaptiveGridMajorMin apart; the grid size and
 	// snapping do not change. This returns false, the grid of before; the
-	// application returns the feature adaptiveGrid (diagramly/Editor.js), on by
-	// default in the theme Fusion, which the URL and the configuration turn on
-	// or off in every theme.
+	// application returns the feature adaptiveGrid (diagramly/Editor.js), off by
+	// default in every theme, which the URL, the configuration and Settings ›
+	// Canvas of Fusion turn on in every theme.
 	mxGraphView.prototype.isAdaptiveGrid = function()
 	{
 		return false;

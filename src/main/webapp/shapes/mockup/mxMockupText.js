@@ -291,10 +291,10 @@ mxShapeMockupCallout.prototype.cst = {
 
 mxShapeMockupCallout.prototype.customProperties = [
 	{name: 'callDir', dispName: 'Direction', type: 'enum',
-		enumList:[{val: 'NW', dispName:'North-West'},
-			      {val: 'NE', dispName:'North-East'},
-			      {val: 'SE', dispName:'South-East'},
-			      {val: 'SW', dispName:'South-West'}]},
+		enumList:[{val: 'NW', dispName:'North-west'},
+			      {val: 'NE', dispName:'North-east'},
+			      {val: 'SE', dispName:'South-east'},
+			      {val: 'SW', dispName:'South-west'}]},
 	{name: 'callStyle', dispName: 'Style', type: 'enum',
 		enumList:[{val: 'line', dispName:'Line'},
 			      {val: 'rect', dispName:'Rectangle'}]}
@@ -780,7 +780,7 @@ mxShapeMockupCaptcha.prototype.cst = {
 };
 
 mxShapeMockupCaptcha.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill2 Color', type: 'color', primary: true}
+	{name: 'fillColor2', dispName: 'Fill2 color', type: 'color', primary: true}
 ];
 
 /**

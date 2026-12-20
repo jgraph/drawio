@@ -123,6 +123,17 @@ InlineToolbar.prototype.placedPointer = null;
 InlineToolbar.prototype.toolbarSide = null;
 
 /**
+ * Side where the toolbar was last placed for stableCells, kept while it is
+ * hidden, eg. while the cells are dragged (see getStableSide).
+ */
+InlineToolbar.prototype.stableSide = null;
+
+/**
+ * The cells for which the toolbar was last placed on stableSide.
+ */
+InlineToolbar.prototype.stableCells = null;
+
+/**
  * SVG icon for the line style button.
  */
 InlineToolbar.lineStyleIcon = Graph.createSvgImage(16, 16,
@@ -644,6 +655,21 @@ InlineToolbar.prototype.updateSelection = function()
 	this.selectionBounds = null;
 	this.handleBounds = null;
 	this.placement = null;
+
+	// The side is kept only while the same cells stay selected (see
+	// getStableSide): other cells, or the same cells selected again after
+	// the selection was cleared, take the sides in their order
+	var stable = this.stableCells != null && this.stableCells.length == cells.length;
+
+	for (var i = 0; i < cells.length && stable; i++)
+	{
+		stable = this.stableCells[i] == cells[i];
+	}
+
+	if (!stable)
+	{
+		this.setStableSide(null);
+	}
 
 	var shown = !this.suspended && this.graph.isEnabled() && !this.graph.isEditing() &&
 		!this.editorUi.isInlineToolbarSuppressed() && Editor.isInlineToolbarEnabled();
@@ -1472,6 +1498,91 @@ InlineToolbar.prototype.getCellBounds = function(state)
 };
 
 /**
+ * Returns the areas of the selected cells that the popover of the shapes
+ * does not cover (see createPopover): of each cell its shape and label with
+ * its visible handles, and each visible handle of the box around multiple
+ * selected cells, without the space of the connection arrows, which a
+ * popover hides. The room between the cells is free, so the popover may be
+ * there (two shapes with room between them: it closed after a click, as the
+ * box around both counted as covered; review of the driver's order of 18
+ * December 2026).
+ */
+InlineToolbar.prototype.getPopoverShapeAreas = function()
+{
+	var handler = this.graph.selectionCellsHandler.multiSelectionHandler;
+	var result = [];
+
+	for (var i = 0; i < this.currentCells.length; i++)
+	{
+		var state = this.graph.view.getState(this.currentCells[i]);
+		var bounds = (state == null) ? null : ((state.shape != null && this.isFiniteBounds(
+			state.shape.boundingBox)) ? state.shape.boundingBox : state);
+
+		if (bounds != null && this.isFiniteBounds(bounds))
+		{
+			var area = mxRectangle.fromRectangle(bounds);
+			var handles = [];
+
+			if (state.text != null && this.isFiniteBounds(state.text.boundingBox))
+			{
+				area.add(state.text.boundingBox);
+			}
+
+			var cellHandler = this.graph.selectionCellsHandler.getHandler(state.cell);
+
+			if (cellHandler != null)
+			{
+				this.addHandleBounds(cellHandler, handles);
+			}
+
+			for (var j = 0; j < handles.length; j++)
+			{
+				area.add(handles[j]);
+			}
+
+			result.push(area);
+		}
+	}
+
+	if (result.length > 0 && handler != null)
+	{
+		var handles = [];
+		this.addHandleBounds(handler, handles);
+
+		for (var i = 0; i < handles.length; i++)
+		{
+			result.push(mxRectangle.fromRectangle(handles[i]));
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the bounds of the given areas or of getPopoverShapeAreas, or null
+ * if none of the selected cells has an area.
+ */
+InlineToolbar.prototype.getPopoverShapeBounds = function(areas)
+{
+	areas = (areas != null) ? areas : this.getPopoverShapeAreas();
+	var result = null;
+
+	for (var i = 0; i < areas.length; i++)
+	{
+		if (result == null)
+		{
+			result = mxRectangle.fromRectangle(areas[i]);
+		}
+		else
+		{
+			result.add(areas[i]);
+		}
+	}
+
+	return result;
+};
+
+/**
  * Returns the area of the selected cells that the toolbar does not cover
  * (see getCellBounds) with the handles of the box around multiple
  * selected cells, or null if none of the cells has an area.
@@ -1750,6 +1861,7 @@ InlineToolbar.prototype.getPosition = function(state, area, edge)
 				if (isFree(getCost(pt, null, near)))
 				{
 					this.toolbarSide = candidates[i].side;
+					this.setStableSide(this.toolbarSide);
 
 					return pt;
 				}
@@ -1759,12 +1871,20 @@ InlineToolbar.prototype.getPosition = function(state, area, edge)
 		}
 	}
 
-	for (var i = 0; i < candidates.length; i++)
+	// The side stays while the selection does (see isStableSide): after the
+	// cells moved or were dragged the toolbar comes back on the side where it
+	// was if that side covers nothing, before the sides in their order
+	var stable = this.getStableSide();
+	var found = false;
+
+	for (var i = 0; i < candidates.length && stable != null && !found; i++)
 	{
-		if (check(candidates[i].x, candidates[i].y, candidates[i].side))
-		{
-			break;
-		}
+		found = candidates[i].side == stable && check(candidates[i].x, candidates[i].y, stable);
+	}
+
+	for (var i = 0; i < candidates.length && !found; i++)
+	{
+		found = check(candidates[i].x, candidates[i].y, candidates[i].side);
 	}
 
 	// The clamped positions are on handles, eg. if the selection is larger
@@ -1778,8 +1898,49 @@ InlineToolbar.prototype.getPosition = function(state, area, edge)
 
 	this.toolbarSide = bestSide;
 	this.placedPointer = (pointer != null) ? this.pointerPoint : null;
+	this.setStableSide(bestSide);
 
 	return best;
+};
+
+/**
+ * Returns true if the toolbar keeps its side of the selected cells while
+ * they stay selected, eg. after they were moved (see getPosition). This
+ * implementation returns false: the toolbar takes the first side in the
+ * order of getCandidates that covers nothing.
+ */
+InlineToolbar.prototype.isStableSide = function()
+{
+	return false;
+};
+
+/**
+ * Returns the side where the toolbar was last placed for the current cells
+ * if it keeps its side (see isStableSide), else null.
+ */
+InlineToolbar.prototype.getStableSide = function()
+{
+	var cells = this.currentCells;
+	var prev = this.stableCells;
+	var same = this.stableSide != null && this.isStableSide() && cells != null &&
+		prev != null && cells.length == prev.length;
+
+	for (var i = 0; same && i < cells.length; i++)
+	{
+		same = cells[i] == prev[i];
+	}
+
+	return (same) ? this.stableSide : null;
+};
+
+/**
+ * Remembers the given side for the current cells (see getStableSide).
+ */
+InlineToolbar.prototype.setStableSide = function(side)
+{
+	this.stableSide = side;
+	this.stableCells = (side != null && this.currentCells != null) ?
+		this.currentCells.slice() : null;
 };
 
 /**
@@ -2746,6 +2907,12 @@ InlineToolbar.prototype.isToolbarElement = function(elt)
 InlineToolbar.prototype.popoverMinBodyHeight = 120;
 
 /**
+ * The gap between the popover of the shapes and the shapes where it is placed
+ * clear of them (see createPopover).
+ */
+InlineToolbar.prototype.popoverShapeGap = 8;
+
+/**
  * Clamps a position (in container scroll coordinates) so an element of the
  * given size stays within the container's visible viewport, without the
  * parts that other UI covers (see getTopInset, getRightInset and
@@ -2931,6 +3098,32 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 	// Parts of the body that scroll on their own, as {elt, maxHeight}
 	var scrolls = [];
 
+	// The popover of the shapes covers them where no place is clear of them,
+	// and it is placed again over them while covering is set (see below)
+	var kind = (opts != null) ? opts.kind : null;
+	var covers = false;
+	var covering = null;
+
+	// Returns true if the given rectangle covers no part of the given bounds
+	var isClear = function(x, y, w, h, r)
+	{
+		return x + w <= r.x || r.x + r.width <= x || y + h <= r.y || r.y + r.height <= y;
+	};
+
+	// Returns true if the given rectangle covers none of the given areas
+	var isClearOf = function(x, y, w, h, areas)
+	{
+		for (var i = 0; i < areas.length; i++)
+		{
+			if (!isClear(x, y, w, h, areas[i]))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	};
+
 	// Position function — call after body content is added
 	var positionPopover = mxUtils.bind(this, function()
 	{
@@ -2940,33 +3133,41 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		// their own then show all of their content, so that the wheel moves
 		// the one scrollbar everywhere. Measuring resets the scroll position
 		// of the body, which is kept for repositioning after changes.
-		var bodyScrollTop = body.scrollTop;
-		body.style.maxHeight = '';
-		body.style.overflowY = '';
-		body.style.overflowX = '';
-		body.style.paddingRight = '8px';
+		var bodyScrollTop = (covering != null) ? covering.scrollTop : body.scrollTop;
 
-		// Measures with the room of the arrow, whatever the last place was:
-		// next to the shapes (no arrow) the popover was 8 px lower, so one
-		// that fit below the toolbar only without that room changed its place
-		// at every update (eg. in a Classic window 600 px high)
-		body.style.marginTop = arrowOffset + 'px';
-		body.style.marginBottom = '0';
-
-		// Measures at the left of the container, whatever the last place was:
-		// further right, the width of the popover was limited to the room to
-		// the right of it in the container, so it was narrower after its
-		// first place and moved at the first update. It keeps that width
-		// (minWidth) at its place.
-		popover.style.minWidth = '';
-		popover.style.left = '0px';
-
-		for (var i = 0; i < scrolls.length; i++)
+		// Resets the body to its full size (also before the popover of the
+		// shapes looks for a place clear of them, see below)
+		var resetBody = function()
 		{
-			scrolls[i].elt.style.maxHeight = scrolls[i].maxHeight;
-			scrolls[i].elt.style.overflowY = 'auto';
-			scrolls[i].elt.style.overflowX = 'hidden';
-		}
+			body.style.maxHeight = '';
+			body.style.overflowY = '';
+			body.style.overflowX = '';
+			body.style.paddingRight = '8px';
+
+			// Measures with the room of the arrow, whatever the last place was:
+			// next to the shapes (no arrow) the popover was 8 px lower, so one
+			// that fit below the toolbar only without that room changed its place
+			// at every update (eg. in a Classic window 600 px high)
+			body.style.marginTop = arrowOffset + 'px';
+			body.style.marginBottom = '0';
+
+			// Measures at the left of the container, whatever the last place was:
+			// further right, the width of the popover was limited to the room to
+			// the right of it in the container, so it was narrower after its
+			// first place and moved at the first update. It keeps that width
+			// (minWidth) at its place.
+			popover.style.minWidth = '';
+			popover.style.left = '0px';
+
+			for (var i = 0; i < scrolls.length; i++)
+			{
+				scrolls[i].elt.style.maxHeight = scrolls[i].maxHeight;
+				scrolls[i].elt.style.overflowY = 'auto';
+				scrolls[i].elt.style.overflowX = 'hidden';
+			}
+		};
+
+		resetBody();
 
 		// Limits the body to the given height, which then scrolls
 		var limitBody = function(maxBodyHeight)
@@ -3012,9 +3213,18 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		var scrollLeft = container.scrollLeft;
 		var scrollTop = container.scrollTop;
 
+		// The width it keeps is the used width rounded up, not offsetWidth:
+		// rounded down (363 for 363.27), a row that just fit where it was
+		// measured wrapped at its place, and the popover grew after it was
+		// placed (the Table popover of the bar at the bottom of a phone in
+		// Fusion covered the bar by 48 with its row of the stripes in two
+		// lines). Up to 1 px wider; getBoundingClientRect would have the scale
+		// of the animation.
+		var usedWidth = parseFloat(mxUtils.getCurrentStyle(popover).width);
+		popover.style.minWidth = ((isNaN(usedWidth)) ? popover.offsetWidth :
+			Math.ceil(usedWidth)) + 'px';
 		var popoverWidth = popover.offsetWidth;
 		var popoverHeight = popover.offsetHeight;
-		popover.style.minWidth = popoverWidth + 'px';
 		var btnCenterX = btnRect.left + btnRect.width / 2 - containerRect.left + scrollLeft;
 		var popX = btnCenterX - popoverWidth / 2;
 
@@ -3046,7 +3256,10 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		// and scrolls (see below); it goes next to the shapes only where the
 		// room at the toolbar leaves less than popoverMinBodyHeight of its
 		// body on both sides (the inline editor is often no higher than the
-		// diagram).
+		// diagram). The popover of the shapes (Replace shape) never covers
+		// them where a place is clear of them, and closes after a click on a
+		// shape where none is (the driver, 18 December 2026, see placeClear):
+		// Kym's rule stays for the other popovers.
 		var sel = (barRect == null && this.currentCells != null && !this.isEdgeSelection()) ?
 			this.getSelectionBounds() : null;
 		var side = this.toolbarSide;
@@ -3158,31 +3371,29 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 			}
 		}
 
+		// Puts the arrow at the bottom of a popover above the toolbar, else
+		// at its top, with its room on that side of the body
+		var setArrowSide = function(above)
+		{
+			var edge = Math.round(arrowOffset - arrowSize / 2);
+			arrowBorder.style.top = (above) ? '' : edge + 'px';
+			arrowBorder.style.bottom = (above) ? edge + 'px' : '';
+			arrowFill.style.top = (above) ? '' : (edge + 1) + 'px';
+			arrowFill.style.bottom = (above) ? (edge + 1) + 'px' : '';
+			body.style.marginTop = (above) ? '0' : arrowOffset + 'px';
+			body.style.marginBottom = (above) ? arrowOffset + 'px' : '0';
+		};
+
 		if (showAbove)
 		{
 			popY = toolbarRect.top - containerRect.top + scrollTop - popoverHeight - 2;
-
-			// Move arrow to bottom
-			var arrowBottom = Math.round(arrowOffset - arrowSize / 2);
-			arrowBorder.style.top = '';
-			arrowBorder.style.bottom = arrowBottom + 'px';
-			arrowFill.style.top = '';
-			arrowFill.style.bottom = (arrowBottom + 1) + 'px';
-			body.style.marginTop = '0';
-			body.style.marginBottom = arrowOffset + 'px';
+			setArrowSide(true);
 		}
 		else
 		{
-			popY = toolbarRect.bottom - containerRect.top + scrollTop + 2;
-
 			// Arrow at the top (the popover is repositioned after changes)
-			var arrowTop = Math.round(arrowOffset - arrowSize / 2);
-			arrowBorder.style.bottom = '';
-			arrowBorder.style.top = arrowTop + 'px';
-			arrowFill.style.bottom = '';
-			arrowFill.style.top = (arrowTop + 1) + 'px';
-			body.style.marginTop = arrowOffset + 'px';
-			body.style.marginBottom = '0';
+			popY = toolbarRect.bottom - containerRect.top + scrollTop + 2;
+			setArrowSide(false);
 		}
 
 		// Next to the shapes, aligned with their top, or next to the toolbar,
@@ -3207,7 +3418,246 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		// clamp detaches it from the toolbar edge, the fixed arrow would point
 		// at empty space — hide it rather than show a dangling pointer. Next to
 		// the shapes, it points at nothing either.
-		arrowBorder.style.display = (popY != unclampedY || sideX != null) ? 'none' : '';
+		var arrow = popY == unclampedY && sideX == null;
+		covers = false;
+
+		// The popover of the shapes covers none of them, also not the shapes
+		// that it gave them (the driver, 18 December 2026: "bei replace shape,
+		// dropdown entweder nicht ueber dem shape anzeigen oder nach dem klick
+		// ausblenden", and then the recommendation that the driver chose: "Das
+		// Dropdown offen lassen, damit man mehrere Formen nacheinander
+		// ausprobieren kann, es aber so platzieren, dass es die markierte Form
+		// nicht verdeckt (neben oder unter der Form mit Abstand, je nach
+		// Platz). Nur wenn im Fenster kein Platz ist, an dem die Form sichtbar
+		// bleibt, das Dropdown nach dem Klick schliessen"). Where the place
+		// above, which other popovers take also over the shapes (Kym's rule),
+		// covers them, it takes the first place of placeClear; without one,
+		// it stays there and closes after a click on a shape (see covers and
+		// showShapeMenu).
+		//
+		// placeClear: the first place clear of the given areas of the shapes
+		// (getPopoverShapeAreas: the room between them is free) and of the
+		// toolbar in the visible part of the container (with the margin of 4
+		// of clampToContainer), placed by the given bounds of the shapes: next
+		// to the shapes, popoverShapeGap away from
+		// them, at the edge of the toolbar above or below them, first on the
+		// side nearer to its button, with the arrow on the button where it is
+		// over the popover; then on the side of the toolbar away from the
+		// shapes, with the arrow on its button; then beyond the shapes, away
+		// from the toolbar. Of a bar (Fusion on phones), between the bar and
+		// the shapes, then beyond them; of a toolbar next to the shapes, next
+		// to the toolbar away from them, then above and below the shapes and
+		// the toolbar, the roomier first, then on the other side of the shapes
+		// (Codex and Claude on the branch: it covered a shape as high as the
+		// canvas and closed where the other side was free); these two at the
+		// height of the toolbar where they fit, without an arrow. Last, in each
+		// case, beside each shape (beside, see there) at the edge of the bar or
+		// the toolbar, or at the height of a toolbar beside them, without an
+		// arrow. A body that
+		// does not fit scrolls where that leaves popoverMinBodyHeight of it.
+		// Leaves the body with its arrow and width at that place and returns
+		// {x, y, width, height, above, arrow}, or null if no place is clear.
+		var placeClear = mxUtils.bind(this, function(shapes, areas)
+		{
+			var gap = this.popoverShapeGap;
+			var left = scrollLeft + 4;
+			var right = scrollLeft + container.clientWidth - this.getRightInset() - 4;
+			var top = scrollTop + this.getTopInset() + 4;
+			var bottom = scrollTop + container.clientHeight - this.getBottomInset() - 4;
+			var bar = new mxRectangle(toolbarRect.left - containerRect.left + scrollLeft,
+				toolbarRect.top - containerRect.top + scrollTop,
+				toolbarRect.right - toolbarRect.left, toolbarRect.bottom - toolbarRect.top);
+			var above = bar.getCenterY() < shapes.getCenterY();
+			var arrowHalf = Math.round(arrowSize / 2);
+			var places = [];
+
+			// Centered on the button
+			var center = function(w)
+			{
+				return btnCenterX - w / 2;
+			};
+
+			// Above (up) or below the shapes and the toolbar, away from both
+			var beyond = function(up)
+			{
+				return (up) ? {x: center, y0: top, y1: Math.min(shapes.y, bar.y) - gap, up: true} :
+					{x: center, y0: Math.max(shapes.y + shapes.height, bar.y + bar.height) + gap,
+					y1: bottom, up: false};
+			};
+
+			// Beside each area and beside all of them, the nearest to the button
+			// first: the room between the shapes and beside a tall shape (Codex
+			// on #2424: between two shapes off the middle, and beside a shape
+			// over a bar, it covered them and closed after the click)
+			var beside = function(w)
+			{
+				var all = areas.concat([shapes]);
+				var xs = [];
+
+				for (var i = 0; i < all.length; i++)
+				{
+					xs.push(all[i].x + all[i].width + gap, all[i].x - gap - w);
+				}
+
+				return xs.sort(function(a, b)
+				{
+					return Math.abs(a + w / 2 - btnCenterX) - Math.abs(b + w / 2 - btnCenterX);
+				});
+			};
+
+			if (barRect != null)
+			{
+				places.push((above) ? {x: center, y0: bar.y + bar.height + 2,
+					y1: shapes.y - gap, up: false, arrow: true} : {x: center,
+					y0: shapes.y + shapes.height + gap, y1: bar.y - 2, up: true, arrow: true});
+				places.push(beyond(!above));
+				places.push((above) ? {xs: beside, y0: bar.y + bar.height + 2, y1: bottom, up: false,
+					next: true, across: true} : {xs: beside, y0: top, y1: bar.y - 2, up: true,
+					next: true, across: true});
+			}
+			else if (side == 'left' || side == 'right')
+			{
+				var up = beyond(true);
+				var down = beyond(false);
+				places.push({x: function(w)
+				{
+					return (side == 'right') ? bar.x + bar.width + 4 : bar.x - 4 - w;
+				}, y0: top, y1: bottom, align: bar.y, next: true, across: true});
+				places = places.concat((up.y1 - up.y0 >= down.y1 - down.y0) ? [up, down] : [down, up]);
+				places.push({x: function(w)
+				{
+					return (side == 'right') ? shapes.x - gap - w : shapes.x + shapes.width + gap;
+				}, y0: top, y1: bottom, align: bar.y, next: true, across: true});
+				places.push({xs: beside, y0: top, y1: bottom, align: bar.y, next: true, across: true});
+			}
+			else
+			{
+				var y0 = (above) ? bar.y + bar.height + 2 : top;
+				var y1 = (above) ? bottom : bar.y - 2;
+				var after = {x: function(w)
+				{
+					return Math.max(center(w), shapes.x + shapes.width + gap);
+				}, y0: y0, y1: y1, up: !above, next: true};
+				var before = {x: function(w)
+				{
+					return Math.min(center(w), shapes.x - gap - w);
+				}, y0: y0, y1: y1, up: !above, next: true};
+				places = (after.x(popoverWidth) - center(popoverWidth) <=
+					center(popoverWidth) - before.x(popoverWidth)) ? [after, before] : [before, after];
+				places.push((above) ? {x: center, y0: top, y1: bar.y - 2, up: true, arrow: true} :
+					{x: center, y0: bar.y + bar.height + 2, y1: bottom, up: false, arrow: true});
+				places.push(beyond(!above));
+				places.push({xs: beside, y0: y0, y1: y1, up: !above, next: true, across: true});
+			}
+
+			for (var i = 0; i < places.length; i++)
+			{
+				var place = places[i];
+				resetBody();
+				body.style.marginTop = '0';
+				var w = popover.offsetWidth;
+				var xs = (place.xs != null) ? place.xs(w) : [place.x(w)];
+				var arrow = place.arrow || (place.next && !place.across && btnCenterX >= xs[0] + 14 + arrowHalf &&
+					btnCenterX <= xs[0] + w - 14 - arrowHalf);
+
+				if (arrow)
+				{
+					setArrowSide(place.up);
+				}
+
+				var maxBody = Math.min(place.y1 - place.y0, bottom - top) -
+					(popover.offsetHeight - body.offsetHeight);
+
+				if (body.offsetHeight > maxBody)
+				{
+					if (maxBody < this.popoverMinBodyHeight)
+					{
+						continue;
+					}
+
+					limitBody(maxBody);
+					this.updatePopoverScrollbars(body, scrolls);
+					w = popover.offsetWidth;
+					xs = (place.xs != null) ? place.xs(w) : [place.x(w)];
+				}
+
+				// Places with more than one x (beside) have no arrow
+				for (var j = 0; j < xs.length; j++)
+				{
+					var x = Math.max(left, Math.min(xs[j], right - w));
+
+					// Next to the shapes, the arrow only where the button is still
+					// over the popover at its last place, else without its room
+					if (arrow && !place.arrow && (btnCenterX < x + 14 + arrowHalf ||
+						btnCenterX > x + w - 14 - arrowHalf))
+					{
+						arrow = false;
+						body.style.marginTop = '0';
+						body.style.marginBottom = '0';
+					}
+
+					var h = popover.offsetHeight;
+					var y = (place.align != null) ? Math.max(place.y0, Math.min(place.align, place.y1 - h)) :
+						((place.up) ? place.y1 - h : place.y0);
+
+					// A popover wider than the visible part of the container is at
+					// its left above or below the shapes, as in clampToContainer
+					if (y >= top - 1 && y + h <= bottom + 1 && (x + w <= right + 1 ||
+						(!place.next && x == left)) && isClearOf(x, y, w, h, areas) &&
+						isClear(x, y, w, h, bar))
+					{
+						popover.style.minWidth = w + 'px';
+
+						return {x: x, y: y, width: w, height: h, above: place.up, arrow: arrow};
+					}
+				}
+			}
+
+			return null;
+		});
+
+		if (kind == 'shape' && this.currentCells != null)
+		{
+			var areas = this.getPopoverShapeAreas();
+
+			if (areas.length > 0 && !isClearOf(popX, popY, popoverWidth, popoverHeight, areas))
+			{
+				var clear = (covering == null) ? placeClear(this.getPopoverShapeBounds(areas), areas) : null;
+
+				if (clear != null)
+				{
+					popX = clear.x;
+					popY = clear.y;
+					popoverWidth = clear.width;
+					popoverHeight = clear.height;
+					showAbove = clear.above;
+					arrow = clear.arrow;
+				}
+				else if (covering == null)
+				{
+					// placeClear changed the body: the place above again, with
+					// the scroll position of the body
+					covering = {scrollTop: bodyScrollTop};
+
+					try
+					{
+						positionPopover();
+					}
+					finally
+					{
+						covering = null;
+					}
+
+					return;
+				}
+				else
+				{
+					covers = true;
+				}
+			}
+		}
+
+		arrowBorder.style.display = (arrow) ? '' : 'none';
 		arrowFill.style.display = arrowBorder.style.display;
 
 		popover.style.left = Math.round(popX) + 'px';
@@ -3318,8 +3768,15 @@ InlineToolbar.prototype.createPopover = function(anchorBtn, opts)
 		document.addEventListener('keydown', this.popoverKeyHandler);
 	}), 0);
 
+	// Returns true if the popover covers the selected shapes, for a popover of
+	// the shapes that has no place clear of them
+	var isCovering = function()
+	{
+		return covers;
+	};
+
 	return {body: body, popover: popover, position: positionPopover, animateIn: animateIn,
-		scrolls: scrolls};
+		scrolls: scrolls, covers: isCovering};
 };
 
 /**
@@ -7030,6 +7487,13 @@ InlineToolbar.prototype.showShapeMenu = function(evt)
 			{
 				graph.updateShapes(graph.model.cloneCell(entry.cell), cells, false,
 					(rect) ? [mxConstants.STYLE_ROUNDED] : null);
+
+				// The switch to a basic shape counts for the recent shapes like
+				// the switch to a shape of a palette, with the shape of the library
+				if (sidebar != null && cells.length > 0)
+				{
+					sidebar.addRecentShapes([entry.cell]);
+				}
 			}
 			else
 			{
@@ -7092,6 +7556,14 @@ InlineToolbar.prototype.showShapeMenu = function(evt)
 			}
 
 			this.updatePopover();
+
+			// Where no place keeps the shapes visible, the popover covers them
+			// and closes once it changed them (see createPopover)
+			if (this.currentPopover == p.popover && p.covers())
+			{
+				this.hidePopover();
+			}
+
 			mxEvent.consume(e);
 		}));
 

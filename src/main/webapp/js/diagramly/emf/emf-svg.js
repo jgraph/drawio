@@ -678,6 +678,32 @@ class SvgBuilder {
   }
 
   /**
+   * Number of elements added so far, to check later that nothing was drawn
+   * in between.
+   */
+  get elementCount() {
+    return this._elements.length;
+  }
+
+  /**
+   * Remove the element added last.
+   */
+  removeLastElement() {
+    this._elements.pop();
+  }
+
+  /**
+   * Add a luminance mask of one image to <defs> and return its ID: white
+   * pixels of the image show what the mask is applied to, black ones hide it.
+   */
+  addImageMask(dataUri, x, y, width, height) {
+    const id = this.nextId("mask");
+    this._defs.push(`<mask${formatAttrs({ id, maskUnits: "userSpaceOnUse", x, y, width, height })}>` +
+      `<image${formatAttrs({ href: dataUri, x, y, width, height, preserveAspectRatio: "none" })}/></mask>`);
+    return id;
+  }
+
+  /**
    * Add an <image> element with a data URI.
    * @param {string} dataUri - The image data URI
    * @param {number} x
@@ -1830,7 +1856,7 @@ class Renderer {
       const names = [...this._unhandledRecords].map(t =>
         RecordTypeName[t] || `0x${t.toString(16)}`
       );
-      console.warn(`Unhandled EMF records: ${names.join(", ")}`);
+      // console.warn(`Unhandled EMF records: ${names.join(", ")}`);
     }
   }
 }
@@ -3106,6 +3132,9 @@ const clippingHandlers = {
 
 
 
+// The last StretchDIBits of each conversion that may be a mask (see below)
+const maskCandidates = new WeakMap();
+
 const bitmapHandlers = {
   // ── EMR_STRETCHDIBITS (0x51) ──────────────────────────────────
   // Post-header offsets:
@@ -3132,14 +3161,43 @@ const bitmapHandlers = {
     const cbBmiSrc = view.getUint32(offset + 44, true);
     const offBitsSrc = view.getUint32(offset + 48, true);
     const cbBitsSrc = view.getUint32(offset + 52, true);
+    const rop = view.getUint32(offset + 60, true);
     const cxDest = view.getInt32(offset + 64, true);
     const cyDest = view.getInt32(offset + 68, true);
+    const candidate = maskCandidates.get(svg);
+    maskCandidates.delete(svg);
 
     if (cbBmiSrc === 0 || cbBitsSrc === 0) return;
 
     const dataUri = dibToDataUri(view.buffer, recordStart + offBmiSrc, cbBmiSrc, recordStart + offBitsSrc, cbBitsSrc);
-    if (dataUri) {
-      svg.addImage(dataUri, xDest, yDest, Math.abs(cxDest), Math.abs(cyDest));
+    if (!dataUri) return;
+
+    const width = Math.abs(cxDest);
+    const height = Math.abs(cyDest);
+
+    // GDI draws a picture with a transparent background as a 1 bpp mask with
+    // SRCPAINT (white where the picture is, black elsewhere) and then the
+    // picture with SRCAND at the same place (white where the mask is black),
+    // so the background shows through where the mask is black. SVG has no
+    // raster operations: the mask becomes a luminance mask of the picture
+    // instead of an opaque image under it. Only a pair with nothing drawn in
+    // between is joined.
+    if (rop === TernaryRasterOp.SRCAND && candidate != null &&
+        candidate.elementCount === svg.elementCount &&
+        candidate.x === xDest && candidate.y === yDest &&
+        candidate.width === width && candidate.height === height) {
+      svg.removeLastElement();
+      const id = svg.addImageMask(candidate.dataUri, xDest, yDest, width, height);
+      svg.addImage(dataUri, xDest, yDest, width, height, { mask: `url(#${id})` });
+      return;
+    }
+
+    svg.addImage(dataUri, xDest, yDest, width, height);
+
+    if (rop === TernaryRasterOp.SRCPAINT &&
+        view.getUint16(recordStart + offBmiSrc + 14, true) === 1) {
+      maskCandidates.set(svg, { dataUri, x: xDest, y: yDest, width, height,
+        elementCount: svg.elementCount });
     }
   },
 

@@ -26,12 +26,12 @@ function mxShapeArrows2Arrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2Arrow, mxActor);
 
 mxShapeArrows2Arrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min: 0, defVal: 40},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, max:1, defVal: 0.6},
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min: 0, defVal: 40},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, max:1, defVal: 0.6},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal: 0},
-	{name: 'headCrossline', dispName: 'Head Crossline', type: 'bool', defVal: false},
-	{name: 'tailCrossline', dispName: 'Tail Crossline', type: 'bool', defVal: false},
-	{name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	{name: 'headCrossline', dispName: 'Head crossline', type: 'bool', defVal: false},
+	{name: 'tailCrossline', dispName: 'Tail crossline', type: 'bool', defVal: false},
+	{name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 ];
 
 mxShapeArrows2Arrow.prototype.cst = {
@@ -225,9 +225,9 @@ mxShapeArrows2TwoWayArrow.prototype.cst = {
 };
 
 mxShapeArrows2TwoWayArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal: 35},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, max:1, defVal: 0.6},
-	{name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal: 35},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, max:1, defVal: 0.6},
+	{name: 'boundedLbl', dispName: 'Bounded label', type: 'bool', defVal: false}
 ];
 
 /**
@@ -363,8 +363,8 @@ function mxShapeArrows2StylisedArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2StylisedArrow, mxActor);
 
 mxShapeArrows2StylisedArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:40},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, max:1, defVal:0.6},
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:40},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, max:1, defVal:0.6},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal:0},
 	{name: 'feather', dispName: 'Feather', type: 'float', min:0, max:1, defVal:0.4},
 ];
@@ -500,9 +500,9 @@ mxShapeArrows2SharpArrow.prototype.cst = {
 };
 
 mxShapeArrows2SharpArrow.prototype.customProperties = [
-	{name: 'dx1', dispName: 'Arrowhead Arrow Width', type: 'float', min:0, defVal:18},
-	{name: 'dy1', dispName: 'Arrow Arrow Width', type: 'float', min:0, max:1, defVal:0.67},
-	{name: 'dx2', dispName: 'Arrowhead Angle', type: 'float', min:0, defVal:18},
+	{name: 'dx1', dispName: 'Arrowhead arrow width', type: 'float', min:0, defVal:18},
+	{name: 'dy1', dispName: 'Arrow arrow width', type: 'float', min:0, max:1, defVal:0.67},
+	{name: 'dx2', dispName: 'Arrowhead angle', type: 'float', min:0, defVal:18},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal:0}
 ];
 
@@ -650,11 +650,11 @@ function mxShapeArrows2SharpArrow2(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2SharpArrow2, mxActor);
 
 mxShapeArrows2SharpArrow2.prototype.customProperties = [
-	{name: 'dx1', dispName: 'Arrowhead Arrow Width', type: 'float', min:0, defVal:18},
-	{name: 'dy1', dispName: 'Arrow Width', type: 'float', min:0, max:1, defVal:0.67},
-	{name: 'dx2', dispName: 'Arrowhead Angle', type: 'float', min:0, defVal:18},
-	{name: 'dx3', dispName: 'Arrowhead Edge X', type: 'float', min:0, defVal:27},
-	{name: 'dy3', dispName: 'Arrowhead Edge Y', type: 'float', min:0, max:1, defVal:0.15},
+	{name: 'dx1', dispName: 'Arrowhead arrow width', type: 'float', min:0, defVal:18},
+	{name: 'dy1', dispName: 'Arrow width', type: 'float', min:0, max:1, defVal:0.67},
+	{name: 'dx2', dispName: 'Arrowhead angle', type: 'float', min:0, defVal:18},
+	{name: 'dx3', dispName: 'Arrowhead edge X', type: 'float', min:0, defVal:27},
+	{name: 'dy3', dispName: 'Arrowhead edge Y', type: 'float', min:0, max:1, defVal:0.15},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal:0}
 ];
 
@@ -808,10 +808,10 @@ function mxShapeArrows2CalloutArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2CalloutArrow, mxActor);
 
 mxShapeArrows2CalloutArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:20},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:10},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:10},
-	{name: 'notch', dispName: 'Rectangle Width', type: 'float', min:0, defVal:60}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:20},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:10},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:10},
+	{name: 'notch', dispName: 'Rectangle width', type: 'float', min:0, defVal:60}
 ];
 
 mxShapeArrows2CalloutArrow.prototype.cst = {
@@ -950,10 +950,10 @@ function mxShapeArrows2BendArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2BendArrow, mxActor);
 
 mxShapeArrows2BendArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal: 38},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal: 15},
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal: 38},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal: 15},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal: 0},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:55},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:55},
 	{name: 'rounded', dispName: 'Rounded', type: 'boolean', defVal: false}
 ];
 
@@ -1124,9 +1124,9 @@ function mxShapeArrows2BendDoubleArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2BendDoubleArrow, mxActor);
 
 mxShapeArrows2BendDoubleArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:38},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:15},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:55},
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:38},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:15},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:55},
 	{name: 'rounded', dispName: 'Rounded', type: 'boolean', defVal:false}
 ];
 
@@ -1283,10 +1283,10 @@ function mxShapeArrows2CalloutDoubleArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2CalloutDoubleArrow, mxActor);
 
 mxShapeArrows2CalloutDoubleArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:20},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:10},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:10},
-	{name: 'notch', dispName: 'Rect Size', type: 'float', min:0, defVal:24}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:20},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:10},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:10},
+	{name: 'notch', dispName: 'Rect size', type: 'float', min:0, defVal:24}
 ];
 
 mxShapeArrows2CalloutDoubleArrow.prototype.cst = {
@@ -1433,10 +1433,10 @@ function mxShapeArrows2CalloutQuadArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2CalloutQuadArrow, mxActor);
 
 mxShapeArrows2CalloutQuadArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:20},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal: 10},
-	{name: 'notch', dispName: 'Rect Size', type: 'float', min:0, defVal:24},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:10}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:20},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal: 10},
+	{name: 'notch', dispName: 'Rect size', type: 'float', min:0, defVal:24},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:10}
 ];
 
 mxShapeArrows2CalloutQuadArrow.prototype.cst = {
@@ -1614,11 +1614,11 @@ function mxShapeArrows2CalloutDouble90Arrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2CalloutDouble90Arrow, mxActor);
 
 mxShapeArrows2CalloutDouble90Arrow.prototype.customProperties = [
-	{name: 'dx1', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:20},
-	{name: 'dy1', dispName: 'Arrow Width', type: 'float', min:0, defVal: 10},
-	{name: 'dx2', dispName: 'Callout Width', type: 'float', min:0, defVal:70},
-	{name: 'dy2', dispName: 'Callout Height', type: 'float', min:0, defVal:70},
-	{name: 'arrowHead', dispName: 'ArrowHead Width', type: 'float', min:0, defVal:10}
+	{name: 'dx1', dispName: 'Arrowhead length', type: 'float', min:0, defVal:20},
+	{name: 'dy1', dispName: 'Arrow width', type: 'float', min:0, defVal: 10},
+	{name: 'dx2', dispName: 'Callout width', type: 'float', min:0, defVal:70},
+	{name: 'dy2', dispName: 'Callout height', type: 'float', min:0, defVal:70},
+	{name: 'arrowHead', dispName: 'ArrowHead width', type: 'float', min:0, defVal:10}
 ];
 
 mxShapeArrows2CalloutDouble90Arrow.prototype.cst = {
@@ -1768,9 +1768,9 @@ function mxShapeArrows2QuadArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2QuadArrow, mxActor);
 
 mxShapeArrows2QuadArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:20},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:10},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:10}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:20},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:10},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:10}
 ];
 
 mxShapeArrows2QuadArrow.prototype.cst = {
@@ -1912,9 +1912,9 @@ function mxShapeArrows2TriadArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2TriadArrow, mxActor);
 
 mxShapeArrows2TriadArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:20},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:10},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:40}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:20},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:10},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:40}
 ];
 
 mxShapeArrows2TriadArrow.prototype.cst = {
@@ -2050,12 +2050,12 @@ function mxShapeArrows2TailedArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2TailedArrow, mxActor);
 
 mxShapeArrows2TailedArrow.prototype.customProperties = [
-	{name: 'dx1', dispName: 'Arrowhead Length', type: 'float', min:0, defVal: 20},
-	{name: 'dy1', dispName: 'Arrow Width', type: 'float', min:0, defVal: 10},
-	{name: 'dx2', dispName: 'Tail Length', type: 'float', min:0, defVal: 25},
-	{name: 'dy2', dispName: 'Tail Width', type: 'float', min:0, defVal:30},
+	{name: 'dx1', dispName: 'Arrowhead length', type: 'float', min:0, defVal: 20},
+	{name: 'dy1', dispName: 'Arrow width', type: 'float', min:0, defVal: 10},
+	{name: 'dx2', dispName: 'Tail length', type: 'float', min:0, defVal: 25},
+	{name: 'dy2', dispName: 'Tail width', type: 'float', min:0, defVal:30},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal: 0},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:20}
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:20}
 ];
 
 mxShapeArrows2TailedArrow.prototype.cst = {
@@ -2225,12 +2225,12 @@ function mxShapeArrows2TailedNotchedArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2TailedNotchedArrow, mxActor);
 
 mxShapeArrows2TailedNotchedArrow.prototype.customProperties = [
-	{name: 'dx1', dispName: 'Arrowhead Length', type: 'float', mix:0, defVal:20},
-	{name: 'dy1', dispName: 'Arrow Width', type: 'float', min:0, defVal:10},
-	{name: 'dx2', dispName: 'Tail Length', type: 'float', min:0, defVal:25},
-	{name: 'dy2', dispName: 'Tail Width', type: 'float', min:0, defVal:30},
+	{name: 'dx1', dispName: 'Arrowhead length', type: 'float', mix:0, defVal:20},
+	{name: 'dy1', dispName: 'Arrow width', type: 'float', min:0, defVal:10},
+	{name: 'dx2', dispName: 'Tail length', type: 'float', min:0, defVal:25},
+	{name: 'dy2', dispName: 'Tail width', type: 'float', min:0, defVal:30},
 	{name: 'notch', dispName: 'Notch', type: 'float', min:0, defVal:20},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:20}
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:20}
 ];
 
 mxShapeArrows2TailedNotchedArrow.prototype.cst = {
@@ -2395,9 +2395,9 @@ function mxShapeArrows2StripedArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2StripedArrow, mxActor);
 
 mxShapeArrows2StripedArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:40},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, max:1, defVal:0.6},
-	{name: 'notch', dispName: 'Stripes Length', type: 'float', min:0, defVal:25}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:40},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, max:1, defVal:0.6},
+	{name: 'notch', dispName: 'Stripes length', type: 'float', min:0, defVal:25}
 ];
 
 mxShapeArrows2StripedArrow.prototype.cst = {
@@ -2519,9 +2519,9 @@ function mxShapeArrows2JumpInArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2JumpInArrow, mxActor);
 
 mxShapeArrows2JumpInArrow.prototype.customProperties = [
-	{name: 'dx', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:38},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:15},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:55}
+	{name: 'dx', dispName: 'Arrowhead length', type: 'float', min:0, defVal:38},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:15},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:55}
 ];
 
 mxShapeArrows2JumpInArrow.prototype.cst = {
@@ -2629,9 +2629,9 @@ function mxShapeArrows2UTurnArrow(bounds, fill, stroke, strokewidth)
 mxUtils.extend(mxShapeArrows2UTurnArrow, mxActor);
 
 mxShapeArrows2UTurnArrow.prototype.customProperties = [
-	{name: 'dx2', dispName: 'Arrowhead Length', type: 'float', min:0, defVal:25},
-	{name: 'dy', dispName: 'Arrow Width', type: 'float', min:0, defVal:11},
-	{name: 'arrowHead', dispName: 'Arrowhead Width', type: 'float', min:0, defVal:43}
+	{name: 'dx2', dispName: 'Arrowhead length', type: 'float', min:0, defVal:25},
+	{name: 'dy', dispName: 'Arrow width', type: 'float', min:0, defVal:11},
+	{name: 'arrowHead', dispName: 'Arrowhead width', type: 'float', min:0, defVal:43}
 ];
 
 mxShapeArrows2UTurnArrow.prototype.cst = {
@@ -2790,7 +2790,7 @@ mxUtils.extend(mxShapeArrowsWedgeArrow, mxArrow);
 mxShapeArrowsWedgeArrow.prototype.useSvgBoundingBox = true;
 
 mxShapeArrowsWedgeArrow.prototype.customProperties = [
-	{name: 'startWidth', dispName: 'Wedge Width', type: 'float', min:0, defVal:25}
+	{name: 'startWidth', dispName: 'Wedge width', type: 'float', min:0, defVal:25}
 ];
 
 mxShapeArrowsWedgeArrow.prototype.paintEdgeShape = function(c, pts)
@@ -2830,7 +2830,7 @@ mxUtils.extend(mxShapeArrowsWedgeArrowDashed, mxArrow);
 mxShapeArrowsWedgeArrowDashed.prototype.useSvgBoundingBox = true;
 
 mxShapeArrowsWedgeArrowDashed.prototype.customProperties = [
-	{name: 'startWidth', dispName: 'Wedge Width', type: 'float', min:0, defVal:25}
+	{name: 'startWidth', dispName: 'Wedge width', type: 'float', min:0, defVal:25}
 ];
 
 mxShapeArrowsWedgeArrowDashed.prototype.paintEdgeShape = function(c, pts)
@@ -2894,8 +2894,8 @@ mxUtils.extend(mxShapeArrowsWedgeArrowDashed2, mxArrow);
 mxShapeArrowsWedgeArrowDashed2.prototype.useSvgBoundingBox = true;
 
 mxShapeArrowsWedgeArrowDashed2.prototype.customProperties = [
-	{name: 'startWidth', dispName: 'Wedge Width', type: 'float', min:0, defVal:25},
-	{name: 'stepSize', dispName: 'Step Size', type: 'float', min:0, defVal:25}
+	{name: 'startWidth', dispName: 'Wedge width', type: 'float', min:0, defVal:25},
+	{name: 'stepSize', dispName: 'Step size', type: 'float', min:0, defVal:25}
 ];
 
 /**

@@ -819,7 +819,7 @@ mxShapeAws3dAMI.prototype.cst = {
 };
 
 mxShapeAws3dAMI.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -1017,7 +1017,7 @@ mxShapeAws3dSnapshot.prototype.cst = {
 };
 
 mxShapeAws3dSnapshot.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -1170,7 +1170,7 @@ mxShapeAws3dApplication.prototype.cst = {
 };
 
 mxShapeAws3dApplication.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -1329,7 +1329,7 @@ mxShapeAws3dApplicationServer.prototype.cst = {
 };
 
 mxShapeAws3dApplicationServer.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -1488,7 +1488,7 @@ mxShapeAws3dCloudFront.prototype.cst = {
 };
 
 mxShapeAws3dCloudFront.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -1763,7 +1763,7 @@ mxShapeAws3dDataCenter.prototype.cst = {
 };
 
 mxShapeAws3dDataCenter.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -1919,7 +1919,7 @@ mxShapeAws3dDataServer.prototype.cst = {
 };
 
 mxShapeAws3dDataServer.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -2067,7 +2067,7 @@ mxShapeAws3dElasticLoadBalancing.prototype.cst = {
 };
 
 mxShapeAws3dElasticLoadBalancing.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -2277,7 +2277,7 @@ mxShapeAws3dInstance.prototype.cst = {
 };
 
 mxShapeAws3dInstance.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -2437,7 +2437,7 @@ mxShapeAws3dInternetGateway.prototype.cst = {
 };
 
 mxShapeAws3dInternetGateway.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -2675,9 +2675,9 @@ mxShapeAws3dOracleDataCenter.prototype.cst = {
 };
 
 mxShapeAws3dOracleDataCenter.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', defVal:"#ff0000", primary: true},
-	{name: 'fillColor3', dispName: 'Fill Color 3', type: 'color', defVal:"#ffffff", primary: true},
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', defVal:"#ff0000", primary: true},
+	{name: 'fillColor3', dispName: 'Fill color 3', type: 'color', defVal:"#ffffff", primary: true},
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -3032,9 +3032,9 @@ mxShapeAws3dOracleDatabaseServer.prototype.cst = {
 };
 
 mxShapeAws3dOracleDatabaseServer.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', defVal:"#ff0000", primary: true},
-	{name: 'fillColor3', dispName: 'Fill Color 3', type: 'color', defVal:"#ffffff", primary: true},
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', defVal:"#ff0000", primary: true},
+	{name: 'fillColor3', dispName: 'Fill color 3', type: 'color', defVal:"#ffffff", primary: true},
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -3394,7 +3394,7 @@ mxShapeAws3dRdsMaster.prototype.cst = {
 };
 
 mxShapeAws3dRdsMaster.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -3574,8 +3574,8 @@ mxShapeAws3dRds.prototype.cst = {
 };
 
 mxShapeAws3dRds.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true},
-	{name: 'strokeColor3', dispName: 'Stroke Color 3', type: 'color', defVal:"#ffffff", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true},
+	{name: 'strokeColor3', dispName: 'Stroke color 3', type: 'color', defVal:"#ffffff", primary: true}
 ];
 
 /**
@@ -3739,7 +3739,7 @@ mxShapeAws3dRoute53.prototype.cst = {
 };
 
 mxShapeAws3dRoute53.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -3907,7 +3907,7 @@ mxShapeAws3dS3Bucket.prototype.cst = {
 };
 
 mxShapeAws3dS3Bucket.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -4041,7 +4041,7 @@ mxShapeAws3dS3.prototype.cst = {
 };
 
 mxShapeAws3dS3.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -4213,7 +4213,7 @@ mxShapeAws3dSimpleDB.prototype.cst = {
 };
 
 mxShapeAws3dSimpleDB.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -4395,7 +4395,7 @@ mxShapeAws3dSqs.prototype.cst = {
 };
 
 mxShapeAws3dSqs.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -4580,7 +4580,7 @@ mxShapeAws3dVpcGateway.prototype.cst = {
 };
 
 mxShapeAws3dVpcGateway.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -4968,7 +4968,7 @@ mxShapeAws3dDynamoDB.prototype.cst = {
 };
 
 mxShapeAws3dDynamoDB.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -5226,7 +5226,7 @@ mxShapeAws3dElasticMapReduce.prototype.cst = {
 };
 
 mxShapeAws3dElasticMapReduce.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -5440,7 +5440,7 @@ mxShapeAws3dRdsSlave.prototype.cst = {
 };
 
 mxShapeAws3dRdsSlave.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -5620,7 +5620,7 @@ mxShapeAws3dAMI2.prototype.cst = {
 };
 
 mxShapeAws3dAMI2.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -5787,7 +5787,7 @@ mxShapeAws3dEbs.prototype.cst = {
 };
 
 mxShapeAws3dEbs.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -5935,9 +5935,9 @@ mxShapeAws3dOracleServer.prototype.cst = {
 };
 
 mxShapeAws3dOracleServer.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Fill Color 2', type: 'color', defVal:"#ff0000", primary: true},
-	{name: 'fillColor3', dispName: 'Fill Color 3', type: 'color', defVal:"#ffffff", primary: true},
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'fillColor2', dispName: 'Fill color 2', type: 'color', defVal:"#ff0000", primary: true},
+	{name: 'fillColor3', dispName: 'Fill color 3', type: 'color', defVal:"#ffffff", primary: true},
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -6390,7 +6390,7 @@ mxShapeAws3dEmailService.prototype.cst = {
 };
 
 mxShapeAws3dEmailService.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -6617,7 +6617,7 @@ mxShapeAws3dWorker.prototype.cst = {
 };
 
 mxShapeAws3dWorker.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -6825,7 +6825,7 @@ mxShapeAws3dApplication2.prototype.cst = {
 };
 
 mxShapeAws3dApplication2.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -6984,7 +6984,7 @@ mxShapeAws3dElasticBeanstalk.prototype.cst = {
 };
 
 mxShapeAws3dElasticBeanstalk.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -7221,7 +7221,7 @@ mxShapeAws3dSimpleDB2.prototype.cst = {
 };
 
 mxShapeAws3dSimpleDB2.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -7431,7 +7431,7 @@ mxShapeAws3dWorkflowService.prototype.cst = {
 };
 
 mxShapeAws3dWorkflowService.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -7625,7 +7625,7 @@ mxShapeAws3dDecider.prototype.cst = {
 };
 
 mxShapeAws3dDecider.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -7794,7 +7794,7 @@ mxShapeAws3dSearchEngine.prototype.cst = {
 };
 
 mxShapeAws3dSearchEngine.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -8018,7 +8018,7 @@ mxShapeAws3dSecurityTokenService.prototype.cst = {
 };
 
 mxShapeAws3dSecurityTokenService.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -8263,7 +8263,7 @@ mxShapeAws3dGlacier.prototype.cst = {
 };
 
 mxShapeAws3dGlacier.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -8428,7 +8428,7 @@ mxShapeAws3dCustomerGateway.prototype.cst = {
 };
 
 mxShapeAws3dCustomerGateway.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -8686,7 +8686,7 @@ mxShapeAws3dRedshift.prototype.cst = {
 };
 
 mxShapeAws3dRedshift.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**
@@ -8981,8 +8981,8 @@ mxShapeAws3dLambda.prototype.cst = {
 };
 
 mxShapeAws3dLambda.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true},
-	{name: 'strokeColor3', dispName: 'Stroke Color 3', type: 'color', defVal:"#ffffff", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true},
+	{name: 'strokeColor3', dispName: 'Stroke color 3', type: 'color', defVal:"#ffffff", primary: true}
 ];
 
 /**
@@ -9180,7 +9180,7 @@ mxShapeAws3dEbs2.prototype.cst = {
 };
 
 mxShapeAws3dEbs2.prototype.customProperties = [
-	{name: 'strokeColor2', dispName: 'Stroke Color 2', type: 'color', defVal:"#292929", primary: true}
+	{name: 'strokeColor2', dispName: 'Stroke color 2', type: 'color', defVal:"#292929", primary: true}
 ];
 
 /**

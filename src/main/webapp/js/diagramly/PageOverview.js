@@ -433,10 +433,6 @@
 
 			return text;
 		},
-		sentence: function(text)
-		{
-			return text;
-		},
 		startRename: null,
 		getDisabledReason: function(ui)
 		{
@@ -613,9 +609,15 @@
 	/**
 	 * Creates the page overview in the skin of the current look. Returns
 	 * {div, place, refresh, getCard, rename, focusCard, setView, inPlace,
-	 * destroy}.
+	 * destroy}. With docked the overview is the content of a panel (Pages in
+	 * the right panel of Fusion while Page tabs is off, SimplePages.js): the
+	 * same search, views, menu, cards and drags, without the title and Close
+	 * of the popover (the panel has them), Escape and Tab are the panel's, a
+	 * press outside and another look leave it to its panel, a page that is
+	 * opened keeps it, and its cards scroll with the panel. The caller adds
+	 * div to its panel and calls destroy when the panel shows another host.
 	 */
-	EditorUi.prototype.createPageOverview = function()
+	EditorUi.prototype.createPageOverview = function(docked)
 	{
 		var ui = this;
 		var graph = this.editor.graph;
@@ -625,9 +627,15 @@
 		var view = (this.getPageOverviewView() == 'tiles') ? 'tiles' : 'list';
 		var id = p + 'PageOverview' + (++EditorUi.pageOverviewCounter);
 		var div = document.createElement('div');
-		div.className = p + 'PageOverview';
-		div.setAttribute('role', 'dialog');
-		div.setAttribute('aria-labelledby', id + '-title');
+		div.className = p + 'PageOverview' + ((docked) ? ' ' + p + 'PageOverviewDocked' : '');
+		var destroyed = false;
+		var result = null;
+
+		if (!docked)
+		{
+			div.setAttribute('role', 'dialog');
+			div.setAttribute('aria-labelledby', id + '-title');
+		}
 
 		var head = document.createElement('div');
 		head.className = p + 'PageOverviewHead';
@@ -639,7 +647,12 @@
 		title.setAttribute('role', 'heading');
 		title.setAttribute('aria-level', '2');
 		mxUtils.write(title, mxResources.get(skin.title));
-		head.appendChild(title);
+
+		// The panel of a docked overview names it in its header
+		if (!docked)
+		{
+			head.appendChild(title);
+		}
 
 		var count = document.createElement('div');
 		count.className = p + 'PageOverviewCount';
@@ -668,10 +681,13 @@
 			head.appendChild(options);
 		}
 
-		head.appendChild(skin.createButton('close', mxResources.get('close'), function()
+		if (!docked)
 		{
-			ui.hidePageOverview(true);
-		}, p + 'PageOverviewClose'));
+			head.appendChild(skin.createButton('close', mxResources.get('close'), function()
+			{
+				ui.hidePageOverview(true);
+			}, p + 'PageOverviewClose'));
+		}
 
 		var filter = '';
 
@@ -687,7 +703,15 @@
 		var grid = document.createElement('div');
 		grid.className = p + 'PageOverviewGrid';
 		grid.setAttribute('role', 'list');
-		grid.setAttribute('aria-labelledby', id + '-title');
+
+		if (docked)
+		{
+			grid.setAttribute('aria-label', mxResources.get(skin.title));
+		}
+		else
+		{
+			grid.setAttribute('aria-labelledby', id + '-title');
+		}
 		div.appendChild(grid);
 
 		var empty = document.createElement('div');
@@ -721,11 +745,11 @@
 					enqueue(entries[i].target.smPage);
 				}
 			}
-		}, {root: grid}) : null;
+		}, {root: (docked) ? null : grid}) : null;
 
 		var isOpen = function()
 		{
-			return ui.pageOverview != null && ui.pageOverview.div == div;
+			return (docked) ? !destroyed : ui.pageOverview != null && ui.pageOverview.div == div;
 		};
 
 		var paint = function(page)
@@ -1134,7 +1158,7 @@
 
 			mxEvent.addListener(btn, 'click', function(evt)
 			{
-				open(page);
+				open(page, evt);
 				mxEvent.consume(evt);
 			});
 
@@ -1142,7 +1166,7 @@
 			{
 				if (foot.querySelector('input') == null)
 				{
-					open(page);
+					open(page, evt);
 				}
 
 				mxEvent.consume(evt);
@@ -1165,9 +1189,19 @@
 			return card;
 		};
 
-		var open = function(page)
+		var open = function(page, evt)
 		{
-			ui.hidePageOverview();
+			// A docked overview stays with the focus on the card of a page that
+			// the keyboard opened (its click has detail 0), not where a click or
+			// a tap opened it, also if a card had the focus (a press does not
+			// take it, eg. after the squares or the arrow keys)
+			var focus = docked && div.contains(document.activeElement) &&
+				(evt == null || evt.detail === 0);
+
+			if (!docked)
+			{
+				ui.hidePageOverview();
+			}
 
 			if (mxUtils.indexOf(ui.pages, page) >= 0)
 			{
@@ -1176,7 +1210,16 @@
 					ui.selectPage(page);
 				}
 
-				graph.container.focus();
+				// A click gives the focus to the diagram as the popover does, so
+				// its shortcuts work on the page
+				if (!docked || !focus)
+				{
+					graph.container.focus();
+				}
+				else if (isOpen())
+				{
+					result.focusCard(page);
+				}
 			}
 		};
 
@@ -1193,7 +1236,11 @@
 				// The dialog of the look (the overview closes)
 				if (graph.isEnabled())
 				{
-					ui.hidePageOverview();
+					if (!docked)
+					{
+						ui.hidePageOverview();
+					}
+
 					ui.renamePage(page);
 				}
 			}
@@ -1220,7 +1267,7 @@
 						}
 						else
 						{
-							ui.pageOverview.focusCard(page);
+							result.focusCard(page);
 						}
 					}
 				});
@@ -1264,7 +1311,7 @@
 				foot.appendChild(skin.createIcon('plus'));
 			}
 
-			var label = skin.sentence(mxResources.get('insertPage'));
+			var label = mxResources.get('insertPage');
 			var name = document.createElement('span');
 			name.className = p + 'PageCardName';
 			mxUtils.write(name, label);
@@ -1299,9 +1346,9 @@
 					refresh();
 
 					// The overview can be closed by then (cause not known)
-					if (ui.pageOverview != null)
+					if (isOpen())
 					{
-						ui.pageOverview.focusCard(ui.currentPage);
+						result.focusCard(ui.currentPage);
 					}
 				}
 
@@ -1353,7 +1400,9 @@
 				return;
 			}
 
-			var scroll = (builtView == view) ? grid.scrollTop : 0;
+			// The panel scrolls the cards of a docked overview
+			var scroller = (docked) ? getDragScroller() : grid;
+			var scroll = (builtView == view && scroller != null) ? scroller.scrollTop : 0;
 			builtView = view;
 			signature = sig;
 			var hadFocus = div.contains(document.activeElement) &&
@@ -1392,7 +1441,7 @@
 			// The cards made again keep the scroll position of the view
 			if (scroll > 0)
 			{
-				grid.scrollTop = scroll;
+				scroller.scrollTop = scroll;
 			}
 
 			var buttons = getButtons();
@@ -1664,7 +1713,7 @@
 			if (buttons[next] != null)
 			{
 				buttons[next].focus();
-				buttons[next].scrollIntoView({block: 'nearest'});
+				revealButton(buttons[next]);
 			}
 		};
 
@@ -1679,8 +1728,12 @@
 
 			if (evt.key == 'Escape')
 			{
-				ui.hidePageOverview(true);
-				mxEvent.consume(evt);
+				// The panel of a docked overview takes it (its way back)
+				if (!docked)
+				{
+					ui.hidePageOverview(true);
+					mxEvent.consume(evt);
+				}
 			}
 			else if (btn != null && /^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(evt.key))
 			{
@@ -1707,8 +1760,8 @@
 			}
 			else if (evt.key == 'Tab')
 			{
-				// Tab stays in the overview
-				var stops = Dialog.getTabStops(div);
+				// Tab stays in the popover, it leaves a docked overview
+				var stops = (docked) ? [] : Dialog.getTabStops(div);
 
 				if (stops.length > 0)
 				{
@@ -1792,7 +1845,7 @@
 		{
 			var bounds = grid.getBoundingClientRect();
 			var clip = (drag != null && drag.scroller != null) ?
-				drag.scroller.getBoundingClientRect() : bounds;
+				getScrollerView(drag.scroller) : bounds;
 			var top = Math.max(bounds.top, clip.top);
 			var bottom = Math.min(bounds.bottom, clip.bottom);
 
@@ -1875,10 +1928,43 @@
 			}
 		};
 
+		// The part of the scroller in which its cards show: the panel of a
+		// docked overview scrolls them below its sticky header (and above a
+		// sticky foot), which cover them (Codex's review of the branch)
+		var getScrollerView = function(scroller)
+		{
+			var r = scroller.getBoundingClientRect();
+			var result = {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
+
+			if (docked)
+			{
+				for (var node = scroller.firstElementChild; node != null; node = node.nextElementSibling)
+				{
+					if (!node.contains(grid) && window.getComputedStyle(node).position == 'sticky')
+					{
+						var b = node.getBoundingClientRect();
+
+						if (b.height > 0 && b.top <= result.top + 1 && b.bottom > result.top)
+						{
+							result.top = Math.min(b.bottom, result.bottom);
+						}
+						else if (b.height > 0 && b.bottom >= result.bottom - 1 && b.top < result.bottom)
+						{
+							result.bottom = Math.max(b.top, result.top);
+						}
+					}
+				}
+			}
+
+			return result;
+		};
+
 		// The scroller of the cards (the grid, or the overview on phones)
 		var getDragScroller = function()
 		{
-			for (var node = grid; node != null && node != div.parentNode; node = node.parentNode)
+			// The panel of a docked overview scrolls its cards
+			for (var node = grid; node != null && node.nodeType == 1 &&
+				(docked || node != div.parentNode); node = node.parentNode)
 			{
 				var overflow = window.getComputedStyle(node).overflowY;
 
@@ -1891,14 +1977,40 @@
 			return null;
 		};
 
+		// Scrolls the card of the button into view (the arrow keys, the focus
+		// on a page, a move). The panel of a docked overview shows it below its
+		// sticky header (and above a sticky foot), which cover the edge of the
+		// panel that scrollIntoView goes to (Codex's review of #2423); 4 px to
+		// spare for the ring of the focus, as the padding of the grid
+		var revealButton = function(btn)
+		{
+			btn.scrollIntoView({block: 'nearest'});
+			var scroller = (docked) ? getDragScroller() : null;
+
+			if (scroller != null)
+			{
+				var card = (btn.parentNode != null && btn.parentNode.nodeType == 1) ? btn.parentNode : btn;
+				var view = getScrollerView(scroller);
+				var r = card.getBoundingClientRect();
+				var dy = (r.top < view.top + 4) ? r.top - view.top - 4 : ((r.bottom > view.bottom - 4) ?
+					Math.min(r.bottom - view.bottom + 4, r.top - view.top - 4) : 0);
+
+				if (dy != 0)
+				{
+					scroller.scrollTop += dy;
+				}
+			}
+		};
+
 		// Scrolls while the pointer is within 32 px of the top or the bottom
-		// of the scroller, up to 16 px each 30 ms; not for a touch or a pen
-		// that has not moved yet (it rests on a card at the edge)
+		// of the part of the scroller in view, up to 16 px each 30 ms; not for
+		// a touch or a pen that has not moved yet (it rests on a card at the
+		// edge)
 		var autoScrollDrag = function()
 		{
 			if (drag != null && drag.scroller != null && (!drag.rest || drag.moved))
 			{
-				var r = drag.scroller.getBoundingClientRect();
+				var r = getScrollerView(drag.scroller);
 				var dy = (drag.y < r.top + 32) ? drag.y - r.top - 32 :
 					((drag.y > r.bottom - 32) ? drag.y - r.bottom + 32 : 0);
 
@@ -2148,7 +2260,7 @@
 					if (btn != null)
 					{
 						btn.focus();
-						btn.scrollIntoView({block: 'nearest'});
+						revealButton(btn);
 					}
 				}
 				// The long press asked for the menu of the page
@@ -2269,13 +2381,21 @@
 			}
 		};
 
-		document.addEventListener((mxClient.IS_POINTER) ? 'pointerdown' : 'mousedown', outside, true);
+		// The panel of a docked overview stays
+		if (!docked)
+		{
+			document.addEventListener((mxClient.IS_POINTER) ? 'pointerdown' : 'mousedown', outside, true);
+		}
 
 		var changed = function()
 		{
 			if (ui.pages == null)
 			{
-				ui.hidePageOverview();
+				// The panel of a docked overview closes its host
+				if (!docked)
+				{
+					ui.hidePageOverview();
+				}
 			}
 			else
 			{
@@ -2307,10 +2427,13 @@
 			}
 		};
 
-		// Another look closes the overview
+		// Another look closes the overview (a docked one closes with its host)
 		var themeChanged = function()
 		{
-			ui.hidePageOverview();
+			if (!docked)
+			{
+				ui.hidePageOverview();
+			}
 		};
 
 		// Dark mode makes the thumbnails that were made again in the new mode
@@ -2352,9 +2475,16 @@
 		// anchor where the page bar is hidden and the anchor is shown (the page
 		// button of the footer of Sketch), below the Pages button of the top bar
 		// of Simple without the tabs (simplePagesElt, in the upper half of the
-		// window); a sheet at the bottom where neither is shown (phones)
+		// window) and of Fusion with Page tabs off (smPagesBtn); a sheet at the
+		// bottom where neither is shown (phones)
 		var place = function()
 		{
+			// The panel of a docked overview places it
+			if (docked)
+			{
+				return;
+			}
+
 			var anchor = (ui.pageOverview != null && ui.pageOverview.div == div) ?
 				ui.pageOverview.anchor : null;
 			var bar = (ui.tabContainer != null && ui.tabContainer.offsetParent != null) ?
@@ -2377,7 +2507,8 @@
 
 				div.style.left = left + 'px';
 
-				if (bar == anchor && anchor == ui.simplePagesElt && r.top + r.bottom < c.top + c.bottom)
+				if (bar == anchor && (anchor == ui.simplePagesElt || anchor == ui.smPagesBtn) &&
+					r.top + r.bottom < c.top + c.bottom)
 				{
 					div.style.top = Math.round(r.bottom - c.top + skin.gap) + 'px';
 					div.style.bottom = '';
@@ -2402,8 +2533,8 @@
 		div.classList.toggle(p + 'PageOverviewList', view == 'list');
 		refresh();
 
-		return {div: div, place: place, refresh: refresh, rename: rename,
-			inPlace: skin.startRename != null,
+		result = {div: div, place: place, refresh: refresh, rename: rename,
+			inPlace: skin.startRename != null, docked: docked == true,
 			setView: setView,
 			getView: function()
 			{
@@ -2421,13 +2552,14 @@
 				if (btn != null)
 				{
 					btn.focus();
-					btn.scrollIntoView({block: 'nearest'});
+					revealButton(btn);
 				}
 			},
 			destroy: function()
 			{
 				// A drag drops nothing and the menu of the overview closes
 				// with it
+				destroyed = true;
 				stopDrag(false);
 				hidePopup();
 
@@ -2451,7 +2583,8 @@
 
 				if (div.parentNode != null)
 				{
-					if (skin.fadeOut != null)
+					// The panel of a docked overview has its own transition
+					if (skin.fadeOut != null && !docked)
 					{
 						skin.fadeOut(div);
 					}
@@ -2459,5 +2592,7 @@
 					div.parentNode.removeChild(div);
 				}
 			}};
+
+		return result;
 	};
 })();

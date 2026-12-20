@@ -297,7 +297,11 @@ EditorUi.prototype.createPluginsLayout = function(dlg, skin)
 	if (c.select != null && c.add != null && typeof App !== 'undefined' &&
 		App.publicPlugin != null && App.pluginRegistry != null)
 	{
-		body.appendChild(skin.createSectionHead(mxResources.get('builtinPluginsCaption')));
+		// Built-in plugins as the resource is written, in sentence case as
+		// the heads of the dialogs (no copy of the resource), or the head
+		// of a configuration of before
+		body.appendChild(skin.createSectionHead(Editor.getRetiredResource(
+			'builtinPluginsCaption', null, mxResources.get('builtinPlugins'))));
 		var group = document.createElement('div');
 		group.className = cls.group;
 		body.appendChild(group);
@@ -1386,7 +1390,8 @@ SettingsDialogLayout.windowMargin = 32;
 SettingsDialogLayout.sections = {theme: 'appearance', highContrast: 'appearance',
 	language: 'language', diagramLanguage: 'language', units: 'units', tooltips: 'editing',
 	collapseExpand: 'editing', animations: 'editing', zoomWheel: 'editing', spellCheck: 'editing',
-	googleFonts: 'editing', hideInlineToolbar: 'editing', autosave: 'saving', autoBkp: 'saving', drafts: 'saving'};
+	googleFonts: 'editing', hideInlineToolbar: 'editing',
+	hideFloatingToolbar: 'editing', autosave: 'saving', autoBkp: 'saving', drafts: 'saving'};
 
 /**
  * Order and headlines of the sections of the Settings dialog.
@@ -1872,6 +1877,14 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 	// items of a submenu of a plugin can be one choice)
 	var updates = [];
 
+	var updateSwitches = function()
+	{
+		for (var i = 0; i < updates.length; i++)
+		{
+			updates[i]();
+		}
+	};
+
 	var addSwitch = function(name, entry)
 	{
 		var action = (entry.action != null) ? ui.actions.get(entry.action) : null;
@@ -1889,11 +1902,7 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 		var s = skin.createSwitch(ui, entry.title, hint, checked(), function()
 		{
 			run(entry, null, false);
-
-			for (var i = 0; i < updates.length; i++)
-			{
-				updates[i]();
-			}
+			updateSwitches();
 		});
 
 		updates.push(function()
@@ -2153,8 +2162,10 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 	}
 
 	// The sections in their order, each with its headline, the sections of
-	// submenus before Advanced
-	var order = SettingsDialogLayout.order.slice();
+	// submenus before Advanced; the skin can add sections of its own
+	// (skin.order with the builders of skin.builders, Canvas of Fusion),
+	// which get the form and the updates of the switches
+	var order = ((skin.order != null) ? skin.order : SettingsDialogLayout.order).slice();
 	var index = mxUtils.indexOf(order, 'advanced');
 	Array.prototype.splice.apply(order, [(index >= 0) ? index : order.length, 0].concat(menuSections));
 
@@ -2163,6 +2174,12 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 		var section = order[i];
 		var actions = null;
 		var head = null;
+		var builder = own(skin.builders, section);
+
+		if (builder != null)
+		{
+			builder(ui, form, updates);
+		}
 
 		for (var j = 0; j < parents.length; j++)
 		{
@@ -2170,10 +2187,12 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 
 			if (p.section == section)
 			{
+				// The key of the section is for the skin (the sections of
+				// Fusion that fold)
 				if (head == null)
 				{
 					head = form.section((menuTitles[section] != null) ? menuTitles[section] :
-						mxResources.get(SettingsDialogLayout.titles[section]));
+						mxResources.get(SettingsDialogLayout.titles[section]), section);
 				}
 
 				if (p.action != null)
@@ -2224,6 +2243,38 @@ EditorUi.prototype.showSettingsDialog = function(menuName, skin)
 	}
 
 	skin.show(this, elt, form);
+
+	// Mathematical Typesetting turns math on only once the math bundle has
+	// loaded (the action of Menus.js waits for it), after its switch ran, so
+	// the switches show the state of their actions again when math changed
+	// (also by Undo or a collaborator, ChangePageSetup) until the dialog
+	// closed
+	if (updates.length > 0)
+	{
+		var closed = false;
+
+		var hideListener = function(sender, evt)
+		{
+			var dlg = evt.getProperty('dialog');
+
+			if (!closed && dlg != null && dlg.container != null && dlg.container.contains(elt))
+			{
+				closed = true;
+				ui.removeListener(updateSwitches);
+
+				// Removed after the event, as a listener that removes itself
+				// while the event is fired skips the next listener (such as
+				// the cleanup of a plugin added while the dialog was open)
+				window.setTimeout(function()
+				{
+					ui.editor.removeListener(hideListener);
+				}, 0);
+			}
+		};
+
+		this.addListener('mathEnabledChanged', updateSwitches);
+		this.editor.addListener('hideDialog', hideListener);
+	}
 };
 
 /**
@@ -2367,13 +2418,15 @@ EditorUi.prototype.showAllSettingsDialog = function()
 		var menus = this;
 		var ui = this.editorUi;
 
-		var action = ui.actions.addAction('allSettings...', function()
+		// Settings... in every theme (one name per command, Kym and the driver,
+		// 17 December 2026, docs/fusion-glossary.md; All settings is a keyword)
+		var action = ui.actions.put('allSettings', new Action('settings...', function()
 		{
 			if (ui.isAllSettingsShown())
 			{
 				ui.showAllSettingsDialog();
 			}
-		});
+		}));
 
 		// Not listed where the Settings menu has no All settings... (eg. in
 		// the action search of Classic)

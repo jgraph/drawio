@@ -854,11 +854,9 @@ BaseFormatPanel.prototype.buttonBackgroundColor = 'transparent';
 /**
  * Returns the given name of a property of a shape (the dispName of its
  * customProperties, or the resource of it) as the panel shows it: as it is
- * here. A look that writes the names of the panel in another case changes it
- * (the sentence case of Fusion, SimpleWording.js), but not the names that
- * the diagram gives, whose property has userName (see
- * EditorUi.findCommonProperties). The optional prop is the property of the
- * name.
+ * here. A look may override it, but not for the names that the diagram
+ * gives, whose property has userName (see EditorUi.findCommonProperties).
+ * The optional prop is the property of the name.
  */
 BaseFormatPanel.prototype.getPropertyName = function(name, prop)
 {
@@ -6089,15 +6087,11 @@ TextFormatPanel.prototype.addFont = function(container)
 		var dirOption = document.createElement('option');
 		dirOption.setAttribute('value', dirs[i]);
 
-		if (dirs[i].substring(0, 9) == 'vertical-')
+		// Vertical (left to right) is a resource of its own (verticalLeftToRight)
+		mxUtils.write(dirOption, mxResources.get(dirs[i].replace(/-(\w)/, function(m, c)
 		{
-			mxUtils.write(dirOption, mxResources.get('vertical') +
-				' (' + mxResources.get(dirs[i].substring(9)) + ')');
-		}
-		else
-		{
-			mxUtils.write(dirOption, mxResources.get(dirs[i]));
-		}
+			return c.toUpperCase();
+		})));
 
 		dirSelect.appendChild(dirOption);
 	}
@@ -6847,7 +6841,7 @@ TextFormatPanel.prototype.addFont = function(container)
 
 	if (!graph.cellEditor.isContentEditing())
 	{
-		var advancedSec = this.createCollapsibleSection(mxResources.get('advanced'), true);
+		var advancedSec = this.createCollapsibleSection(mxResources.get('moreOptions'), true);
 		advancedSec.contentDiv.appendChild(extraPanel);
 		advancedSec.contentDiv.appendChild(labelWidthPanel);
 		advancedSec.contentDiv.appendChild(labelPaddingPanel);
@@ -7591,14 +7585,14 @@ TextFormatPanel.prototype.addFont = function(container)
 										}});
 								};
 
-								addLengthProperty('paddingTop', 'Padding Top');
-								addLengthProperty('paddingRight', 'Padding Right');
-								addLengthProperty('paddingLeft', 'Padding Left');
-								addLengthProperty('paddingBottom', 'Padding Bottom');
-								addLengthProperty('marginTop', 'Margin Top');
-								addLengthProperty('marginRight', 'Margin Right');
-								addLengthProperty('marginLeft', 'Margin Left');
-								addLengthProperty('marginBottom', 'Margin Bottom');
+								addLengthProperty('paddingTop', 'Padding top');
+								addLengthProperty('paddingRight', 'Padding right');
+								addLengthProperty('paddingLeft', 'Padding left');
+								addLengthProperty('paddingBottom', 'Padding bottom');
+								addLengthProperty('marginTop', 'Margin top');
+								addLengthProperty('marginRight', 'Margin right');
+								addLengthProperty('marginLeft', 'Margin left');
+								addLengthProperty('marginBottom', 'Margin bottom');
 
 								var newPropertiesPanel = this.createPanel();
 								this.addProperties(newPropertiesPanel, cssProps, ss, true)
@@ -10115,7 +10109,7 @@ StyleFormatPanel.addEdgeRoutingEffects = function(graph, edges, addOption)
 	// Moves the waypoints along with the terminals (see Graph.initFollowTerminals)
 	if (!routed)
 	{
-		addOption(mxResources.get('followTerminals', null, 'Follow Terminals'),
+		addOption(mxResources.get('followTerminals', null, 'Follow terminals'),
 			'followTerminals', 0);
 	}
 };
@@ -10150,7 +10144,7 @@ StyleFormatPanel.prototype.isEdgeLabelSelection = function(cells)
  */
 StyleFormatPanel.prototype.addAutoLabelPlacementOption = function(addOption)
 {
-	return addOption(mxResources.get('autoLabelPlacement', null, 'Auto Label Placement'),
+	return addOption(mxResources.get('autoLabelPlacement', null, 'Auto label placement'),
 		'labelPlacement', null, null, 'auto', 'null');
 };
 
@@ -10424,8 +10418,7 @@ DiagramStylePanel.prototype.addView = function(div)
 		if (mxUtils.lightDarkColorSupported)
 		{
 			var img = document.createElement('img');
-			img.setAttribute('title', mxResources.get('light') +
-				'/' + mxResources.get('dark'));
+			img.setAttribute('title', mxResources.get('lightDark'));
 			img.setAttribute('src', Editor.contrastImage);
 			img.className = 'geButton';
 			img.style.width = '18px';

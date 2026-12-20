@@ -47,9 +47,9 @@ mxRackContainer.prototype.cst =
 };
 
 mxRackContainer.prototype.customProperties = [
-	{name: 'fillColor2', dispName: 'Cabinet Color', type: 'color'},
-	{name: 'textColor', dispName: 'Numbers Color', type: 'color'},
-	{name: 'numDisp', dispName: 'Display Numbers', type: 'enum',
+	{name: 'fillColor2', dispName: 'Cabinet color', type: 'color'},
+	{name: 'textColor', dispName: 'Numbers color', type: 'color'},
+	{name: 'numDisp', dispName: 'Display numbers', type: 'enum',
 		enumList: [{val: 'off', dispName: 'Off'}, {val: 'ascend', dispName: 'Ascending'}, {val: 'descend', dispName: 'Descending'}],
 		onChange: function(graph, newValue)
 		{
@@ -410,7 +410,7 @@ mxRackNeatPatch.prototype.cst =
 };
 
 mxRackNeatPatch.prototype.customProperties = [
-	{name: 'bodyColor', dispName: 'Body Color', defVal: '#666666', type: 'color', primary:true}
+	{name: 'bodyColor', dispName: 'Body color', defVal: '#666666', type: 'color', primary:true}
 ];
 
 /**
@@ -609,7 +609,7 @@ mxRackRackCabinet.prototype.customProperties = [
 	{name: 'unitHeight', dispName: 'Unit height', type: 'float', defVal: 14.8},
 	{name: 'textColor', dispName: 'Number text color', type: 'color', defVal: '#666666'},
 	{name: 'textSize', dispName: 'Text size', type: 'float', defVal: '12'},
-	{name: 'numDisp', dispName: 'Display Numbers', type: 'enum', defVal: 'descend',
+	{name: 'numDisp', dispName: 'Display numbers', type: 'enum', defVal: 'descend',
 		enumList: [{val: 'off', dispName: 'Off'}, {val: 'ascend', dispName: 'Ascending'}, {val: 'descend', dispName: 'Descending'}],
 		onChange: function(graph, newValue)
 		{
@@ -767,10 +767,10 @@ mxRackRackCabinet2.prototype.customProperties = [
 	{name: 'unitNum', dispName: 'Number of units', type: 'int', defVal: 12},
 	{name: 'startUnit', dispName: 'Starting unit', type: 'int', defVal: 1},
 	{name: 'rackUnitSize', dispName: 'Unit height', type: 'float', defVal: 14.8},
-	{name: 'fillColor2', dispName: 'Panel Color', type: 'color', defVal: '#ffffff'},
+	{name: 'fillColor2', dispName: 'Panel color', type: 'color', defVal: '#ffffff'},
 	{name: 'textColor', dispName: 'Number text color', type: 'color', defVal: '#666666'},
 	{name: 'textSize', dispName: 'Text size', type: 'float', defVal: '12'},
-	{name: 'numDisp', dispName: 'Display Numbers', type: 'enum', defVal: 'descend',
+	{name: 'numDisp', dispName: 'Display numbers', type: 'enum', defVal: 'descend',
 		enumList: [{val: 'off', dispName: 'Off'}, {val: 'ascend', dispName: 'Ascending'}, {val: 'descend', dispName: 'Descending'}],
 		onChange: function(graph, newValue)
 		{
@@ -956,10 +956,10 @@ mxRackRackCabinet3.prototype.customProperties = [
 		}
 	},
 	{name: 'rackUnitSize', dispName: 'Unit height', type: 'float', defVal: 14.8},
-	{name: 'fillColor2', dispName: 'Panel Color', type: 'color', defVal: '#ffffff', primary: true},
+	{name: 'fillColor2', dispName: 'Panel color', type: 'color', defVal: '#ffffff', primary: true},
 	{name: 'textColor', dispName: 'Number text color', type: 'color', defVal: '#666666', primary: true},
 	{name: 'textSize', dispName: 'Text size', type: 'float', defVal: '12'},
-	{name: 'numDisp', dispName: 'Display Numbers', type: 'enum', defVal: 'descend',
+	{name: 'numDisp', dispName: 'Display numbers', type: 'enum', defVal: 'descend',
 		enumList: [{val: 'off', dispName: 'Off'}, {val: 'ascend', dispName: 'Ascending'}, {val: 'descend', dispName: 'Descending'}],
 		onChange: function(graph, newValue)
 		{
@@ -1603,7 +1603,7 @@ mxRackChannelBase.prototype.cst =
 };
 
 mxRackChannelBase.prototype.customProperties = [
-	{name: 'footColor', dispName: 'Foot Color', defVal: '#000000', type: 'color', primary:true}
+	{name: 'footColor', dispName: 'Foot color', defVal: '#000000', type: 'color', primary:true}
 ];
 
 /**
