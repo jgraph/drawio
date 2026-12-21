@@ -77,10 +77,17 @@ Menus.prototype.init = function()
 			if (typeof LibavoidRouting !== 'undefined')
 			{
 				Format.processMenuIcon(this.edgeStyleChange(menu, '', [mxConstants.STYLE_EDGE, mxConstants.STYLE_CURVED, mxConstants.STYLE_NOEDGESTYLE, 'libavoidRouting'],
-					['orthogonalEdgeStyle', null, null, '1'], null, parent, true, Format.libavoidImage.src, function(graph, edges)
+					['orthogonalEdgeStyle', null, null, '1'], null, parent, true, Format.libavoidImage.src, mxUtils.bind(this, function(graph, edges)
 					{
+						// In lanes (Separate parallel connectors, every theme) in the
+						// same step, the new connectors too where the pick set their
+						// style (nothing selected: the dropdown of the toolbar of
+						// Classic, or the sticky default style)
+						this.editorUi.addAutoRouteLanes(edges);
+						this.editorUi.addAutoRouteLanesToCurrentStyle(edges.length == 0);
+
 						LibavoidRouting.autoReroute(graph, edges);
-					})).setAttribute('title', mxResources.get('libavoidAutoRoute'));
+					}))).setAttribute('title', mxResources.get('libavoidAutoRoute'));
 			}
 
 			Format.processMenuIcon(this.edgeStyleChange(menu, '', [mxConstants.STYLE_EDGE, mxConstants.STYLE_ELBOW, mxConstants.STYLE_CURVED, mxConstants.STYLE_NOEDGESTYLE, 'libavoidRouting'],

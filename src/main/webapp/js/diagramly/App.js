@@ -5118,6 +5118,11 @@ App.prototype.start = function()
 						}
 						
 						var file = new LocalFile(this, xml, title, true);
+
+						// The copy of a viewer keeps the diagram in the hash until its
+						// first change (keepHash of Editor.editAsNew), in place of #P
+						var kept = urlParams['keepHash'] == '1' && !this.editor.chromeless &&
+							this.keepFileInHash(file, xml);
 						this.fileLoaded(file);
 
 						// Clears parameters hash property in client mode
@@ -5129,12 +5134,17 @@ App.prototype.start = function()
 						
 						if (!this.editor.chromeless)
 						{
-							// Handles possible copy of modified file
-							file.fileChanged();
+							// Handles possible copy of modified file (a kept copy is
+							// modified with its first change)
+							if (!kept)
+							{
+								file.fileChanged();
+							}
 
-							// The effect pop of Open in draw.io of the new
-							// lightbox (see Editor.editAsNew) fits the diagram
-							// as #create= with the effect pop
+							// The effect pop of the copy that Open in draw.io of
+							// the new lightbox opens for a diagram too long for
+							// its #create= link (see Editor.editAsCreateLink)
+							// fits the diagram as #create= with the effect pop
 							if (urlParams['effect'] == 'pop')
 							{
 								this.initialFitDiagram(1.2);
@@ -5515,9 +5525,9 @@ App.parseCreateObject = function(value)
 App.prototype.popInCellsMax = 500;
 
 /**
- * Pops the shapes of the current page in (the effect pop of #create= and of
- * the editor that Open in draw.io of the new lightbox opens, see
- * Editor.editAsNew). Shows them at once if the browser asks for reduced
+ * Pops the shapes of the current page in (the effect pop of #create=, which
+ * Open in draw.io of the new lightbox opens, and of its copy of a diagram too
+ * long for that link, see Editor.editAsCreateLink). Shows them at once if the browser asks for reduced
  * motion or the page has more than popInCellsMax cells.
  */
 App.prototype.popInCells = function()
@@ -8136,6 +8146,351 @@ App.prototype.fileCreated = function(file, libs, replace, done, clibs, success, 
 };
 
 /**
+ * The copy of a viewer that the editor keeps until its first change, so that
+ * a refresh before the first change shows the diagram again (Edit of the new
+ * lightbox and viewer, keepHash of Editor.editAsNew; driver, 19 December
+ * 2026; see docs/claude/lightbox-modern.md). Since 20 December 2026 these
+ * open a #create= link (Editor.editAsCreateLink), and only a diagram too long
+ * for it opens as this copy. Each case has one place:
+ * keepFileInHash is the only way in (the copy that a window sends with #P
+ * and a copy in the hash, #R, see isKeptHash), App.getKeptCopy the only
+ * reader of the session of the tab, loadHashDiagram the only loader of a
+ * hash with a diagram (#R and #K) and of its error, keepHashUntilChange the
+ * end with the first change, and none of them adds entries to the history.
+ *
+ * The longest diagram in characters (compressed) that the copy of a viewer
+ * keeps in the session of its tab (keepFileInHash). The session storage of
+ * browsers takes about 5 MB per origin; 500,000 leaves room for the rest and
+ * keeps diagrams of about 3 to 5 MB of XML, longer ones are copies as before.
+ */
+App.maxKeptHashLength = 500000;
+
+/**
+ * The key of the copy of a viewer in the session storage of its tab
+ * (keepFileInHash): {id, data}, the hash that names the copy and the diagram
+ * compressed. A tab keeps one copy.
+ */
+App.keptCopyKey = '.drawio-kept-copy';
+
+/**
+ * The hash of the copy that this page kept (keepFileInHash), or null.
+ */
+App.keptCopyHash = null;
+
+/**
+ * Returns true where the page was opened (a link, the address bar or
+ * window.open), false where a refresh or Back or Forward of its tab loaded it
+ * or where the browser does not tell (the navigation timing of the page).
+ */
+App.isOpenedPage = function()
+{
+	try
+	{
+		var perf = window.performance;
+		var nav = (perf != null && typeof perf.getEntriesByType === 'function') ?
+			perf.getEntriesByType('navigation')[0] : null;
+
+		if (nav != null)
+		{
+			return nav.type == 'navigate' || nav.type == 'prerender';
+		}
+		else if (perf != null && perf.navigation != null)
+		{
+			// TYPE_NAVIGATE
+			return perf.navigation.type == 0;
+		}
+	}
+	catch (e)
+	{
+		// ignore
+	}
+
+	return false;
+};
+
+/**
+ * Returns the diagram (compressed) that the session of the tab keeps for the
+ * given hash of a copy of a viewer (keepFileInHash), or null. A window that a
+ * tab opens (window.open) starts with a copy of the session of that tab, and
+ * the first change of the copy in the tab does not remove it there (Codex's
+ * review of #2457): the copy shows only in the page that kept it and after a
+ * refresh or Back or Forward of its tab. An opened page removes the copy of
+ * another tab from its session, so that its refresh does not show it either.
+ */
+App.getKeptCopy = function(hash)
+{
+	try
+	{
+		var kept = JSON.parse(window.sessionStorage.getItem(App.keptCopyKey));
+
+		if (kept != null && kept.id === hash && typeof kept.data === 'string')
+		{
+			if (App.keptCopyHash == hash || !App.isOpenedPage())
+			{
+				return kept.data;
+			}
+
+			window.sessionStorage.removeItem(App.keptCopyKey);
+		}
+	}
+	catch (e)
+	{
+		// No session storage
+	}
+
+	return null;
+};
+
+/**
+ * Removes the diagram that the session of the tab keeps for the given hash of
+ * a copy of a viewer (keepFileInHash), if it keeps one for that hash.
+ */
+App.removeKeptCopy = function(hash)
+{
+	try
+	{
+		var kept = JSON.parse(window.sessionStorage.getItem(App.keptCopyKey));
+
+		if (kept != null && kept.id === hash)
+		{
+			window.sessionStorage.removeItem(App.keptCopyKey);
+		}
+	}
+	catch (e)
+	{
+		// No session storage
+	}
+};
+
+/**
+ * Returns true where the given hash of a diagram (see loadHashDiagram) is
+ * the copy of a viewer that the editor keeps until its first change: #K, and
+ * #R where the hash object of the URL has keepHash (the copies of #2443,
+ * which kept the diagram in the hash) or where the page opened with keepHash
+ * (Editor.editAsNew where a window cannot send the diagram) and shows no file
+ * yet, so that other #R links that the tab shows later are no copies.
+ */
+App.prototype.isKeptHash = function(id)
+{
+	return id.charAt(0) == 'K' || (id.charAt(0) == 'R' &&
+		this.getDiagramId() == id && (this.getHashObject().keepHash == 1 ||
+		(urlParams['keepHash'] == '1' && this.getCurrentFile() == null)));
+};
+
+/**
+ * Keeps the given new file of a copy of a viewer (isKeptHash, keepHash of
+ * Editor.editAsNew) until its first change: the session storage of the tab
+ * keeps the diagram (the given data compressed, see App.keptCopyKey) and the
+ * hash of the URL only names it (#K and a random ID, in place of #P or #R,
+ * with the hash object of the URL, eg. the page of an #R copy). The diagram
+ * is never in the URL, which the history of the browser keeps (Claude's
+ * review of #2445), and the URL in another tab or browser does not show it
+ * (App.getKeptCopy). Call before fileLoaded. Returns false where the diagram
+ * is longer than App.maxKeptHashLength or the session storage or the history
+ * cannot keep it, and the URL is unchanged.
+ */
+App.prototype.keepFileInHash = function(file, data)
+{
+	var hash = null;
+
+	try
+	{
+		var compressed = Graph.compress(data);
+
+		if (compressed.length <= App.maxKeptHashLength && window.history != null &&
+			typeof window.history.replaceState === 'function')
+		{
+			var obj = this.getHashObject();
+			delete obj.keepHash;
+			hash = 'K' + Editor.guid();
+			window.sessionStorage.setItem(App.keptCopyKey,
+				JSON.stringify({id: hash, data: compressed}));
+
+			// Replaces the hash without an entry in the history, so that
+			// fileLoaded finds the hash of the file and adds none
+			window.history.replaceState(window.history.state, '', '#' + hash +
+				((mxUtils.isEmptyObject(obj)) ? '' : '#' +
+				encodeURIComponent(JSON.stringify(obj))));
+			App.keptCopyHash = hash;
+			this.keepHashUntilChange(file, hash);
+
+			return true;
+		}
+	}
+	catch (e)
+	{
+		// A session storage that is missing or full or a history that does
+		// not replace the URL leaves the URL as it is
+		if (hash != null)
+		{
+			App.removeKeptCopy(hash);
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Keeps the given hash, the name of a copy of a viewer in the session of the
+ * tab (#K, see keepFileInHash) or the diagram of an #R copy where the session
+ * cannot keep it, as the hash of the given file until its first change. The
+ * file is not modified and a refresh does not warn (isUnsavedLocalFile).
+ * Choosing a page changes the hash object without an entry in the history
+ * (updateHashObject). The first change removes the kept diagram from the
+ * session, and the hash and the hash object without an entry in the history,
+ * so that neither a refresh nor the hash shows the diagram of before over the
+ * changed one, and the file is a new diagram of the device as other copies
+ * (a refresh warns about the changes). Entries of the history that others
+ * added with the URL of the copy before its first change (the entry of the
+ * system back of Fusion on touch, installSimpleBack) keep the diagram of
+ * before: while the file shows, Back or Forward to one of them removes the
+ * hash again (see removeKeptHash).
+ */
+App.prototype.keepHashUntilChange = function(file, hash)
+{
+	file.keepHash = true;
+
+	file.getHash = function()
+	{
+		return hash;
+	};
+
+	file.fileChanged = mxUtils.bind(this, function()
+	{
+		delete file.fileChanged;
+		delete file.getHash;
+		delete file.keepHash;
+		App.removeKeptCopy(hash);
+		this.removeKeptHash(file, hash);
+
+		return file.fileChanged.apply(file, arguments);
+	});
+};
+
+/**
+ * Removes the given hash, the diagram of before of a kept copy (see
+ * keepHashUntilChange), from the URL of the current entry of the history
+ * without an entry, and again whenever the history comes back
+ * to an entry with it (popstate, and hashchange where a browser fires no
+ * popstate) while the given file shows, so that a refresh never shows the
+ * diagram of before over the changed one.
+ */
+App.prototype.removeKeptHash = function(file, hash)
+{
+	var remove = mxUtils.bind(this, function()
+	{
+		if (this.getDiagramId() == hash)
+		{
+			try
+			{
+				window.history.replaceState(window.history.state, '',
+					window.location.pathname + window.location.search);
+			}
+			catch (e)
+			{
+				// Where the history does not replace the URL (eg. Safari after
+				// 100 calls in 30 seconds): replaces the entry as well
+				window.location.replace('#');
+			}
+		}
+	});
+
+	// Runs after the listeners of before (eg. the popstate of installSimpleBack,
+	// which compares the URL of the entry it went back to)
+	var listener = mxUtils.bind(this, function()
+	{
+		if (this.getCurrentFile() != file)
+		{
+			mxEvent.removeListener(window, 'popstate', listener);
+			mxEvent.removeListener(window, 'hashchange', listener);
+		}
+		else
+		{
+			remove();
+		}
+	});
+
+	remove();
+	mxEvent.addListener(window, 'popstate', listener);
+	mxEvent.addListener(window, 'hashchange', listener);
+
+	if (this.destroyFunctions != null)
+	{
+		this.destroyFunctions.push(function()
+		{
+			mxEvent.removeListener(window, 'popstate', listener);
+			mxEvent.removeListener(window, 'hashchange', listener);
+		});
+	}
+};
+
+/**
+ * Loads the diagram of the given hash as a new file of the device with that
+ * hash: #R holds the diagram (links, and the copy of a viewer where a window
+ * cannot send it, see Editor.editAsNew) and #K names the copy of a viewer
+ * that the session of the tab keeps (App.getKeptCopy). A copy of a viewer
+ * (isKeptHash) moves from #R into the session (keepFileInHash) and keeps its
+ * hash until its first change. A diagram that is missing (#K in another tab
+ * or after its first change) or broken (a truncated or altered link) shows an
+ * error, and closing it replaces the hash with the hash of the current file
+ * where it still shows, so that Back does not load it again (Codex's review
+ * of #2457).
+ */
+App.prototype.loadHashDiagram = function(id, success)
+{
+	try
+	{
+		var kept = !this.editor.chromeless && this.isKeptHash(id);
+		var data = (id.charAt(0) == 'K') ? App.getKeptCopy(id) :
+			decodeURIComponent(id.substring(1));
+
+		if (data == null)
+		{
+			throw {message: mxResources.get('fileNotFound')};
+		}
+		else if (data.charAt(0) != '<')
+		{
+			data = Graph.decompress(data);
+		}
+
+		var file = new LocalFile(this, data, (urlParams['title'] != null) ?
+			decodeURIComponent(urlParams['title']) : this.defaultFilename, true);
+		file.getHash = function()
+		{
+			return id;
+		};
+
+		if (kept && (id.charAt(0) == 'K' || !this.keepFileInHash(file, data)))
+		{
+			this.keepHashUntilChange(file, id);
+		}
+
+		this.fileLoaded(file);
+
+		if (success != null)
+		{
+			success();
+		}
+	}
+	catch (e)
+	{
+		// Truncated or altered links fail in decodeURIComponent or in atob
+		// inside Graph.decompress; falls back to the current file
+		this.handleError(e, mxResources.get('errorLoadingFile'), mxUtils.bind(this, function()
+		{
+			if (this.getDiagramId() == id)
+			{
+				// Replaces the entry of the history and fires hashchange, as
+				// the hash of before did, so that a tab that shows no file
+				// shows its start (fileLoaded) and the same hash loads again
+				var current = this.getCurrentFile();
+				window.location.replace('#' + ((current != null) ? current.getHash() : ''));
+			}
+		}), true);
+	}
+};
+
+/**
  * Loads the file of the hash where another file shows, or the file of a hash
  * where none shows, after something that spun when the hash changed is
  * abandoned (eg. Generate on the previews or the load of a hash that was
@@ -8609,7 +8964,7 @@ App.prototype.loadFile = function(id, sameWindow, file, success, force, forHash)
 							}
 							catch (e)
 							{
-								data = null;
+								// ignore
 							}
 						});
 
@@ -8627,44 +8982,12 @@ App.prototype.loadFile = function(id, sameWindow, file, success, force, forHash)
 					this.handleError(e, mxResources.get('errorLoadingFile'));
 				}
 			}
-			else if (id.charAt(0) == 'R')
+			else if (id.charAt(0) == 'R' || id.charAt(0) == 'K')
 			{
-				// Raw file encoded into URL
+				// The diagram in the hash (#R) or the copy of a viewer that the
+				// session of the tab keeps (#K)
 				this.spinner.stop();
-
-				try
-				{
-					var data = decodeURIComponent(id.substring(1));
-					
-					if (data.charAt(0) != '<')
-					{
-						data = Graph.decompress(data);
-					}
-					
-					var tempFile = new LocalFile(this, data, (urlParams['title'] != null) ?
-						decodeURIComponent(urlParams['title']) : this.defaultFilename, true);
-					tempFile.getHash = function()
-					{
-						return id;
-					};
-					this.fileLoaded(tempFile);
-
-					if (success != null)
-					{
-						success();
-					}
-				}
-				catch (e)
-				{
-					// Truncated or altered links fail in decodeURIComponent or in
-					// atob inside Graph.decompress; falls back to the current file
-					this.handleError(e, mxResources.get('errorLoadingFile'),
-						mxUtils.bind(this, function()
-					{
-						var tempFile = this.getCurrentFile();
-						window.location.hash = (tempFile != null) ? tempFile.getHash() : '';
-					}));
-				}
+				this.loadHashDiagram(id, success);
 			}
 			else if (id.charAt(0) == 'E') // Embed file
 			{

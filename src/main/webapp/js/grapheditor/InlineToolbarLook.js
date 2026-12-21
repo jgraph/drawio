@@ -99,6 +99,10 @@
 			'<rect x="17" y="5" width="4" height="4" rx=".6"/><rect x="3" y="15" width="4" height="4" rx=".6"/>' +
 			'<rect x="17" y="15" width="4" height="4" rx=".6"/><path d="M12 4v16"/>'),
 		drawTie: InlineToolbar.createSvgIcon('<path d="M3 7h18M3 12h18M3 17h18"/><path d="M8 21 16 3" stroke-dasharray="2.5 2"/>'),
+		// Two connectors side by side, as in their lanes (Separate parallel
+		// connectors, libavoidLanes)
+		lanes: InlineToolbar.createSvgIcon('<path d="M4 20v-9.5A6.5 6.5 0 0 1 10.5 4H20"/>' +
+			'<path d="M9 20v-6.5A4.5 4.5 0 0 1 13.5 9H20"/>'),
 		// The sparkle of Suggested (concept 3.9)
 		sparkle: InlineToolbar.createSvgIcon('<path d="M10 3.5l1.6 4.4 4.4 1.6-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6z' +
 			'M17.5 13.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>')
@@ -3020,6 +3024,80 @@
 	};
 
 	/**
+	 * Returns Separate parallel connectors, the switch of libavoidLanes of
+	 * auto-routed connectors (EditorUi.isAutoRoutedEdges), a row of the look
+	 * (createSimpleRow) in Waypoints under the tiles and above Clear waypoints,
+	 * or null for other connectors. It writes 1 or 0 in one step that routes
+	 * them (EditorUi.setAutoRouteLanes), the popover stays open and shows it
+	 * (the driver, 20 December 2026: "den schalter brauchen wir aber
+	 * trotzdem: gehört wohl hier hin und irgendwo im format panel"). The
+	 * Format panel (StyleFormatPanel.addAutoRouteLanesOption) and Properties
+	 * have the same switch, for the same selections (getAutoRouteLanesCells).
+	 */
+	InlineToolbar.prototype.createAutoRouteLanesRow = function()
+	{
+		var ui = this.editorUi;
+		var row = null;
+
+		if (ui.isAutoRoutedEdges(this.getAutoRouteLanesCells()))
+		{
+			var update = mxUtils.bind(this, function()
+			{
+				var edges = this.getAutoRouteLanesCells();
+
+				// Mixed is not on, a click switches all on
+				row.setAttribute('aria-checked', (ui.isAutoRoutedEdges(edges) &&
+					ui.getAutoRouteLanes(edges) == '1') ? 'true' : 'false');
+			});
+
+			row = this.createSimpleRow({label: mxResources.get('separateParallelConnectors'),
+				icon: InlineToolbar.glyphs.lanes}, mxUtils.bind(this, function()
+				{
+					var edges = this.getAutoRouteLanesCells();
+
+					if (ui.isAutoRoutedEdges(edges))
+					{
+						ui.setAutoRouteLanes(edges, ui.getAutoRouteLanes(edges) != '1');
+					}
+
+					update();
+				}));
+
+			row.classList.add('geSmToolbarSwitchRow');
+			row.setAttribute('role', 'switch');
+			row.setAttribute('title', mxResources.get('separateParallelConnectorsHint'));
+
+			var knob = document.createElement('span');
+			knob.className = 'geSmToolbarSwitch';
+			knob.setAttribute('aria-hidden', 'true');
+			row.appendChild(knob);
+
+			update();
+			this.addPopoverUpdate(update);
+		}
+
+		return this.setPart(row, 'libavoidLanes');
+	};
+
+	/**
+	 * Returns the connectors of the switch Separate parallel connectors
+	 * (createAutoRouteLanesRow): the selected cells if they are all
+	 * connectors that can be changed, else an empty array. So the switch is
+	 * not shown with a shape or a label in the selection, nor with a
+	 * connector with editable=0, whose style it would change: as the option
+	 * of the Format panel and Properties (whose selection leaves out cells
+	 * with editable=0, EditorUi.createSelectionState) and the flow rows
+	 * (addSimpleFlowRows).
+	 */
+	InlineToolbar.prototype.getAutoRouteLanesCells = function()
+	{
+		var edges = this.getTargetCells('edge');
+
+		return (this.currentCells != null && edges.length == this.currentCells.length &&
+			this.graph.getEditableCells(edges).length == edges.length) ? edges : [];
+	};
+
+	/**
 	 * Creates the row Opacity (0 to 100 %, opacity) of the given cells: a
 	 * slider of the look with its value; one edit when it is released (see
 	 * InlineToolbar.getOpacity and setOpacity).
@@ -3294,18 +3372,23 @@
 			}
 		}
 
-		// Clear waypoints for connectors with waypoints (Excalidraw edits the
-		// points of lines in place), see createClearWaypointsRow
-		var clear = this.findPart(parts, 'clearWaypoints');
+		// Separate parallel connectors for auto-routed connectors under the
+		// tiles (createAutoRouteLanesRow), then Clear waypoints for connectors
+		// with waypoints (Excalidraw edits the points of lines in place), see
+		// createClearWaypointsRow
+		var rows = [this.findPart(parts, 'libavoidLanes'), this.findPart(parts, 'clearWaypoints')];
 
-		if (clear != null)
+		for (var i = 0; i < rows.length; i++)
 		{
-			if (waypoints == null)
+			if (rows[i] != null)
 			{
-				waypoints = this.createSimpleSection(body, mxResources.get('waypoints'));
-			}
+				if (waypoints == null)
+				{
+					waypoints = this.createSimpleSection(body, mxResources.get('waypoints'));
+				}
 
-			waypoints.appendChild(clear);
+				waypoints.appendChild(rows[i]);
+			}
 		}
 	};
 

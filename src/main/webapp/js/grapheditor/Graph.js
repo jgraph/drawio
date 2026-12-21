@@ -2369,7 +2369,7 @@ Graph.edgeStyles = ['edgeStyle', 'elbow', 'jumpStyle', 'jumpSize', 'startArrow',
 	'flowAnimationType', 'flowAnimationSize', 'flowAnimationCount', 'flowAnimationLoop',
 	'sourcePerimeterSpacing', 'targetPerimeterSpacing', 'fixedPointSpacing', 'curved',
 	'curveGeometry', 'trimCurve', 'linecap', 'linejoin', 'libavoidRouting', 'libavoidSpacing',
-	'libavoidEdgeSpacing',
+	'libavoidLanes', 'libavoidEdgeSpacing',
 	'followTerminals', 'labelPlacement'];
 
 /**
@@ -42346,7 +42346,7 @@ if (typeof mxVertexHandler !== 'undefined')
 			var keys = ['shape', 'curved', 'rounded', 'comic', 'sketch', 'fillWeight', 'hachureGap',
 				'hachureAngle', 'jiggle', 'disableMultiStroke', 'disableMultiStrokeFill', 'fillStyle',
 				'curveFitting', 'simplification', 'comicStyle', 'jumpStyle', 'jumpSize', 'libavoidRouting',
-				'libavoidSpacing', 'libavoidEdgeSpacing'];
+				'libavoidSpacing', 'libavoidLanes', 'libavoidEdgeSpacing'];
 			
 			for (var i = 0; i < keys.length; i++)
 			{
@@ -61639,7 +61639,8 @@ if (typeof mxVertexHandler !== 'undefined')
 		/**
 		 * Resizes a copy of the cell and its descendants in the offscreen graph
 		 * as the mouse up would (see mxVertexHandler.resizeCell) and returns
-		 * the resulting geometries of the descendants as a dictionary and the
+		 * the resulting geometries of the descendants as a dictionary, the
+		 * geometry of the cell in the coordinates of its parent and the
 		 * bounds of the cell in screen coordinates, or null if there is no
 		 * preview.
 		 */
@@ -61738,17 +61739,23 @@ if (typeof mxVertexHandler !== 'undefined')
 			}
 
 			var geo = tmp.model.getGeometry(clone);
+			var geometry = geo.clone();
+			geometry.x -= origin.x;
+			geometry.y -= origin.y;
 
-			return {geometries: geometries, bounds: new mxRectangle(
+			return {geometries: geometries, geometry: geometry, bounds: new mxRectangle(
 				(geo.x + tr.x) * s, (geo.y + tr.y) * s,
 				geo.width * s, geo.height * s)};
 		};
 
 		/**
-		 * Restores the states of the cell and its descendants from the model.
+		 * Restores the states of the cell and its descendants and of the added
+		 * cells of the live preview (see addPreviewGeometries) from the model.
 		 */
 		mxVertexHandler.prototype.resetChildPreview = function()
 		{
+			this.resetPreviewCells();
+
 			if (this.childPreviewShown)
 			{
 				this.childPreviewShown = false;
@@ -61833,8 +61840,121 @@ if (typeof mxVertexHandler !== 'undefined')
 			}
 		};
 
+		/**
+		 * Hook to add the geometries of other cells that the mouse up of a
+		 * resize changes, eg. the routes of connected edges, to the given
+		 * geometries of the live preview, which hold the geometry of the cell
+		 * for the current bounds and those of its previewed descendants (see
+		 * getChildPreview) and are not yet set as Graph.previewGeometries.
+		 * Returns the added cells, which the preview paints with the added
+		 * geometries and restores when it ends (see resetPreviewCells), or
+		 * null. This implementation returns null (as
+		 * Graph.MultiSelectionHandler.addPreviewGeometries).
+		 */
+		mxVertexHandler.prototype.addPreviewGeometries = function(geometries)
+		{
+			return null;
+		};
+
+		/**
+		 * Returns the geometry of the cell for the current bounds of the live
+		 * preview in the coordinates of its parent, as the mouse up resizes it
+		 * (see resizeCell and mxGraph.cellResized), or null. A relative
+		 * geometry, eg. of a port, keeps its fractions and takes the move of
+		 * the resize in its offset, if it has one. The given result of
+		 * getChildPreview may be null.
+		 */
+		mxVertexHandler.prototype.getPreviewGeometry = function(preview)
+		{
+			var geo = this.graph.getCellGeometry(this.state.cell);
+			var bounds = this.unscaledBounds;
+
+			if (geo == null)
+			{
+				return null;
+			}
+			else if (preview != null && preview.geometry != null)
+			{
+				return preview.geometry;
+			}
+			else if (bounds == null)
+			{
+				return null;
+			}
+
+			geo = geo.clone();
+
+			if (!geo.relative)
+			{
+				geo.x = bounds.x;
+				geo.y = bounds.y;
+			}
+			else if (geo.offset != null)
+			{
+				geo.offset = new mxPoint(geo.offset.x + bounds.x - geo.x,
+					geo.offset.y + bounds.y - geo.y);
+			}
+
+			geo.width = bounds.width;
+			geo.height = bounds.height;
+
+			return geo;
+		};
+
+		/**
+		 * Restores the states of the added cells of the live preview (see
+		 * addPreviewGeometries) from the model and redraws their handlers.
+		 */
+		mxVertexHandler.prototype.resetPreviewCells = function()
+		{
+			var cells = this.previewCells;
+			this.previewCells = null;
+
+			if (cells != null && cells.length > 0)
+			{
+				this.invalidatePreviewCells(cells);
+				this.graph.view.validate();
+				this.redrawPreviewCellHandlers(cells);
+			}
+		};
+
+		/**
+		 * Invalidates the given cells that have a state.
+		 */
+		mxVertexHandler.prototype.invalidatePreviewCells = function(cells)
+		{
+			var view = this.graph.view;
+
+			for (var i = 0; cells != null && i < cells.length; i++)
+			{
+				if (view.getState(cells[i]) != null)
+				{
+					view.invalidate(cells[i], true, true);
+				}
+			}
+		};
+
+		/**
+		 * Redraws the handlers of the given cells, eg. of selected edges.
+		 */
+		mxVertexHandler.prototype.redrawPreviewCellHandlers = function(cells)
+		{
+			var csh = this.graph.selectionCellsHandler;
+
+			for (var i = 0; cells != null && i < cells.length; i++)
+			{
+				var handler = csh.getHandler(cells[i]);
+
+				if (handler != null && handler != this)
+				{
+					handler.redraw();
+				}
+			}
+		};
+
 		// Gives the view the geometries of the resized copy while the base
-		// live preview validates the cell and its descendants
+		// live preview validates the cell and its descendants, and those of
+		// the other cells that the mouse up changes (see addPreviewGeometries)
 		var vertexHandlerUpdateLivePreviewChildren = mxVertexHandler.prototype.updateLivePreview;
 
 		mxVertexHandler.prototype.updateLivePreview = function(me)
@@ -61857,8 +61977,31 @@ if (typeof mxVertexHandler !== 'undefined')
 			if (preview != null)
 			{
 				this.bounds = preview.bounds;
-				this.graph.previewGeometries = preview.geometries;
 				this.childPreviewShown = true;
+			}
+
+			// The added cells of the last frame and of this one are painted
+			// again, those of the last only with the model (the base preview
+			// only validates the cell, its descendants and their edges)
+			var cell = this.state.cell;
+			var geometries = (preview != null) ? preview.geometries : new mxDictionary();
+			var geo = this.getPreviewGeometry(preview);
+			var cells = this.previewCells;
+			this.previewCells = null;
+
+			if (geo != null)
+			{
+				geometries.put(cell, geo);
+				this.previewCells = this.addPreviewGeometries(geometries);
+				geometries.remove(cell);
+			}
+
+			this.invalidatePreviewCells(cells);
+			this.invalidatePreviewCells(this.previewCells);
+
+			if (preview != null || this.previewCells != null)
+			{
+				this.graph.previewGeometries = geometries;
 
 				try
 				{
@@ -61873,6 +62016,9 @@ if (typeof mxVertexHandler !== 'undefined')
 			{
 				vertexHandlerUpdateLivePreviewChildren.apply(this, arguments);
 			}
+
+			this.redrawPreviewCellHandlers(cells);
+			this.redrawPreviewCellHandlers(this.previewCells);
 		};
 
 		// Restores the states before the resize is applied

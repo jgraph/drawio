@@ -1284,9 +1284,10 @@
 	 * @param {Array<{id,source,target,sourcePoint?,targetPoint?,
 	 *        sourceConstraint?,targetConstraint?,
 	 *        sourcePoints?,targetPoints?,sourceSides?,targetSides?,
-	 *        sourceJetty?,targetJetty?,edgeSpacing?}>} edges
+	 *        sourceJetty?,targetJetty?,edgeSpacing?,order?}>} edges
 	 *        Edges referencing vertex ids. edgeSpacing puts the edge in a lane
-	 *        (see opts.edgeSpacing). An end may instead be a DANGLING free
+	 *        (see opts.edgeSpacing); order (a number, lower is older) gives
+	 *        the side of its lane. An end may instead be a DANGLING free
 	 *        point — sourcePoint/targetPoint {x,y} in absolute coords, used when
 	 *        that terminal has no vertex (an unconnected endpoint): it routes to
 	 *        a plain Point ConnEnd (no shape, no direction), matching the
@@ -1327,8 +1328,12 @@
 	 *        that one: segments of different connectors that would lie on top
 	 *        of each other are nudged apart by that distance (the largest of the
 	 *        solve; it replaces idealNudgingDistance, turns nudgeShapeSegments
-	 *        on and orders the connectors by id, also those without lanes in
-	 *        the same solve), and a straight route of a connector in a lane
+	 *        on and orders the connectors from the youngest to the oldest, by
+	 *        order, then id, also those without lanes in the same solve, so
+	 *        that the older lanes lie left or above the younger ones). libavoid
+	 *        spreads the lanes of a shared segment evenly on both sides of the
+	 *        line they share: two lie half the distance off it, the middle one
+	 *        of three on it. A straight route of a connector in a lane
 	 *        that libavoid nudged off the line between its ends keeps its lane
 	 *        as two waypoints (laneWaypoints). Without lanes in the solve the
 	 *        routes are as before.
@@ -1379,14 +1384,28 @@
 			nudge = laneNudge;
 
 			// libavoid puts the first connector of a group of lanes on the
-			// right or bottom: in the order of the ids, so that the lanes do not
-			// depend on the order in which the connectors are given
+			// right or bottom: the youngest first (order, then id; without an
+			// order the oldest), so that the younger ones lie right or below
+			// the older ones and the lanes do not depend on the order in which
+			// the connectors are given
+			var age = function(e)
+			{
+				return (e != null && typeof e.order === 'number' && isFinite(e.order)) ? e.order : -Infinity;
+			};
+
 			edges = edges.slice().sort(function(a, b)
 			{
+				var d = age(b) - age(a);
+
+				if (d < 0 || d > 0)
+				{
+					return d;
+				}
+
 				var ia = (a != null) ? String(a.id) : '';
 				var ib = (b != null) ? String(b.id) : '';
 
-				return (ia < ib) ? -1 : ((ia > ib) ? 1 : 0);
+				return (ia < ib) ? 1 : ((ia > ib) ? -1 : 0);
 			});
 		}
 

@@ -94,6 +94,15 @@ EditorUi = function(editor, container, lightbox)
 		var edgeStyleIgnored = false;
 		
 		// Note: Everything that is not in styles is ignored (styles is augmented below)
+		/**
+		 * Returns true while the default style of connectors is pinned by
+		 * setDefaultStyle: style changes do not update it.
+		 */
+		this.isEdgeStyleIgnored = function()
+		{
+			return edgeStyleIgnored;
+		};
+
 		this.setDefaultStyle = function(cell)
 		{
 			try
@@ -6904,6 +6913,210 @@ EditorUi.prototype.getImageForEdgeStyle = function(style)
 	}
 
 	return result;
+};
+
+/**
+ * Returns whether the given cells are connectors that are all auto-routed
+ * (libavoidRouting=1 in their styles) with the routing loaded: the selection
+ * of the switch Separate parallel connectors (libavoidLanes) in the popover
+ * Waypoints of the inline toolbar, the Format panel and Properties.
+ */
+EditorUi.prototype.isAutoRoutedEdges = function(cells)
+{
+	var graph = this.editor.graph;
+
+	if (typeof LibavoidRouting === 'undefined' || cells == null || cells.length == 0)
+	{
+		return false;
+	}
+
+	for (var i = 0; i < cells.length; i++)
+	{
+		if (!graph.model.isEdge(cells[i]) || mxUtils.getValue(
+			graph.getCurrentCellStyle(cells[i]), 'libavoidRouting', null) != '1')
+		{
+			return false;
+		}
+	}
+
+	return true;
+};
+
+/**
+ * Returns '1' if all the given connectors are in lanes (libavoidLanes=1, see
+ * LibavoidRouting.edgeSpacingFor), '0' if none is and null for both. As
+ * there, a style without libavoidLanes whose libavoidEdgeSpacing is a
+ * positive number is in lanes: the released 33.0.4 to 33.0.6 turned them on
+ * with the distance alone. Read here, not by edgeSpacingFor, as the
+ * extensions may be of another release for a while after one.
+ */
+EditorUi.prototype.getAutoRouteLanes = function(edges)
+{
+	var graph = this.editor.graph;
+	var result = null;
+
+	for (var i = 0; i < edges.length; i++)
+	{
+		var style = graph.getCurrentCellStyle(edges[i]);
+		var lanes = mxUtils.getValue(style, 'libavoidLanes', null);
+		var spacing = parseFloat(mxUtils.getValue(style, 'libavoidEdgeSpacing', null));
+		var value = (lanes == '1' || (lanes == null && isFinite(spacing) &&
+			spacing > 0)) ? '1' : '0';
+
+		if (i > 0 && value != result)
+		{
+			return null;
+		}
+
+		result = value;
+	}
+
+	return result;
+};
+
+/**
+ * Whether the connectors that this editor auto-routes get libavoidLanes=1
+ * (Separate parallel connectors, addAutoRouteLanes), in every theme (the
+ * driver, 20 December 2026: "bei allen themes neu für den edge style
+ * "auto-route around shapes" den "separate parallel connectors" style
+ * defaultmässig einschalten"): Auto-route of Waypoints in the inline
+ * toolbar, the Format panel and the menu (also the dropdown of the toolbar
+ * of Classic for new connectors, addAutoRouteLanesToCurrentStyle), and in
+ * Fusion its new right-angled connectors and Route around shapes. It only
+ * adds the key to the styles where this editor turns Auto-route on: the
+ * routes depend on the styles alone, never on the theme, so a diagram that
+ * is opened keeps its routes, and a 0 of the user stays.
+ */
+EditorUi.prototype.isAutoRouteLanesDefault = function()
+{
+	return true;
+};
+
+/**
+ * Writes libavoidLanes=1 into the styles of the given connectors whose styles
+ * have no libavoidLanes (a 0 of the user stays) if isAutoRouteLanesDefault, in
+ * the current update of the model. Returns the connectors that it changed.
+ */
+EditorUi.prototype.addAutoRouteLanes = function(edges)
+{
+	var graph = this.editor.graph;
+	var changed = [];
+
+	if (edges != null && this.isAutoRouteLanesDefault())
+	{
+		for (var i = 0; i < edges.length; i++)
+		{
+			if (graph.model.isEdge(edges[i]) && mxUtils.getValue(
+				graph.getCurrentCellStyle(edges[i]), 'libavoidLanes', null) == null)
+			{
+				changed.push(edges[i]);
+			}
+		}
+
+		if (changed.length > 0)
+		{
+			graph.setCellStyles('libavoidLanes', '1', changed);
+		}
+	}
+
+	return changed;
+};
+
+/**
+ * Returns true while the default style of connectors is pinned (Set as
+ * Default Style), so that style changes do not update it. The editor sets
+ * its own in the constructor.
+ */
+EditorUi.prototype.isEdgeStyleIgnored = function()
+{
+	return false;
+};
+
+/**
+ * After Auto-route of the menu Waypoints (force: nothing was selected),
+ * writes libavoidLanes=1 into the style of new connectors (currentEdgeStyle)
+ * if isAutoRouteLanesDefault, the pick updated that style and it auto-routes
+ * them (libavoidRouting=1) without libavoidLanes (a 0 of the user stays).
+ * The pick updates it with nothing selected (the dropdown of the toolbar of
+ * Classic) and, with selected connectors, as the sticky default style
+ * (updateDefaultStyle), never while it is pinned (isEdgeStyleIgnored), as
+ * copyCellStyles in styleChanged. Only the style of connectors gets the key
+ * (copyCellStyles would also write it into currentVertexStyle); the
+ * styleChanged with no keys updates the toolbar, and with force it saves
+ * the style (getPersistedEdgeStyle in diagramly) as the pick does; the
+ * sticky style is not saved. Returns true if it wrote the key.
+ */
+EditorUi.prototype.addAutoRouteLanesToCurrentStyle = function(force)
+{
+	var style = this.editor.graph.currentEdgeStyle;
+
+	if (style != null && (force || this.updateDefaultStyle) && !this.isEdgeStyleIgnored() &&
+		this.isAutoRouteLanesDefault() && style['libavoidRouting'] == '1' &&
+		style['libavoidLanes'] == null)
+	{
+		style['libavoidLanes'] = '1';
+		this.fireEvent(new mxEventObject('styleChanged', 'keys', [],
+			'values', [], 'cells', [], 'force', force));
+
+		return true;
+	}
+
+	return false;
+};
+
+/**
+ * Switches the lanes of the given auto-routed connectors on (libavoidLanes=1)
+ * or off (0) in one step that routes them (styleChanged, which the routing
+ * listens to, see LibavoidRouting.collectRestyled). A connector that leaves
+ * its lane leaves room for the others as a deleted one does
+ * (LibavoidRouting.rerouteRemovedLanes): the connectors in lanes next to it
+ * spread again in the same step, one left of two back onto the line.
+ */
+EditorUi.prototype.setAutoRouteLanes = function(edges, on)
+{
+	var graph = this.editor.graph;
+	var value = (on) ? '1' : '0';
+	var regions = [];
+
+	// The regions are read before the change, while the connectors are still
+	// in their lanes (getLaneRegion is null for a connector without lanes).
+	// Not where the routing finds the lanes left by a style edit itself
+	// (getDepartedLaneRegion, on styleChanged), which would solve them twice.
+	if (!on && typeof LibavoidRouting !== 'undefined' &&
+		typeof LibavoidRouting.getDepartedLaneRegion !== 'function' &&
+		typeof LibavoidRouting.getLaneRegion === 'function' &&
+		typeof LibavoidRouting.rerouteLanesIn === 'function')
+	{
+		for (var i = 0; i < edges.length; i++)
+		{
+			var region = LibavoidRouting.getLaneRegion(graph, edges[i],
+				[graph.model.getTerminal(edges[i], true),
+				graph.model.getTerminal(edges[i], false)]);
+
+			if (region != null)
+			{
+				regions.push(region);
+			}
+		}
+	}
+
+	graph.model.beginUpdate();
+
+	try
+	{
+		graph.setCellStyles('libavoidLanes', value, edges);
+		this.fireEvent(new mxEventObject('styleChanged', 'keys', ['libavoidLanes'],
+			'values', [value], 'cells', edges));
+
+		if (regions.length > 0)
+		{
+			LibavoidRouting.rerouteLanesIn(graph, regions, []);
+		}
+	}
+	finally
+	{
+		graph.model.endUpdate();
+	}
 };
 
 /**

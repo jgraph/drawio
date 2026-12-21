@@ -161,6 +161,66 @@
 
 			   	return sb.createVertexTemplateFromCells([bg], bg.geometry.width, bg.geometry.height, 'Mobile Device Container');
 			}),
+			this.addEntry(dt + 'desktop app application client window container', function()
+		   	{
+			    var bg = new mxCell('',
+			    		new mxGeometry(0, 0, w * 2.4, h * 1.6), 'shape=mxgraph.c4.desktopAppContainer;whiteSpace=wrap;html=1;boundedLbl=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;metaEdit=1;resizable=0;strokeColor=#118ACD;strokeColor2=#0E7DAD;points=[[0.5,0,0],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.5,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];');
+		    	bg.vertex = true;
+		    	bg.setValue(mxUtils.createXmlDocument().createElement('object'));
+		    	bg.setAttribute('placeholders', '1');
+		        bg.setAttribute('c4Name', 'Container name');
+		        bg.setAttribute('c4Type', 'Container');
+		        bg.setAttribute('c4Technology', 'e.g. C#, WPF, Electron etc.');
+		        bg.setAttribute('c4Description', 'Description of desktop app container role/responsibility.');
+		    	bg.setAttribute('label', '<font style="font-size: 16px"><b>%c4Name%</b></font><div>[%c4Type%:&nbsp;%c4Technology%]</div><br><div><font style="font-size: 11px"><font color="#E6E6E6">%c4Description%</font></div>');
+
+			   	return sb.createVertexTemplateFromCells([bg], bg.geometry.width, bg.geometry.height, 'Desktop App Container');
+			}),
+			this.addEntry(dt + 'console app application server terminal command line container', function()
+		   	{
+			    var bg = new mxCell('',
+			    		new mxGeometry(0, 0, w * 2.4, h * 1.2), 'shape=mxgraph.c4.consoleAppContainer;whiteSpace=wrap;html=1;boundedLbl=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;metaEdit=1;resizable=0;strokeColor=#0E7DAD;strokeColor2=#ffffff;' + pts);
+		    	bg.vertex = true;
+		    	bg.setValue(mxUtils.createXmlDocument().createElement('object'));
+		    	bg.setAttribute('placeholders', '1');
+		        bg.setAttribute('c4Name', 'Container name');
+		        bg.setAttribute('c4Type', 'Container');
+		        bg.setAttribute('c4Technology', 'e.g. Java, Go etc.');
+		        bg.setAttribute('c4Description', 'Description of console app container role/responsibility.');
+		    	bg.setAttribute('label', '<font style="font-size: 16px"><b>%c4Name%</b></font><div>[%c4Type%:&nbsp;%c4Technology%]</div><br><div><font style="font-size: 11px"><font color="#E6E6E6">%c4Description%</font></div>');
+
+			   	return sb.createVertexTemplateFromCells([bg], bg.geometry.width, bg.geometry.height, 'Console App Container');
+			}),
+			this.addEntry(dt + 'blob store bucket object content storage container', function()
+		   	{
+			    var bg = new mxCell('',
+			    		new mxGeometry(0, 0, w * 2.4, h * 1.2), 'shape=mxgraph.c4.blobStoreContainer;size=10;taper=0.1;whiteSpace=wrap;html=1;boundedLbl=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;metaEdit=1;resizable=0;strokeColor=#0E7DAD;points=[[0.5,0,0],[1,0.1,0],[0.975,0.25,0],[0.95,0.5,0],[0.925,0.75,0],[0.5,1,0],[0.075,0.75,0],[0.05,0.5,0],[0.025,0.25,0],[0,0.1,0]];');
+		    	bg.vertex = true;
+		    	bg.setValue(mxUtils.createXmlDocument().createElement('object'));
+		    	bg.setAttribute('placeholders', '1');
+		        bg.setAttribute('c4Name', 'Container name');
+		        bg.setAttribute('c4Type', 'Container');
+		        bg.setAttribute('c4Technology', 'e.g. Amazon S3, Azure Blob Storage etc.');
+		        bg.setAttribute('c4Description', 'Description of blob store container role/responsibility.');
+		    	bg.setAttribute('label', '<font style="font-size: 16px"><b>%c4Name%</b></font><div>[%c4Type%:&nbsp;%c4Technology%]</div><br><div><font style="font-size: 11px"><font color="#E6E6E6">%c4Description%</font></div>');
+
+			   	return sb.createVertexTemplateFromCells([bg], bg.geometry.width, bg.geometry.height, 'Blob Store Container');
+			}),
+			this.addEntry(dt + 'file system folder directory storage container', function()
+		   	{
+			    var bg = new mxCell('',
+			    		new mxGeometry(0, 0, w * 2.4, h * 1.3), 'shape=folder;tabWidth=80;tabHeight=14;tabPosition=left;rounded=1;absoluteArcSize=1;arcSize=12;whiteSpace=wrap;html=1;boundedLbl=1;labelBackgroundColor=none;fillColor=#23A2D9;fontSize=12;fontColor=#ffffff;align=center;metaEdit=1;resizable=0;strokeColor=#0E7DAD;points=[[0,0,0,46,0],[0.5,0,0,0,14],[0.75,0,0,0,14],[1,0.25,0],[1,0.5,0],[1,0.75,0],[0.75,1,0],[0.5,1,0],[0.25,1,0],[0,0.75,0],[0,0.5,0],[0,0.25,0]];');
+		    	bg.vertex = true;
+		    	bg.setValue(mxUtils.createXmlDocument().createElement('object'));
+		    	bg.setAttribute('placeholders', '1');
+		        bg.setAttribute('c4Name', 'Container name');
+		        bg.setAttribute('c4Type', 'Container');
+		        bg.setAttribute('c4Technology', 'e.g. NFS, local disk etc.');
+		        bg.setAttribute('c4Description', 'Description of file system container role/responsibility.');
+		    	bg.setAttribute('label', '<font style="font-size: 16px"><b>%c4Name%</b></font><div>[%c4Type%:&nbsp;%c4Technology%]</div><br><div><font style="font-size: 11px"><font color="#E6E6E6">%c4Description%</font></div>');
+
+			   	return sb.createVertexTemplateFromCells([bg], bg.geometry.width, bg.geometry.height, 'File System Container');
+			}),
 			this.addEntry(dt + 'component', function()
 		   	{
 			    var bg = new mxCell('', 

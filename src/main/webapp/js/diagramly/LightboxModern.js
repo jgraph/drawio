@@ -153,8 +153,6 @@ LightboxModern.icons = (function()
 		// Open in New Window: a window with an arrow (openApp is Open in draw.io)
 		external: icon('<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/>' +
 			'<path d="M3.5 8.5h17M10.5 16l4-4M11 12h3.5v3.5"/>'),
-		// A compass (Explore of the Share menu)
-		explore: icon('<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
 		fit: icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
 		fullscreen: icon('<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/>'),
 		globe: icon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 ' +
@@ -3023,14 +3021,15 @@ LightboxModern.prototype.createMoreMenu = function()
 
 /**
  * Returns the entries of the Share menu, as the Share menu of the MCP viewer:
- * Copy link, Copy as image and Export... under the caption Share, Explore
- * under Present, each with an icon and a hint of what it does. An entry that
- * cannot be used here stays in the menu, greyed, with the reason as its hint
- * (disabled). Copy as image and Export... are shown where image export is
- * (isModernLightboxExportEnabled), Export... also not where the export is hidden
- * (isExportEntryEnabled), Explore with the explorer (Editor.forceExplore).
- * Each entry is {caption} or {label, icon, hint, disabled, fn}, where fn gets
- * the Share button that opened the menu.
+ * Copy link, Copy as image and Export... under the caption Share, each with
+ * an icon and a hint of what it does (no Explore and no caption Present since
+ * 20 December 2026, the driver: "explore im lightbox share menu entfernen").
+ * An entry that cannot be used here stays in the menu, greyed, with the
+ * reason as its hint (disabled). Copy as image and Export... are shown where
+ * image export is (isModernLightboxExportEnabled), Export... also not where
+ * the export is hidden (isExportEntryEnabled). Each entry is {caption} or
+ * {label, icon, hint, disabled, fn}, where fn gets the Share button that
+ * opened the menu.
  */
 LightboxModern.prototype.getShareEntries = function()
 {
@@ -3065,20 +3064,6 @@ LightboxModern.prototype.getShareEntries = function()
 				this.showExportDialog(btn);
 			})});
 		}
-	}
-
-	if (typeof ForceExplorer !== 'undefined' && Editor.forceExplore &&
-		typeof ui.getExploreCell === 'function')
-	{
-		var cell = ui.getExploreCell(null, true);
-		entries.push({caption: mxResources.get('present')});
-
-		entries.push({label: mxResources.get('explore'), icon: LightboxModern.icons.explore,
-			hint: mxResources.get((cell != null) ? 'exploreHint' : 'noConnectionsHint'),
-			disabled: cell == null, fn: mxUtils.bind(this, function(btn)
-		{
-			this.explore(btn);
-		})});
 	}
 
 	return entries;
@@ -3186,22 +3171,6 @@ LightboxModern.prototype.showExportDialog = function(anchor)
 };
 
 /**
- * Opens Explore at the shape with the most connections and gives the focus
- * back to the given button when it closes (see updateExploring).
- */
-LightboxModern.prototype.explore = function(opener)
-{
-	var cell = this.ui.getExploreCell(null, true);
-
-	if (cell != null)
-	{
-		this.hidePopover(true);
-		this.exploreOpener = opener;
-		Graph.exploreFromCell(this.graph, cell);
-	}
-};
-
-/**
  * Hides the bars while Explore is open, which has its bars in their places
  * (Back, the title, the select of the shape and Close at the top, the zoom
  * at the bottom right; see updateExploring).
@@ -3225,12 +3194,9 @@ LightboxModern.prototype.installExploreListener = function()
 };
 
 /**
- * Hides the bars and the popover while Explore is open and shows them when it
- * closes. The explorer gives the focus back before the bars are shown, which
- * fails on the hidden Share button and leaves the focus in the explorer,
- * whose container is removed after its closing animation. So the button that
- * opened it gets the focus here if the focus is in the closing explorer or
- * nowhere.
+ * Hides the bars and the popover while Explore is open (from the action of a
+ * link, see Graph.handleCustomLink; Share has no Explore) and shows them when
+ * it closes.
  */
 LightboxModern.prototype.updateExploring = function()
 {
@@ -3241,7 +3207,6 @@ LightboxModern.prototype.updateExploring = function()
 		if (exploring)
 		{
 			this.hidePopover();
-			this.explorer = ForceExplorer.active;
 		}
 
 		this.root.classList.toggle('geSmLbExploring', exploring);
@@ -3250,19 +3215,6 @@ LightboxModern.prototype.updateExploring = function()
 		{
 			// The window may have changed while the bars were hidden
 			this.updateLayout();
-			var opener = this.exploreOpener;
-			var explorer = this.explorer;
-			var active = document.activeElement;
-			this.exploreOpener = null;
-			this.explorer = null;
-
-			if (opener != null && opener.offsetParent != null &&
-				(active == null || active == document.body ||
-				(explorer != null && explorer.container != null &&
-				explorer.container.contains(active))))
-			{
-				opener.focus();
-			}
 		}
 	}
 };
@@ -3837,15 +3789,20 @@ LightboxModern.prototype.edit = function()
 };
 
 /**
- * Opens a copy of the diagram in a new editor window (a new tab), which
- * shows it with the pop effect of the MCP viewer's Open in draw.io (not with
- * reduced motion, see App.popInCells).
+ * Opens a copy of the diagram in a new editor window (a new tab) as the MCP
+ * viewer's Open in draw.io: a #create= link with the compressed diagram and
+ * the effect pop (Editor.editAsCreateLink), which the editor keeps in its
+ * URL, so that it shows the pop (not with reduced motion, see
+ * App.popInCells) and a refresh shows the diagram with the pop again
+ * (driver, 20 December 2026). A diagram too long for the link opens as the
+ * copy that keeps the diagram in the session of its tab until the first
+ * change (keepHash of Editor.editAsNew).
  */
 LightboxModern.prototype.openCopy = function()
 {
 	var ui = this.ui;
 	var pageId = (ui.currentPage != null) ? ui.currentPage.getId() : null;
-	ui.editor.editAsNew(ui.getEditBlankXml(), null, null, pageId, 'pop');
+	ui.editor.editAsCreateLink(ui.getEditBlankXml(), null, pageId, 'pop');
 };
 
 /**

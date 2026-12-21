@@ -2081,9 +2081,12 @@ Editor.prototype.getEditBlankUrl = function(params)
  * Opens the given XML in a new editor window with the optional title, in the
  * lightbox if lightbox is true, on the page with the given ID. effect is the
  * effect of the editor when it shows the diagram (pop, see the client mode of
- * App.start).
+ * App.start). If keepHash is true, the editor keeps the diagram until the
+ * first change, so that a refresh before shows it again (the copies of the
+ * new lightbox and viewer, see keepFileInHash in the editor of the app,
+ * which keeps it in the session of the tab, not in the URL).
  */
-Editor.prototype.editAsNew = function(xml, title, lightbox, pageId, effect)
+Editor.prototype.editAsNew = function(xml, title, lightbox, pageId, effect, keepHash)
 {
 	var p = (title != null) ? '?title=' + encodeURIComponent(title) : '';
 	
@@ -2104,6 +2107,11 @@ Editor.prototype.editAsNew = function(xml, title, lightbox, pageId, effect)
 	if (effect != null)
 	{
 		p += ((p.length > 0) ? '&' : '?') + 'effect=' + encodeURIComponent(effect);
+	}
+
+	if (keepHash)
+	{
+		p += ((p.length > 0) ? '&' : '?') + 'keepHash=1';
 	}
 	
 	if (!navigator.standalone &&

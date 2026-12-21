@@ -3653,7 +3653,8 @@ EditorUi.prototype.updateTabContainer = function()
 	
 		// The menu of the pages after the insert tab, also in the previous look of
 		// Simple, where it replaces the Pages button of the toolbar while the tabs
-		// are shown (SimpleClassic.js); Fusion has All Pages (SimplePages.js)
+		// are shown (SimpleClassic.js); Fusion has no menu tab (Pages of the right
+		// panel, SimplePages.js)
 		if (Editor.currentTheme != 'simple' || Editor.isSimpleClassic()) // SIMPLE-CLASSIC
 		{
 			this.pageMenuTab = this.createPageMenuTab();
@@ -3818,7 +3819,7 @@ EditorUi.prototype.updateTabContainer = function()
 
 		// The tab of the current page entirely in view between the arrows,
 		// which the check may have shown. Overrides that add controls to the
-		// bar after this (All Pages of Fusion, the zoom of Minimal) call
+		// bar after this (the zoom of Minimal) call
 		// scrollToPage again once they are in place.
 		if (activeTab != null)
 		{

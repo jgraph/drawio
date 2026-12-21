@@ -1,3 +1,65 @@
+21-DEC-2026: 33.0.7
+
+- Fusion: Show in toolbar of Draw on by default (#2417)
+- simple-modern: action-names and resource-case-duplicates green on dev again (#2403 of dev-ga, after #2307) (#2429)
+- simple-modern selection-arrows: read the fade of the arrows in the task of the selection (red in bundle bpnh)
+- Orthogonal Routing: lanes only with libavoidLanes=1 (off by default), in their natural order (#2447)
+- Orthogonal Routing: fixes of Codex's review of #2445 (lanes, plain solve, compat check) (#2453)
+- Orthogonal Routing: the plain solve and the solve of the lanes apart in one place (getPlainInput), lane keys only as lane input (#2456)
+- New Lightbox and viewer: Edit opens a copy that keeps the diagram in the hash until its first change (#2443)
+- New Lightbox and viewer: the copy keeps its diagram in the session of the tab, not in the URL; Publish › Link of a file without a storage makes a copy (Claude on #2445) (#2457)
+- Publish › Link: a diagram opened from a URL (#U) links to that URL again (Claude on #2445) (#2458)
+- Fusion: Position, Background and Border color on the first level of the Text tab (#2459)
+- Fusion: Pages is always the last host of the rail, the page bar has no All Pages, Page tabs in ⋯ of Pages (#2462)
+- New Lightbox: no Explore in the Share menu (#2460)
+- simple-modern: the run ends after a test that threw before closing its server (#2476)
+- Orthogonal Routing: lanes on both sides of their line, and an edge moves another one only where both are in lanes (#2478)
+- Fusion: the button of the pages beside File on phones shows the four squares (#2481)
+- Orthogonal Routing: the switch Separate parallel connectors in the popover, the Format panel and Properties, on in Fusion where it auto-routes (#2483)
+- Orthogonal Routing: the move preview keeps a frame with lanes under 16 ms (Bravo 339) (#2477)
+- Orthogonal Routing lanes: review fixes of #2478 (lanes left are solved as lanes, maxLaneEdges, lanes off, layout containers, stable sides, hulls) (#2479)
+- shell-structure and tab-rename-narrow-fusion: Pages in the rail and the page bar without All Pages (#2462, red in bundle bbwb)
+- Orthogonal Routing: a resize with a handle previews the routes of the connected edges (#2472)
+- New Lightbox and viewer: Open in draw.io opens a #create= link as the MCP viewer, so a refresh pops the diagram in again (#2490)
+- Orthogonal Routing: Auto-route turns Separate parallel connectors on in every theme, also for new connectors from Classic's toolbar (#2489)
+- Orthogonal Routing: Spacing of the lanes (libavoidEdgeSpacing) under Properties, right after Separate parallel connectors (#2492)
+- New Lightbox and viewer: a diagram that cannot be encoded for the #create= link opens the copy (follow-up to #2490) (#2494)
+- Fusion on phones: the sheet of the pages switches between List view and Grid view (#2493)
+- libavoid-lane-edits checks its arguments, libavoid-compat runs new-connector checks by their whole names (#2478, red in bundle bfmj)
+- Fusion on phones, the sheet of the pages: fixes from Codex's review of #2493 (#2495)
+- Release skill: current menus, themes and public deploy, lessons from 33.0.6
+- Release skill: the sign-in paths answer on preprod too
+- selfhost-server and selfhost-network: workerd-pin checks the workerd that the suite runs, also where its dependencies come through NODE_PATH (red in bundle b5um) (#2497)
+- Release skill: section 1 of deep-checks.md as rules, without the diary
+- Release skill: each topic in one place
+- Release skill: reload after resizing a hidden pane
+- Fusion on phones, the sheet of the pages: its menus close at once when another page becomes current, … stays open (Codex's second review of #2493) (#2500)
+- Sentence case: the public URL option of Embed HTML and Publish link has a resource of its own, line-menus finds Line end by its key (red in bundle b5um) (#2501)
+- Publish skill: the copy of ~/.claude/skills/drawio-github-publish, unchanged
+- Publish skill: run from the checkout it is in
+- Release skill: the helper scripts of a release run
+- Release and publish scripts: fixes from the review of #2502
+- Orthogonal Routing: the switch Separate parallel connectors of the popover only for connectors that can be changed, as in the Format panel (Codex's review of #2483)
+- selfhost-contract: no-new-privileges only where Docker allows it
+- selfhost-contract: the probe of no-new-privileges only for the exec refusal, never on GitHub Actions, with Docker's error
+- Updates DOMPurify from 3.5.1 to 3.5.2 (#2505)
+- Tests red on dev (bundle b4rw): texts by their keys after Fusion 2.0, the stepper of the Opacity twin, #2501 (#2504)
+- Fusion on phones: the Shapes button at the bottom left is a split button, the shape inserted last with one tap and the arrow to the Shapes sheet (#2506)
+- Stops logging errors of a hybrid app's script that expects cordova in the page
+- Handles a timeout or error of remoteInvoke without an error function
+- Records the client error log groups of 21 December 2026
+- cf-headers: Cloudflare checks every write with dry_run=true before the first one
+- Workers: per-version preview URLs off on every worker of the repo
+- Rate limiters on the stable [[ratelimits]] binding (channel-router, generate3, icon-search2, ws)
+- cf-headers: a dry run's answer no longer decides whether it wrote; the ruleset version does
+- Tests remoteInvoke without an error function
+- Adds desktop app, console app, blob store and file system containers to the C4 palette [jgraph/drawio#5245]
+- Fusion tests: generate-places and tablet-zoom-bar expect the layout of #2462, Pages the last host of the rail and no All Pages in the page bar (red in the Merge-Test of #2445) (#2514)
+- Keeps the tab point of the File System Container on its tab at every width
+- Fusion: the squares of the pages after Redo wherever the rail is hidden, so All pages is on the screen with the default settings (clears Claude's review finding of #2445) (#2507)
+- Fusion: the squares of the pages beside the page bar give way where the top bar has no room for them (Codex's review of #2507) (#2515)
+- Parallel connectors that 33.0.4 to 33.0.6 saved apart stay in their lanes when they are routed again (Claude Code Review of #2516)
+
 20-DEC-2026: 33.0.6
 
 - selfhost-network, selfhost-server: see the refusals of workerd 1.20261210.1

@@ -2552,6 +2552,36 @@
         {
     		return mxUtils.getValue(state.style, mxConstants.STYLE_EDGE, null) == 'entityRelationEdgeStyle';
         }},
+		// Separate parallel connectors (libavoidLanes) of auto-routed
+		// connectors, as the switch in Waypoints of the inline toolbar and the
+		// option of the Format panel: one step that routes them, 1 or 0
+		// (EditorUi.setAutoRouteLanes). dispKey and dispHint are the resources
+		// of its label and tooltip, dispName stays the English name (Edit Style)
+		{name: 'libavoidLanes', dispName: 'Separate parallel connectors', dispKey: 'separateParallelConnectors',
+			dispHint: 'separateParallelConnectorsHint', type: 'bool', defVal: false, isVisible: function(state, format)
+		{
+			return state.vertices.length == 0 && format.editorUi.isAutoRoutedEdges(state.edges);
+		}, getValue: function(state, format)
+		{
+			return (format.editorUi.getAutoRouteLanes(state.edges) == '1') ? '1' : '0';
+		}, valueChanged: function(newVal, input, state, format)
+		{
+			format.editorUi.setAutoRouteLanes(state.edges, newVal == '1');
+		}},
+		// Distance of the lanes (libavoidEdgeSpacing, model px) of auto-routed
+		// connectors whose lanes are on, right after their switch. defVal is
+		// LibavoidRouting.defaultEdgeSpacing, an empty field removes the key
+		// (clearToDefault) and min and max are the range of the routing, which
+		// takes the default for a value that is no number or not above 0
+		// (LibavoidRouting.edgeSpacingFor). The edit fires styleChanged, so
+		// the routing re-routes the lanes in the same step of Undo
+		{name: 'libavoidEdgeSpacing', dispName: 'Spacing', dispKey: 'spacing',
+			dispHint: 'parallelConnectorSpacingHint', type: 'int', min: 1, max: 999,
+			defVal: 14, clearToDefault: true, isVisible: function(state, format)
+		{
+			return state.vertices.length == 0 && format.editorUi.isAutoRoutedEdges(state.edges) &&
+				format.editorUi.getAutoRouteLanes(state.edges) == '1';
+		}},
         {name: 'fillOpacity', dispName: 'Fill opacity', type: 'int', min: 0, max: 100, defVal: 100},
         {name: 'strokeOpacity', dispName: 'Stroke opacity', type: 'int', min: 0, max: 100, defVal: 100},
         {name: 'startFill', dispName: 'Start fill', type: 'bool', defVal: true},
@@ -6130,6 +6160,65 @@
 	};
 
 	/**
+	 * Returns the text of key with params, a resource of its own for a label
+	 * that code joined of the resources in parts before (written in sentence
+	 * case, which a join cannot be), or fallback, the join of before, where
+	 * the resources of a configuration (Editor.configure) give a text for one
+	 * of parts in the current language and none for key, so that existing
+	 * configurations keep their texts there. Resources passed in params are
+	 * shown either way.
+	 */
+	Editor.getComposedResource = function(key, params, parts, fallback)
+	{
+		if (!Editor.isCustomResource(key))
+		{
+			for (var i = 0; i < parts.length; i++)
+			{
+				if (Editor.isCustomResource(parts[i]))
+				{
+					return fallback;
+				}
+			}
+		}
+
+		return mxResources.get(key, params, fallback);
+	};
+
+	/**
+	 * Returns true if Editor.customResources give a text for key in the
+	 * current language that Editor.applyCustomResources applies.
+	 */
+	Editor.isCustomResource = function(key)
+	{
+		var value = (Editor.customResources != null) ?
+			Editor.resolveCustomResource(Editor.customResources[key]) : null;
+
+		return typeof value === 'string' && value.indexOf('<') < 0;
+	};
+
+	/**
+	 * Returns the given value of Editor.customResources for the current
+	 * language: the value itself, or of a value with one entry per language
+	 * the entry of the lowercase current language, of the part before the
+	 * dash (eg. de for de-ch) or main, in this order.
+	 */
+	Editor.resolveCustomResource = function(value)
+	{
+		if (value != null && typeof value === 'object')
+		{
+			var lan = (mxClient.language != null) ?
+				mxClient.language.toLowerCase() : null;
+			var dash = (lan != null) ? lan.indexOf('-') : -1;
+
+			value = ((lan != null) ? value[lan] : null) ||
+				((dash > 0) ? value[lan.substring(0, dash)] : null) ||
+				value['main'];
+		}
+
+		return value;
+	};
+
+	/**
 	 * The resource keys that one name per command renamed (17 December 2026,
 	 * docs/fusion-glossary.md) and the keys that show their names now, so that
 	 * the texts of existing configurations for the old keys are kept. Not here
@@ -6165,28 +6254,16 @@
 
 	/**
 	 * Applies Editor.customResources to mxResources, see Editor.configure.
-	 * Values with one entry per language are resolved using the lowercase
-	 * current language, the part before the dash (eg. de for de-ch) or
-	 * main, in this order.
+	 * Values with one entry per language are resolved by
+	 * Editor.resolveCustomResource.
 	 */
 	Editor.applyCustomResources = function()
 	{
 		if (Editor.customResources != null)
 		{
-			var lan = (mxClient.language != null) ?
-				mxClient.language.toLowerCase() : null;
-			var dash = (lan != null) ? lan.indexOf('-') : -1;
-
 			for (var key in Editor.customResources)
 			{
-				var value = Editor.customResources[key];
-
-				if (value != null && typeof value === 'object')
-				{
-					value = ((lan != null) ? value[lan] : null) ||
-						((dash > 0) ? value[lan.substring(0, dash)] : null) ||
-						value['main'];
-				}
+				var value = Editor.resolveCustomResource(Editor.customResources[key]);
 
 				// Configured values are plain text since some resources
 				// are written as HTML, eg. menu items and alert links
@@ -7808,6 +7885,99 @@
 	Editor.getIconCacheUrl = function(url)
 	{
 		return Editor.getAristaCacheUrl(Editor.getIconfinderCacheUrl(url));
+	};
+
+	/**
+	 * Most characters of the link of getCreateLink. A copy with a longer link
+	 * opens as the copy of editAsNew with keepHash, whose diagram is not in
+	 * the URL (see editAsCreateLink). The limit leaves room under the URL
+	 * limits of Chrome (2 MB) and Firefox (1 MB), as App.maxKeptHashLength.
+	 */
+	Editor.maxCreateLinkLength = 500000;
+
+	/**
+	 * Returns the link that opens the given XML in the editor as Open in
+	 * draw.io of the MCP viewer (generateDrawioEditUrl in drawio-mcp): the
+	 * editor of getEditBlankUrl with the hash #create= and the object
+	 * {type: 'xml', compressed: true, data, effect} (Graph.compress). The
+	 * optional title is the name of the file (filename), pageId the page
+	 * shown (page-id) and effect the effect of the editor (pop, see
+	 * App.popInCells). The editor keeps this hash after the load
+	 * (App.executeCreateObject), so that a refresh shows the diagram again
+	 * with the effect. Returns null if the XML cannot be compressed or encoded
+	 * or the link is longer than Editor.maxCreateLinkLength.
+	 */
+	Editor.prototype.getCreateLink = function(xml, title, pageId, effect)
+	{
+		var link = null;
+
+		// A text that cannot be encoded (eg. a lone surrogate, which
+		// encodeURIComponent rejects) has no link, and the copy opens instead
+		try
+		{
+			var data = (typeof pako !== 'undefined' && xml != null &&
+				xml.length > 0) ? Graph.compress(xml) : null;
+
+			if (data != null)
+			{
+				var obj = {type: 'xml', compressed: true, data: data};
+
+				if (effect != null)
+				{
+					obj.effect = effect;
+				}
+
+				if (title != null)
+				{
+					obj.filename = title;
+				}
+
+				var p = [];
+
+				// As editAsNew: the theme of the viewer and the page shown (both
+				// encoded, so that a parameter of the viewer adds no other)
+				if (urlParams['ui'] != null)
+				{
+					p.push('ui=' + encodeURIComponent(urlParams['ui']));
+				}
+
+				if (pageId != null)
+				{
+					p.push('page-id=' + encodeURIComponent(pageId));
+				}
+
+				link = this.getEditBlankUrl((p.length > 0) ? '?' + p.join('&') : '') +
+					'#create=' + encodeURIComponent(JSON.stringify(obj));
+			}
+		}
+		catch (e)
+		{
+			link = null;
+		}
+
+		return (link != null && link.length <= Editor.maxCreateLinkLength) ? link : null;
+	};
+
+	/**
+	 * Opens a copy of the given XML in a new editor window with the link of
+	 * getCreateLink (the copies of the new lightbox and viewer, driver, 20
+	 * December 2026), so that the editor shows the effect and a refresh shows
+	 * the diagram with the effect again. Where there is no such link (a long
+	 * diagram), the copy of editAsNew with keepHash opens, which keeps the
+	 * diagram in the session of the tab of the editor until its first change.
+	 */
+	Editor.prototype.editAsCreateLink = function(xml, title, pageId, effect)
+	{
+		var link = this.getCreateLink(xml, title, pageId, effect);
+
+		if (link != null)
+		{
+			this.graph.openLink(link);
+		}
+		else
+		{
+			this.editAsNew(xml, title, null, pageId, effect, true);
+		}
 	};
 
 	/**
@@ -11832,9 +12002,12 @@
 				
 				var td = document.createElement('td');
 				td.className = 'gePropRowCell';
-				var label = that.getPropertyName(mxResources.get(pDiplayName, null, pDiplayName), prop);
+				var label = that.getPropertyName((prop.dispKey != null && prop.index == null) ?
+					mxResources.get(prop.dispKey, null, pDiplayName) :
+					mxResources.get(pDiplayName, null, pDiplayName), prop);
 				mxUtils.write(td, label);
-				td.setAttribute('title', label);
+				td.setAttribute('title', (prop.dispHint != null) ?
+					mxResources.get(prop.dispHint, null, label) : label);
 
 				// Array items use the text of their parent row for filtering
 				row.filterText = (prop.parentRow != null && prop.parentRow.filterText != null) ?
@@ -12066,6 +12239,27 @@
 							// value (an empty value came back as 0, not auto).
 							var type = pType;
 
+							// A property that can be unset (clearToDefault) writes
+							// nothing for a field left untouched or holding text
+							// that is no number (badInput, its value is empty): it
+							// shows the default where the key is unset or the
+							// selected cells differ (mergeStyle), so writing it
+							// would replace their values or the default
+							if (prop.clearToDefault && (!edited ||
+								(input.validity != null && input.validity.badInput)))
+							{
+								return false;
+							}
+
+							// A cleared value removes the key where the property
+							// allows it (clearToDefault): its default applies again
+							if (prop.clearToDefault && inputVal.trim().length == 0)
+							{
+								applyStyleVal(pName, null, prop, null, input);
+
+								return;
+							}
+
 							// A cleared value means AUTO for auto-capable properties
 							// (jettySize) — only an explicitly entered 0 means 0 —
 							// and 0 for the other numeric types.
@@ -12119,14 +12313,20 @@
 						{
 							if (e.keyCode == 13)
 							{
-								setInputVal();
 								//set value triggers a redraw of the panel which removes the input
+								if (setInputVal() === false)
+								{
+									// Nothing to write: closes the field as a blur does
+									input.blur();
+								}
 							}
 						});
 
 						// Escape cancels the edit before the focus goes back to the
 						// diagram, which would apply the value (see EditorUi.keydownHandler)
 						var cancelled = false;
+						// Whether the value was typed in (see clearToDefault)
+						var edited = false;
 
 						mxEvent.addListener(input, 'keydown', function(e)
 						{
@@ -12140,6 +12340,7 @@
 						mxEvent.addListener(input, 'input', function()
 						{
 							cancelled = false;
+							edited = true;
 						});
 
 						input.focus();
@@ -12147,11 +12348,7 @@
 						//FF calls blur on focus! so set the event after focusing
 						mxEvent.addListener(input, 'blur', function()
 						{
-							if (!cancelled)
-							{
-								setInputVal();
-							}
-							else
+							if (cancelled || setInputVal() === false)
 							{
 								// Shows the value without the input as before the click
 								valueDiv.innerHTML = mxUtils.htmlEntities(

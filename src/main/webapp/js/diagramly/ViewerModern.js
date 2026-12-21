@@ -38,7 +38,7 @@
  * layer names, tags, titles and language names are written as text
  * (mxUtils.write), languages come only from attribute names that match
  * languagePattern, Edit opens links through Graph.openLink (sanitized) or
- * the editor with the diagram (Editor.editAsNew), and the images of
+ * the editor with the diagram (Editor.editAsCreateLink), and the images of
  * toolbar-buttons come from the configuration of the page, as before.
  */
 var ViewerModern = function(viewer)
@@ -1427,10 +1427,13 @@ ViewerModern.prototype.edit = function()
 		var index = viewer.getShownPage();
 		var pageId = (index >= 0 && viewer.diagrams.length > 1) ?
 			viewer.diagrams[index].getAttribute('id') : null;
-		// The editor shows the diagram with the pop effect of the MCP
-		// viewer's Open in draw.io (see App.popInCells)
-		viewer.editor.editAsNew(viewer.xml, (config.title != null) ?
-			String(config.title) : null, null, pageId, 'pop');
+		// The editor opens a #create= link as the MCP viewer's Open in
+		// draw.io and keeps it, so that it shows the diagram with the pop
+		// effect (see App.popInCells) and a refresh shows it with the pop
+		// again; a diagram too long for the link opens as the copy that
+		// keeps it in the session of the tab (Editor.editAsCreateLink)
+		viewer.editor.editAsCreateLink(viewer.xml, (config.title != null) ?
+			String(config.title) : null, pageId, 'pop');
 	}
 };
 

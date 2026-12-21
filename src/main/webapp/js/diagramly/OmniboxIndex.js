@@ -914,6 +914,7 @@ Omnibox.englishResources = {
 	"animateFlow": "Animate flow",
 	"animateFlowKeywords": "flow animation;moving dots;rings;dashes;marching ants;motion",
 	"lineJumpsHint": "Bridges the lines it crosses",
+	"separateParallelConnectors": "Separate parallel connectors",
 	"editImageHint": "Replaces the picture",
 	"cropHint": "Cuts away the edges of the picture",
 	"dashes": "Dashes",

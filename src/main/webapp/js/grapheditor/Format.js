@@ -8989,6 +8989,12 @@ StyleFormatPanel.prototype.addStroke = function(container)
 				Format.processMenuIcon(this.editorUi.menus.edgeStyleChange(menu, '', [mxConstants.STYLE_EDGE, mxConstants.STYLE_CURVED, mxConstants.STYLE_NOEDGESTYLE, 'libavoidRouting'],
 					['orthogonalEdgeStyle', null, null, '1'], null, null, true, Format.libavoidImage.src, function(graph, edges)
 					{
+						// In lanes (Separate parallel connectors, every theme) in the
+						// same step, the new connectors too where the pick set their
+						// style (the sticky default style)
+						ui.addAutoRouteLanes(edges);
+						ui.addAutoRouteLanesToCurrentStyle(edges.length == 0);
+
 						LibavoidRouting.autoReroute(graph, edges);
 					})).setAttribute('title', mxResources.get('libavoidAutoRoute'));
 			}
@@ -9163,6 +9169,7 @@ StyleFormatPanel.prototype.addStroke = function(container)
 	if (ss.edges.length == ss.cells.length)
 	{
 		container.appendChild(stylePanel2);
+		this.addAutoRouteLanesOption(container, ss.edges);
 		container.appendChild(arrowPanel);
 	}
 	else if (ss.vertices.length == ss.cells.length)
@@ -9473,6 +9480,61 @@ StyleFormatPanel.prototype.addLineJumps = function(container)
 	}
 	
 	return container;
+};
+
+/**
+ * Adds Separate parallel connectors, the option of libavoidLanes, under the
+ * menu Waypoints if the given connectors are auto-routed
+ * (EditorUi.isAutoRoutedEdges): it writes 1 or 0 in one step that routes them
+ * (EditorUi.setAutoRouteLanes), as the switch in Waypoints of the popover of
+ * the inline toolbar and Properties do. Its tooltip says what it does.
+ */
+StyleFormatPanel.prototype.addAutoRouteLanesOption = function(container, edges)
+{
+	var ui = this.editorUi;
+	var graph = ui.editor.graph;
+
+	if (ui.isAutoRoutedEdges(edges))
+	{
+		var hint = mxResources.get('separateParallelConnectorsHint');
+
+		var isChecked = function()
+		{
+			return ui.isAutoRoutedEdges(edges) && ui.getAutoRouteLanes(edges) == '1';
+		};
+
+		var option = this.createOption(mxResources.get('separateParallelConnectors'), isChecked,
+			function(checked)
+			{
+				if (ui.isAutoRoutedEdges(edges))
+				{
+					ui.setAutoRouteLanes(edges, checked);
+				}
+			},
+			{
+				install: function(apply)
+				{
+					this.listener = function()
+					{
+						apply(isChecked());
+					};
+
+					graph.getModel().addListener(mxEvent.CHANGE, this.listener);
+				},
+				destroy: function()
+				{
+					graph.getModel().removeListener(this.listener);
+				}
+			});
+
+		// The tooltip of the row and its label says what it does, the checkbox
+		// keeps its name (its aria-label in Fusion)
+		option.classList.add('geAutoRouteLanesOption');
+		option.setAttribute('title', hint);
+		option.querySelector('.geStyleLabel').setAttribute('title', hint);
+		option.querySelector('input[type="checkbox"]').setAttribute('aria-description', hint);
+		container.appendChild(option);
+	}
 };
 
 /**

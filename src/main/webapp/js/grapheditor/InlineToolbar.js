@@ -6130,7 +6130,12 @@ InlineToolbar.prototype.showConnStyleMenu = function(evt)
 		// Closes first, so that the popover shrinks where it is, towards its
 		// button, as a new route moves the toolbar (after that, see show)
 		this.hidePopover();
-		graph.getModel().beginUpdate();
+
+		// Reports the new styles like an arrange action (see
+		// Graph.beginArrange): a connector that a plain routing takes out of
+		// Auto-route leaves its lane, and the connectors left in it spread
+		// again in the same step (LibavoidRouting, as by the menu Waypoints)
+		var arrange = graph.beginArrange();
 
 		try
 		{
@@ -6167,7 +6172,7 @@ InlineToolbar.prototype.showConnStyleMenu = function(evt)
 		}
 		finally
 		{
-			graph.getModel().endUpdate();
+			graph.endArrange(arrange);
 		}
 
 		this.updateIcons();
@@ -6197,7 +6202,13 @@ InlineToolbar.prototype.showConnStyleMenu = function(evt)
 			routingItems.push({img: Format.libavoidImage.src, title: mxResources.get('libavoidAutoRoute'),
 				keys: [mxConstants.STYLE_EDGE, mxConstants.STYLE_CURVED, mxConstants.STYLE_NOEDGESTYLE, 'libavoidRouting'],
 				values: ['orthogonalEdgeStyle', null, null, '1'], reset: true,
-				postFn: function(graph, edges) { LibavoidRouting.autoReroute(graph, edges); }});
+				postFn: mxUtils.bind(this, function(graph, edges)
+				{
+					// In lanes (Separate parallel connectors, every theme) in
+					// the same step
+					this.editorUi.addAutoRouteLanes(edges);
+					LibavoidRouting.autoReroute(graph, edges);
+				})});
 		}
 
 		routingItems.push({img: Format.verticalElbowImage.src, title: mxResources.get('horizontal'),
@@ -6244,6 +6255,14 @@ InlineToolbar.prototype.showConnStyleMenu = function(evt)
 		this.buildIconGrid(body, routingItems,
 			this.getActiveIndexForImage(routingItems,
 				this.editorUi.getImageForEdgeStyle(style)), applyItem);
+	}
+
+	// Separate parallel connectors for auto-routed connectors (libavoidLanes)
+	var lanesRow = this.createAutoRouteLanesRow();
+
+	if (lanesRow != null)
+	{
+		body.appendChild(lanesRow);
 	}
 
 	// Clear Waypoints for connectors with waypoints

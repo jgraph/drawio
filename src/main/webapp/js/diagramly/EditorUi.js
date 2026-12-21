@@ -820,6 +820,9 @@
 	 * "Identifier 'Shop' has already been declared" is the error of a script
 	 * that an extension or in-app browser evaluates in the page a second time,
 	 * like that of nativeIframe (the app declares no such name).
+	 * "Can't find variable: cordova" is Safari's error of a script that a
+	 * hybrid app (Cordova) evaluates in the page of its in-app browser, where
+	 * its cordova object does not exist (the app has no such name).
 	 */
 	EditorUi.injectedScriptErrors = ['zaloJSV2', 'window.ethereum.',
 		'Error invoking postMessage: Java object is gone', '__firefox__',
@@ -832,7 +835,8 @@
 		'evaluating \'grandParentNode.parentNode\'',
 		'Can\'t find variable: __gCrWeb',
 		'evaluating \'node.WX_Trans_id\'',
-		'Identifier \'Shop\' has already been declared'];
+		'Identifier \'Shop\' has already been declared',
+		'Can\'t find variable: cordova'];
 
 	/**
 	 * Returns the given file hash for logs: the type character (eg. G for
@@ -6929,7 +6933,11 @@
 		{
 			var obj = this.getHashObject();
 			obj.pageId = this.currentPage.getId();
-			this.setHashObject(obj);
+
+			// The copy of a viewer that keeps its hash until its first change
+			// (see App.keepHashUntilChange), without entries in the history
+			// that name the diagram of before after the first change
+			this.setHashObject(obj, this.currentFile.keepHash);
 		}
 		else
 		{
@@ -6940,9 +6948,10 @@
 	/**
 	 * Stores the given object as JSON after the last hash sign in the URL hash,
 	 * or removes it if the object is empty. Does nothing if
-	 * Editor.enableHashObjects is false.
+	 * Editor.enableHashObjects is false. If replace is true, the change of the
+	 * hash object adds no entry to the history.
 	 */
-	EditorUi.prototype.setHashObject = function(obj)
+	EditorUi.prototype.setHashObject = function(obj, replace)
 	{
 		if (Editor.enableHashObjects)
 		{
@@ -6990,7 +6999,7 @@
 			}
 
 			// Adds to browsing history if hash object changed
-			if (last > 0 && id.lastIndexOf('#') > 0)
+			if (!replace && last > 0 && id.lastIndexOf('#') > 0)
 			{
 				window.location.hash = id;
 			}
@@ -16331,6 +16340,31 @@
 	};
 
 	/**
+	 * Returns true if the given file has a link of its own, which Publish ›
+	 * Link can link to (Authorization required, see createLink and
+	 * showPublishLinkDialog): a file of a storage, and a temporary file whose
+	 * hash names its source, as a file of a #U link (App.loadFile), whose
+	 * link opens that source as before #2457 (Claude's review of #2445); a
+	 * temporary file without a hash makes a copy. Not for a file on the
+	 * device or in the browser, whose link only resolves locally, nor for the
+	 * hash of a copy:
+	 * the hash of a file of a #R link is the data of that link, which the
+	 * edits do not change, and the hash of the copy of a viewer (#K, keepHash)
+	 * names the diagram in the session of its tab only (App.keepFileInHash),
+	 * so a link to it would share the diagram of before or nothing, without
+	 * the page and title of a copy (Claude's review of #2445).
+	 */
+	EditorUi.prototype.isFileOfStorageLink = function(file)
+	{
+		var mode = (file != null) ? file.getMode() : null;
+		var hash = (file != null) ? file.getHash() : null;
+
+		return mode != App.MODE_DEVICE && mode != App.MODE_BROWSER &&
+			hash != null && hash != '' && !file.keepHash &&
+			hash.charAt(0) != 'R' && hash.charAt(0) != 'K';
+	};
+
+	/**
 	 * Returns a link of the diagram. viewerUi is the lightbox of a link with a
 	 * lightbox (see createUrlParameters).
 	 */
@@ -16351,7 +16385,7 @@
 		else
 		{
 			// Fallback to non-public URL for Drive files	
-			if (!ignoreFile && file != null && file.getHash() != '')
+			if (!ignoreFile && this.isFileOfStorageLink(file))
 			{
 				data = '#' + file.getHash();
 				addTitle = false;
@@ -16619,6 +16653,22 @@
 		return {row: pagesRow, select: pagesSelect};
 	};
 
+	/**
+	 * Returns the label of the disabled option of the public URL of a diagram
+	 * that is not public in Embed HTML and Publish link: a resource of its
+	 * own, written in sentence case (the second part in small letters, which
+	 * a join of two resources cannot be), or the join of before where a
+	 * configuration gives a text for diagramIsNotPublic and none for the new
+	 * key (Editor.getComposedResource).
+	 */
+	EditorUi.getPublicUrlNotPublicLabel = function()
+	{
+		var url = mxResources.get('publicDiagramUrl');
+
+		return Editor.getComposedResource('publicDiagramUrlNotPublic', [url],
+			['diagramIsNotPublic'], url + ' (' + mxResources.get('diagramIsNotPublic') + ')');
+	};
+
 	EditorUi.prototype.showHtmlDialog = function(btnLabel, helpLink, publicUrl, fn)
 	{
 		var div = document.createElement('div');
@@ -16655,8 +16705,7 @@
 		}
 		else
 		{
-			mxUtils.write(publicLink, mxResources.get('publicDiagramUrl') +
-				' (' + mxResources.get('diagramIsNotPublic') + ')');
+			mxUtils.write(publicLink, EditorUi.getPublicUrlNotPublicLabel());
 			publicLink.setAttribute('disabled', 'disabled');
 		}
 
@@ -16889,9 +16938,7 @@
 
 		// Authorization requires a cloud-stored file - a device/browser file's
 		// link only resolves locally, there is no access to be controlled
-		if (file == null || file.getHash() == '' ||
-			file.getMode() == App.MODE_DEVICE ||
-			file.getMode() == App.MODE_BROWSER)
+		if (!this.isFileOfStorageLink(file))
 		{
 			authRequired.setAttribute('disabled', 'disabled');
 		}
@@ -16912,8 +16959,7 @@
 		}
 		else
 		{
-			mxUtils.write(publicLink, mxResources.get('publicDiagramUrl') +
-				' (' + mxResources.get('diagramIsNotPublic') + ')');
+			mxUtils.write(publicLink, EditorUi.getPublicUrlNotPublicLabel());
 			publicLink.setAttribute('disabled', 'disabled');
 		}
 		
@@ -51063,7 +51109,12 @@
 		var timeoutThread = window.setTimeout(mxUtils.bind(this, function()
 		{
 			acceptResponse = false;
-			error({code: App.ERROR_TIMEOUT, message: mxResources.get('timeout')});
+
+			// Callers that ignore errors pass no error function
+			if (error != null)
+			{
+				error({code: App.ERROR_TIMEOUT, message: mxResources.get('timeout')});
+			}
 		}), this.timeout);
 
 		var wrapper = mxUtils.bind(this, function()
@@ -51080,7 +51131,7 @@
 		{
 	    	window.clearTimeout(timeoutThread);
 			
-			if (acceptResponse)
+			if (acceptResponse && error != null)
 			{
 				error.apply(this, arguments);
 			}

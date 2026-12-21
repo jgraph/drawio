@@ -683,13 +683,15 @@
 	};
 
 	/**
-	 * Adds Sort Pages, Page Groups and Delete All, the end of the menu Pages
-	 * and of ⋯ of the page overview (see addPageOverviewItems).
+	 * Adds Sort Pages, Page Groups, the given toggles after it and Delete All,
+	 * the end of the menu Pages and of ⋯ of the page overview (see
+	 * addPageOverviewItems).
 	 */
-	Menus.prototype.addPagesMenuActions = function(menu, parent)
+	Menus.prototype.addPagesMenuActions = function(menu, parent, toggles)
 	{
 		var editorUi = this.editorUi;
-		this.addMenuItems(menu, ['sortPages', 'pageGroups'], parent);
+		this.addMenuItems(menu, ['sortPages', 'pageGroups'].concat(
+			(toggles != null) ? toggles : []), parent);
 
 		// The toast with Undo says how many pages were deleted (UndoToast.js)
 		menu.addItem(mxResources.get('deleteAll'), null, mxUtils.bind(this, function()
@@ -703,6 +705,16 @@
 	};
 
 	/**
+	 * Returns the names of the toggle actions that ⋯ of the page overview has
+	 * after Page Groups (addPageOverviewItems), or null: none here, Fusion
+	 * adds Page tabs (SimplePages.js).
+	 */
+	Menus.prototype.getPageOverviewToggles = function()
+	{
+		return null;
+	};
+
+	/**
 	 * Adds the items of the menu Pages other than the pages to ⋯ in the head of
 	 * the page overview (PageOverview.js): Insert Page, Insert Page Group,
 	 * Sort Pages, Page Groups, Delete All and the items of plugins.
@@ -711,7 +723,7 @@
 	{
 		this.addMenuItems(menu, (this.editorUi.isPageGroupsEnabled()) ?
 			['insertPage', 'insertPageGroup', '-'] : ['insertPage', '-'], parent);
-		this.addPagesMenuActions(menu, parent);
+		this.addPagesMenuActions(menu, parent, this.getPageOverviewToggles());
 
 		// The items of plugins for the menu Pages (addPluginMenuItems), as the
 		// menu Pages of a button has them (createMenu)
@@ -7236,6 +7248,13 @@
 						{
 							groupItem = (group != null) ? menu.addItem(group, null, null, parent) : null;
 							lastGroup = group;
+
+							// The group of the item for other views of the pages
+							// (eg. the grid of the sheet of Fusion on phones)
+							if (groupItem != null)
+							{
+								groupItem.menuPageGroup = group;
+							}
 						}
 
 						var itemParent = (groupItem != null) ? groupItem : parent;
@@ -7254,6 +7273,9 @@
 								editorUi.selectPage(editorUi.pages[index]);
 							}), itemParent);
 						}
+
+						// The page of the item for other views of the pages
+						item.menuPage = editorUi.pages[index];
 
 						var id = editorUi.pages[index].getId();
 						item.setAttribute('title', editorUi.pages[index].getName() +

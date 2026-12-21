@@ -469,3 +469,256 @@ mxShapeC4MobileDeviceContainer.prototype.getLabelMargins = function(rect)
 
 mxCellRenderer.registerShape(mxShapeC4MobileDeviceContainer.prototype.cst.MOBILE_DEVICE_CONTAINER_SHAPE, mxShapeC4MobileDeviceContainer);
 
+//**********************************************************************************************************************************************************
+// Desktop App Container
+//**********************************************************************************************************************************************************
+/**
+* Extends mxShape.
+*/
+function mxShapeC4DesktopAppContainer(bounds, fill, stroke, strokewidth)
+{
+	mxShape.call(this);
+	this.bounds = bounds;
+	this.fill = fill;
+	this.stroke = stroke;
+	this.strokewidth = (strokewidth != null) ? strokewidth : 1;
+};
+
+/**
+* Extends mxShape.
+*/
+mxUtils.extend(mxShapeC4DesktopAppContainer, mxShape);
+
+mxShapeC4DesktopAppContainer.prototype.cst = {DESKTOP_APP_CONTAINER_SHAPE : 'mxgraph.c4.desktopAppContainer'};
+
+mxShapeC4DesktopAppContainer.prototype.customProperties = [
+	{name: 'strokeColor2', dispName: 'Outline color', type: 'color', defVal: '#0E7DAD'}
+];
+
+/**
+* Inset of the window and height of its title bar.
+*/
+mxShapeC4DesktopAppContainer.prototype.inset = 5;
+mxShapeC4DesktopAppContainer.prototype.titleHeight = 12;
+
+/**
+* Function: paintVertexShape
+*
+* Paints a window: a frame with a title bar with three buttons on the left
+* and the content area below it.
+*/
+mxShapeC4DesktopAppContainer.prototype.paintVertexShape = function(c, x, y, w, h)
+{
+	c.translate(x, y);
+	var r = 8;
+	var fillColor = mxUtils.getValue(this.state.style, 'fillColor', '#ffffff');
+	var strokeColor = mxUtils.getValue(this.state.style, 'strokeColor', '#000000');
+	var strokeColor2 = mxUtils.getValue(this.state.style, 'strokeColor2', '#0E7DAD');
+
+	c.setStrokeColor(strokeColor2);
+	c.setFillColor(strokeColor);
+	c.roundrect(0, 0, w, h, Math.min(r, w / 2, h / 2), Math.min(r, w / 2, h / 2));
+	c.fillAndStroke();
+
+	c.setShadow(false);
+
+	var ins = this.inset;
+	var th = this.titleHeight;
+	var d = 8;
+
+	if (w > 2 * ins + 3 * d + 2 * ins + 2 * r && h > th + 3 * ins + 2 * r)
+	{
+		c.setFillColor(fillColor);
+
+		// Buttons of the title bar
+		for (var i = 0; i < 3; i++)
+		{
+			c.ellipse(ins + i * (d + ins), ins + (th - d) / 2, d, d);
+			c.fill();
+		}
+
+		// Content area
+		c.roundrect(ins, th + 2 * ins, w - 2 * ins, h - th - 3 * ins, r, r);
+		c.fill();
+	}
+};
+
+mxShapeC4DesktopAppContainer.prototype.getLabelMargins = function(rect)
+{
+	if (mxUtils.getValue(this.style, 'boundedLbl', false))
+	{
+		var ins = this.inset * this.scale;
+
+		return new mxRectangle(ins, ins + Math.min(rect.height,
+			(this.titleHeight + this.inset) * this.scale), ins, ins);
+	}
+
+	return null;
+};
+
+mxCellRenderer.registerShape(mxShapeC4DesktopAppContainer.prototype.cst.DESKTOP_APP_CONTAINER_SHAPE, mxShapeC4DesktopAppContainer);
+
+//**********************************************************************************************************************************************************
+// Console App Container
+//**********************************************************************************************************************************************************
+/**
+* Extends mxShape.
+*/
+function mxShapeC4ConsoleAppContainer(bounds, fill, stroke, strokewidth)
+{
+	mxShape.call(this);
+	this.bounds = bounds;
+	this.fill = fill;
+	this.stroke = stroke;
+	this.strokewidth = (strokewidth != null) ? strokewidth : 1;
+};
+
+/**
+* Extends mxShape.
+*/
+mxUtils.extend(mxShapeC4ConsoleAppContainer, mxShape);
+
+mxShapeC4ConsoleAppContainer.prototype.cst = {CONSOLE_APP_CONTAINER_SHAPE : 'mxgraph.c4.consoleAppContainer'};
+
+mxShapeC4ConsoleAppContainer.prototype.customProperties = [
+	{name: 'strokeColor2', dispName: 'Prompt color', type: 'color', defVal: '#ffffff'}
+];
+
+/**
+* Size of the prompt in the top, left corner.
+*/
+mxShapeC4ConsoleAppContainer.prototype.promptSize = 14;
+
+/**
+* Function: paintVertexShape
+*
+* Paints a terminal: a rounded box with a prompt (>_) in the top, left
+* corner.
+*/
+mxShapeC4ConsoleAppContainer.prototype.paintVertexShape = function(c, x, y, w, h)
+{
+	c.translate(x, y);
+	var r = 12;
+	var strokeColor2 = mxUtils.getValue(this.state.style, 'strokeColor2', '#ffffff');
+	var ps = this.promptSize;
+	var ins = 8;
+
+	c.roundrect(0, 0, w, h, Math.min(r, w / 2, h / 2), Math.min(r, w / 2, h / 2));
+	c.fillAndStroke();
+
+	c.setShadow(false);
+
+	if (w > 2 * ins + 2 * ps && h > 2 * ins + ps)
+	{
+		c.setStrokeColor(strokeColor2);
+		c.setStrokeWidth(2);
+		c.begin();
+		c.moveTo(ins, ins);
+		c.lineTo(ins + ps * 0.4, ins + ps * 0.35);
+		c.lineTo(ins, ins + ps * 0.7);
+		c.moveTo(ins + ps * 0.55, ins + ps);
+		c.lineTo(ins + ps * 1.2, ins + ps);
+		c.stroke();
+	}
+};
+
+mxShapeC4ConsoleAppContainer.prototype.getLabelMargins = function(rect)
+{
+	if (mxUtils.getValue(this.style, 'boundedLbl', false))
+	{
+		return new mxRectangle(0, Math.min(rect.height, (this.promptSize + 8) * this.scale), 0, 0);
+	}
+
+	return null;
+};
+
+mxCellRenderer.registerShape(mxShapeC4ConsoleAppContainer.prototype.cst.CONSOLE_APP_CONTAINER_SHAPE, mxShapeC4ConsoleAppContainer);
+
+//**********************************************************************************************************************************************************
+// Blob Store Container
+//**********************************************************************************************************************************************************
+/**
+* Extends mxShape.
+*/
+function mxShapeC4BlobStoreContainer(bounds, fill, stroke, strokewidth)
+{
+	mxShape.call(this);
+	this.bounds = bounds;
+	this.fill = fill;
+	this.stroke = stroke;
+	this.strokewidth = (strokewidth != null) ? strokewidth : 1;
+};
+
+/**
+* Extends mxShape.
+*/
+mxUtils.extend(mxShapeC4BlobStoreContainer, mxShape);
+
+mxShapeC4BlobStoreContainer.prototype.cst = {BLOB_STORE_CONTAINER_SHAPE : 'mxgraph.c4.blobStoreContainer'};
+
+mxShapeC4BlobStoreContainer.prototype.customProperties = [
+	{name: 'size', dispName: 'Rim height', type: 'float', min: 0, defVal: 10},
+	{name: 'taper', dispName: 'Taper', type: 'float', min: 0, max: 0.4, defVal: 0.1}
+];
+
+/**
+* Returns the half height of the rim and the inset of each side at the
+* bottom, limited to the size of the shape.
+*/
+mxShapeC4BlobStoreContainer.prototype.getSizes = function(w, h)
+{
+	var s = parseFloat(mxUtils.getValue(this.style, 'size', 10));
+	var t = parseFloat(mxUtils.getValue(this.style, 'taper', 0.1));
+	s = (isFinite(s)) ? Math.max(0, Math.min(s, h / 4)) : 0;
+	t = (isFinite(t)) ? Math.max(0, Math.min(t, 0.4)) * w : 0;
+
+	return {s: s, t: t};
+};
+
+/**
+* Function: paintVertexShape
+*
+* Paints a bucket: an open rim on top and sides that taper towards the
+* rounded bottom.
+*/
+mxShapeC4BlobStoreContainer.prototype.paintVertexShape = function(c, x, y, w, h)
+{
+	c.translate(x, y);
+	var sizes = this.getSizes(w, h);
+	var s = sizes.s;
+	var t = sizes.t;
+
+	c.begin();
+	c.moveTo(0, s);
+	c.lineTo(t, h - s);
+	c.arcTo(w / 2 - t, s, 0, 0, 0, w - t, h - s);
+	c.lineTo(w, s);
+	c.arcTo(w / 2, s, 0, 0, 0, 0, s);
+	c.close();
+	c.fillAndStroke();
+
+	c.setShadow(false);
+
+	// Front of the rim
+	c.begin();
+	c.moveTo(0, s);
+	c.arcTo(w / 2, s, 0, 0, 0, w, s);
+	c.stroke();
+};
+
+mxShapeC4BlobStoreContainer.prototype.getLabelMargins = function(rect)
+{
+	if (mxUtils.getValue(this.style, 'boundedLbl', false))
+	{
+		var sizes = this.getSizes(rect.width / this.scale, rect.height / this.scale);
+		var s = sizes.s * this.scale;
+		var t = sizes.t * this.scale;
+
+		return new mxRectangle(t, 2 * s, t, s);
+	}
+
+	return null;
+};
+
+mxCellRenderer.registerShape(mxShapeC4BlobStoreContainer.prototype.cst.BLOB_STORE_CONTAINER_SHAPE, mxShapeC4BlobStoreContainer);
+
