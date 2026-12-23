@@ -624,6 +624,7 @@ lastChange={1}前に変更されました
 lessThanAMinute=1分未満
 libavoidAutoRoute=図形を避けて自動配線
 libavoidUnavailable=このブラウザでは直角ルーティングを利用できません。
+browserOutdated=このブラウザは古いため、一部の機能が動作しません。ブラウザを更新してください。
 licensingError=ライセンス エラー
 licenseHasExpired={1}のライセンスは{2}に期限切れになりました。ここをクリックしてください。
 licenseRequired=この機能には、draw.ioのライセンスが必要です。

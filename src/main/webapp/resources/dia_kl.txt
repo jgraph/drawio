@@ -624,6 +624,7 @@ lastChange={1} matuma siorna allanneqarpoq
 lessThanAMinute=minutsimik ikillisaq
 libavoidAutoRoute=Atorfiit avataanni nammineq aqqusinneq
 libavoidUnavailable=Ortogonalimik aqqusineq browserimi matumani atorneqarsinnaanngilaq.
+browserOutdated=This browser is out of date, so some features do not work. Please update your browser.
 licensingError=Akuersissutimik allanngortitsineq
 licenseHasExpired={1}-mik akuersissut {2}-mi naammassivoq. Una tooruk.
 licenseRequired=Pineqartoq tassani draw.io akuersissuteqassaaq.

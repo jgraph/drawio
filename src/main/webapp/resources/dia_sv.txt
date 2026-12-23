@@ -624,6 +624,7 @@ lastChange=Senaste ändring {1} sedan
 lessThanAMinute=mindre än en minut
 libavoidAutoRoute=Dra automatiskt runt former
 libavoidUnavailable=Vinkelrät dragning är inte tillgänglig i den här webbläsaren.
+browserOutdated=Den här webbläsaren är föråldrad, så vissa funktioner fungerar inte. Uppdatera din webbläsare.
 licensingError=Ett fel uppstod med licensen
 licenseHasExpired=Licensen för {1} var giltig till {2}. Klicka här.
 licenseRequired=Denna funktion i draw.io kräver licens

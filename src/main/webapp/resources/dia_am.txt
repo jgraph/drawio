@@ -624,6 +624,7 @@ lastChange=የመጨረሻ ለውጥ {1} በፊት
 lessThanAMinute=ከአንድ ደቂቃ ያነሰ
 libavoidAutoRoute=በቅርጾች ዙሪያ ራስ-ሰር መምራት
 libavoidUnavailable=ኦርተጉናል መምራት በዚህ አሳሽ ውስጥ አይገኝም።
+browserOutdated=ይህ አሳሽ ጊዜው ያለፈበት ስለሆነ አንዳንድ ባህሪያት አይሰሩም። እባክዎ አሳሽዎን ያዘምኑ።
 licensingError=የፈቃድ ስህተት
 licenseHasExpired=የ{1} ፈቃድ በ{2} አልፏል። እዚህ ጠቅ ያድርጉ።
 licenseRequired=ይህ ባህሪ draw.io ፈቃድ እንዲኖረው ይጠይቃል።

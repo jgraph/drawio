@@ -668,6 +668,7 @@ lastChange=Last change {1} ago
 lessThanAMinute=less than a minute
 libavoidAutoRoute=Auto-route around shapes
 libavoidUnavailable=Orthogonal routing is not available in this browser.
+browserOutdated=This browser is out of date, so some features do not work. Please update your browser.
 licensingError=Licensing error
 licenseHasExpired=The license for {1} has expired on {2}. Click here.
 licenseRequired=This feature requires draw.io to be licensed.

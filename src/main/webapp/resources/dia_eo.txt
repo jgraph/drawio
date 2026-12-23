@@ -624,6 +624,7 @@ lastChange=Lasta ŝanĝo antaŭ {1}
 lessThanAMinute=malpli ol minuto
 libavoidAutoRoute=Aŭtomate enkursigi ĉirkaŭ formoj
 libavoidUnavailable=Ortogonala enkursigo ne disponeblas en ĉi tiu retumilo.
+browserOutdated=Ĉi tiu retumilo estas malaktuala, do iuj funkcioj ne funkcias. Bonvolu ĝisdatigi vian retumilon.
 licensingError=Licenca eraro
 licenseHasExpired=La licenco por {1} eksvalidiĝis je {2}. Klaku ĉi tie.
 licenseRequired=Ĉi tiu funkcio postulas licencitan draw.io.

@@ -624,6 +624,7 @@ lastChange=Ultima modifica {1} fa
 lessThanAMinute=meno di un minuto
 libavoidAutoRoute=Aggira automaticamente le forme
 libavoidUnavailable=L'instradamento ortogonale non è disponibile in questo browser.
+browserOutdated=Questo browser non è aggiornato, quindi alcune funzionalità non sono disponibili. Aggiorna il browser.
 licensingError=Errore di licenza
 licenseHasExpired=La licenza per {1} è scaduta il {2}. Fai clic qui.
 licenseRequired=Questa funzione richiede la licenza di draw.io.

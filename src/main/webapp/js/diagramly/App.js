@@ -394,6 +394,44 @@ App.isFirstScriptLoadError = function(message, url)
 };
 
 /**
+ * The absolute URLs of the scripts that App.loadScripts has loaded (see
+ * isOldBrowserError).
+ */
+App.loadedScripts = Object.create(null);
+
+/**
+ * Returns true if the browser is older than the minimum, ES2022 (Chrome and
+ * Edge 94, Firefox 93, Safari 16.4). Its syntax cannot be tried without eval,
+ * so this looks for Object.hasOwn (Chrome 93, Firefox 92, Safari 15.4) and
+ * for lookbehind in regular expressions (Safari 16.4).
+ */
+App.isOldBrowser = function()
+{
+	try
+	{
+		// No literal, which would be a syntax error in the browsers it looks for
+		return !new RegExp('(?<=a)b').test('ab') || typeof Object.hasOwn !== 'function';
+	}
+	catch (e)
+	{
+		return true;
+	}
+};
+
+/**
+ * Returns true if the given error of window.onerror is a SyntaxError of a
+ * script of App.loadScripts in a browser older than the minimum, which does
+ * not know the syntax of the script: the app starts without the functions of
+ * that script (eg. Mermaid and ELK in extensions.min.js).
+ */
+App.isOldBrowserError = function(message, url)
+{
+	return typeof message === 'string' && message.indexOf('SyntaxError') >= 0 &&
+		url != null && App.loadedScripts[String(url).split('#')[0]] === true &&
+		App.isOldBrowser();
+};
+
+/**
  * Returns the paths of the scripts whose reload did not parse either in the
  * current release (see loadScripts), as an object of paths to the release.
  */
@@ -501,6 +539,8 @@ App.loadScripts = function(scripts, onload, onerror)
 				delete App.firstScriptLoads[url];
 			}
 		};
+
+		App.loadedScripts[url] = true;
 
 		if (reload)
 		{
@@ -1490,7 +1530,14 @@ App.main = function main(callback, createUi)
 				return;
 			}
 
-			EditorUi.logError('Global: ' + ((message != null) ? message : ''),
+			// A browser that is too old for a bundle has a message of its own
+			// in the log, so that a bundle that parses nowhere stands out there,
+			// and the user is asked to update it (see App.isOldBrowserError)
+			var oldBrowser = App.isOldBrowserError(message, url);
+
+			EditorUi.logError((oldBrowser) ? 'Browser below the minimum: ' +
+				String(url).split(/[?#]/)[0].split('/').pop() + ' does not parse' :
+				'Global: ' + ((message != null) ? message : ''),
 				url, linenumber, colno, err, null, true);
 
 			if (window.console != null && !EditorUi.isElectronApp)
@@ -1508,7 +1555,9 @@ App.main = function main(callback, createUi)
 			// Waits for page and console output to appear
 			window.setTimeout(function()
 			{
-				alert('Error: ' + ((message != null) ? message : ''));
+				alert((oldBrowser) ? mxResources.get('browserOutdated', null,
+					'This browser is out of date, so some features do not work. Please update your browser.') :
+					'Error: ' + ((message != null) ? message : ''));
 			}, 100);
 		};
 

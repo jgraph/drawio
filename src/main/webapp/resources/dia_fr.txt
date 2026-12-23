@@ -624,6 +624,7 @@ lastChange=Dernière modification il y a {1}
 lessThanAMinute=moins d'une minute
 libavoidAutoRoute=Contourner automatiquement les formes
 libavoidUnavailable=Le routage orthogonal n'est pas disponible dans ce navigateur.
+browserOutdated=Ce navigateur est obsolète, certaines fonctionnalités ne sont donc pas disponibles. Veuillez mettre à jour votre navigateur.
 licensingError=Erreur de licence
 licenseHasExpired=La licence pour {1} a expiré le {2}. Cliquez ici.
 licenseRequired=Cette fonctionnalité requiert une licence draw.io.

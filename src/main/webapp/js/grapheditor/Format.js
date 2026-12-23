@@ -7475,7 +7475,10 @@ TextFormatPanel.prototype.addFont = function(container)
 						
 						function getParentBlock(elt)
 						{
-							while (elt != null && elt != graph.cellEditor.textarea)
+							// Ends at a document or fragment, which have no style, if
+							// the node is no longer in the textarea
+							while (elt != null && elt != graph.cellEditor.textarea &&
+								elt.nodeType == mxConstants.NODETYPE_ELEMENT)
 							{
 								var css = mxUtils.getCurrentStyle(elt);
 

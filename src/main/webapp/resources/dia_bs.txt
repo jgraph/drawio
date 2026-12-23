@@ -624,6 +624,7 @@ lastChange=Zadnja izmjena prije {1}
 lessThanAMinute=manje od minute
 libavoidAutoRoute=Automatski zaobiđi oblike
 libavoidUnavailable=Ortogonalno usmjeravanje nije dostupno u ovom pretraživaču.
+browserOutdated=Ovaj preglednik je zastario, pa neke funkcije ne rade. Ažurirajte svoj preglednik.
 licensingError=Greška pri licenciranju
 licenseHasExpired=Licenca za {1} je istekla {2}. Kliknite ovdje.
 licenseRequired=Ova funkcija zahtijeva licencu za draw.io.

@@ -624,6 +624,7 @@ lastChange=Terakhir diubah {1} lalu
 lessThanAMinute=kurang dari satu menit
 libavoidAutoRoute=Rutekan otomatis di sekitar bentuk
 libavoidUnavailable=Perutean ortogonal tidak tersedia di peramban ini.
+browserOutdated=Browser ini sudah usang, sehingga beberapa fitur tidak berfungsi. Harap perbarui browser Anda.
 licensingError=Galat Lisensi
 licenseHasExpired=Lisensi {1} telah berakhir pada {2}. Klik di sini.
 licenseRequired=Fitur ini memerlukan draw.io berlisensi.

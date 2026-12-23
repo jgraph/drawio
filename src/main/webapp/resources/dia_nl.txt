@@ -623,6 +623,7 @@ lastChange=Laatste wijziging {1} geleden
 lessThanAMinute=minder dan een minuut
 libavoidAutoRoute=Automatisch om vormen heen leiden
 libavoidUnavailable=Orthogonale routering is niet beschikbaar in deze browser.
+browserOutdated=Deze browser is verouderd, waardoor sommige functies niet werken. Werk uw browser bij.
 licensingError=Licentiefout
 licenseHasExpired=De licentie voor {1} is verlopen op {2}. Klik hier.
 licenseRequired=Deze functie vereist een draw.io-licentie.

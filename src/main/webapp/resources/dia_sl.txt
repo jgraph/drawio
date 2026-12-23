@@ -624,6 +624,7 @@ lastChange=Zadnja sprememba pred {1}
 lessThanAMinute=manj kot minuto
 libavoidAutoRoute=Samodejno obhajaj oblike
 libavoidUnavailable=Ortogonalno usmerjanje v tem brskalniku ni na voljo.
+browserOutdated=Ta brskalnik je zastarel, zato nekatere funkcije ne delujejo. Posodobite svoj brskalnik.
 licensingError=Napaka licenciranja
 licenseHasExpired=Licenca za {1} je potekla {2}. Kliknite tukaj.
 licenseRequired=Ta funkcija zahteva licenco za draw.io.

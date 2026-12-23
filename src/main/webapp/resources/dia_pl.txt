@@ -624,6 +624,7 @@ lastChange=Ostatnia zmiana {1} temu
 lessThanAMinute=poniżej minuty
 libavoidAutoRoute=Automatycznie omijaj kształty
 libavoidUnavailable=Trasowanie prostopadłe nie jest dostępne w tej przeglądarce.
+browserOutdated=Ta przeglądarka jest nieaktualna, dlatego niektóre funkcje nie działają. Zaktualizuj przeglądarkę.
 licensingError=Błąd licencji
 licenseHasExpired=Licencja dla {1} wygasła {2}. Kliknij tutaj.
 licenseRequired=Ta funkcja wymaga licencji na draw.io.

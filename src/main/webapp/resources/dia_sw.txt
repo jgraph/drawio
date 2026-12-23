@@ -624,6 +624,7 @@ lastChange=Mabadiliko ya mwisho {1} iliyopita
 lessThanAMinute=chini ya dakika moja
 libavoidAutoRoute=Elekeza kiotomatiki kuzunguka maumbo
 libavoidUnavailable=Uelekezaji wa pembe mraba haupatikani katika kivinjari hiki.
+browserOutdated=Kivinjari hiki kimepitwa na wakati, kwa hivyo baadhi ya vipengele havifanyi kazi. Tafadhali sasisha kivinjari chako.
 licensingError=Hitilafu ya Leseni
 licenseHasExpired=Leseni ya {1} imeisha muda wake tarehe {2}. Bofya hapa.
 licenseRequired=Kipengele hiki kinahitaji draw.io kuwa na leseni.

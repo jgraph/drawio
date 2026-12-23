@@ -624,6 +624,7 @@ lastChange=Utolsó változás {1} ezelőtt
 lessThanAMinute=kevesebb mint egy perc
 libavoidAutoRoute=Automatikus útvonalvezetés az alakzatok körül
 libavoidUnavailable=A merőleges útvonalvezetés nem érhető el ebben a böngészőben.
+browserOutdated=Ez a böngésző elavult, ezért egyes funkciók nem működnek. Kérjük, frissítse a böngészőjét.
 licensingError=Engedélyezési hiba
 licenseHasExpired=A(z) {1} licence {2}-án/-én lejárt. Kattintson ide.
 licenseRequired=Ez a funkció a draw.io licencelését igényli.

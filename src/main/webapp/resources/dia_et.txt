@@ -624,6 +624,7 @@ lastChange=Viimane muudatus {1} tagasi
 lessThanAMinute=vähem kui minut
 libavoidAutoRoute=Marsruudi automaatselt kujundite ümbert
 libavoidUnavailable=Ortogonaalne marsruutimine pole selles brauseris saadaval.
+browserOutdated=See brauser on aegunud, seega mõned funktsioonid ei tööta. Palun uuendage oma brauserit.
 licensingError=Litsentsiviga
 licenseHasExpired=Litsents {1} jaoks aegus {2}. Vajuta siia.
 licenseRequired=Selle funktsionaalsuse jaoks on vaja draw.io litsentsi.

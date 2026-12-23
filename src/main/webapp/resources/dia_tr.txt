@@ -624,6 +624,7 @@ lastChange=Son değişiklik {1} önce
 lessThanAMinute=bir dakikadan az
 libavoidAutoRoute=Şekillerin etrafından otomatik yönlendir
 libavoidUnavailable=Dikgen yönlendirme bu tarayıcıda kullanılamıyor.
+browserOutdated=Bu tarayıcı güncel değil, bu nedenle bazı özellikler çalışmıyor. Lütfen tarayıcınızı güncelleyin.
 licensingError=Lisans hatası
 licenseHasExpired={1} için olan lisans {2} tarihinde sona ermiştir. Buraya tıklayınız.
 licenseRequired=Bu özellik draw.io'nun lisanslı olmasını gerektirir.

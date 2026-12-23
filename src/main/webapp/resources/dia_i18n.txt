@@ -623,6 +623,7 @@ lastChange=lastChange
 lessThanAMinute=lessThanAMinute
 libavoidAutoRoute=libavoidAutoRoute
 libavoidUnavailable=libavoidUnavailable
+browserOutdated=browserOutdated
 licensingError=licensingError
 licenseHasExpired=licenseHasExpired
 licenseRequired=licenseRequired

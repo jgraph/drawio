@@ -5507,10 +5507,17 @@
 	};
 
 	/**
-	 * Renders the pictures of the tiles with the spacing preset.
+	 * Renders the pictures of the tiles with the spacing preset. Does nothing
+	 * before the first refresh, which renders them (the host of Fusion runs it
+	 * when it is open, see EditorUi.simpleArrangeMinWidth), and after destroy.
 	 */
 	LayoutPanel.prototype.render = function()
 	{
+		if (this.previews == null)
+		{
+			return;
+		}
+
 		this.example.style.display = 'none';
 		this.previews.startPass();
 		this.renderedKey = this.getRenderKey(this.scope);
@@ -6284,8 +6291,11 @@
 			this.frame.showDiagram();
 
 			// A refresh that waits for its delay runs first, so the layout gets
-			// the scope of the diagram as it is (eg. after a new page)
-			if (this.refreshThread != null || !this.graph.model.contains(this.scope.parent))
+			// the scope of the diagram as it is (eg. after a new page). A panel
+			// in a host that is still opening has no scope yet (see
+			// EditorUi.simpleArrangeMinWidth)
+			if (this.refreshThread != null || this.scope == null ||
+				!this.graph.model.contains(this.scope.parent))
 			{
 				window.clearTimeout(this.refreshThread);
 				this.refreshThread = null;

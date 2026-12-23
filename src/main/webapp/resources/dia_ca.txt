@@ -624,6 +624,7 @@ lastChange=El darrer canvi s'ha efectuat fa {1}
 lessThanAMinute=menys d'un minut
 libavoidAutoRoute=Vorejar les formes automàticament
 libavoidUnavailable=L'encaminament ortogonal no està disponible en aquest navegador.
+browserOutdated=Aquest navegador està obsolet i algunes funcions no funcionen. Actualitzeu el navegador.
 licensingError=Error de llicència
 licenseHasExpired=La llicència per a {1} ha expirat el {2}. Clica aquí.
 licenseRequired=Aquesta funció requereix que draw.io tingui llicència.

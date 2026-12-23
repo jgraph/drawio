@@ -624,6 +624,7 @@ lastChange=Posledná zmena pred {1}
 lessThanAMinute=menej ako minútu
 libavoidAutoRoute=Automaticky obchádzať tvary
 libavoidUnavailable=Ortogonálne smerovanie nie je v tomto prehliadači k dispozícii.
+browserOutdated=Tento prehliadač je zastaraný, preto niektoré funkcie nefungujú. Aktualizujte svoj prehliadač.
 licensingError=Chyba licencie
 licenseHasExpired=Licencia pre {1} vypršala dňa {2}. Kliknite sem.
 licenseRequired=Táto funkcia vyžaduje licencovanú verziu draw.io.

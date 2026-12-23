@@ -614,6 +614,7 @@ lastChange=‫שינוי אחרון לפני {1}‬
 lessThanAMinute=‫פחות מדקה‬
 libavoidAutoRoute=‫ניתוב אוטומטי סביב צורות‬
 libavoidUnavailable=‫ניתוב ניצב אינו זמין בדפדפן זה.‬
+browserOutdated=‫הדפדפן הזה אינו מעודכן, ולכן חלק מהתכונות אינן פועלות. יש לעדכן את הדפדפן.‬
 licensingError=‫שגיאת רישיון‬
 licenseHasExpired=‫הרשיון עבור {1} אינו בתוקף מתאריך {2}. לחץ כאן.‬
 licenseRequired=‫תכונה זו דורשת רישיון ל-draw.io.‬

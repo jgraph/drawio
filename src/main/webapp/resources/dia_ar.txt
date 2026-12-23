@@ -614,6 +614,7 @@ lastChange=‫آخر تعديل قبل {1}‬
 lessThanAMinute=‫أقل من دقيقة‬
 libavoidAutoRoute=‫التوجيه التلقائي حول الأشكال‬
 libavoidUnavailable=‫التوجيه المتعامد غير متاح في هذا المتصفح.‬
+browserOutdated=‫هذا المتصفح قديم، لذلك لا تعمل بعض الميزات. يرجى تحديث المتصفح.‬
 licensingError=‫خطأ في الترخيص‬
 licenseHasExpired=‫انتهت صلاحية الترخيص لـ {1} في {2}. انقر هنا.‬
 licenseRequired=‫تتطلب هذه الميزة ترخيص draw.io.‬

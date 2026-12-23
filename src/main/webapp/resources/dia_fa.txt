@@ -624,6 +624,7 @@ lastChange=‫آخرین تغییر {1} پیش‬
 lessThanAMinute=‫کمتر از یک دقیقه‬
 libavoidAutoRoute=‫مسیریابی خودکار به دور اشکال‬
 libavoidUnavailable=‫مسیریابی متعامد در این مرورگر در دسترس نیست.‬
+browserOutdated=‫این مرورگر قدیمی است و برخی ویژگی‌ها کار نمی‌کنند. لطفاً مرورگر خود را به‌روزرسانی کنید.‬
 licensingError=‫خطای مجوز‬
 licenseHasExpired=‫مجوز مربوط به {1} در {2} منقضی شده است. اینجا کلیک کنید.‬
 licenseRequired=‫این ویژگی نیاز به مجوز draw.io دارد.‬

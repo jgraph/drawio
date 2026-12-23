@@ -624,6 +624,7 @@ lastChange=Viimeinen muutos {1} sitten
 lessThanAMinute=alle minuutti
 libavoidAutoRoute=Reititä automaattisesti muotojen ympäri
 libavoidUnavailable=Suorakulmainen reititys ei ole käytettävissä tässä selaimessa.
+browserOutdated=Tämä selain on vanhentunut, joten jotkin ominaisuudet eivät toimi. Päivitä selaimesi.
 licensingError=Lisenssivirhe
 licenseHasExpired={1} lisenssi on päättynyt {2}. Klikkaa tästä.
 licenseRequired=Tämä ominaisuus vaatii draw.io-lisenssin.

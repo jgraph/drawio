@@ -624,6 +624,7 @@ lastChange=Sidste ændring for {1} siden
 lessThanAMinute=mindre end et minut
 libavoidAutoRoute=Automatisk ruteføring uden om figurer
 libavoidUnavailable=Retvinklet ruteføring er ikke tilgængelig i denne browser.
+browserOutdated=Denne browser er forældet, så nogle funktioner virker ikke. Opdater din browser.
 licensingError=Licensfejl
 licenseHasExpired=Licensen for {1} udløb den {2}. Klik her.
 licenseRequired=Denne funktion kræver, at draw.io er licenseret.

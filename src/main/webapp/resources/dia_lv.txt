@@ -624,6 +624,7 @@ lastChange=Pēdējās izmaiņas pirms {1}
 lessThanAMinute=mazāk par minūti
 libavoidAutoRoute=Automātiski maršrutēt ap formām
 libavoidUnavailable=Taisnstūra maršrutēšana šajā pārlūkprogrammā nav pieejama.
+browserOutdated=Šī pārlūkprogramma ir novecojusi, tāpēc dažas funkcijas nedarbojas. Lūdzu, atjauniniet pārlūkprogrammu.
 licensingError=Licencēšanas kļūda
 licenseHasExpired={1} licences derīguma termiņš ir beidzies {2}. Noklikšķiniet šeit.
 licenseRequired=Šai funkcijai ir nepieciešama draw.io licence.

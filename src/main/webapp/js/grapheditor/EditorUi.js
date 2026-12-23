@@ -2053,7 +2053,8 @@ EditorUi.prototype.createTimeout = function(timeout, fn, error)
 		if (result.clear())
 		{
 			acceptResponse = false;
-			e = (e != null) ? e : {code: App.ERROR_TIMEOUT,
+			// Value of App.ERROR_TIMEOUT, App is not defined in the viewer
+			e = (e != null) ? e : {code: 'timeout',
 				message: mxResources.get('timeout'),
 				retry: mxUtils.bind(this, function()
 				{

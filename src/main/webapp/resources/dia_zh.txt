@@ -624,6 +624,7 @@ lastChange=最新更改于 {1} 以前
 lessThanAMinute=一分钟以内
 libavoidAutoRoute=自动绕开形状布线
 libavoidUnavailable=此浏览器不支持正交布线。
+browserOutdated=此浏览器版本过旧，部分功能无法使用。请更新您的浏览器。
 licensingError=授权出错
 licenseHasExpired={1} 的许可证已于 {2} 过期。请点击此处。
 licenseRequired=该功能需要 draw.io 授权。

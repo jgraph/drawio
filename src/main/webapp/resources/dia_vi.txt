@@ -624,6 +624,7 @@ lastChange=Thay đổi lần cuối {1} trước
 lessThanAMinute=ít hơn một phút
 libavoidAutoRoute=Tự động định tuyến quanh hình
 libavoidUnavailable=Định tuyến trực giao không khả dụng trên trình duyệt này.
+browserOutdated=Trình duyệt này đã lỗi thời nên một số tính năng không hoạt động. Vui lòng cập nhật trình duyệt của bạn.
 licensingError=Lỗi cấp phép
 licenseHasExpired=Giấy phép của {1} đã hết hạn vào {2}. Nhấn vào đây.
 licenseRequired=Tính năng này yêu cầu draw.io phải được cấp phép.

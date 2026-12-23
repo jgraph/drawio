@@ -624,6 +624,7 @@ lastChange=Huling pagbabago {1} ang nakalipas
 lessThanAMinute=wala pang isang minuto
 libavoidAutoRoute=Awtomatikong iruta paligid ng mga hugis
 libavoidUnavailable=Hindi magagamit ang orthogonal na pagruruta sa browser na ito.
+browserOutdated=Luma na ang browser na ito, kaya hindi gumagana ang ilang feature. Paki-update ang iyong browser.
 licensingError=Pagkakamali sa paglilisensya
 licenseHasExpired=Ang lisensya para sa {1} ay nag-expire noong {2}. Pindutin dito.
 licenseRequired=Ang feature na ito ay nangangailangan ng lisensyadong draw.io.

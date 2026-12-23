@@ -624,6 +624,7 @@ lastChange=Ultima modificare acum {1}
 lessThanAMinute=mai puţin de un minut
 libavoidAutoRoute=Rutare automată în jurul formelor
 libavoidUnavailable=Rutarea ortogonală nu este disponibilă în acest navigator.
+browserOutdated=Acest browser este învechit, așa că unele funcții nu sunt disponibile. Actualizați browserul.
 licensingError=Eroare la licențiere
 licenseHasExpired=Licența pentru {1} a expirat pe {2}. Clic aici.
 licenseRequired=Această funcție necesită licență pentru draw.io.

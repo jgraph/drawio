@@ -1,3 +1,21 @@
+23-DEC-2026: 33.0.9
+
+- Removes the old preview when the Confluence viewer refreshes to a newer revision
+- Tests: the PNG helper of confluence-viewer writes sizes of 256 px and more
+- No Edit for a diagram in a PNG, and no empty canvas for a file the Confluence Cloud editor cannot read
+- The Confluence Cloud editor opens the published diagram if its draft cannot be read
+- The Confluence Cloud editor does not open an empty canvas for a blank file or draft
+- Source Checks: the checks without install and browser are the steps of one job
+- Release skill: lessons from the 33.0.8 release
+- Lets the layout panel work before its first refresh
+- Runs a comment's menu action on its new card after a refresh
+- Fixes the timeout of requests in the viewer
+- Handles a removed label element in the Text tab
+- Records the client error log groups of 23 December 2026
+- Release skill: a report folder per version for simple-modern-ux
+- Asks for a browser update where a bundle does not parse
+- Gives the browser update message a text in Greenlandic
+
 22-DEC-2026: 33.0.8
 
 - Fixes the two open Dependabot alerts in the lockfile of etc/monday

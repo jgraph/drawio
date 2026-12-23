@@ -624,6 +624,7 @@ lastChange=છેલ્લો ફેરફાર {1} પહેલાં
 lessThanAMinute=એક મિનિટથી ઓછું
 libavoidAutoRoute=આકારોની આસપાસ આપમેળે રૂટ કરો
 libavoidUnavailable=આ બ્રાઉઝરમાં ઓર્થોગોનલ રૂટિંગ ઉપલબ્ધ નથી.
+browserOutdated=આ બ્રાઉઝર જૂનું છે, તેથી કેટલીક સુવિધાઓ કામ કરતી નથી. કૃપા કરીને તમારું બ્રાઉઝર અપડેટ કરો.
 licensingError=લાઇસન્સિંગ ભૂલ
 licenseHasExpired={1} માટેનું લાઇસન્સ {2} ના રોજ સમાપ્ત થઈ ગયું છે. અહીં ક્લિક કરો.
 licenseRequired=આ સુવિધા માટે draw.io નું લાઇસન્સ જરૂરી છે.

@@ -624,6 +624,7 @@ lastChange=Siste endring for {1} siden
 lessThanAMinute=mindre enn ett minutt
 libavoidAutoRoute=Rut automatisk rundt former
 libavoidUnavailable=Ortogonal ruting er ikke tilgjengelig i denne nettleseren.
+browserOutdated=Denne nettleseren er utdatert, så noen funksjoner virker ikke. Oppdater nettleseren din.
 licensingError=Lisensieringsfeil
 licenseHasExpired=Lisensen for {1} utløp {2}. Klikk her.
 licenseRequired=Denne funksjonen krever at draw.io er lisensiert.

@@ -624,6 +624,7 @@ lastChange=Última alteração há {1}
 lessThanAMinute=menos de um minuto
 libavoidAutoRoute=Contornar as formas automaticamente
 libavoidUnavailable=O encaminhamento ortogonal não está disponível neste navegador.
+browserOutdated=Este navegador está desatualizado, pelo que algumas funcionalidades não funcionam. Atualize o seu navegador.
 licensingError=Erro de licença
 licenseHasExpired=A licença para {1} expirou em {2}. Clique aqui.
 licenseRequired=Esta funcionalidade requer que o draw.io esteja licenciado.

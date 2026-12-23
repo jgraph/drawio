@@ -624,6 +624,7 @@ lastChange=Naposledy změněno před {1}
 lessThanAMinute=méně než 1 min.
 libavoidAutoRoute=Automaticky obcházet tvary
 libavoidUnavailable=Pravoúhlé směrování není v tomto prohlížeči k dispozici.
+browserOutdated=Tento prohlížeč je zastaralý, takže některé funkce nefungují. Aktualizujte prosím svůj prohlížeč.
 licensingError=Chyba licence
 licenseHasExpired=Platnost licence pro {1} skončila {2}. Klikněte sem.
 licenseRequired=Tato funkce vyžaduje pořízení licence na draw.io.

@@ -624,6 +624,7 @@ lastChange=Paskutinis pakeitimas prieš {1}
 lessThanAMinute=mažiau nei minutė
 libavoidAutoRoute=Automatiškai nukreipti aplink figūras
 libavoidUnavailable=Stačiakampis nukreipimas šioje naršyklėje nepasiekiamas.
+browserOutdated=Ši naršyklė pasenusi, todėl kai kurios funkcijos neveikia. Atnaujinkite savo naršyklę.
 licensingError=Licencijavimo klaida
 licenseHasExpired={1} licencijos galiojimas baigėsi {2}. Paspauskite čia.
 licenseRequired=Šiai funkcijai reikalinga draw.io licencija.

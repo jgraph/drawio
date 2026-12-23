@@ -624,6 +624,7 @@ lastChange=Azken aldaketa {1} lehenago egina
 lessThanAMinute=minututxo bat
 libavoidAutoRoute=Formak automatikoki saihestu
 libavoidUnavailable=Bideratze ortogonala ez dago erabilgarri nabigatzaile honetan.
+browserOutdated=Nabigatzaile hau zaharkituta dago, eta eginbide batzuek ez dute funtzionatzen. Eguneratu zure nabigatzailea.
 licensingError=Lizentzia errorea
 licenseHasExpired={1}-ren lizentzia {2}-(e)an iraungi da. Egin klik hemen.
 licenseRequired=Ezaugarri honek draw.io lizentzia izatea eskatzen du.
