@@ -5897,10 +5897,11 @@ TextFormatPanel.prototype.addFont = function(container)
 		}
 	};
 
-	// Sets or removes the line height on the given element
+	// Sets or removes the line height on the given element. Elements of other
+	// namespaces in the label have no style and are skipped.
 	function setLineHeight(elt, value)
 	{
-		if (elt != null && elt.textContent != '')
+		if (elt != null && elt.style != null && elt.textContent != '')
 		{
 			elt.style.lineHeight = '';
 			var css = mxUtils.getCurrentStyle(elt);
@@ -7416,9 +7417,10 @@ TextFormatPanel.prototype.addFont = function(container)
 					if (node != null && graph.cellEditor.textarea != null)
 					{
 						var css = mxUtils.getCurrentStyle(node);
-						var lineHeight = (node == graph.cellEditor.textarea ||
+						// Elements of other namespaces in the label have no style
+						var lineHeight = (node == graph.cellEditor.textarea || node.style == null ||
 							node.style.lineHeight == '') ? null : node.style.lineHeight;
-						var fontSize = (node == graph.cellEditor.textarea ||
+						var fontSize = (node == graph.cellEditor.textarea || node.style == null ||
 							node.style.fontSize == '') ? null : getAbsoluteFontSize(css)
 
 						// Finds first selected child element

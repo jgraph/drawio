@@ -1037,7 +1037,9 @@ mxStencilRegistry.allowEval = false;
 	};
 
 	/**
-	 * Sends the menus to the main process if they have changed.
+	 * Sends the menus to the main process if they have changed, with the
+	 * language of their texts for the items that the desktop app has next to
+	 * them (Settings…, Window). It knows only the language of the Mac.
 	 */
 	App.prototype.updateAppMenu = function()
 	{
@@ -1048,9 +1050,17 @@ mxStencilRegistry.allowEval = false;
 		if (this.appMenus == null || !blocked)
 		{
 			this.appMenus = this.menus.createAppMenus(Object.create(null));
+			this.appMenuLanguage = PreviewDialog.getResourceLanguage();
 		}
 
-		var data = {menus: this.appMenus, blocked: blocked};
+		var data = {menus: this.appMenus, language: this.appMenuLanguage, blocked: blocked};
+		var layout = this.menus.getAppMenuLayout();
+
+		if (layout != null)
+		{
+			data.layout = layout;
+		}
+
 		var json = JSON.stringify(data);
 
 		if (this.lastAppMenu != json)
@@ -1157,6 +1167,55 @@ mxStencilRegistry.allowEval = false;
 	};
 
 	/**
+	 * Items of the menus that the macOS menu bar of the desktop app has
+	 * elsewhere with the layout mac (see getAppMenuLayout): About, the update
+	 * check and the zoom of the window are in its draw.io and View menus.
+	 */
+	Menus.prototype.appMenuMacItems = {help: ['check4Updates', 'restartToUpdate',
+		'desktopResetZoom', 'desktopZoomIn', 'desktopZoomOut', 'about']};
+
+	/**
+	 * Returns the layout of the macOS menu bar that the menus are made for:
+	 * mac where the desktop app offers it (appMenuLayout=mac, next to
+	 * appMenu=1), else null for the menus of the window. With mac the desktop
+	 * app shows About, the update check and the zoom of the window itself (in
+	 * View ▸ Interface Size), and Settings… (Command+,) opens the Settings
+	 * dialog of Fusion. An older desktop app offers none, so the menus keep
+	 * these items there.
+	 */
+	Menus.prototype.getAppMenuLayout = function()
+	{
+		return (mxClient.IS_MAC && urlParams['appMenuLayout'] == 'mac') ? 'mac' : null;
+	};
+
+	/**
+	 * Returns the names of the menus of the menubar that the macOS menu bar
+	 * shows. With the layout mac, Fusion leaves out Extras, whose items its
+	 * Settings dialog has, plugins included (the menu simpleSettings adds
+	 * extras), as the desktop app opens it with draw.io › Settings…. Classic
+	 * keeps it: Edit Diagram…, Diagram language, Plugins… and Configuration…
+	 * have no other place there.
+	 */
+	Menus.prototype.getAppMenuNames = function()
+	{
+		var result = [];
+		var noExtras = this.getAppMenuLayout() == 'mac' && this.isAppMenuSettingsShown() &&
+			typeof this.isSimpleSettingsMenuShown === 'function' && this.isSimpleSettingsMenuShown('extras');
+
+		for (var i = 0; i < this.defaultMenuItems.length; i++)
+		{
+			var name = this.defaultMenuItems[i];
+
+			if (this.get(name) != null && !(noExtras && name == 'extras'))
+			{
+				result.push(name);
+			}
+		}
+
+		return result;
+	};
+
+	/**
 	 * Returns the menus of the menubar for the macOS menu bar and adds the rows
 	 * of the enabled items to the given object with their IDs. The menus are
 	 * created as for the window (see createMenubar) but not shown.
@@ -1164,11 +1223,13 @@ mxStencilRegistry.allowEval = false;
 	Menus.prototype.createAppMenus = function(rows)
 	{
 		var result = [];
-		var settingsMenu = this.getAppMenuSettingsMenu();
+		var names = this.getAppMenuNames();
+		var settingsMenu = this.getAppMenuSettingsMenu(names);
+		var left = (this.getAppMenuLayout() == 'mac') ? this.appMenuMacItems : {};
 
-		for (var i = 0; i < this.defaultMenuItems.length; i++)
+		for (var i = 0; i < names.length; i++)
 		{
-			var name = this.defaultMenuItems[i];
+			var name = names[i];
 			var menu = this.get(name);
 
 			if (menu != null)
@@ -1196,9 +1257,46 @@ mxStencilRegistry.allowEval = false;
 					// ignore
 				}
 
-				result.push({id: name, key: name, label: this.getMenuTitle(name),
-					items: this.createAppMenuItems(popup.tbody, name,
-						menu.isEnabled(), rows)});
+				var items = this.createAppMenuItems(popup.tbody, name, menu.isEnabled(), rows);
+
+				if (Object.prototype.hasOwnProperty.call(left, name))
+				{
+					items = this.removeAppMenuItems(items, left[name]);
+				}
+
+				result.push({id: name, key: name, label: this.getMenuTitle(name), items: items});
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Returns the items without those with the given keys, and without the
+	 * separators that are then at the start, at the end or next to another.
+	 */
+	Menus.prototype.removeAppMenuItems = function(items, keys)
+	{
+		var result = [];
+		var separator = false;
+
+		for (var i = 0; i < items.length; i++)
+		{
+			var item = items[i];
+
+			if (item.separator)
+			{
+				separator = result.length > 0;
+			}
+			else if (mxUtils.indexOf(keys, item.key) < 0)
+			{
+				if (separator)
+				{
+					result.push({separator: true});
+					separator = false;
+				}
+
+				result.push(item);
 			}
 		}
 
@@ -1207,30 +1305,15 @@ mxStencilRegistry.allowEval = false;
 
 	/**
 	 * Returns the name of the menu for the Settings of the theme in the macOS
-	 * menu bar (see addAppMenuSettings): Extras, or the first menu if the
-	 * configuration hides Extras (hideMenus takes it out of defaultMenuItems),
-	 * as … › Settings is still shown then.
+	 * menu bar (see addAppMenuSettings) of the given names of its menus:
+	 * Extras, or the first menu without it, where the configuration hides
+	 * Extras (hideMenus takes it out of defaultMenuItems), as … › Settings is
+	 * still shown then, or the layout mac leaves it out (getAppMenuNames).
 	 */
-	Menus.prototype.getAppMenuSettingsMenu = function()
+	Menus.prototype.getAppMenuSettingsMenu = function(names)
 	{
-		var first = null;
-
-		for (var i = 0; i < this.defaultMenuItems.length; i++)
-		{
-			var name = this.defaultMenuItems[i];
-
-			if (this.get(name) != null)
-			{
-				if (name == 'extras')
-				{
-					return name;
-				}
-
-				first = (first != null) ? first : name;
-			}
-		}
-
-		return first;
+		return (mxUtils.indexOf(names, 'extras') >= 0) ? 'extras' :
+			((names.length > 0) ? names[0] : null);
 	};
 
 	/**
@@ -1243,14 +1326,23 @@ mxStencilRegistry.allowEval = false;
 	 */
 	Menus.prototype.addAppMenuSettings = function(menu, parent)
 	{
-		var ui = this.editorUi;
-
-		if (ui.actions.get('simpleSettings') != null && this.get('simpleSettings') != null &&
-			typeof this.isSimpleMenuMap === 'function' && this.isSimpleMenuMap() &&
-			typeof ui.isSimpleSettingsShown === 'function' && ui.isSimpleSettingsShown())
+		if (this.isAppMenuSettingsShown())
 		{
 			this.addMenuItems(menu, ['simpleSettings', '-'], parent);
 		}
+	};
+
+	/**
+	 * Returns true if the macOS menu bar has the Settings of the theme (see
+	 * addAppMenuSettings).
+	 */
+	Menus.prototype.isAppMenuSettingsShown = function()
+	{
+		var ui = this.editorUi;
+
+		return ui.actions.get('simpleSettings') != null && this.get('simpleSettings') != null &&
+			typeof this.isSimpleMenuMap === 'function' && this.isSimpleMenuMap() &&
+			typeof ui.isSimpleSettingsShown === 'function' && ui.isSimpleSettingsShown();
 	};
 
 	/**

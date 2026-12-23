@@ -7120,6 +7120,54 @@ EditorUi.prototype.setAutoRouteLanes = function(edges, on)
 };
 
 /**
+ * Sets the distance of the lanes of the given connectors (libavoidEdgeSpacing,
+ * null removes it and the default applies) in one step that routes them, the
+ * entry Spacing of Properties. A connector whose lanes the distance alone
+ * turns on (no libavoidLanes, see getAutoRouteLanes: saved by 33.0.4 to
+ * 33.0.6) gets libavoidLanes=1 in the same step, so that it stays in its
+ * lanes without the key or with another distance. A libavoidLanes of the
+ * style stays, also 0. The routing re-routes the connectors whose lanes
+ * change (styleChanged with the keys, LibavoidRouting.isLaneInput).
+ */
+EditorUi.prototype.setAutoRouteLaneSpacing = function(edges, value)
+{
+	var graph = this.editor.graph;
+	var keys = ['libavoidEdgeSpacing'];
+	var values = [value];
+	var legacy = [];
+
+	for (var i = 0; i < edges.length; i++)
+	{
+		if (mxUtils.getValue(graph.getCurrentCellStyle(edges[i]), 'libavoidLanes', null) == null &&
+			this.getAutoRouteLanes([edges[i]]) == '1')
+		{
+			legacy.push(edges[i]);
+		}
+	}
+
+	graph.model.beginUpdate();
+
+	try
+	{
+		graph.setCellStyles('libavoidEdgeSpacing', value, edges);
+
+		if (legacy.length > 0)
+		{
+			graph.setCellStyles('libavoidLanes', '1', legacy);
+			keys.push('libavoidLanes');
+			values.push('1');
+		}
+
+		this.fireEvent(new mxEventObject('styleChanged', 'keys', keys,
+			'values', values, 'cells', edges));
+	}
+	finally
+	{
+		graph.model.endUpdate();
+	}
+};
+
+/**
  * Returns the name of the waypoints of connectors in the given style, the
  * title of the item of its image of getImageForEdgeStyle in the menu Waypoints
  * of the Format panel (Straight, Orthogonal, ...; the image of a vertical
@@ -8576,6 +8624,12 @@ EditorUi.prototype.initCanvas = function()
 				{
 					var commit = mxUtils.bind(this, function()
 					{
+						// Destroyed while the zoom was pending, eg. a closed lightbox
+						if (graph.destroyed)
+						{
+							return;
+						}
+
 						if (graph.isFastZoomEnabled())
 						{
 							// Transforms background page
@@ -9543,7 +9597,8 @@ EditorUi.prototype.addBeforeUnloadListener = function()
 	// This must be disabled during save and image export
 	window.onbeforeunload = mxUtils.bind(this, function()
 	{
-		if (!this.editor.isChromelessView())
+		// The handler stays installed after the editor was destroyed
+		if (this.editor != null && !this.editor.isChromelessView())
 		{
 			return this.onBeforeUnload();
 		}

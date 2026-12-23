@@ -126,7 +126,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 	  - js/orgchart.min.js      : Org chart layout library
 	============================================================================
 	-->
-	<target name="extensions">
+	<target name="extensions" depends="release-check">
 		<delete file="${war.dir}/js/extensions.min.js"/>
 
 		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${war.dir}/js/extensions.min.js">
@@ -207,6 +207,50 @@ OUTPUT FILES (in src/main/webapp/js/):
     	</concat>
 		<delete file="${basedir}/.tmpelk.js"/>
 		<delete file="${basedir}/.tmplibavoid.js"/>
+
+		<!-- The release check in front of extensions.min.js (release-check.js):
+		     a start with a cached app.min.js of another release still runs it,
+		     as it waits for it, and asks the network again for the older of the
+		     two files. The header is a line of its own, so the line numbers of
+		     stack traces are one more than in the compiled file. The VSDX export of build.xml
+		     and the bundles that include this one (atlas.min.js, the desktop
+		     bundle) come after it, with app.min.js of the same release. -->
+		<!-- Without a line break at the end, which would end the string of the
+		     release in the header (this target runs first, so this is the
+		     value of the property for the whole build) -->
+		<loadfile property="version" srcFile="../../VERSION">
+			<filterchain>
+				<striplinebreaks/>
+			</filterchain>
+		</loadfile>
+		<move file="${war.dir}/js/extensions.min.js" tofile="${basedir}/.tmpextensions.js" overwrite="true"/>
+		<concat destfile="${war.dir}/js/extensions.min.js" fixlastline="yes" append="no">
+			<header>;${release.check}('${version}');</header>
+			<filelist dir="${basedir}" files=".tmpextensions.js"/>
+		</concat>
+		<delete file="${basedir}/.tmpextensions.js"/>
+	</target>
+
+	<!--
+	============================================================================
+	TARGET: release-check
+	============================================================================
+	Loads etc/build/release-check.js without its comments, indents and line
+	breaks into the property release.check, which the extensions and app
+	targets write in front of extensions.min.js and fusion.min.js.
+	============================================================================
+	-->
+	<target name="release-check">
+		<loadfile property="release.check" srcFile="${basedir}/release-check.js">
+			<filterchain>
+				<stripjavacomments/>
+				<tokenfilter>
+					<trim/>
+					<ignoreblank/>
+				</tokenfilter>
+				<striplinebreaks/>
+			</filterchain>
+		</loadfile>
 	</target>
 
 	<!--
@@ -798,6 +842,25 @@ OUTPUT FILES (in src/main/webapp/js/):
 		<!-- The release of the scripts, which must equal EditorUi.VERSION of
 		     app.min.js (SimpleUi.scriptsVersion, SimpleUi.isScriptsVersion) -->
 		<replace if:set="fusion.sources" file="${war.dir}/js/fusion.min.js" token="@DRAWIO-VERSION@" value="${version}"/>
+
+		<!-- The scripts run only with app.min.js of their release: the release
+		     check (release-check.js) is the condition of a block around them, so
+		     that with a cached app.min.js of another release none of them runs
+		     (they stopped half way with "StorageBrowser is not defined" after
+		     they had replaced methods of the old app), the app falls back as for
+		     a failed load (SimpleUi.scriptsLoaded stays false) and the older of
+		     the two files is asked for again. The sources have no declarations
+		     that a block would change (no function, let, const or class at the
+		     top and no "use strict", see the test fusion-bundle-release). The header
+		     is a line of its own, so the line numbers of stack traces are one
+		     more than in the compiled file. -->
+		<move if:set="fusion.sources" file="${war.dir}/js/fusion.min.js" tofile="${basedir}/.tmpfusion.js" overwrite="true"/>
+		<concat if:set="fusion.sources" destfile="${war.dir}/js/fusion.min.js" fixlastline="yes" append="no">
+			<header>if(${release.check}('${version}')){</header>
+			<filelist dir="${basedir}" files=".tmpfusion.js"/>
+			<footer>}&#10;</footer>
+		</concat>
+		<delete if:set="fusion.sources" file="${basedir}/.tmpfusion.js"/>
 
 		<!-- styles/fusion.min.css: styles/fusion.css without its comments, blank
 		     lines and indents, which the sessions of the theme load outside

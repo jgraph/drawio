@@ -351,6 +351,13 @@
 	Editor.configureOrigin = null;
 
 	/**
+	 * The editors of draw.io, which Edit of the lightbox and the viewers opens
+	 * and which serve their URL without a redirect to another origin (see
+	 * Editor.getEditOrigin in grapheditor/Editor.js).
+	 */
+	Editor.editOrigins = ['https://app.diagrams.net', 'https://test.draw.io'];
+
+	/**
 	 * Returns the target origin for the host's configuration in embed mode
 	 * (see Editor.configurationEditor): the origin of the configure message.
 	 * If that origin cannot be a target (opaque origins, which are 'null',
@@ -2574,13 +2581,18 @@
 		// (clearToDefault) and min and max are the range of the routing, which
 		// takes the default for a value that is no number or not above 0
 		// (LibavoidRouting.edgeSpacingFor). The edit fires styleChanged, so
-		// the routing re-routes the lanes in the same step of Undo
+		// the routing re-routes the lanes in the same step of Undo, and turns
+		// the lanes on explicitly where the distance alone turned them on
+		// (EditorUi.setAutoRouteLaneSpacing): an empty field kept no lanes
 		{name: 'libavoidEdgeSpacing', dispName: 'Spacing', dispKey: 'spacing',
 			dispHint: 'parallelConnectorSpacingHint', type: 'int', min: 1, max: 999,
 			defVal: 14, clearToDefault: true, isVisible: function(state, format)
 		{
 			return state.vertices.length == 0 && format.editorUi.isAutoRoutedEdges(state.edges) &&
 				format.editorUi.getAutoRouteLanes(state.edges) == '1';
+		}, valueChanged: function(newVal, input, state, format)
+		{
+			format.editorUi.setAutoRouteLaneSpacing(state.edges, newVal);
 		}},
         {name: 'fillOpacity', dispName: 'Fill opacity', type: 'int', min: 0, max: 100, defVal: 100},
         {name: 'strokeOpacity', dispName: 'Stroke opacity', type: 'int', min: 0, max: 100, defVal: 100},
@@ -7888,99 +7900,6 @@
 	};
 
 	/**
-	 * Most characters of the link of getCreateLink. A copy with a longer link
-	 * opens as the copy of editAsNew with keepHash, whose diagram is not in
-	 * the URL (see editAsCreateLink). The limit leaves room under the URL
-	 * limits of Chrome (2 MB) and Firefox (1 MB), as App.maxKeptHashLength.
-	 */
-	Editor.maxCreateLinkLength = 500000;
-
-	/**
-	 * Returns the link that opens the given XML in the editor as Open in
-	 * draw.io of the MCP viewer (generateDrawioEditUrl in drawio-mcp): the
-	 * editor of getEditBlankUrl with the hash #create= and the object
-	 * {type: 'xml', compressed: true, data, effect} (Graph.compress). The
-	 * optional title is the name of the file (filename), pageId the page
-	 * shown (page-id) and effect the effect of the editor (pop, see
-	 * App.popInCells). The editor keeps this hash after the load
-	 * (App.executeCreateObject), so that a refresh shows the diagram again
-	 * with the effect. Returns null if the XML cannot be compressed or encoded
-	 * or the link is longer than Editor.maxCreateLinkLength.
-	 */
-	Editor.prototype.getCreateLink = function(xml, title, pageId, effect)
-	{
-		var link = null;
-
-		// A text that cannot be encoded (eg. a lone surrogate, which
-		// encodeURIComponent rejects) has no link, and the copy opens instead
-		try
-		{
-			var data = (typeof pako !== 'undefined' && xml != null &&
-				xml.length > 0) ? Graph.compress(xml) : null;
-
-			if (data != null)
-			{
-				var obj = {type: 'xml', compressed: true, data: data};
-
-				if (effect != null)
-				{
-					obj.effect = effect;
-				}
-
-				if (title != null)
-				{
-					obj.filename = title;
-				}
-
-				var p = [];
-
-				// As editAsNew: the theme of the viewer and the page shown (both
-				// encoded, so that a parameter of the viewer adds no other)
-				if (urlParams['ui'] != null)
-				{
-					p.push('ui=' + encodeURIComponent(urlParams['ui']));
-				}
-
-				if (pageId != null)
-				{
-					p.push('page-id=' + encodeURIComponent(pageId));
-				}
-
-				link = this.getEditBlankUrl((p.length > 0) ? '?' + p.join('&') : '') +
-					'#create=' + encodeURIComponent(JSON.stringify(obj));
-			}
-		}
-		catch (e)
-		{
-			link = null;
-		}
-
-		return (link != null && link.length <= Editor.maxCreateLinkLength) ? link : null;
-	};
-
-	/**
-	 * Opens a copy of the given XML in a new editor window with the link of
-	 * getCreateLink (the copies of the new lightbox and viewer, driver, 20
-	 * December 2026), so that the editor shows the effect and a refresh shows
-	 * the diagram with the effect again. Where there is no such link (a long
-	 * diagram), the copy of editAsNew with keepHash opens, which keeps the
-	 * diagram in the session of the tab of the editor until its first change.
-	 */
-	Editor.prototype.editAsCreateLink = function(xml, title, pageId, effect)
-	{
-		var link = this.getCreateLink(xml, title, pageId, effect);
-
-		if (link != null)
-		{
-			this.graph.openLink(link);
-		}
-		else
-		{
-			this.editAsNew(xml, title, null, pageId, effect, true);
-		}
-	};
-
-	/**
 	 * Returns an URL that is proxied if the given URL is blocked. Uses
 	 * direct URL if no CSP is used as proxy blocks unknown text content.
 	 */
@@ -12574,7 +12493,8 @@
 							{
 								var propVal = state.style[dependentProps[i]];
 								dependentPropsDefVal.push(properties[dependentProps[i]].subDefVal);
-								dependentPropsVals.push(propVal != null? propVal.split(',') : []);
+								// A list of one number is a number in the style
+								dependentPropsVals.push(propVal != null? String(propVal).split(',') : []);
 							}
 						}
 						

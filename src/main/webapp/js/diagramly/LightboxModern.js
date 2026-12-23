@@ -3789,20 +3789,21 @@ LightboxModern.prototype.edit = function()
 };
 
 /**
- * Opens a copy of the diagram in a new editor window (a new tab) as the MCP
- * viewer's Open in draw.io: a #create= link with the compressed diagram and
- * the effect pop (Editor.editAsCreateLink), which the editor keeps in its
- * URL, so that it shows the pop (not with reduced motion, see
- * App.popInCells) and a refresh shows the diagram with the pop again
- * (driver, 20 December 2026). A diagram too long for the link opens as the
- * copy that keeps the diagram in the session of its tab until the first
- * change (keepHash of Editor.editAsNew).
+ * Opens a copy of the diagram in a new editor window (a new tab) on the page
+ * shown with the effect pop (not with reduced motion, see App.popInCells):
+ * the copy that keeps the diagram in the session of its tab until the first
+ * change (keepHash of Editor.editAsNew), so that a refresh before shows the
+ * diagram with the pop again (driver, 20 December 2026). The diagram is not in
+ * a URL, which the history of the browser keeps (Claude Code Review of the
+ * release PR #2529: the #create= link of 20 December 2026 held it), except
+ * where the window cannot receive it by postMessage (a web app of the home
+ * screen of iOS, see Editor.editAsNew).
  */
 LightboxModern.prototype.openCopy = function()
 {
 	var ui = this.ui;
 	var pageId = (ui.currentPage != null) ? ui.currentPage.getId() : null;
-	ui.editor.editAsCreateLink(ui.getEditBlankXml(), null, pageId, 'pop');
+	ui.editor.editAsNew(ui.getEditBlankXml(), null, null, pageId, 'pop', true);
 };
 
 /**

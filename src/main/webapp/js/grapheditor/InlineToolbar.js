@@ -7030,11 +7030,12 @@ InlineToolbar.prototype.shapeEntries = null;
 /**
  * Returns the key of the shape in the given style for the shapes of the
  * shape picker: the name of the shape, and for rectangles whether the
- * corners are rounded. Labels, the default shape, are rectangles.
+ * corners are rounded. Labels, the default shape, are rectangles. The key is
+ * a string, also for a numeric name, which the stylesheet turns into a number.
  */
 InlineToolbar.prototype.getShapeKey = function(style)
 {
-	var shape = mxUtils.getValue(style, mxConstants.STYLE_SHAPE, mxConstants.SHAPE_LABEL);
+	var shape = String(mxUtils.getValue(style, mxConstants.STYLE_SHAPE, mxConstants.SHAPE_LABEL));
 
 	if (shape == mxConstants.SHAPE_LABEL)
 	{

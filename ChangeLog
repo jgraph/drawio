@@ -1,3 +1,81 @@
+22-DEC-2026: 33.0.8
+
+- Fixes the two open Dependabot alerts in the lockfile of etc/monday
+- Clearing or changing Spacing under Properties keeps the connectors that 33.0.4 to 33.0.6 saved apart in their lanes (Claude Code Review of #2519)
+- Fixes the open semver Dependabot alerts in six lockfiles
+- Drops Logpush from what the logging design has not checked: no job exists
+- logForwarder: Lambda runtime Node 24 (Lambda ends Node 22 support on 30 May 2027)
+- Skips service worker reports where the environment forbids registration
+- Reports failed service worker script fetches only when they persist
+- Shows what it can of an attachment that is not a diagram in the Confluence viewer
+- Names the error in service worker reports from Firefox and Safari
+- Says where the XML of a diagram is broken in the Confluence viewer
+- Shows broken compressed pages as not a diagram in the Confluence viewer
+- Records the service worker groups as handled in the error log skill
+- Asks signed-in Confluence readers to get the Forge app installed
+- Loads failed scripts of the Confluence Cloud viewer again before it starts
+- Loads cac.js of the Confluence Cloud viewer again when it failed
+- Records the Confluence viewer load groups in the error log skill
+- Loads a bundle once more whose first copy does not parse
+- Runs fusion.min.js only with app.min.js of its release, and asks for the older file again
+- Records the fusion.min.js skew groups as handled
+- Logs errors of the Confluence viewer's code with their stack
+- Records the Confluence viewer's data and code error groups
+- Checks that every source of developer mode is in the build
+- Records the stale-client groups of the client error log
+- Records the cut-off bundles in the known groups of the error log skill
+- Classifies service worker failures by message before name and operation
+- Sends the macOS layout of the menu bar where the desktop app offers it
+- Counts a source only in the bundles of the app page, in every folder
+- Fits the viewer settings below the upgrade notice, guards AP.user
+- Takes a service worker failure as unavailable by its message only
+- Copies a PNG diagram to a copied page in the Confluence viewer
+- Ignores late preview answers of an older run in the Confluence viewer
+- Starts the Confluence viewer without the optional helper scripts
+- Remembers a bundle that never parses and goes on when its reload fails
+- Publishes release-check.js with the public build, checks app.min.js's origin on both paths
+- Keeps the error of a pageInfo macro in the Confluence viewer
+- Retries an optional viewer script once and remembers its failure
+- Records client error log groups g25c1da5f3dc1 and g43b931a9a884
+- New Lightbox and viewer: Open in draw.io and Edit keep the diagram out of the URL (Claude Code Review of #2529)
+- AWS account docs: Bedrock in the EU for generate3 and the support bot, not testing only
+- AWS README: name every kind the forwarder sends, as the table below does
+- Release skill: lessons from the 33.0.7 run
+- editAsNew: strict origin only for known editors; a renamed kept copy keeps its name (Claude Code Review of #2540)
+- Names the attempts of the viewer's load report as a number in the skill
+- Removes a blank line that the merge left in known-groups.md
+- Follows <move> steps in the build-sources check
+- Reports a bundle that is moved away in the build-sources check
+- Takes the build-sources change out of this branch
+- Sets ES2022 as the minimum and marks the libavoid parse errors as known
+- Follows every <move> with a known end in the build-sources check
+- Reports why the installs of a service worker keep failing
+- Records the reports of failing service worker installs in the known groups
+- Release monitor: alerts when a deploy breaks the service worker script
+- Compares every list of the generator in the check of its .class
+- Sends the language of the menus to the desktop app for its own menu bar items
+- Bump google-github-actions/auth from 3.0.0 to 3.1.0
+- Bump workerd in /src/main/server/selfhost
+- Notes in the known error groups that the Forge viewer has the fix too
+- Compares the menu texts of the app menu language test by key
+- Fixes the inline toolbar for shapes with a numeric name
+- Fixes the Style tab for property lists of one number
+- Handles label elements without a style in the Text tab
+- Skips a pending zoom after the editor was destroyed
+- Handles beforeunload after the editor was destroyed
+- Tests the states of the client error log fixed on 22 December 2026
+- Records the client error log groups of 22 December 2026
+- Skips label elements without a style when the line height is set
+- Selects quiet-edits for changes of the lines that its new tests guard
+- Docks both panels of Fusion in wide windows with a touch pointer
+- Tests: repeat page loads that a network change breaks, repair two red tests of simple-modern (#2548)
+- Office add-in: the manifest for the store gets a new version, an icon of 64x64 and a support page
+- Tests: a change of the Office add-in's function file runs office-store-manifest
+- Moves the editor hosts of draw.io out of the generic editor
+- A diagram on a Confluence Cloud page loads or offers Retry when connectUtils-1-4-8.js failed to load, and its Lightbox button works without cac.js or ac.js
+- The Lightbox button of a diagram on a Confluence Cloud page opens the page and layers that the reader sees when only ac.js failed to load
+- The Lightbox button of a diagram on a Confluence Cloud page also works without cac.js if a label of the diagram has an element with the id CAC
+
 21-DEC-2026: 33.0.7
 
 - Fusion: Show in toolbar of Draw on by default (#2417)

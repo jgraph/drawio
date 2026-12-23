@@ -24,6 +24,7 @@
  * what they stored, activate, take the rest from the network (or the
  * previous revision when the network fails, see respondPrecache) and
  * report it once to the host's /log (see readFailures and reportFallback).
+ * A client that is on its way there reports why (see reportFailure).
  * Cache keys resolve against the registration scope, network fetches against
  * the script's own directory: registered as stable/service-worker.js with
  * scope '/', this worker fetches via /stable/ and serves unprefixed.
@@ -34,21 +35,21 @@ self.skipWaiting();
 var MANIFEST = [
   {"url":"js/bootstrap.js","revision":"fd770fc54a30255ebefab5e6b03df662"},
   {"url":"js/main.js","revision":"a8d40469d3d72ab4b11059362f3dd825"},
-  {"url":"js/app.min.js","revision":"2aa0a4cae93312b0a5f44f0817fa2368"},
-  {"url":"js/extensions.min.js","revision":"3e1733d4f9d8db19663bb1cf64bdbe24"},
+  {"url":"js/app.min.js","revision":"7c193f9835f2bf43406ecedb337f31f4"},
+  {"url":"js/extensions.min.js","revision":"dec3647f224d22dc76f6039732e2e3e5"},
   {"url":"js/plantuml/drawio-plantuml.min.js","revision":"bb386e603ccafd785b0b5050db7c2b97"},
   {"url":"js/orgchart.min.js","revision":"26fd8dcc8eda1ab1ef58b47b933dcadb"},
   {"url":"js/stencils.min.js","revision":"fdaeaabe565e9011d27a6175cf1beb01"},
   {"url":"js/shapes-14-6-5.min.js","revision":"9045e099dc88ba0d99a00c2409768be9"},
   {"url":"js/math-print.js","revision":"6e1ff765ea66d2447c04b269cbefbb97"},
-  {"url":"index.html","revision":"37d99867f01777601ef92aa76c1590aa-33.0.7"},
-  {"url":"open.html","revision":"d71816b3b00e769fc6019fcdd6921662-33.0.7"},
+  {"url":"index.html","revision":"37d99867f01777601ef92aa76c1590aa-33.0.8"},
+  {"url":"open.html","revision":"d71816b3b00e769fc6019fcdd6921662-33.0.8"},
   {"url":"shortcuts.svg","revision":"341c34c9ff34049f53778b161f21aa7a"},
   {"url":"styles/fonts/ArchitectsDaughter-Regular.ttf","revision":"31c2153c0530e32553b31a49b3d70736"},
   {"url":"styles/grapheditor.css","revision":"30d716b1c989b6714e009a5ad5c7e322"},
   {"url":"styles/high-contrast.css","revision":"0c0219b1016c8bd6bbf859cfd53b5058"},
   {"url":"js/onedrive/OneDrive.js","revision":"e863f5e6833892f22492211663e3efe9"},
-  {"url":"js/viewer-static.min.js","revision":"91686e2fdbb6f2e7d1d0d86d469632db"},
+  {"url":"js/viewer-static.min.js","revision":"2224644dfbf047dd11869342579ebdc5"},
   {"url":"math4/es5/drawio-mathjax.min.js","revision":"a6ac5a84944a345c72b79df99146d038"},
   {"url":"resources/dia.txt","revision":"7e7c9ce83d02f871c32f52eef8dc4a02"},
   {"url":"favicon.ico","revision":"b2bf17349e4b50ce4ba311f079f8bf7d"},
@@ -398,7 +399,7 @@ var FETCH_BASE = new URL('./', self.location.href).href;
 var PREFIXED = FETCH_BASE !== SCOPE_BASE;
 
 // The release this worker was built for.
-var VERSION = "33.0.7";
+var VERSION = "33.0.8";
 
 // Installs that keep failing on a client (a file its network blocks or
 // rewrites, a full storage quota) kept it on an old release for months
@@ -419,8 +420,22 @@ var FALLBACK_ATTEMPTS = 3;
 var STATE_CACHE = ['drawio', 'sw-state', self.registration.scope].join('-');
 var FAILURES_KEY = new URL('__install-failures', SCOPE_BASE).href;
 
+// A failed install is reported from this age and attempt on: a deploy, a
+// dropped connection or a closed tab fails a few installs in a row, too.
+var REPORT_DAYS = 1;
+var REPORT_ATTEMPTS = 3;
+
+// Share of the failed installs that are reported where the storage takes no
+// record: the attempts of such a client stay at 1 (or at 2, if the storage
+// filled up after the first record), so it never falls back, and it cannot
+// remember that it reported, but tries again on every page load.
+var UNRECORDED_RATE = 0.1;
+
+// Longest time in ms that a report delays the end of a failed install.
+var REPORT_TIMEOUT = 10000;
+
 // The record of the installs that did not complete since the last one that
-// did ({first, attempts, reported}), or null.
+// did ({first, attempts, reported, failureReported}), or null.
 function readFailures()
 {
   return caches.open(STATE_CACHE).then(function(cache)
@@ -439,17 +454,42 @@ function readFailures()
   });
 }
 
-// Stores the given record, or deletes it for null. Never rejects.
+// Stores the given record, or deletes it for null. Resolves with false if
+// the storage fails. Never rejects.
 function writeFailures(record)
 {
   return caches.open(STATE_CACHE).then(function(cache)
   {
     return (record != null) ? cache.put(FAILURES_KEY,
       new Response(JSON.stringify(record))) : cache.delete(FAILURES_KEY);
-  }).then(null, function()
+  }).then(function()
   {
-    return null;
+    return true;
+  }, function()
+  {
+    return false;
   });
+}
+
+// The name and the message of the given error for a report, without URLs:
+// Safari names the target of a redirect, eg. the login page of a proxy.
+function errorText(e)
+{
+  return String((e != null) ? ((e.name || 'Error') + ': ' +
+    (e.message || '')) : 'unknown').replace(/[a-z]+:[/][/][^ ]*/gi,
+    'URL').substring(0, 100);
+}
+
+// Sends the given message to the log of the page's host. Never rejects.
+function sendReport(msg)
+{
+  var url = new URL('log', SCOPE_BASE);
+  url.searchParams.set('severity', 'WARNING');
+  url.searchParams.set('v', VERSION);
+  url.searchParams.set('msg', msg);
+
+  return fetch(url.href, {cache: 'no-store', credentials: 'omit'}).then(
+    null, function() { return null; });
 }
 
 // What the network answers for the given precached URL without the
@@ -502,19 +542,108 @@ function reportFallback(record, failed, total)
       Math.floor((Date.now() - record.first) / 86400000) + ' days: ' +
       failed.slice(0, 3).map(function(f)
       {
-        var e = f.error;
-
-        return f.url + ' ' + String((e != null) ? ((e.name || 'Error') +
-          ': ' + (e.message || '')) : 'unknown').substring(0, 100);
+        return f.url + ' ' + errorText(f.error);
       }).join(', ') + ' (' + failed[0].url + ': ' + detail + ')';
 
-    var url = new URL('log', SCOPE_BASE);
-    url.searchParams.set('severity', 'WARNING');
-    url.searchParams.set('v', VERSION);
-    url.searchParams.set('msg', msg);
-
-    return fetch(url.href, {cache: 'no-store', credentials: 'omit'});
+    return sendReport(msg);
   }).then(null, function()
+  {
+    return null;
+  });
+}
+
+// The used and the available storage of the origin in MB, to two digits, as
+// the exact values could tell one device from another.
+function storageText()
+{
+  function megabytes(value)
+  {
+    return Number(Math.round(value / 1048576).toPrecision(2));
+  }
+
+  return Promise.resolve().then(function()
+  {
+    return self.navigator.storage.estimate();
+  }).then(function(estimate)
+  {
+    return 'storage ' + megabytes(estimate.usage) + ' of ' +
+      megabytes(estimate.quota) + ' MB';
+  }).then(null, function()
+  {
+    return 'storage unknown';
+  });
+}
+
+// The release that the client is stuck on: the first 8 hex digits of the
+// revision (MD5) of the oldest app.min.js in the cache. Failed installs add
+// newer ones behind it (in WebKit maybe before it, see newestIndex). As a
+// decimal number, as the log groups messages that differ in digits only.
+function cachedAppText()
+{
+  return caches.open(CACHE_NAME).then(function(cache)
+  {
+    return cache.keys();
+  }).then(function(keys)
+  {
+    var revision = keys.map(function(r)
+    {
+      var u = new URL(r.url);
+
+      return u.pathname.endsWith('/js/app.min.js') ?
+        u.searchParams.get('__WB_REVISION__') : null;
+    }).filter(function(r) { return r != null; })[0];
+
+    return 'app ' + ((revision != null) ?
+      parseInt(revision.substring(0, 8), 16) : 'none');
+  }).then(null, function()
+  {
+    return 'app unknown';
+  });
+}
+
+// Reports why the installs of a client fail, once per record, before (or
+// without ever) reaching the fallback: failed has the entries as for
+// reportFallback, and is empty if the cache itself failed with err. Only a
+// file path, the name and message of an error, counts, the storage in MB,
+// the revision of the cached app.min.js and what the network answers for
+// the file (diagnose) are sent. The record is marked before the report is
+// sent, so a lost report is not repeated. Never rejects, and resolves after
+// REPORT_TIMEOUT at the latest.
+function reportFailure(record, stored, failed, total, err)
+{
+  if (record.reported || record.failureReported || (stored &&
+    (record.attempts < REPORT_ATTEMPTS ||
+    Date.now() - record.first < REPORT_DAYS * 86400000)))
+  {
+    return Promise.resolve();
+  }
+
+  record.failureReported = true;
+
+  var timeout = new Promise(function(resolve)
+  {
+    setTimeout(resolve, REPORT_TIMEOUT);
+  });
+
+  return Promise.race([timeout, writeFailures(record).then(function(kept)
+  {
+    if (!kept && Math.random() >= UNRECORDED_RATE)
+    {
+      return null;
+    }
+
+    return Promise.all([storageText(), cachedAppText(), (failed.length > 0) ?
+      diagnose(failed[0].url) : null]).then(function(texts)
+    {
+      return sendReport('sw-install-failed: ' + ((failed.length > 0) ?
+        failed[0].url : 'cache') + ' ' + errorText(err) + ', ' +
+        failed.length + ' of ' + total + ' entries, ' + record.attempts +
+        ' attempts in ' + Math.floor((Date.now() - record.first) /
+        86400000) + ' days, record ' + (kept ? 'kept' : 'not kept') + ', ' +
+        texts[0] + ', ' + texts[1] +
+        ((texts[2] != null) ? ' (' + texts[2] + ')' : ''));
+    });
+  })]).then(null, function()
   {
     return null;
   });
@@ -826,6 +955,8 @@ self.addEventListener('install', function(event)
 {
   var now = Date.now();
   var record = null;
+  var stored = false;
+  var failed = [];
 
   // Counted before the install runs, so an install that is stopped, or that
   // fails because the storage is full, counts as failed too
@@ -835,8 +966,10 @@ self.addEventListener('install', function(event)
     record.attempts++;
 
     return writeFailures(record);
-  }).then(function()
+  }).then(function(result)
   {
+    stored = result;
+
     return caches.open(CACHE_NAME);
   }).then(function(cache)
   {
@@ -877,8 +1010,6 @@ self.addEventListener('install', function(event)
 
       // Every entry runs to the end, so the entries that are stored stay for
       // the next attempt and a fallback has all it could get
-      var failed = [];
-
       return Promise.all(MANIFEST.map(function(entry)
       {
         var key = swCacheKey(entry);
@@ -937,6 +1068,14 @@ self.addEventListener('install', function(event)
         // the next releases install the same way until one is complete.
         return reportFallback(record, failed, MANIFEST.length);
       });
+    });
+  }).then(null, function(err)
+  {
+    // The report never changes how the install ends
+    return reportFailure(record, stored, failed, MANIFEST.length,
+      err).then(function()
+    {
+      throw err;
     });
   }));
 });
