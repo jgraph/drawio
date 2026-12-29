@@ -18,6 +18,8 @@ Some icons are originally defined by third-party copyright holders; we have veri
 
 We make no copyright claim on diagrams you create with this software.
 
+We don't give licensing advice, and we don't review or confirm individual uses. See [Can I use the Apache 2.0 licensed draw.io source code in my own product or project?](https://drawio.atlassian.net/servicedesk/customer/portal/14/article/5764186117)
+
 ## Contributions
 
 We do not accept pull requests. The project is developed entirely by the core team.
@@ -32,7 +34,7 @@ For issues or questions about the editor in any draw.io product, the issue track
 
 ## Running
 
-This repository is a test version of draw.io, for evaluating draw.io and trying it out. A paid production version is available for production deployments.
+This repository is a test version of draw.io, for evaluating draw.io and trying it out. A paid production version is available for production deployments. The terms for the source code in this repository are in the [License](#license) section.
 
 Options for running the test version:
 
@@ -49,4 +51,4 @@ Chrome 123+, Firefox 120+, Safari 17.5+, Opera 109+, Edge 123+, WebView Android 
 
 draw.io is a registered EU trademark (#018062448).
 
-Do not use the draw.io name or logo in ways that suggest affiliation with, endorsement by, or sponsorship by draw.io. Do not use draw.io logos for your own business, product, project, domain, or social media presence. Do not modify the draw.io logos. Use of draw.io trademarks requires prior written permission.
+Do not use the draw.io name or logo in ways that suggest affiliation with, endorsement by, or sponsorship by draw.io. Do not use draw.io logos for your own business, product, project, domain, or social media presence. Do not modify the draw.io logos.
